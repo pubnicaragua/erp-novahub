@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { FileText, Send, Ban, Search, RotateCcw, X, ArrowDownLeft, ArrowUpRight, Upload, Download, CalendarRange, FileSpreadsheet, CheckCircle2, AlertTriangle, Trash2 } from 'lucide-react';
+import { FileText, Pencil, Send, Ban, Search, RotateCcw, X, ArrowDownLeft, ArrowUpRight, Upload, Download, CalendarRange, FileSpreadsheet, CheckCircle2, AlertTriangle, Trash2 } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { contabilidadService } from '../../services/contabilidad.service';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -31,6 +31,7 @@ import { buildDateFilteredDownloadFileName } from '../../utils/exportFileNames';
 import { DateField } from '../ui/DateField';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { JournalCorrectionDialog } from './JournalCorrectionDialog';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -211,6 +212,7 @@ export function DiarioView() {
   const canExport = canPerform('ACCOUNTING_JOURNAL', 'export');
   const canPostJournal = canPerform('ACCOUNTING_JOURNAL', 'post');
   const canVoidJournal = canPerform('ACCOUNTING_JOURNAL', 'void');
+  const [correctingJournal, setCorrectingJournal] = useState<JournalEntry | null>(null);
   const canDeleteJournal = canPerform('ACCOUNTING_JOURNAL', 'delete');
 
   const handleExportPDF = async (format: PdfDownloadFormat = 'configured', scope?: PdfExportScope) => {
@@ -555,6 +557,11 @@ export function DiarioView() {
     value: a.id,
     description: a.type,
     }));
+
+  // Al corregir un asiento publicado se puede usar cualquier cuenta activa, de detalle y que acepte movimientos (también las que no permiten captura manual).
+  const correctionAccountOptions = accounts
+    .filter((account) => account.isActive && account.acceptsPostings !== false && (account.children?.length ?? 0) === 0)
+    .map((a) => ({ label: `${a.code} - ${a.name}`, value: a.id, description: a.type }));
 
   const refTypeOptions = REFERENCE_TYPES.map((r) => ({ label: r.label, value: r.value }));
 
@@ -1059,6 +1066,11 @@ export function DiarioView() {
                       </Button>
                     )}
                     {viewJournal.status?.toLowerCase() === 'posted' && canVoidJournal && (
+                      <Button variant="outline" size="sm" className="flex-1" data-testid="accounting-correct-journal" onClick={() => setCorrectingJournal(viewJournal)}>
+                        <Pencil className="mr-1 size-3.5" /> Corregir
+                      </Button>
+                    )}
+                    {viewJournal.status?.toLowerCase() === 'posted' && canVoidJournal && (
                       <Button variant="outline" size="sm" className="flex-1" onClick={() => { void handleVoid(viewJournal); }}>
                         <Ban className="mr-1 size-3.5" /> Anular
                       </Button>
@@ -1146,6 +1158,15 @@ export function DiarioView() {
         onConfirm={handleDeleteJournal}
       />
 
+      {correctingJournal && (
+        <JournalCorrectionDialog
+          key={correctingJournal.id}
+          journal={correctingJournal as any}
+          accountOptions={correctionAccountOptions}
+          onClose={() => setCorrectingJournal(null)}
+          onDone={() => { setCorrectingJournal(null); loadJournals(); void journalDetailQuery.refetch(); }}
+        />
+      )}
       <ConfirmDialog
         open={pendingVoidJournal !== null}
         onOpenChange={(open) => { if (!open && !voidLoading) { setPendingVoidJournal(null); setVoidReason(''); setVoidReasonAttempted(false); } }}

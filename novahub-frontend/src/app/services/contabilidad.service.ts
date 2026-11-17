@@ -114,6 +114,7 @@ export const contabilidadService = {
   updateJournal: (id: string, data: any) => api.put<any>(`/accounting/journals/${id}`, data),
   postJournal: (id: string) => api.post<any>(`/accounting/journals/${id}/post`, {}),
   voidJournal: (id: string, reason: string) => api.post<any>(`/accounting/journals/${id}/void`, { reason }),
+  correctJournal: (id: string, data: { reason: string; description?: string; lines: Array<{ accountId: string; debit: number; credit: number; description?: string; costCenterId?: string }> }) => api.post<any>(`/accounting/journals/${id}/correct`, data),
 
   // Auto-generación
   autoGenerateFromInvoice: (id: string) => api.post<any>(`/accounting/auto-generate/invoice/${id}`, {}),
