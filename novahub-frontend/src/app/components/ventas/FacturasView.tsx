@@ -1,3 +1,4 @@
+import { PendingTripCostsPanel } from '../flota/PendingTripCostsPanel';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react';
@@ -3379,6 +3380,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       <div>
       <div className="flex min-w-0 items-center gap-2"><h2 className="nh-module-title text-foreground" data-tour="sales-list-title">Control de Facturación</h2><SalesViewTutorial view="invoices" /></div>
       </div>
+      <PendingTripCostsPanel onOpenInvoice={setEditingId} />
       <div className="space-y-2" data-tour="sales-list-kpis" aria-busy={Boolean(isKpiSummaryLoading)}>
         <KpiSummaryNotice loading={isKpiSummaryLoading} error={isKpiSummaryError} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

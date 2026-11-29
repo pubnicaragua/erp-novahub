@@ -1,3 +1,4 @@
+import { ExtraSupplierOrders, type SupplierOrderRow } from './ExtraSupplierOrders';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Loader2, Save, Trash2, Truck, TriangleAlert, Wand2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -52,6 +53,7 @@ interface Draft {
   viatico: string; driverPay: string; depreciation: string; otherCosts: string; extraStop: string;
   custom: Record<string, string>;
   remisionNumber: string; supplierOrderNumber: string; supplierName: string; plate: string; departureAt: string; arrivalAt: string;
+  supplierOrderQuantity: string; extraOrders: SupplierOrderRow[];
   rateFormula: string; formulas: Record<string, string>;
 }
 
@@ -61,6 +63,7 @@ const EMPTY: Draft = {
   vehicleId: '', origin: '', destination: '', km: '', quantity: '', kmPerGallon: '', commissionPercent: '', driverType: 'PER_TRIP',
   driverEmployeeId: '', driverName: '', viatico: '', driverPay: '', depreciation: '', otherCosts: '', extraStop: '', custom: {},
   remisionNumber: '', supplierOrderNumber: '', supplierName: '', plate: '', departureAt: '', arrivalAt: '', rateFormula: '', formulas: {},
+  supplierOrderQuantity: '', extraOrders: [],
 };
 const EMPTY_PRICE: PriceDraft = { pumpPrice: '', discountMode: 'AMOUNT', discount: '', freight: '', formula: '' };
 
@@ -81,6 +84,8 @@ function draftFromSaved(saved: SavedTripCost): Draft {
     otherCosts: str(inputs.otherCosts), extraStop: str(inputs.extraStop), custom,
     remisionNumber: str(trip.remisionNumber), supplierOrderNumber: str(trip.supplierOrderNumber), supplierName: str(trip.supplierName), plate: str(trip.plate),
     departureAt: str(trip.departureAt), arrivalAt: str(trip.arrivalAt), rateFormula: str(inputs.rateFormula), formulas,
+    supplierOrderQuantity: str(trip.supplierOrderQuantity),
+    extraOrders: (trip.extraOrders || []).map((row) => ({ supplierOrderNumber: str(row.supplierOrderNumber), remisionNumber: str(row.remisionNumber), quantity: str(row.quantity) })),
   };
 }
 
@@ -104,6 +109,8 @@ function toPayload(draft: Draft, props: Pick<Props, 'revenue' | 'currency' | 'li
   const trip: TripMeta = {
     remisionNumber: clean(draft.remisionNumber) ?? null, supplierOrderNumber: clean(draft.supplierOrderNumber) ?? null, supplierName: clean(draft.supplierName) ?? null,
     plate: clean(draft.plate) ?? null, departureAt: clean(draft.departureAt) ?? null, arrivalAt: clean(draft.arrivalAt) ?? null,
+    supplierOrderQuantity: draft.extraOrders.length ? clean(draft.supplierOrderQuantity) ?? null : null,
+    extraOrders: draft.extraOrders.map((row) => ({ supplierOrderNumber: clean(row.supplierOrderNumber) ?? null, remisionNumber: clean(row.remisionNumber) ?? null, quantity: clean(row.quantity) ?? null })),
   };
   return {
     vehicleId: clean(draft.vehicleId), origin: clean(draft.origin), destination: clean(draft.destination), km: clean(draft.km), quantity: clean(draft.quantity),
@@ -329,7 +336,7 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                     {fuelTrace && <datalist id={id('pedidos-lista')}>{(supplierOrders.data || []).map((order) => <option key={order.id} value={order.code}>{`${order.purchaseOrderNumber} · ${order.supplierName || 'Sin proveedor'}`}</option>)}</datalist>}
                     {fuelTrace && draft.supplierOrderNumber.trim() && supplierOrders.data && (() => {
                       const linked = findSupplierOrder(draft.supplierOrderNumber);
-                      return <p className={`mt-1 text-[10px] ${linked ? 'text-emerald-600' : 'text-amber-600'}`}>{linked ? `Amarrado a ${linked.purchaseOrderNumber} · ${linked.supplierName || 'Sin proveedor'}` : 'Ninguna orden de compra tiene este código todavía.'}</p>;
+                      return <p className={`mt-1 text-[10px] ${linked ? 'text-emerald-600' : 'text-amber-600'}`}>{linked ? `Vinculado a ${linked.purchaseOrderNumber} · ${linked.supplierName || 'Sin proveedor'}` : 'Ninguna orden de compra tiene este código todavía.'}</p>;
                     })()}
                   </Field>
                   <Field label="Proveedor" htmlFor={id('proveedor')}>
@@ -366,6 +373,11 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                   <Field label="Fecha y hora de salida" htmlFor={id('departure')}><Input id={id('departure')} type="datetime-local" disabled={disabled} value={draft.departureAt} onChange={(event) => set({ departureAt: event.target.value })} /></Field>
                   <Field label="Fecha y hora de llegada" htmlFor={id('arrival')}><Input id={id('arrival')} type="datetime-local" disabled={disabled} value={draft.arrivalAt} onChange={(event) => set({ arrivalAt: event.target.value })} /></Field>
                 </div>
+                {fuelTrace && (
+                  <div className="mt-3">
+                    <ExtraSupplierOrders mainQuantity={draft.supplierOrderQuantity} rows={draft.extraOrders} options={supplierOrders.data} disabled={disabled} idPrefix={id('extra')} onChange={(change) => set(change)} />
+                  </div>
+                )}
               </div>
 
               {full && (

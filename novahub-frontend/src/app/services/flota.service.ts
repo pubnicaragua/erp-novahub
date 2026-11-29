@@ -77,6 +77,8 @@ export interface RemissionOptions {
 export interface TripMeta {
   remisionNumber?: string | null; supplierOrderNumber?: string | null; supplierName?: string | null; plate?: string | null;
   truckLabel?: string | null; departureAt?: string | null; arrivalAt?: string | null; notes?: string | null;
+  supplierOrderQuantity?: number | string | null;
+  extraOrders?: Array<{ supplierOrderNumber?: string | null; remisionNumber?: string | null; quantity?: number | string | null }> | null;
 }
 export interface TripPricing { pumpPrice?: number; discount?: number; discountPercent?: number; freight?: number; unitPrice?: number; formula?: string }
 export interface TripCostResult {
@@ -157,6 +159,7 @@ export const flotaService = {
   removeTrip: (sourceType: TripSourceType, sourceId: string, lineId = '') => api.delete<{ deleted: number }>(`/fleet/trips/${sourceType}/${sourceId}?lineId=${encodeURIComponent(lineId)}`),
   /** Compras con código de pedido del proveedor (sin precios) y reporte de ventas con su compra. */
   supplierOrders: (signal?: AbortSignal) => api.get<SupplierOrderOption[]>('/fleet/supplier-orders', { signal }),
+  pendingTripCosts: (signal?: AbortSignal) => api.get<PendingTripCosts>('/fleet/trips/pending-costs', { signal }),
   linkedSales: (purchaseOrderId: string, signal?: AbortSignal) => api.get<{ code: string | null; sales: LinkedSale[] }>(`/fleet/supplier-orders/${purchaseOrderId}/linked-sales`, { signal }),
   fuelTrace: (params: { dateFrom?: string; dateTo?: string; search?: string }, signal?: AbortSignal) => api.get<FuelTraceReportData>('/fleet/reports/fuel-trace', { params, signal }),
   /** Camiones y rutas sin costos ni tarifas: para capturar la remisión de una orden de venta. */
@@ -231,6 +234,13 @@ export interface LinkedSale {
   id: string; date: string; customer: string | null; salesOrderNumber: string | null; salesOrderStatus: string | null;
   lines: Array<{ description: string; quantity: number }>;
   invoices: Array<{ id: string; number: string; status: string }>;
+  /** Galones de este pedido que usa la venta, cuando combina varios pedidos. */
+  orderQuantity?: number | null;
+}
+
+export interface PendingTripCosts {
+  days: number; total: number;
+  rows: Array<{ invoiceId: string; invoiceNumber: string; date: string; orderNumber: string | null; customer: string | null; driver: string | null; remisionNumber: string | null }>;
 }
 
 export interface FuelTraceRow {
@@ -240,7 +250,7 @@ export interface FuelTraceRow {
   purchaseOrderNumber: string | null; supplierInvoiceNumber: string | null; purchaseDate: string | null;
   purchaseUnitPrice: number | null; purchaseAmount: number | null; purchaseCurrency: string | null;
   saleNet: number; grossProfit: number | null; tripCost: number | null; netProfit: number | null;
-  linkStatus: 'LINKED' | 'NO_CODE' | 'CODE_NOT_FOUND' | 'PRODUCT_NOT_IN_PURCHASE';
+  linkStatus: 'LINKED' | 'NO_CODE' | 'CODE_NOT_FOUND' | 'PRODUCT_NOT_IN_PURCHASE' | 'QUANTITY_UNASSIGNED';
 }
 
 export interface FuelTraceReportData { rows: FuelTraceRow[]; truncated: boolean; pendingLink: number; includesTripCost?: boolean }

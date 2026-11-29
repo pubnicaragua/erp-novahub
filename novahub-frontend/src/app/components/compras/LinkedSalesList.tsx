@@ -12,7 +12,7 @@ const label = (status: string) => SALE_STATUS[status] || status;
 const day = (value: string) => String(value).slice(0, 10).split('-').reverse().join('/');
 
 /**
- * Ventas amarradas a esta compra por el código de pedido del proveedor, aunque todavía no estén facturadas.
+ * Ventas vinculadas a esta compra por el código de pedido del proveedor, aunque todavía no estén facturadas.
  * Sin precios: los montos de la venta salen solo en el reporte de contabilidad.
  */
 /** `version` cambia cuando se guarda otro código, para volver a consultar sin hacerlo en cada tecla. */
@@ -23,7 +23,7 @@ export function LinkedSalesList({ purchaseOrderId, version }: { purchaseOrderId:
   return (
     <section className="space-y-2 rounded-2xl border border-border/60 bg-card p-4" data-testid="purchase-linked-sales">
       <div>
-        <h3 className="text-xs font-black uppercase tracking-widest">Ventas amarradas a esta compra</h3>
+        <h3 className="text-xs font-black uppercase tracking-widest">Ventas vinculadas a esta compra</h3>
         <p className="text-[11px] text-muted-foreground">
           {query.data?.code ? `Pedido del proveedor Nº ${query.data.code}. Aparecen desde que la orden de venta lo indica en sus datos de remisión.` : 'Pon el código del pedido del proveedor para poder amarrar las ventas.'}
         </p>
@@ -41,6 +41,7 @@ export function LinkedSalesList({ purchaseOrderId, version }: { purchaseOrderId:
           <ul className="text-muted-foreground">
             {sale.lines.map((line, index) => <li key={index} className="break-words">{line.quantity.toLocaleString('es-NI')} × {line.description}</li>)}
           </ul>
+          {sale.orderQuantity ? <p className="font-bold">Esta venta combina varios pedidos: {sale.orderQuantity.toLocaleString('es-NI')} galones son de este.</p> : null}
           <p>{sale.invoices.length ? `Facturada: ${sale.invoices.map((invoice) => `${invoice.number} (${label(invoice.status)})`).join(', ')}` : 'Pendiente de facturar'}</p>
         </article>
       ))}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
+import { useBrowserPrint } from '../../hooks/useBrowserPrint';
+import { generateTableHtml } from '../../utils/printUtils';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
@@ -15,10 +17,11 @@ import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 
 const LINK_LABEL: Record<FuelTraceRow['linkStatus'], string> = {
-  LINKED: 'Amarrada',
+  LINKED: 'Vinculada',
   NO_CODE: 'Sin pedido en la remisión',
   CODE_NOT_FOUND: 'Pedido sin orden de compra',
   PRODUCT_NOT_IN_PURCHASE: 'Producto no está en la compra',
+  QUANTITY_UNASSIGNED: 'Galones sin pedido',
 };
 
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -37,6 +40,15 @@ export function FuelTraceReport() {
   const allowed = features.has('SALES_FUEL_TRACE_REPORT') && (canPerform('FLEET_REPORTS', 'view') || canPerform('ACCOUNTING_JOURNAL', 'view'));
   return allowed ? <FuelTraceTable /> : null;
 }
+
+type StatusFilter = 'ALL' | 'LINKED' | 'UNLINKED' | 'FREIGHT_PENDING' | Exclude<FuelTraceRow['linkStatus'], 'LINKED'>;
+
+const matchesStatus = (row: FuelTraceRow, status: StatusFilter) => {
+  if (status === 'ALL') return true;
+  if (status === 'UNLINKED') return row.linkStatus !== 'LINKED';
+  if (status === 'FREIGHT_PENDING') return row.tripCost == null;
+  return row.linkStatus === status;
+};
 
 const EXCEL_AMOUNTS: Record<string, (row: FuelTraceRow) => number | null> = {
   'Precio venta': (row) => row.saleUnitPrice,
@@ -68,9 +80,11 @@ function FuelTraceTable() {
   const [from, setFrom] = useState(isoDay(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(isoDay(today));
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('ALL');
+  const { printContent } = useBrowserPrint();
   const report = useTenantQuery(['fleet', 'fuel-trace', from, to], (signal) => flotaService.fuelTrace({ dateFrom: from, dateTo: to }, signal));
   const term = search.trim().toLowerCase();
-  const rows = (report.data?.rows || []).filter((row) => !term || [row.invoiceNumber, row.orderNumber, row.remisionNumber, row.customer, row.product,
+  const rows = (report.data?.rows || []).filter((row) => matchesStatus(row, status)).filter((row) => !term || [row.invoiceNumber, row.orderNumber, row.remisionNumber, row.customer, row.product,
     row.supplierOrderCode, row.supplierName, row.purchaseOrderNumber, row.supplierInvoiceNumber, row.origin]
     .some((value) => String(value ?? '').toLowerCase().includes(term)));
   const pending = rows.filter((row) => row.linkStatus !== 'LINKED').length;
@@ -113,8 +127,28 @@ function FuelTraceTable() {
         ...Object.fromEntries(columns.map(([label, value]) => [label, label in EXCEL_AMOUNTS ? EXCEL_AMOUNTS[label](row) ?? '' : value(row)])),
         'Moneda venta': row.saleCurrency, 'Moneda compra': row.purchaseCurrency || '',
       })) }],
-      filters: { Desde: from, Hasta: to, ...(term ? { Búsqueda: search.trim() } : {}) },
+      filters: activeFilters(),
     });
+  };
+
+  const activeFilters = (): Record<string, string> => ({ Desde: from, Hasta: to, ...(status !== 'ALL' ? { Estado: statusOptions.find(([value]) => value === status)?.[1] || status } : {}), ...(term ? { Búsqueda: search.trim() } : {}) });
+
+  const statusOptions: Array<[StatusFilter, string]> = [
+    ['ALL', 'Todos'], ['LINKED', 'Vinculadas'], ['UNLINKED', 'Todo lo que falta por vincular'],
+    ...(Object.entries(LINK_LABEL).filter(([value]) => value !== 'LINKED') as Array<[StatusFilter, string]>),
+    ...(showTripCost ? [['FREIGHT_PENDING', 'Flete pendiente de llenar'] as [StatusFilter, string]] : []),
+  ];
+
+  // La hoja impresa sirve para avisar qué falta: solo las columnas necesarias; el detalle completo va en Excel.
+  const printReport = () => {
+    const printable = ['Fecha venta', 'Factura', 'Cliente', 'Producto', 'Cantidad', 'Remisión', 'Pedido proveedor', 'Orden de compra', 'Estado', ...(showTripCost ? ['Flete'] : [])];
+    const chosen = columns.filter(([label]) => printable.includes(label));
+    printContent(generateTableHtml({
+      title: 'Ventas y su compra',
+      columns: chosen.map(([label]) => ({ key: label, label })),
+      rows: rows.map((row) => Object.fromEntries(chosen.map(([label, value]) => [label, value(row)]))),
+      filters: activeFilters(),
+    }), { title: 'Ventas y su compra' });
   };
 
   return (
@@ -127,13 +161,21 @@ function FuelTraceTable() {
         <Field label="Desde" htmlFor="trace-from"><DateField value={from} onChange={setFrom} maxDate={to || undefined} className="h-10 w-[170px]" placeholder="Desde" title="Desde" /></Field>
         <Field label="Hasta" htmlFor="trace-to"><DateField value={to} onChange={setTo} minDate={from || undefined} className="h-10 w-[170px]" placeholder="Hasta" title="Hasta" /></Field>
         <Field label="Buscar" htmlFor="trace-search"><Input id="trace-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Factura, remisión, pedido, cliente…" className="h-10 w-64" /></Field>
-        <Button type="button" variant="outline" onClick={exportExcel} disabled={!rows.length} className="ml-auto"><Download className="size-4" aria-hidden="true" /> Excel</Button>
+        <Field label="Estado" htmlFor="trace-status">
+          <select id="trace-status" value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="h-10 w-64 rounded-md border border-input bg-background px-3 text-sm">
+            {statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </Field>
+        <div className="ml-auto flex gap-2">
+          <Button type="button" variant="outline" onClick={printReport} disabled={!rows.length}><Printer className="size-4" aria-hidden="true" /> Imprimir</Button>
+          <Button type="button" variant="outline" onClick={exportExcel} disabled={!rows.length}><Download className="size-4" aria-hidden="true" /> Excel</Button>
+        </div>
       </div>
       {report.isLoading && <Skeleton className="h-32 w-full" />}
       {report.error && <ErrorState message={errorMessage(report.error)} onRetry={() => void report.refetch()} />}
       {report.data && (
         <>
-          <p className="text-xs text-muted-foreground">{rows.length} renglones{pending > 0 ? ` · ${pending} sin amarrar a su compra` : ''}{report.data.truncated ? ' · se muestran las facturas más recientes; acota las fechas' : ''}</p>
+          <p className="text-xs text-muted-foreground">{rows.length} renglones{pending > 0 ? ` · ${pending} sin vincular a su compra` : ''}{report.data.truncated ? ' · se muestran las facturas más recientes; acota las fechas' : ''}</p>
           {totals.map((total) => (
             <dl key={total.currency} className="grid gap-2 sm:grid-cols-3" data-testid="fuel-trace-totals">
               {([
