@@ -75,6 +75,8 @@ const CAN_ASSIGN_TEAM = mapQuery.get('canAssignTeam') === 'true';
 const CAN_ASSIGN_PROSPECT_OWNER = mapQuery.get('canAssignProspectOwner') === 'true';
 const CAN_OPERATE_ASSIGNED_ROUTES = mapQuery.get('canOperateAssignedRoutes') === 'true';
 const CAN_DELETE_TEST = IS_PLATFORM_ADMIN;
+// Se declara antes de aplicar permisos: el botón de ruta del encabezado ya la consulta al arrancar.
+let remoteRoutes = [];
 function applyForceSalesPermissionVisibility(){
   const visibility = {
     refresh: 'importProspects', searchGoogle: 'importProspects', searchViewport: 'importProspects', newPoint: 'importProspects',
@@ -111,7 +113,6 @@ let LOCATION_REQUIRED = false;
 let LEAD_DISCOVERY_ENABLED = ACTIVE_MODE === 'prospecting';
 let forceSalesConfig = null;
 let lastForceSalesConfigRefreshAt = 0;
-let remoteRoutes = [];
 let activeRemoteRouteId = null;
 let autoDisplayedRouteId = null;
 let routeStopIds = new Map();
