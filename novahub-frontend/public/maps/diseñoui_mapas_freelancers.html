@@ -287,12 +287,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .route-stop-copy .route-stop-assignment{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nova-ui-muted-foreground,#6c7c77);font-size:7px;font-weight:600}
 .route-transfer-option{display:flex;align-items:flex-start;gap:11px;margin:12px 0;padding:13px 14px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:13px;background:var(--nova-ui-card,#fbfdfc);color:var(--nova-ui-foreground,#123f35);cursor:pointer;transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease}
 .route-transfer-option:hover{border-color:var(--nova-ui-primary,#08785a)}
-.route-transfer-option:has(.route-transfer-checkbox:checked){border-color:var(--nova-ui-primary,#08785a);background:var(--nova-ui-muted,#edf5f1);box-shadow:0 0 0 1px color-mix(in srgb,var(--nova-ui-primary,#08785a) 16%,transparent)}
-.route-transfer-option .route-transfer-checkbox{appearance:none;display:grid;place-items:center;flex:none;width:21px;height:21px;margin:1px 0 0;border:1.5px solid var(--nova-ui-border,#c7d8d0);border-radius:6px;background:var(--nova-ui-card,#fff);cursor:pointer;transition:background-color .14s ease,border-color .14s ease,transform .14s ease}
-.route-transfer-option .route-transfer-checkbox::after{content:"";width:9px;height:5px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(-45deg) scale(0);transition:transform .14s ease}
-.route-transfer-option .route-transfer-checkbox:checked{border-color:var(--nova-ui-primary,#08785a);background:var(--nova-ui-primary,#08785a)}
-.route-transfer-option .route-transfer-checkbox:checked::after{transform:rotate(-45deg) scale(1)}
-.route-transfer-option .route-transfer-checkbox:focus-visible{outline:3px solid #3287e8;outline-offset:3px}
 .route-transfer-copy{display:grid;min-width:0;flex:1;gap:7px}
 .route-transfer-header{display:flex;min-width:0;align-items:flex-start;justify-content:space-between;gap:8px}
 .route-transfer-title{color:var(--nova-ui-foreground,#123f35);font-size:11px;font-weight:800;line-height:1.35}
@@ -301,6 +295,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .route-transfer-count{display:inline-flex;flex:none;align-items:baseline;gap:3px;padding:4px 7px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:999px;background:var(--nova-ui-muted,#edf5f1);color:var(--nova-ui-foreground,#123f35);font-size:9px;line-height:1;font-weight:700;white-space:nowrap}
 .route-transfer-count b{font-size:11px;font-weight:900}
 .route-transfer-help{display:block;color:var(--nova-ui-muted-foreground,#6c7c77);font-size:9px;line-height:1.4}
+.route-transfer-field{display:grid;gap:7px;margin:8px 0 0;padding:0;border:0;background:transparent;color:var(--nova-ui-foreground,#123f35)}
+.route-transfer-select{appearance:none;width:100%;min-width:0;min-height:42px;max-width:100%;padding:8px 34px 8px 11px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:10px;background-color:var(--nova-ui-card,#fff);background-image:linear-gradient(45deg,transparent 50%,var(--nova-ui-muted-foreground,#6c7c77) 50%),linear-gradient(135deg,var(--nova-ui-muted-foreground,#6c7c77) 50%,transparent 50%);background-position:calc(100% - 14px) 17px,calc(100% - 9px) 17px;background-repeat:no-repeat;background-size:5px 5px;color:var(--nova-ui-foreground,#123f35);font:500 12px Montserrat,Arial,sans-serif;accent-color:var(--nova-ui-primary,#08785a);color-scheme:light;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease}
+.route-transfer-select:hover:not(:disabled){border-color:var(--nova-ui-primary,#08785a)}
+.route-transfer-select:focus-visible{outline:3px solid #3287e8;outline-offset:2px}
+.route-transfer-select:disabled{opacity:.68;cursor:not-allowed}
+.theme-dark .route-transfer-select{color-scheme:dark}
 .route-assignee-status.route-assignee-pending{margin:7px 0;padding:8px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-left:3px solid var(--nova-ui-primary,#08785a);border-radius:8px;background:var(--nova-ui-muted,#edf5f1);color:var(--nova-ui-foreground,#123f35);font-size:9px;font-weight:700;line-height:1.45}
 .route-assignee-status.route-assignee-warning{border-left-color:#b7791f;background:#fff8e8;color:#744210}
 .route-plan-pane>.confirm-modal-actions:last-child{position:sticky;bottom:-16px;z-index:8;margin:10px -17px -16px;padding:10px 17px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--nova-ui-border,#dce8e3);background:var(--nova-ui-card,#fbfdfc);box-shadow:0 -8px 18px rgba(18,53,43,.1)}
@@ -309,7 +309,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .route-point-membership-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.route-point-membership-row span{min-width:0;overflow-wrap:anywhere}.route-point-open{flex:none;min-height:34px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:7px;background:var(--nova-ui-card,#fff);color:var(--nova-ui-primary,#08785a);padding:5px 8px;font-size:8px;font-weight:800;cursor:pointer}.route-point-open:focus-visible{outline:3px solid #3287e8;outline-offset:2px}
 .route-vicinity-hint,.route-vicinity-intro{margin:7px 0;color:var(--nova-ui-muted-foreground,#6c7c77);font-size:9px;line-height:1.45}.route-stop-nearby{display:inline-flex;flex:1 0 calc(100% - 30px);align-items:center;justify-content:center;gap:6px;min-width:0;min-height:34px;margin:5px 0 0 30px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--nova-ui-primary,#08785a) 32%,var(--nova-ui-border,#dce8e3));border-radius:9px;background:var(--nova-ui-muted,#edf6f1);color:var(--nova-ui-primary,#08785a);font-size:9px;font-weight:800;cursor:pointer}.route-stop-nearby:hover{background:color-mix(in srgb,var(--nova-ui-primary,#08785a) 10%,var(--nova-ui-card,#fff))}.route-stop-nearby:focus-visible{outline:3px solid #3287e8;outline-offset:2px}.route-vicinity-distance-input{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:6px;min-width:0}.route-vicinity-distance-input input,.route-vicinity-distance-input select{min-width:0}.route-vicinity-summary{margin:8px 0;padding:8px 10px;border-radius:9px;background:var(--nova-ui-card,#fff);font-size:10px;line-height:1.45}.route-vicinity-summary:empty{display:none}
 .route-vicinity-marker{border-color:#fff!important;background:#edaa16!important;color:#173b31!important;box-shadow:0 0 0 5px rgba(237,170,22,.22),0 5px 14px rgba(36,55,47,.32)!important}
-body.theme-dark .route-transfer-option:has(.route-transfer-checkbox:checked){background:var(--nova-ui-muted);box-shadow:0 0 0 1px color-mix(in srgb,var(--nova-ui-primary,#08785a) 24%,transparent)}
 @media(max-width:820px){.route-plan-pane>.confirm-modal-actions:last-child{margin-right:-12px;margin-left:-12px;padding:9px 12px max(9px,env(safe-area-inset-bottom))}}
 @media(max-width:390px){.route-transfer-option{gap:9px;padding:11px}.route-transfer-header{gap:5px}.route-transfer-count{padding:4px 6px}}
 #routeModal{z-index:4200}
@@ -759,13 +758,11 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
 .route-reassign select{min-height:36px;font-size:13px;font-weight:500}
 @media(max-width:820px){#routeModal{inset:auto 0 0 0!important;width:100%!important;height:auto!important;max-height:68dvh!important}#routeModal .route-planner-card{border-radius:16px 16px 0 0;height:auto;max-height:inherit}.route-row{grid-template-columns:1fr}}
 @media(max-width:820px){body.route-vicinity-selecting #routeModal{height:min(54dvh,440px)!important;max-height:min(54dvh,440px)!important}body.route-vicinity-selecting #routeModal .route-planner-card{height:100%;max-height:100%}body.route-vicinity-selecting .route-vicinity-candidates{max-height:min(12dvh,110px)}}
-.route-planner-body .route-transfer-option{display:flex;flex-direction:row;align-items:center;gap:10px;margin:12px 0 0;padding:10px 12px;border-radius:10px}
-.route-planner-body .route-transfer-help,.route-planner-body .route-transfer-copy small{display:none}
-.route-planner-body .route-transfer-option{gap:9px;margin-top:8px;padding:8px 10px}
-.route-planner-body .route-transfer-copy{gap:3px}
+.route-planner-body .route-transfer-field{gap:6px;margin-top:8px}
 .route-planner-body .route-transfer-title{font-size:12px;font-weight:700}
 .route-planner-body .route-transfer-count{padding:3px 6px}
-.route-planner-body .route-transfer-destination{font-size:9px}
+.route-planner-body .route-transfer-help{display:block;font-size:10px}
+.route-planner-body .route-transfer-select{min-height:40px;font-size:13px;font-weight:600}
 </style>
 <style>
 .nova-date-picker{position:relative;width:100%;min-width:0}
@@ -1065,7 +1062,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
   <div class="route-toolbar"><button id="routeImport" type="button">Importar clientes / rutas</button><button id="routeClear" type="button">Descartar borrador</button></div>
   <label class="route-field route-name-field" for="routeName">Nombre de la ruta<input id="routeName" type="text" maxlength="180" placeholder="Ej. Cobro zona norte · lunes"></label>
   <p class="meta" id="routeFrequencyHint" hidden></p>
-  <div class="route-row" id="routeScheduleRow"><label class="route-field" for="routeFrequency">Frecuencia<select id="routeFrequency"><option value="ONCE">Solo una vez</option><option value="DAILY">Diaria</option></select></label><label class="route-field" for="routeScheduledFor">Fecha de inicio<input id="routeScheduledFor" type="date"></label></div>
+  <div class="route-row" id="routeScheduleRow"><label class="route-field" for="routeFrequency">Frecuencia<select id="routeFrequency"><option value="ONCE">Solo una vez</option><option value="DAILY" selected>Diaria</option></select></label><label class="route-field" for="routeScheduledFor">Fecha de inicio<input id="routeScheduledFor" type="date"></label></div>
   <label for="routeAssigneeSearch" id="routeAssigneeLabel">Responsable de la ruta</label>
   <div class="route-assignee-picker" id="routeAssigneePicker">
    <input class="route-assignee-search" id="routeAssigneeSearch" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="routeAssigneeOptions" aria-activedescendant="" placeholder="Busca y elige un usuario" autocomplete="off">
@@ -1080,7 +1077,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
   <section class="route-assignee-routes" id="routeAssigneeRoutes" aria-live="polite"></section>
   <details class="route-assignee-history" id="routeAssigneeHistory" hidden><summary>Historial</summary><div id="routeAssigneeHistoryList"></div></details>
   <button class="cancel route-new-button" id="routeNew" type="button" hidden>Empezar otra ruta</button>
-  <label class="route-transfer-option" id="routeTransferWrap"><input class="route-transfer-checkbox" id="routeTransferOwnership" type="checkbox" aria-describedby="routeTransferHelp"><span class="route-transfer-copy"><span class="route-transfer-header"><span class="route-transfer-title">Cambiar responsable de puntos</span><span class="route-transfer-count"><b id="routeTransferCount">0</b><span id="routeTransferUnit">puntos</span></span></span><span class="route-transfer-destination">A: <b id="routeTransferAssigneeName">Sin responsable</b></span><small class="route-transfer-help" id="routeTransferHelp">Los puntos conservan su responsable actual.</small></span></label>
+  <label class="route-transfer-field" id="routeTransferWrap" for="routeTransferOwnership"><span class="route-transfer-header"><span class="route-transfer-title">Responsable de los puntos</span><span class="route-transfer-count"><b id="routeTransferCount">0</b><span id="routeTransferUnit">puntos por asignar</span></span></span><select class="route-transfer-select" id="routeTransferOwnership" aria-describedby="routeTransferHelp"><option value="KEEP">Conservar responsables actuales</option><option value="TRANSFER">Asignar al responsable de la ruta</option></select><small class="route-transfer-help" id="routeTransferHelp">Los puntos conservan su responsable actual.</small></label>
   <div class="route-offline-status" id="routeOfflineStatus" hidden>El borrador se conserva en este dispositivo. Conéctate a internet para guardar y asignar.</div>
   <div class="meta" id="routeImportStatus">El orden inicial será el de selección. “Ordenar por cercanía” usa una aproximación desde la primera parada.</div>
   <p class="route-order-note" id="routeOrderLockHint" role="status" aria-live="polite"></p>
@@ -2434,11 +2431,11 @@ function persistRouteDraft(){
       routeId:activeRemoteRouteId,
       prospectIds:routeBusinesses.map(b=>String(stateOf(b).remoteId||keyOf(b))),
       name:document.getElementById('routeName')?.value || '',
-      frequency:document.getElementById('routeFrequency')?.value || 'ONCE',
+      frequency:document.getElementById('routeFrequency')?.value || 'DAILY',
       scheduledFor:document.getElementById('routeScheduledFor')?.value || localRouteDate(),
       assignedToId:activeRouteAssigneeId===ROUTE_UNASSIGNED?null:(document.getElementById('routeAssignee')?.value || activeRouteAssigneeId || ''),
       originalAssignedToId:activeSavedRouteAssigneeId,
-      transferProspectOwnership:document.getElementById('routeTransferOwnership')?.checked===true,
+      transferProspectOwnership:document.getElementById('routeTransferOwnership')?.value==='TRANSFER',
       expectedUpdatedAt:activeRemoteUpdatedAt,
       idempotencyKey:routeSaveAttemptKey,
     }));
@@ -2462,9 +2459,9 @@ function restoreRouteDraft(){
   routeProgress=0;
   routeStopIds=new Map();
   const name=document.getElementById('routeName');if(name)name.value=draft.name||'';
-  const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value=draft.frequency==='DAILY'?'DAILY':'ONCE';
+  const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value=draft.frequency==='ONCE'?'ONCE':'DAILY';
   const date=document.getElementById('routeScheduledFor');if(date)date.value=draft.scheduledFor||localRouteDate();
-  const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.checked=draft.transferProspectOwnership===true;
+  const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.value=draft.transferProspectOwnership===true?'TRANSFER':'KEEP';
   routeDraftDirty=true;
   return true;
 }
@@ -3989,9 +3986,9 @@ function startNewRoute(){
   clearRoutePolylineSegments();routeDirectionsRequestId+=1;
   routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=selectedAssignee||ROUTE_UNASSIGNED;activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();
   document.getElementById('routeName').value='';
-  document.getElementById('routeFrequency').value='ONCE';
+  document.getElementById('routeFrequency').value='DAILY';
   document.getElementById('routeScheduledFor').value=localRouteDate();
-  document.getElementById('routeTransferOwnership').checked=false;
+  document.getElementById('routeTransferOwnership').value='KEEP';
   setRoutePlanningMode(true);persistRoute();renderRoutePlanner();document.getElementById('routeModal').hidden=false;
   toast('Nueva ruta lista. Selecciona puntos en el mapa.');
 }
@@ -7449,20 +7446,19 @@ function renderRoutePlanner(){
   const transferCount=document.getElementById('routeTransferCount');
   const transferUnit=document.getElementById('routeTransferUnit');
   const transferAssignee=routeAssigneeDraftValue()??CURRENT_USER_ID??'';
-  const transferAssigneeName=document.getElementById('routeTransferAssigneeName');
   const transferHelp=document.getElementById('routeTransferHelp');
   const selectedAssignee=assignees.find(item=>String(item.id)===String(transferAssignee));
   const hasRouteAssignee=transferAssignee!==''&&transferAssignee!==ROUTE_UNASSIGNED;
   const transferRecipientName=selectedAssignee?.name||(String(transferAssignee)===String(CURRENT_USER_ID)?CURRENT_USER_NAME:'Sin responsable');
-  if(transferAssigneeName)transferAssigneeName.textContent=transferRecipientName;
-  const transferCheckbox=document.getElementById('routeTransferOwnership');
-  if(transferCheckbox){transferCheckbox.disabled=!hasRouteAssignee;if(!hasRouteAssignee)transferCheckbox.checked=false}
+  const transferSelect=document.getElementById('routeTransferOwnership');
   const pendingTransferCount=hasRouteAssignee?routeBusinesses.filter(b=>String(stateOf(b).assignedToId||'')!==String(transferAssignee)).length:0;
   if(transferCount)transferCount.textContent=String(pendingTransferCount);
-  if(transferUnit)transferUnit.textContent=pendingTransferCount===1?'punto':'puntos';
-  if(transferCheckbox){transferCheckbox.disabled=!hasRouteAssignee||!pendingTransferCount;if(transferCheckbox.disabled)transferCheckbox.checked=false}
-  const transferEnabled=transferCheckbox?.checked===true;
-  if(transferHelp)transferHelp.textContent=transferEnabled?(pendingTransferCount?`Cambiará la asignación de ${pendingTransferCount} ${pendingTransferCount===1?'punto':'puntos'}.`:'Los puntos ya tienen ese responsable.'):!hasRouteAssignee?'Elige un responsable de ruta.':pendingTransferCount?'Los puntos conservan su responsable actual.':'Los puntos ya tienen ese responsable.';
+  if(transferUnit)transferUnit.textContent=pendingTransferCount===1?'punto por asignar':'puntos por asignar';
+  const transferOption=transferSelect?.querySelector('option[value="TRANSFER"]');
+  if(transferOption)transferOption.disabled=!hasRouteAssignee||!pendingTransferCount;
+  if(transferSelect?.value==='TRANSFER'&&(!hasRouteAssignee||!pendingTransferCount))transferSelect.value='KEEP';
+  const transferEnabled=transferSelect?.value==='TRANSFER';
+  if(transferHelp)transferHelp.textContent=transferEnabled?`Se asignarán ${pendingTransferCount} ${pendingTransferCount===1?'punto':'puntos'} a ${transferRecipientName}.`:!hasRouteAssignee?'Selecciona primero el responsable de la ruta.':pendingTransferCount?`${pendingTransferCount} ${pendingTransferCount===1?'punto':'puntos'} podrían asignarse a ${transferRecipientName}.`:`Todos los puntos ya tienen a ${transferRecipientName} como responsable.`;
   const offlineStatus=document.getElementById('routeOfflineStatus');
   if(offlineStatus)offlineStatus.hidden=navigator.onLine;
   const saveButton=document.getElementById('routeSave');
@@ -7636,19 +7632,19 @@ function openRoutePlanner(ids){
   if(requested.length){
     routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();
     const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';
-    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='ONCE';
+    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='DAILY';
     requested.forEach(business=>{if(routePointCoordinates(business)&&!routeBusinesses.some(item=>keyOf(item)===keyOf(business)))routeBusinesses.push(business)});
     const scheduledFor=document.getElementById('routeScheduledFor');if(scheduledFor)scheduledFor.value=localRouteDate();
     const routeName=document.getElementById('routeName');if(routeName)routeName.value='';
-    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.checked=false;
+    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.value='KEEP';
     markRouteDraftChanged();
   }else if(!restored){
     routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();
     const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';
-    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='ONCE';
+    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='DAILY';
     const scheduledFor=document.getElementById('routeScheduledFor');if(scheduledFor)scheduledFor.value=localRouteDate();
     const routeName=document.getElementById('routeName');if(routeName)routeName.value='';
-    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.checked=false;
+    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.value='KEEP';
     markRouteDraftChanged();
   }
   renderRoutePlanner();
@@ -7957,7 +7953,7 @@ async function saveRouteAssignment(){
   const assigneeId=canAssign?(routeAssigneeDraftValue()===ROUTE_UNASSIGNED?null:(routeAssigneeDraftValue()||null)):(CURRENT_USER_ID||null);
   const scheduledFor=document.getElementById('routeScheduledFor')?.value || localRouteDate();
   const routeName=document.getElementById('routeName')?.value.trim() || `Ruta ${routeDateLabel(scheduledFor)}`;
-  const transferOwnership=document.getElementById('routeTransferOwnership')?.checked===true;
+  const transferOwnership=document.getElementById('routeTransferOwnership')?.value==='TRANSFER';
   if(transferOwnership&&(!canAssign||!canForceSales('assignProspect'))){toast('Tu rol no puede transferir los puntos de esta ruta');return}
   const transferCount=routeBusinesses.filter(b=>String(stateOf(b).assignedToId||'')!==String(assigneeId||'')).length;
   if(transferOwnership&&!confirm(`Se cambiará el responsable comercial de ${transferCount} punto(s) al responsable de esta ruta. ¿Continuar?`))return;
@@ -8019,7 +8015,7 @@ function addSelectedToRoute(){
   if(!requireForceSales('createRoute'))return;
   const chosen=selectedBusinesses(); if(!chosen.length){toast('Selecciona negocios para armar una ruta');return}
   const startsNewRoute=Boolean(activeRemoteRouteId);
-  if(startsNewRoute){routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='ONCE'}
+  if(startsNewRoute){routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='DAILY'}
   const current=startsNewRoute?[]:routeBusinesses; const keys=new Set(current.map(keyOf));
   chosen.forEach(b=>{if(!keys.has(keyOf(b))){current.push(b)}});
   routeBusinesses=current.slice(0,ROUTE_MAX_STOPS);setRoutePlanningMode(true);markRouteDraftChanged();renderRoutePlanner();document.getElementById('routeModal').hidden=false;

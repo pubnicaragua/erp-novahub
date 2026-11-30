@@ -265,9 +265,9 @@ function startNewRoute(){
   clearRoutePolylineSegments();routeDirectionsRequestId+=1;
   routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=selectedAssignee||ROUTE_UNASSIGNED;activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();
   document.getElementById('routeName').value='';
-  document.getElementById('routeFrequency').value='ONCE';
+  document.getElementById('routeFrequency').value='DAILY';
   document.getElementById('routeScheduledFor').value=localRouteDate();
-  document.getElementById('routeTransferOwnership').checked=false;
+  document.getElementById('routeTransferOwnership').value='KEEP';
   setRoutePlanningMode(true);persistRoute();renderRoutePlanner();document.getElementById('routeModal').hidden=false;
   toast('Nueva ruta lista. Selecciona puntos en el mapa.');
 }

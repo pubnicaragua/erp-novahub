@@ -52,19 +52,19 @@ function openRoutePlanner(ids){
   if(requested.length){
     routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();
     const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';
-    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='ONCE';
+    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='DAILY';
     requested.forEach(business=>{if(routePointCoordinates(business)&&!routeBusinesses.some(item=>keyOf(item)===keyOf(business)))routeBusinesses.push(business)});
     const scheduledFor=document.getElementById('routeScheduledFor');if(scheduledFor)scheduledFor.value=localRouteDate();
     const routeName=document.getElementById('routeName');if(routeName)routeName.value='';
-    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.checked=false;
+    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.value='KEEP';
     markRouteDraftChanged();
   }else if(!restored){
     routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();
     const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';
-    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='ONCE';
+    const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='DAILY';
     const scheduledFor=document.getElementById('routeScheduledFor');if(scheduledFor)scheduledFor.value=localRouteDate();
     const routeName=document.getElementById('routeName');if(routeName)routeName.value='';
-    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.checked=false;
+    const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.value='KEEP';
     markRouteDraftChanged();
   }
   renderRoutePlanner();
@@ -373,7 +373,7 @@ async function saveRouteAssignment(){
   const assigneeId=canAssign?(routeAssigneeDraftValue()===ROUTE_UNASSIGNED?null:(routeAssigneeDraftValue()||null)):(CURRENT_USER_ID||null);
   const scheduledFor=document.getElementById('routeScheduledFor')?.value || localRouteDate();
   const routeName=document.getElementById('routeName')?.value.trim() || `Ruta ${routeDateLabel(scheduledFor)}`;
-  const transferOwnership=document.getElementById('routeTransferOwnership')?.checked===true;
+  const transferOwnership=document.getElementById('routeTransferOwnership')?.value==='TRANSFER';
   if(transferOwnership&&(!canAssign||!canForceSales('assignProspect'))){toast('Tu rol no puede transferir los puntos de esta ruta');return}
   const transferCount=routeBusinesses.filter(b=>String(stateOf(b).assignedToId||'')!==String(assigneeId||'')).length;
   if(transferOwnership&&!confirm(`Se cambiará el responsable comercial de ${transferCount} punto(s) al responsable de esta ruta. ¿Continuar?`))return;
@@ -435,7 +435,7 @@ function addSelectedToRoute(){
   if(!requireForceSales('createRoute'))return;
   const chosen=selectedBusinesses(); if(!chosen.length){toast('Selecciona negocios para armar una ruta');return}
   const startsNewRoute=Boolean(activeRemoteRouteId);
-  if(startsNewRoute){routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='ONCE'}
+  if(startsNewRoute){routeBusinesses=[];routeProgress=0;activeRemoteRouteId=null;autoDisplayedRouteId=null;activeRouteAssigneeId=defaultRouteAssigneeValue();activeSavedRouteAssigneeId=null;activeRemoteUpdatedAt=null;routeStopIds=new Map();const routeAssignee=document.getElementById('routeAssignee');if(routeAssignee)routeAssignee.value='';const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value='DAILY'}
   const current=startsNewRoute?[]:routeBusinesses; const keys=new Set(current.map(keyOf));
   chosen.forEach(b=>{if(!keys.has(keyOf(b))){current.push(b)}});
   routeBusinesses=current.slice(0,ROUTE_MAX_STOPS);setRoutePlanningMode(true);markRouteDraftChanged();renderRoutePlanner();document.getElementById('routeModal').hidden=false;

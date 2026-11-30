@@ -200,20 +200,19 @@ function renderRoutePlanner(){
   const transferCount=document.getElementById('routeTransferCount');
   const transferUnit=document.getElementById('routeTransferUnit');
   const transferAssignee=routeAssigneeDraftValue()??CURRENT_USER_ID??'';
-  const transferAssigneeName=document.getElementById('routeTransferAssigneeName');
   const transferHelp=document.getElementById('routeTransferHelp');
   const selectedAssignee=assignees.find(item=>String(item.id)===String(transferAssignee));
   const hasRouteAssignee=transferAssignee!==''&&transferAssignee!==ROUTE_UNASSIGNED;
   const transferRecipientName=selectedAssignee?.name||(String(transferAssignee)===String(CURRENT_USER_ID)?CURRENT_USER_NAME:'Sin responsable');
-  if(transferAssigneeName)transferAssigneeName.textContent=transferRecipientName;
-  const transferCheckbox=document.getElementById('routeTransferOwnership');
-  if(transferCheckbox){transferCheckbox.disabled=!hasRouteAssignee;if(!hasRouteAssignee)transferCheckbox.checked=false}
+  const transferSelect=document.getElementById('routeTransferOwnership');
   const pendingTransferCount=hasRouteAssignee?routeBusinesses.filter(b=>String(stateOf(b).assignedToId||'')!==String(transferAssignee)).length:0;
   if(transferCount)transferCount.textContent=String(pendingTransferCount);
-  if(transferUnit)transferUnit.textContent=pendingTransferCount===1?'punto':'puntos';
-  if(transferCheckbox){transferCheckbox.disabled=!hasRouteAssignee||!pendingTransferCount;if(transferCheckbox.disabled)transferCheckbox.checked=false}
-  const transferEnabled=transferCheckbox?.checked===true;
-  if(transferHelp)transferHelp.textContent=transferEnabled?(pendingTransferCount?`Cambiará la asignación de ${pendingTransferCount} ${pendingTransferCount===1?'punto':'puntos'}.`:'Los puntos ya tienen ese responsable.'):!hasRouteAssignee?'Elige un responsable de ruta.':pendingTransferCount?'Los puntos conservan su responsable actual.':'Los puntos ya tienen ese responsable.';
+  if(transferUnit)transferUnit.textContent=pendingTransferCount===1?'punto por asignar':'puntos por asignar';
+  const transferOption=transferSelect?.querySelector('option[value="TRANSFER"]');
+  if(transferOption)transferOption.disabled=!hasRouteAssignee||!pendingTransferCount;
+  if(transferSelect?.value==='TRANSFER'&&(!hasRouteAssignee||!pendingTransferCount))transferSelect.value='KEEP';
+  const transferEnabled=transferSelect?.value==='TRANSFER';
+  if(transferHelp)transferHelp.textContent=transferEnabled?`Se asignarán ${pendingTransferCount} ${pendingTransferCount===1?'punto':'puntos'} a ${transferRecipientName}.`:!hasRouteAssignee?'Selecciona primero el responsable de la ruta.':pendingTransferCount?`${pendingTransferCount} ${pendingTransferCount===1?'punto':'puntos'} podrían asignarse a ${transferRecipientName}.`:`Todos los puntos ya tienen a ${transferRecipientName} como responsable.`;
   const offlineStatus=document.getElementById('routeOfflineStatus');
   if(offlineStatus)offlineStatus.hidden=navigator.onLine;
   const saveButton=document.getElementById('routeSave');

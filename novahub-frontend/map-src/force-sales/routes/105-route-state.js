@@ -48,11 +48,11 @@ function persistRouteDraft(){
       routeId:activeRemoteRouteId,
       prospectIds:routeBusinesses.map(b=>String(stateOf(b).remoteId||keyOf(b))),
       name:document.getElementById('routeName')?.value || '',
-      frequency:document.getElementById('routeFrequency')?.value || 'ONCE',
+      frequency:document.getElementById('routeFrequency')?.value || 'DAILY',
       scheduledFor:document.getElementById('routeScheduledFor')?.value || localRouteDate(),
       assignedToId:activeRouteAssigneeId===ROUTE_UNASSIGNED?null:(document.getElementById('routeAssignee')?.value || activeRouteAssigneeId || ''),
       originalAssignedToId:activeSavedRouteAssigneeId,
-      transferProspectOwnership:document.getElementById('routeTransferOwnership')?.checked===true,
+      transferProspectOwnership:document.getElementById('routeTransferOwnership')?.value==='TRANSFER',
       expectedUpdatedAt:activeRemoteUpdatedAt,
       idempotencyKey:routeSaveAttemptKey,
     }));
@@ -76,9 +76,9 @@ function restoreRouteDraft(){
   routeProgress=0;
   routeStopIds=new Map();
   const name=document.getElementById('routeName');if(name)name.value=draft.name||'';
-  const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value=draft.frequency==='DAILY'?'DAILY':'ONCE';
+  const frequency=document.getElementById('routeFrequency');if(frequency)frequency.value=draft.frequency==='ONCE'?'ONCE':'DAILY';
   const date=document.getElementById('routeScheduledFor');if(date)date.value=draft.scheduledFor||localRouteDate();
-  const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.checked=draft.transferProspectOwnership===true;
+  const transfer=document.getElementById('routeTransferOwnership');if(transfer)transfer.value=draft.transferProspectOwnership===true?'TRANSFER':'KEEP';
   routeDraftDirty=true;
   return true;
 }
