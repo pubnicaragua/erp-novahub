@@ -99,15 +99,21 @@ window.NovaForceSalesLocation = (()=>{
     });
     return marker;
   }
-  function selectMapBusinesses({filteredBusinesses=[],allBusinesses=[],currentBounds,limit,focusedId}){
+  function selectMapBusinesses({filteredBusinesses=[],allBusinesses=[],currentBounds,limit,focusedId,highlightedId}){
     const max=Math.max(0,Number(limit)||0);
+    const prioritized=[];
+    for(const id of [focusedId,highlightedId]){
+      if(!id)continue;
+      const business=allBusinesses.find(item=>String(item?.id)===String(id));
+      if(business&&!prioritized.some(item=>String(item.id)===String(business.id))&&normalizeCoordinates({lat:business.lat,lng:business.lng}))prioritized.push(business);
+    }
+    const prioritizedIds=new Set(prioritized.map(item=>String(item.id)));
     const clusteredBusinesses=filteredBusinesses
-      .filter(business=>String(business?.id)!==String(focusedId||''))
+      .filter(business=>!prioritizedIds.has(String(business?.id)))
       .filter(business=>normalizeCoordinates({lat:business?.lat,lng:business?.lng}))
       .filter(business=>!currentBounds?.contains || currentBounds.contains({lat:Number(business.lat),lng:Number(business.lng)}))
       .slice(0,max);
-    const focusedBusiness=focusedId ? allBusinesses.find(business=>String(business?.id)===String(focusedId)) || null : null;
-    return focusedBusiness ? [focusedBusiness,...clusteredBusinesses] : clusteredBusinesses;
+    return [...prioritized,...clusteredBusinesses];
   }
   function formatCaptureLocation({lat,lng,source,accuracy}){
     const coordinates=normalizeCoordinates({lat,lng});
@@ -136,6 +142,7 @@ window.NovaForceSalesLocation = (()=>{
     if(focusedId&&String(business?.id||'')===String(focusedId))return true;
     return Boolean(layers?.[getBusinessLayer(business)]);
   }
+  function isHistoryFocusedBusiness(businessId,focusedId){return Boolean(focusedId)&&String(businessId||'')===String(focusedId)}
   function trailColorForUser(userId){
     let hash=2166136261;
     for(const character of String(userId||'unknown')){hash^=character.charCodeAt(0);hash=Math.imul(hash,16777619)}
@@ -252,6 +259,6 @@ window.NovaForceSalesLocation = (()=>{
     const height=Math.max(0,visibleBottom-visibleTop);
     return {top:height?visibleTop-frameTop:Math.min(frameHeight,Math.max(0,viewportTop-frameTop)),bottom:height?frameBottom-visibleBottom:0,height};
   }
-  return Object.freeze({normalizeCoordinates,isFreshLocationTimestamp,presenceGpsState,clusterPresenceRows,spreadPresenceRows,readMarkerCoordinates,createDraftMarker,selectMapBusinesses,formatCaptureLocation,processLocationTrail,normalizeMapLayers,mapLayerStorageKey,getBusinessLayer,isBusinessVisibleInLayers,trailColorForUser,DEFAULT_MAP_LAYERS,TRAIL_LIMITS,validateEvidenceFile,visibleFrameArea});
+  return Object.freeze({normalizeCoordinates,isFreshLocationTimestamp,presenceGpsState,clusterPresenceRows,spreadPresenceRows,readMarkerCoordinates,createDraftMarker,selectMapBusinesses,formatCaptureLocation,processLocationTrail,normalizeMapLayers,mapLayerStorageKey,getBusinessLayer,isBusinessVisibleInLayers,isHistoryFocusedBusiness,trailColorForUser,DEFAULT_MAP_LAYERS,TRAIL_LIMITS,validateEvidenceFile,visibleFrameArea});
 })();
 </script>

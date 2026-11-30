@@ -296,7 +296,7 @@ function renderPresenceClusters({refreshBusinessCluster=true}={}){
     _presencePosition:marker._gpsPosition,
     _presenceMarker:marker,
   }));
-  const businessMarkers=[...markerById.values()].filter(marker=>marker?._b&&Number.isFinite(Number(marker._b.lat))&&Number.isFinite(Number(marker._b.lng)));
+  const businessMarkers=[...markerById.values()].filter(marker=>marker?._b&&Number.isFinite(Number(marker._b.lat))&&Number.isFinite(Number(marker._b.lng))&&!window.NovaForceSalesLocation.isHistoryFocusedBusiness(marker._b.id,historyFocusedBusinessId));
   const mixedEntries=[
     ...entries.map(row=>({...row,userId:`user:${String(row.userId)}`,_mixedType:'user'})),
     ...businessMarkers.map(marker=>({

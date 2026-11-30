@@ -25,6 +25,7 @@ function renderHistory(){
   history.querySelector('#historyTrailOriginals')?.addEventListener('change',renderLocationTrail);
   history.querySelectorAll('[data-history-open]').forEach(el=>el.addEventListener('click',()=>{
     const b=findBusiness(el.dataset.historyOpen); if(!b)return;
+    historyFocusedBusinessId=String(b.id);
     activeView='map'; updateView(); pipelineFilter='all'; render();
     googleMap.panTo({lat:b.lat,lng:b.lng}); googleMap.setZoom(16);
     setTimeout(()=>markerById.get(b.id)?.openPopup(),500);
@@ -64,6 +65,7 @@ function render(){
     filtered.sort((a,b)=>distanceMetersFromActive(a)-distanceMetersFromActive(b)||a.name.localeCompare(b.name));
   }else filtered.sort((a,b)=>a.priority.localeCompare(b.priority)||b.score-a.score||a.name.localeCompare(b.name));
   if(routeVicinityPreview)renderRouteVicinityPreview();
+  if(historyFocusMarker){setNovaMarkerMap(historyFocusMarker,null);historyFocusMarker=null}
   cluster.clearLayers();
   markerById.clear();
   const currentBounds=googleMap.getBounds?.();
@@ -71,10 +73,11 @@ function render(){
   const mapLimit=innerWidth<=820 ? (zoom<13 ? 60 : 100) : (zoom<13 ? 180 : 320);
   const selectedMapBusinesses=window.NovaForceSalesLocation.selectMapBusinesses({
     filteredBusinesses:filtered,
-    allBusinesses:layerVisibleBusinesses,
+    allBusinesses:businesses,
     currentBounds,
     limit:mapLimit,
     focusedId:focusedQuickPointBusinessId,
+    highlightedId:historyFocusedBusinessId,
   });
   const routeStopKeys=new Set(routeBusinesses.map(keyOf));
   const mapBusinesses=selectedMapBusinesses.filter(b=>String(b.id)!==String(focusedQuickPointBusinessId || '')&&(!routePlanningMode||!routeStopKeys.has(keyOf(b))));
@@ -83,13 +86,20 @@ function render(){
     m._b = b;
     m.bindPopup(() => popupHtml(b), {maxWidth:340});
     markerById.set(b.id, m);
-    cluster.addLayer(m);
+    if(window.NovaForceSalesLocation.isHistoryFocusedBusiness(b.id,historyFocusedBusinessId)&&activeView==='map'){
+      setNovaMarkerMap(m,googleMap);
+      historyFocusMarker=m;
+    }else cluster.addLayer(m);
   });
   if(focusedQuickPointMarker && focusedQuickPointBusinessId){
     const focusedBusiness=findBusiness(focusedQuickPointBusinessId);
     if(focusedBusiness){
       focusedQuickPointMarker._b=focusedBusiness;
       bindMapMarkerPopup(focusedQuickPointMarker,()=>popupHtml(focusedBusiness));
+      const focusedContent=focusedQuickPointMarker._novaContent||focusedQuickPointMarker.content;
+      const historyFocused=window.NovaForceSalesLocation.isHistoryFocusedBusiness(focusedBusiness.id,historyFocusedBusinessId);
+      focusedContent?.classList?.toggle('nova-history-focused',historyFocused);
+      if(historyFocused)focusedQuickPointMarker.zIndex=1800;
       markerById.set(focusedBusiness.id,focusedQuickPointMarker);
     }else clearFocusedQuickPoint();
   }

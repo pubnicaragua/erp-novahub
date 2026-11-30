@@ -271,6 +271,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .popup .advanced-crm summary{font-size:12px}
 }
 .nova-map-marker-content.nova-business-point-marker{overflow:visible}
+.nova-map-marker-content.nova-history-focused,.nova-quick-point-marker.nova-history-focused{position:relative;z-index:1800!important}
+.nova-map-marker-content.nova-history-focused:before,.nova-quick-point-marker.nova-history-focused:before{content:"";position:absolute;inset:-8px;border:3px solid #f2bd27;border-radius:50%;box-shadow:0 0 0 5px rgba(242,189,39,.34),0 0 18px rgba(242,189,39,.72);pointer-events:none}
+.nova-map-marker-content.nova-history-focused:after,.nova-quick-point-marker.nova-history-focused:after{content:"";position:absolute;inset:-13px;border:2px solid #f2bd27;border-radius:50%;animation:nova-history-focus-pulse 1.35s ease-out infinite;pointer-events:none}
+@keyframes nova-history-focus-pulse{0%{transform:scale(.82);opacity:.85}100%{transform:scale(1.52);opacity:0}}
+@media(prefers-reduced-motion:reduce){.nova-map-marker-content.nova-history-focused:after,.nova-quick-point-marker.nova-history-focused:after{animation:none;display:none}}
 .nova-map-marker-creator{position:absolute;right:-7px;bottom:-6px;z-index:2;width:22px;height:22px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#2364d2;color:#fff;box-shadow:0 3px 8px rgba(19,57,116,.35);font:800 8px/1 Montserrat,Arial,sans-serif;letter-spacing:-.2px;pointer-events:none;user-select:none}
 @media(min-width:1024px){.nova-map-marker-content.nova-business-point-marker img{width:36px!important;height:36px!important}.nova-map-marker-creator{width:24px;height:24px;font-size:9px}}
  .route-assignee-routes{display:grid;gap:6px;margin-top:8px}.route-assignee-card,.route-assignee-history-card{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:10px;background:var(--nova-ui-muted,#f7fbf9);color:var(--nova-ui-foreground,#123f35)}.route-assignee-card>div,.route-assignee-history-card{min-width:0}.route-assignee-card b,.route-assignee-card span,.route-assignee-history-card b,.route-assignee-history-card span{display:block;overflow-wrap:anywhere}.route-assignee-card span,.route-assignee-history-card span{margin-top:3px;color:var(--nova-ui-muted-foreground,#6c7c77);font-size:9px}.route-assignee-card button,.route-assignee-history-card button{flex:none;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:8px;background:var(--nova-ui-card,#fff);color:var(--nova-ui-foreground,#123f35);padding:7px 10px;font:700 9px Montserrat,Arial,sans-serif;cursor:pointer}.route-assignee-card button:focus-visible,.route-assignee-history-card button:focus-visible,.route-new-button:focus-visible{outline:3px solid #3287e8;outline-offset:2px}.route-empty{margin:4px 0}.route-assignee-history{margin-top:7px;border-top:1px solid var(--nova-ui-border,#dce8e3);padding-top:7px;color:var(--nova-ui-foreground,#123f35)}.route-assignee-history summary{cursor:pointer;font-size:10px;font-weight:800}.route-assignee-history #routeAssigneeHistoryList{display:grid;gap:5px;margin-top:6px}.route-assignee-history-card{align-items:flex-start;flex-wrap:wrap}.route-new-button{width:100%;margin-top:8px}
@@ -1699,15 +1704,21 @@ window.NovaForceSalesLocation = (()=>{
     });
     return marker;
   }
-  function selectMapBusinesses({filteredBusinesses=[],allBusinesses=[],currentBounds,limit,focusedId}){
+  function selectMapBusinesses({filteredBusinesses=[],allBusinesses=[],currentBounds,limit,focusedId,highlightedId}){
     const max=Math.max(0,Number(limit)||0);
+    const prioritized=[];
+    for(const id of [focusedId,highlightedId]){
+      if(!id)continue;
+      const business=allBusinesses.find(item=>String(item?.id)===String(id));
+      if(business&&!prioritized.some(item=>String(item.id)===String(business.id))&&normalizeCoordinates({lat:business.lat,lng:business.lng}))prioritized.push(business);
+    }
+    const prioritizedIds=new Set(prioritized.map(item=>String(item.id)));
     const clusteredBusinesses=filteredBusinesses
-      .filter(business=>String(business?.id)!==String(focusedId||''))
+      .filter(business=>!prioritizedIds.has(String(business?.id)))
       .filter(business=>normalizeCoordinates({lat:business?.lat,lng:business?.lng}))
       .filter(business=>!currentBounds?.contains || currentBounds.contains({lat:Number(business.lat),lng:Number(business.lng)}))
       .slice(0,max);
-    const focusedBusiness=focusedId ? allBusinesses.find(business=>String(business?.id)===String(focusedId)) || null : null;
-    return focusedBusiness ? [focusedBusiness,...clusteredBusinesses] : clusteredBusinesses;
+    return [...prioritized,...clusteredBusinesses];
   }
   function formatCaptureLocation({lat,lng,source,accuracy}){
     const coordinates=normalizeCoordinates({lat,lng});
@@ -1736,6 +1747,7 @@ window.NovaForceSalesLocation = (()=>{
     if(focusedId&&String(business?.id||'')===String(focusedId))return true;
     return Boolean(layers?.[getBusinessLayer(business)]);
   }
+  function isHistoryFocusedBusiness(businessId,focusedId){return Boolean(focusedId)&&String(businessId||'')===String(focusedId)}
   function trailColorForUser(userId){
     let hash=2166136261;
     for(const character of String(userId||'unknown')){hash^=character.charCodeAt(0);hash=Math.imul(hash,16777619)}
@@ -1852,7 +1864,7 @@ window.NovaForceSalesLocation = (()=>{
     const height=Math.max(0,visibleBottom-visibleTop);
     return {top:height?visibleTop-frameTop:Math.min(frameHeight,Math.max(0,viewportTop-frameTop)),bottom:height?frameBottom-visibleBottom:0,height};
   }
-  return Object.freeze({normalizeCoordinates,isFreshLocationTimestamp,presenceGpsState,clusterPresenceRows,spreadPresenceRows,readMarkerCoordinates,createDraftMarker,selectMapBusinesses,formatCaptureLocation,processLocationTrail,normalizeMapLayers,mapLayerStorageKey,getBusinessLayer,isBusinessVisibleInLayers,trailColorForUser,DEFAULT_MAP_LAYERS,TRAIL_LIMITS,validateEvidenceFile,visibleFrameArea});
+  return Object.freeze({normalizeCoordinates,isFreshLocationTimestamp,presenceGpsState,clusterPresenceRows,spreadPresenceRows,readMarkerCoordinates,createDraftMarker,selectMapBusinesses,formatCaptureLocation,processLocationTrail,normalizeMapLayers,mapLayerStorageKey,getBusinessLayer,isBusinessVisibleInLayers,isHistoryFocusedBusiness,trailColorForUser,DEFAULT_MAP_LAYERS,TRAIL_LIMITS,validateEvidenceFile,visibleFrameArea});
 })();
 </script>
 <script>
@@ -2308,6 +2320,8 @@ let portfolioLocationRequestId = 0;
 let portfolioLocationPreviewMarker = null;
 let focusedQuickPointMarker = null;
 let focusedQuickPointBusinessId = null;
+let historyFocusedBusinessId = null;
+let historyFocusMarker = null;
 let presenceMarkers = new Map();
 let presenceClusterMarkers = new Map();
 let mixedClusterMarkers = new Map();
@@ -2721,6 +2735,7 @@ function currentUserAttribution(){
 }
 function markerSvg(b){
   const state=stateClass(b);
+  const historyFocused=String(b?.id||'')===String(historyFocusedBusinessId||'');
   const ring=state==='interested'?'#0b9d68':state==='visited'?'#84d795':state==='kanban'?'#12aa7b':state==='selected'?'#3287e8':state==='discarded'?'#86958f':'#9cacaa';
   const fill=b.priority==='A'?'#08785a':b.priority==='B'?'#eea13d':'#83928d';
   const commercial=stateOf(b);
@@ -2729,9 +2744,9 @@ function markerSvg(b){
   const assignedName=hasExplicitUnassigned?'':commercial.assignedToName||assignees.find(item=>String(item.id)===String(assignedToId||''))?.name||b.assignedTo?.name||b.assignedToName||'';
   const attribution={responsibleName:String(assignedName).trim(),responsibleInitials:userInitials(assignedName)};
   if(NOVAHUB_ISOTIPO_URL){
-    return {url:NOVAHUB_ISOTIPO_URL,scaledSize:new google.maps.Size(26,26),anchor:new google.maps.Point(13,13),responsiveBusinessPoint:true,...attribution};
+    return {url:NOVAHUB_ISOTIPO_URL,scaledSize:new google.maps.Size(26,26),anchor:new google.maps.Point(13,13),responsiveBusinessPoint:true,historyFocused,...attribution};
   }
-  return {url:svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" fill="white" stroke="${ring}" stroke-width="3"/><rect x="7" y="7" width="28" height="28" rx="9" fill="${fill}"/><path d="M14 13v16M28 13v16M14 13l14 14" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/><path d="M14 29l14-16" fill="none" stroke="#8df1be" stroke-width="3.2" stroke-linecap="round"/></svg>`),scaledSize:new google.maps.Size(42,42),anchor:new google.maps.Point(21,21),...attribution};
+  return {url:svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" fill="white" stroke="${ring}" stroke-width="3"/><rect x="7" y="7" width="28" height="28" rx="9" fill="${fill}"/><path d="M14 13v16M28 13v16M14 13l14 14" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/><path d="M14 29l14-16" fill="none" stroke="#8df1be" stroke-width="3.2" stroke-linecap="round"/></svg>`),scaledSize:new google.maps.Size(42,42),anchor:new google.maps.Point(21,21),historyFocused,...attribution};
 }
 function clusterSvg(count){
   if(NOVAHUB_ISOTIPO_URL){
@@ -2744,6 +2759,7 @@ function markerContentFromIcon(icon,title,label){
   const wrapper=document.createElement('div');
   wrapper.className='nova-map-marker-content';
   if(icon.responsiveBusinessPoint)wrapper.classList.add('nova-business-point-marker');
+  if(icon.historyFocused)wrapper.classList.add('nova-history-focused');
   wrapper.style.position='relative';
   const image=document.createElement('img');
   image.src=icon.url;
@@ -2780,15 +2796,17 @@ function setNovaMarkerMap(marker,mapInstance){
 function createMapMarker(options={}){
   const Advanced=window.__novaAdvancedMarkerElement;
   if(!Advanced)throw new Error('Nova AdvancedMarkerElement unavailable');
+  const content=options.content || markerContentFromIcon(options.icon,options.title,options.label);
   const marker=new Advanced({
     map:options.map ?? null,
     position:options.position,
     title:options.title || '',
-    content:options.content || markerContentFromIcon(options.icon,options.title,options.label),
+    content,
     gmpClickable:options.clickable!==false,
     gmpDraggable:Boolean(options.draggable||options.gmpDraggable),
     zIndex:options.zIndex
   });
+  marker._novaContent=content;
   if(typeof marker.setPosition!=='function')marker.setPosition=(position)=>{marker.position=position};
   marker.setLabel=()=>marker;
   return marker;
@@ -2822,7 +2840,7 @@ function bindMapMarkerPopup(marker,factory){
   return marker;
 }
 function createGoogleMarker(coords, options){
-  const marker=createMapMarker({position:{lat:coords[0],lng:coords[1]},title:options.title||'',icon:options.icon||undefined});
+  const marker=createMapMarker({position:{lat:coords[0],lng:coords[1]},title:options.title||'',icon:options.icon||undefined,zIndex:options.icon?.historyFocused?1800:undefined});
   setNovaMarkerMap(marker,null);
   bindMapMarkerPopup(marker);
   marker.bindTooltip=function(content,options={}){if(options.permanent){marker.setLabel({text:String(content).replace(/<[^>]+>/g,''),color:'#173b31',fontSize:'10px',fontWeight:'600'})}return marker};
@@ -5825,7 +5843,7 @@ function renderPresenceClusters({refreshBusinessCluster=true}={}){
     _presencePosition:marker._gpsPosition,
     _presenceMarker:marker,
   }));
-  const businessMarkers=[...markerById.values()].filter(marker=>marker?._b&&Number.isFinite(Number(marker._b.lat))&&Number.isFinite(Number(marker._b.lng)));
+  const businessMarkers=[...markerById.values()].filter(marker=>marker?._b&&Number.isFinite(Number(marker._b.lat))&&Number.isFinite(Number(marker._b.lng))&&!window.NovaForceSalesLocation.isHistoryFocusedBusiness(marker._b.id,historyFocusedBusinessId));
   const mixedEntries=[
     ...entries.map(row=>({...row,userId:`user:${String(row.userId)}`,_mixedType:'user'})),
     ...businessMarkers.map(marker=>({
@@ -6532,6 +6550,7 @@ function renderHistory(){
   history.querySelector('#historyTrailOriginals')?.addEventListener('change',renderLocationTrail);
   history.querySelectorAll('[data-history-open]').forEach(el=>el.addEventListener('click',()=>{
     const b=findBusiness(el.dataset.historyOpen); if(!b)return;
+    historyFocusedBusinessId=String(b.id);
     activeView='map'; updateView(); pipelineFilter='all'; render();
     googleMap.panTo({lat:b.lat,lng:b.lng}); googleMap.setZoom(16);
     setTimeout(()=>markerById.get(b.id)?.openPopup(),500);
@@ -6571,6 +6590,7 @@ function render(){
     filtered.sort((a,b)=>distanceMetersFromActive(a)-distanceMetersFromActive(b)||a.name.localeCompare(b.name));
   }else filtered.sort((a,b)=>a.priority.localeCompare(b.priority)||b.score-a.score||a.name.localeCompare(b.name));
   if(routeVicinityPreview)renderRouteVicinityPreview();
+  if(historyFocusMarker){setNovaMarkerMap(historyFocusMarker,null);historyFocusMarker=null}
   cluster.clearLayers();
   markerById.clear();
   const currentBounds=googleMap.getBounds?.();
@@ -6578,10 +6598,11 @@ function render(){
   const mapLimit=innerWidth<=820 ? (zoom<13 ? 60 : 100) : (zoom<13 ? 180 : 320);
   const selectedMapBusinesses=window.NovaForceSalesLocation.selectMapBusinesses({
     filteredBusinesses:filtered,
-    allBusinesses:layerVisibleBusinesses,
+    allBusinesses:businesses,
     currentBounds,
     limit:mapLimit,
     focusedId:focusedQuickPointBusinessId,
+    highlightedId:historyFocusedBusinessId,
   });
   const routeStopKeys=new Set(routeBusinesses.map(keyOf));
   const mapBusinesses=selectedMapBusinesses.filter(b=>String(b.id)!==String(focusedQuickPointBusinessId || '')&&(!routePlanningMode||!routeStopKeys.has(keyOf(b))));
@@ -6590,13 +6611,20 @@ function render(){
     m._b = b;
     m.bindPopup(() => popupHtml(b), {maxWidth:340});
     markerById.set(b.id, m);
-    cluster.addLayer(m);
+    if(window.NovaForceSalesLocation.isHistoryFocusedBusiness(b.id,historyFocusedBusinessId)&&activeView==='map'){
+      setNovaMarkerMap(m,googleMap);
+      historyFocusMarker=m;
+    }else cluster.addLayer(m);
   });
   if(focusedQuickPointMarker && focusedQuickPointBusinessId){
     const focusedBusiness=findBusiness(focusedQuickPointBusinessId);
     if(focusedBusiness){
       focusedQuickPointMarker._b=focusedBusiness;
       bindMapMarkerPopup(focusedQuickPointMarker,()=>popupHtml(focusedBusiness));
+      const focusedContent=focusedQuickPointMarker._novaContent||focusedQuickPointMarker.content;
+      const historyFocused=window.NovaForceSalesLocation.isHistoryFocusedBusiness(focusedBusiness.id,historyFocusedBusinessId);
+      focusedContent?.classList?.toggle('nova-history-focused',historyFocused);
+      if(historyFocused)focusedQuickPointMarker.zIndex=1800;
       markerById.set(focusedBusiness.id,focusedQuickPointMarker);
     }else clearFocusedQuickPoint();
   }

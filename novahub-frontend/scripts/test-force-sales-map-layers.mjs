@@ -124,6 +124,33 @@ assert.equal(core.getBusinessLayer({ sourceKey: 'import-123', id: 'record-2' }),
 assert.equal(core.isBusinessVisibleInLayers({ sourceKey: 'quick-abc' }, layers), false);
 assert.equal(core.isBusinessVisibleInLayers({ sourceKey: 'import-123' }, layers), true);
 assert.equal(core.isBusinessVisibleInLayers({ id: 'quick-abc', sourceKey: 'quick-abc' }, layers, 'quick-abc'), true, 'Una notificación puede enfocar temporalmente un punto oculto por capas');
+const historyTarget = { id: 'history-target', lat: 12.004, lng: -86.004 };
+const ordinaryPoint = { id: 'ordinary-point', lat: 12.005, lng: -86.005 };
+const selectedHistoryPoints = core.selectMapBusinesses({
+  filteredBusinesses: [ordinaryPoint],
+  allBusinesses: [historyTarget, ordinaryPoint],
+  currentBounds: { contains: () => true },
+  limit: 10,
+  highlightedId: 'history-target',
+});
+assert.deepEqual(Array.from(selectedHistoryPoints, item => item.id), ['history-target', 'ordinary-point'], 'Abrir un punto desde el historial lo incluye aunque los filtros lo oculten, sin duplicarlo');
+assert.equal(core.isHistoryFocusedBusiness?.('history-target', 'history-target'), true, 'El estado destacado se identifica por el ID exacto del punto');
+assert.equal(core.isHistoryFocusedBusiness?.('ordinary-point', 'history-target'), false, 'El resaltado no se aplica a otros puntos');
+const markerContentSource = html.match(/function markerContentFromIcon\(icon,title,label\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(markerContentSource, 'El marcador de punto debe poder construirse sin iniciar el mapa');
+const markerContentNodes = [];
+const buildMarkerContent = vm.runInNewContext(`${markerContentSource};markerContentFromIcon`, {
+  document: {
+    createElement: () => {
+      const classes = new Set();
+      const node = { classes, className: '', style: {}, appendChild() {}, setAttribute() {}, classList: { add: (name) => classes.add(name) } };
+      markerContentNodes.push(node);
+      return node;
+    },
+  },
+});
+buildMarkerContent({ url: 'marker.svg', scaledSize: { width: 42, height: 42 }, historyFocused: true }, 'Punto marcado');
+assert.ok(markerContentNodes[0].classes.has('nova-history-focused'), 'El punto abierto desde el historial recibe el estado visual de resaltado');
 assert.equal(core.trailColorForUser('seller-a'), core.trailColorForUser('seller-a'), 'El color se mantiene estable por usuario');
 assert.notEqual(core.trailColorForUser('seller-a'), core.trailColorForUser('seller-b'), 'Usuarios distintos reciben una leyenda distinguible');
 

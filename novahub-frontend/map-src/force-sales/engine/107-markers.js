@@ -12,6 +12,7 @@ function currentUserAttribution(){
 }
 function markerSvg(b){
   const state=stateClass(b);
+  const historyFocused=String(b?.id||'')===String(historyFocusedBusinessId||'');
   const ring=state==='interested'?'#0b9d68':state==='visited'?'#84d795':state==='kanban'?'#12aa7b':state==='selected'?'#3287e8':state==='discarded'?'#86958f':'#9cacaa';
   const fill=b.priority==='A'?'#08785a':b.priority==='B'?'#eea13d':'#83928d';
   const commercial=stateOf(b);
@@ -20,9 +21,9 @@ function markerSvg(b){
   const assignedName=hasExplicitUnassigned?'':commercial.assignedToName||assignees.find(item=>String(item.id)===String(assignedToId||''))?.name||b.assignedTo?.name||b.assignedToName||'';
   const attribution={responsibleName:String(assignedName).trim(),responsibleInitials:userInitials(assignedName)};
   if(NOVAHUB_ISOTIPO_URL){
-    return {url:NOVAHUB_ISOTIPO_URL,scaledSize:new google.maps.Size(26,26),anchor:new google.maps.Point(13,13),responsiveBusinessPoint:true,...attribution};
+    return {url:NOVAHUB_ISOTIPO_URL,scaledSize:new google.maps.Size(26,26),anchor:new google.maps.Point(13,13),responsiveBusinessPoint:true,historyFocused,...attribution};
   }
-  return {url:svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" fill="white" stroke="${ring}" stroke-width="3"/><rect x="7" y="7" width="28" height="28" rx="9" fill="${fill}"/><path d="M14 13v16M28 13v16M14 13l14 14" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/><path d="M14 29l14-16" fill="none" stroke="#8df1be" stroke-width="3.2" stroke-linecap="round"/></svg>`),scaledSize:new google.maps.Size(42,42),anchor:new google.maps.Point(21,21),...attribution};
+  return {url:svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" fill="white" stroke="${ring}" stroke-width="3"/><rect x="7" y="7" width="28" height="28" rx="9" fill="${fill}"/><path d="M14 13v16M28 13v16M14 13l14 14" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/><path d="M14 29l14-16" fill="none" stroke="#8df1be" stroke-width="3.2" stroke-linecap="round"/></svg>`),scaledSize:new google.maps.Size(42,42),anchor:new google.maps.Point(21,21),historyFocused,...attribution};
 }
 function clusterSvg(count){
   if(NOVAHUB_ISOTIPO_URL){
@@ -35,6 +36,7 @@ function markerContentFromIcon(icon,title,label){
   const wrapper=document.createElement('div');
   wrapper.className='nova-map-marker-content';
   if(icon.responsiveBusinessPoint)wrapper.classList.add('nova-business-point-marker');
+  if(icon.historyFocused)wrapper.classList.add('nova-history-focused');
   wrapper.style.position='relative';
   const image=document.createElement('img');
   image.src=icon.url;
@@ -71,15 +73,17 @@ function setNovaMarkerMap(marker,mapInstance){
 function createMapMarker(options={}){
   const Advanced=window.__novaAdvancedMarkerElement;
   if(!Advanced)throw new Error('Nova AdvancedMarkerElement unavailable');
+  const content=options.content || markerContentFromIcon(options.icon,options.title,options.label);
   const marker=new Advanced({
     map:options.map ?? null,
     position:options.position,
     title:options.title || '',
-    content:options.content || markerContentFromIcon(options.icon,options.title,options.label),
+    content,
     gmpClickable:options.clickable!==false,
     gmpDraggable:Boolean(options.draggable||options.gmpDraggable),
     zIndex:options.zIndex
   });
+  marker._novaContent=content;
   if(typeof marker.setPosition!=='function')marker.setPosition=(position)=>{marker.position=position};
   marker.setLabel=()=>marker;
   return marker;
@@ -113,7 +117,7 @@ function bindMapMarkerPopup(marker,factory){
   return marker;
 }
 function createGoogleMarker(coords, options){
-  const marker=createMapMarker({position:{lat:coords[0],lng:coords[1]},title:options.title||'',icon:options.icon||undefined});
+  const marker=createMapMarker({position:{lat:coords[0],lng:coords[1]},title:options.title||'',icon:options.icon||undefined,zIndex:options.icon?.historyFocused?1800:undefined});
   setNovaMarkerMap(marker,null);
   bindMapMarkerPopup(marker);
   marker.bindTooltip=function(content,options={}){if(options.permanent){marker.setLabel({text:String(content).replace(/<[^>]+>/g,''),color:'#173b31',fontSize:'10px',fontWeight:'600'})}return marker};
