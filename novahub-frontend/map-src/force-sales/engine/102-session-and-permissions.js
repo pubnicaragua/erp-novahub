@@ -93,7 +93,7 @@ function applyForceSalesPermissionVisibility(){
   const routePlannerQuick=document.getElementById('routePlannerQuick');
   if(routePlannerQuick)routePlannerQuick.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute')||canForceSales('editRoute')||canForceSales('assignRoute')||canForceSales('completeRouteStop')||canForceSales('changeRouteStatus'));
   const routeTop=document.getElementById('routeTop');
-  if(routeTop){routeTop.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute'));routeTop.textContent=canForceSales('createRoute')?'Armar ruta':'Mis rutas'}
+  if(routeTop){routeTop.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute'));const quickRoute=typeof forceSalesQuickRouteAction==='function'?forceSalesQuickRouteAction():null;routeTop.textContent=quickRoute?.label||(canForceSales('createRoute')?'Armar ruta':'Mis rutas')}
   const locationSettings=document.getElementById('locationSettings');
   if(locationSettings)locationSettings.hidden=!(canForceSales('updatePresence')||canForceSales('hidePresence'));
   const togglePresence=document.getElementById('togglePresence');

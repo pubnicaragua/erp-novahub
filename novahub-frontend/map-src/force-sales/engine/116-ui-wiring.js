@@ -125,6 +125,8 @@ document.getElementById('routeOptimize').addEventListener('click',optimizeRoute)
 document.getElementById('routeDraw').addEventListener('click',drawRouteOnMap);
 document.getElementById('routeStart').addEventListener('click',()=>void startCurrentRoute());
 document.getElementById('routeCompleteStop').addEventListener('click',()=>void completeCurrentRouteStop());
+document.getElementById('routeSkipToday').addEventListener('click',()=>void skipCurrentRouteToday());
+document.getElementById('routeSkipReason').addEventListener('input',()=>renderRouteActionFeedback());
 document.getElementById('routeOpenMaps').addEventListener('click',()=>openNextRouteStop('waze'));
 document.getElementById('routeOpenGoogleMaps').addEventListener('click',()=>openNextRouteStop('google'));
 document.getElementById('routeOpenFullGoogleMaps').addEventListener('click',()=>openFullRouteInGoogleMaps());
@@ -139,7 +141,11 @@ document.getElementById('routeSyncNotice').addEventListener('click',event=>{
 });
 document.getElementById('routeSave').addEventListener('click',()=>{void saveRouteAssignment()});
 document.getElementById('routeModal').addEventListener('click',event=>{if(event.target===event.currentTarget)closeRoutePanel()});
-document.getElementById('routeTop').addEventListener('click',()=>openRoutePlanner([]));
+document.getElementById('routeTop').addEventListener('click',()=>{
+  const action=forceSalesQuickRouteAction();
+  if(action)void openForceSalesRouteAction(action.routeId,action.start);
+  else openRoutePlanner([]);
+});
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||event.origin!==window.location.origin||event.data?.source!=='novahub-force-sales')return;
   if(event.data?.type==='force-sales-import-error'){toast(event.data.message || 'No se pudo leer el archivo');return}

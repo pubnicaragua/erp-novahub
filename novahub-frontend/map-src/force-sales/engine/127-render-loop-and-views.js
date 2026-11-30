@@ -114,7 +114,11 @@ document.getElementById('showAllBusinesses').addEventListener('click',()=>{
 document.getElementById('bulkKanban').addEventListener('click',addSelectedToKanban);
 document.getElementById('bulkRoute').addEventListener('click',addSelectedToRoute);
 document.getElementById('routeImportQuick').addEventListener('click',()=>{openRoutePlanner([]);window.parent?.postMessage({source:'novahub-force-sales',type:'request-import-file'},'*')});
-document.getElementById('routePlannerQuick').addEventListener('click',()=>openRoutePlanner([]));
+document.getElementById('routePlannerQuick').addEventListener('click',()=>{
+  const action=forceSalesQuickRouteAction();
+  if(action)void openForceSalesRouteAction(action.routeId,action.start);
+  else openRoutePlanner([]);
+});
 document.getElementById('bulkVisit').addEventListener('click',visitSelected);
 document.getElementById('bulkWhatsApp').addEventListener('click',sendSelectedWhatsApp);
 document.getElementById('bulkDiscard').addEventListener('click',discardSelected);

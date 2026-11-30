@@ -53,6 +53,7 @@ window.NovaForceSalesModes=(()=>{
       title:mode.title,
       searchPlaceholder:mode.searchPlaceholder||'Buscar…',
       primaryAction:primary?{label:String(primary.label||''),disabled:Boolean(primary.disabled)}:null,
+      routeAction:typeof forceSalesQuickRouteAction==='function'?forceSalesQuickRouteAction():null,
       kpis:(typeof mode.kpis==='function'?mode.kpis():[]).map(item=>({id:String(item.id),label:String(item.label),value:item.value})),
     };
   }
@@ -77,6 +78,8 @@ window.NovaForceSalesModes=(()=>{
       const primary=typeof mode.primaryAction==='function'?mode.primaryAction():mode.primaryAction;
       if(primary&&!primary.disabled&&typeof primary.run==='function')primary.run();
     }
+    if(data.type==='force-sales-quick-route'&&typeof openForceSalesRouteAction==='function')void openForceSalesRouteAction(data.routeId,data.start===true);
+    if(data.type==='force-sales-open-route'&&typeof openForceSalesRouteAction==='function')void openForceSalesRouteAction(data.routeId,data.start===true);
     if(data.type==='force-sales-request-summary')requestSummary();
   }
   function bind(){

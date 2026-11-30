@@ -86,6 +86,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
   const portfolioLocationRequestSequenceRef = useRef(0);
   const portfolioLocationSaveInFlightRef = useRef(false);
   const pendingPortfolioRouteRef = useRef<{ portfolioName: string; assignedToId: string | null; prospectIds: string[] } | null>(null);
+  const pendingPortfolioOpenRouteRef = useRef<{ routeId: string; start: boolean } | null>(null);
   const streamStatusRef = useRef<'connected' | 'reconnecting'>('reconnecting');
   const searchQueryRef = useRef('');
   const [previousSubModule, setPreviousSubModule] = useState(activeSubModule);
@@ -263,6 +264,11 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
         sendToMap('force-sales-start-portfolio-route', pendingPortfolioRoute);
         pendingPortfolioRouteRef.current = null;
       }
+      const pendingPortfolioOpenRoute = pendingPortfolioOpenRouteRef.current;
+      if (pendingPortfolioOpenRoute) {
+        sendToMap('force-sales-open-route', pendingPortfolioOpenRoute);
+        pendingPortfolioOpenRouteRef.current = null;
+      }
     },
   });
 
@@ -431,6 +437,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
       sendToMap('force-sales-cancel-portfolio-location');
     }
     pendingPortfolioRouteRef.current = null;
+    pendingPortfolioOpenRouteRef.current = null;
   }, [activeSubModule, sendToMap]);
 
   useEffect(() => {
@@ -512,6 +519,10 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
             pendingPortfolioRouteRef.current = request;
             onSubModuleChange?.('fuerza-comercial');
           }}
+          onOpenRoute={(routeId, start) => {
+            pendingPortfolioOpenRouteRef.current = { routeId, start };
+            onSubModuleChange?.('fuerza-comercial');
+          }}
           onPickLocation={startPortfolioLocation}
         />
       </section>
@@ -541,6 +552,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
                 sendToMap('force-sales-search', { query, submit });
               }}
               onPrimaryAction={() => sendToMap('force-sales-primary-action')}
+              onRouteAction={(routeId, start) => sendToMap('force-sales-quick-route', { routeId, start })}
               onToggleFullscreen={() => setMapFullscreen(true)}
             />
           )}

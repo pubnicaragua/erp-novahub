@@ -23,6 +23,7 @@ async function loadRemoteRoutes(){
   }finally{
     remoteRoutesLoading=false;
     renderSavedRouteOptions();
+    window.NovaForceSalesModes?.requestSummary();
     if(remoteRoutesRefreshRequested){remoteRoutesRefreshRequested=false;void loadRemoteRoutes()}
   }
 }
@@ -42,6 +43,33 @@ function preferredAssignedRouteForMap(routes){
     return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''));
   });
   return active[0]||null;
+}
+function forceSalesQuickRouteAction(){
+  const assigned=Array.isArray(remoteRoutes)?remoteRoutes.filter(route=>routeAssignedToCurrentUser(route)):[];
+  const inProgress=assigned.filter(route=>String(route.status||'').toUpperCase()==='IN_PROGRESS')
+    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+  const today=localRouteDate();
+  const planned=assigned.filter(route=>String(route.status||'').toUpperCase()==='PLANNED'&&routeDateValue(route)===today)
+    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+  const route=inProgress||planned;
+  if(!route)return null;
+  const start=String(route.status||'').toUpperCase()==='PLANNED';
+  const allowed=start?canOperateAssignedRouteAction('changeRouteStatus',route):canOperateAssignedRouteAction('completeRouteStop',route);
+  return allowed?{label:start?'Iniciar ruta':'Continuar ruta',routeId:String(route.id),start}:null;
+}
+async function openForceSalesRouteAction(routeId,start=false){
+  const id=String(routeId||'').trim();
+  if(!id)return;
+  if(!remoteRoutes.some(route=>String(route.id)===id))await loadRemoteRoutes();
+  const route=remoteRoutes.find(item=>String(item.id)===id);
+  if(!route){toast('No se encontró la ruta asignada. Actualiza la lista de rutas e inténtalo de nuevo.');return}
+  const status=String(route.status||'').toUpperCase();
+  if(start&&status==='PLANNED')await startSavedRoute(id);
+  else if(status==='IN_PROGRESS'){
+    if(openSavedRoute(id))setRoutePlannerTab('plan');
+  }else if(status==='PLANNED'&&!start){
+    if(openSavedRoute(id))setRoutePlannerTab('plan');
+  }else toast('Esta ruta ya no está disponible para iniciar o continuar.');
 }
 function showSavedRouteOnMap(route,{automatic=false}={}){
   if(!route?.id||routeDraftDirty)return false;
@@ -84,13 +112,14 @@ function renderSavedRouteOptions(){
     const startAction=routeAssignedToCurrentUser(route)&&canOperateAssignedRouteAction('changeRouteStatus',route)&&String(route.status||'').toUpperCase()==='PLANNED';
     const startPending=routeActionsFor(route.id).some(action=>action.type==='START_ROUTE'&&action.status==='PENDING');
     const startBlocked=routeActionsFor(route.id).some(action=>action.type==='START_ROUTE'&&action.status==='BLOCKED');
-    const startButton=startAction?`<button type="button" data-start-route="${esc(route.id)}" ${startPending||startBlocked?'disabled':''}>${startPending?'Inicio pendiente':startBlocked?'Revisar inicio':'Iniciar ruta'}</button>`:'';
     const routeStatus=String(route.status||'').toUpperCase();
-    const openLabel=routeStatus==='IN_PROGRESS'?'Continuar':routeStatus==='PLANNED'&&canForceSales('editRoute')?'Editar ruta':'Abrir ruta';
-    return `<article class="route-assignee-card"><div><b>${esc(route.name||'Ruta sin nombre')}</b><span>${esc(routeDateLabel(routeDateValue(route)))} · ${status} · ${completed}/${stops.length} visitas${esc(started)}</span>${recurrenceLine}<span>Siguiente parada: ${esc(nextName)}</span>${actionLine}</div><div class="route-assignee-actions">${startButton}<button type="button" data-open-route="${esc(route.id)}">${openLabel}</button></div></article>`;
+    const canOpen=routeAssignedToCurrentUser(route)&&(routeStatus==='PLANNED'?canOperateAssignedRouteAction('changeRouteStatus',route):canOperateAssignedRouteAction('completeRouteStop',route));
+    const actionLabel=routeStatus==='IN_PROGRESS'?'Continuar ruta':'Iniciar ruta';
+    const actionPending=routeStatus==='PLANNED'&&(startPending||startBlocked);
+    const lifecycleButton=canOpen?`<button type="button" data-route-action="${esc(route.id)}" data-start="${routeStatus==='PLANNED'?'true':'false'}" ${actionPending?'disabled':''}>${actionPending?startPending?'Inicio pendiente':'Revisar inicio':actionLabel}</button>`:'';
+    return `<article class="route-assignee-card"><div><b>${esc(route.name||'Ruta sin nombre')}</b><span>${esc(routeDateLabel(routeDateValue(route)))} · ${status} · ${completed}/${stops.length} visitas${esc(started)}</span>${recurrenceLine}<span>Siguiente parada: ${esc(nextName)}</span>${actionLine}</div><div class="route-assignee-actions">${lifecycleButton}</div></article>`;
   }).join(''):'<p class="meta route-empty">Sin rutas activas para este usuario.</p>';
-  list?.querySelectorAll('[data-open-route]').forEach(button=>button.addEventListener('click',()=>openSavedRoute(button.dataset.openRoute)));
-  list?.querySelectorAll('[data-start-route]').forEach(button=>button.addEventListener('click',()=>void startSavedRoute(button.dataset.startRoute)));
+  list?.querySelectorAll('[data-route-action]').forEach(button=>button.addEventListener('click',()=>void openForceSalesRouteAction(button.dataset.routeAction,button.dataset.start==='true')));
   const historySection=document.getElementById('routeAssigneeHistory');
   const historyList=document.getElementById('routeAssigneeHistoryList');
   const routeListStatus=document.getElementById('routeListStatus');
@@ -100,9 +129,10 @@ function renderSavedRouteOptions(){
   if(historySection){historySection.hidden=!history.length;historySection.querySelector('summary').textContent=`Historial · ${history.length}`}
   if(historyList)historyList.innerHTML=history.map(route=>{
     const stops=route.stops||[],completed=stops.filter(stop=>String(stop.status).toUpperCase()==='COMPLETED').length;
-    const status=String(route.status).toUpperCase()==='COMPLETED'?'Completada':'Cancelada';
+    const status=String(route.status).toUpperCase()==='COMPLETED'?'Completada':'Hoy no realizada';
     const recurrenceLine=route.dailyScheduleId?`Ruta diaria · ${route.dailySchedule?.active?'programación activa':'programación detenida'}`:'Ruta de una sola vez';
-    return `<article class="route-assignee-history-card"><div><b>${esc(route.name||'Ruta sin nombre')}</b><span>${esc(routeDateLabel(routeDateValue(route)))} · ${status} · ${completed}/${stops.length} visitas</span><span>${recurrenceLine}</span></div><button type="button" data-open-route="${esc(route.id)}">Consultar</button></article>`;
+    const reason=String(route.cancellationReason||'').trim();
+    return `<article class="route-assignee-history-card"><div><b>${esc(route.name||'Ruta sin nombre')}</b><span>${esc(routeDateLabel(routeDateValue(route)))} · ${status} · ${completed}/${stops.length} visitas</span><span>${recurrenceLine}</span>${reason?`<span>Motivo: ${esc(reason)}</span>`:''}</div><button type="button" data-open-route="${esc(route.id)}">Consultar</button></article>`;
   }).join('');
   historyList?.querySelectorAll('[data-open-route]').forEach(button=>button.addEventListener('click',()=>openSavedRoute(button.dataset.openRoute)));
   renderRouteCatalog();

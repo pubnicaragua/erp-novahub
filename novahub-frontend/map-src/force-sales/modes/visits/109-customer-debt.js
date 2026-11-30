@@ -13,8 +13,8 @@ function forgetPointExtras(business){
   const remoteId = business ? stateOf(business).remoteId : '';
   if(remoteId)pointExtras.delete(String(remoteId));
 }
-function ensurePointExtras(business){
-  if(ACTIVE_MODE !== 'visits' || !business)return;
+function ensurePointExtras(business,{forRoute=false}={}){
+  if((ACTIVE_MODE !== 'visits'&&!forRoute) || !business)return;
   const state = stateOf(business);
   const remoteId = String(state.remoteId || '');
   if(!remoteId || state.syncPending || !navigator.onLine || !localStorage.getItem('nh-auth-token'))return;
@@ -33,6 +33,8 @@ function ensurePointExtras(business){
       visits:visits.status === 'fulfilled' && Array.isArray(visits.value) ? visits.value : [], visitsError:visits.status === 'rejected',
     });
     if(currentPopupBusinessId && String(stateOf(activeBusinessDetail() || {}).remoteId || '') === remoteId)refreshBusinessDetailOverlay();
+    const routeStop=routeBusinesses?.[routeNextPendingIndex?.()]||null;
+    if(forRoute&&String(stateOf(routeStop||{}).remoteId||'')===remoteId&&typeof renderRouteActionFeedback==='function')renderRouteActionFeedback();
   });
 }
 function debtMoney(amount, currency){
@@ -44,8 +46,8 @@ function debtDate(value){
   const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('es-NI', {day:'2-digit', month:'short', year:'numeric'});
 }
-function customerDebtHtml(business){
-  if(ACTIVE_MODE !== 'visits' || !CAN_VIEW_CUSTOMER_SUMMARY)return '';
+function customerDebtHtml(business,{forRoute=false}={}){
+  if((ACTIVE_MODE !== 'visits'&&!forRoute) || !CAN_VIEW_CUSTOMER_SUMMARY)return '';
   const state = stateOf(business);
   if(!(state.customerId || state.customer?.id))return '';
   const extras = pointExtrasFor(business);
@@ -121,7 +123,12 @@ window.addEventListener('message', event => {
   if (!prospectId) return;
   pointExtras.delete(prospectId);
   const business = businesses.find(item => String(stateOf(item).remoteId || '') === prospectId);
-  if (business) ensurePointExtras(business);
+  if (business) {
+    const nextStop=routeBusinesses?.[routeNextPendingIndex?.()]||null;
+    const isRouteStop=String(stateOf(nextStop||{}).remoteId||'')===prospectId;
+    ensurePointExtras(business,{forRoute:isRouteStop});
+    if(isRouteStop&&typeof renderRouteActionFeedback==='function')renderRouteActionFeedback();
+  }
 });
 function visitHistoryHtml(business){
   if(ACTIVE_MODE !== 'visits')return '';

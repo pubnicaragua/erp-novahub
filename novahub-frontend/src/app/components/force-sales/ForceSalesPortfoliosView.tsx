@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { ArrowLeftRight, Check, ChevronDown, Download, FileSpreadsheet, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RefreshCw, Route, Search, Upload, UserRound, X } from 'lucide-react';
-import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type ForceSalesPortfolio, type ForceSalesPortfolioImportResult, type PortfolioCustomer, type PortfolioLocationRequest, type UnlinkedForceSalesProspect } from '../../services/force-sales-portfolios.service';
+import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type ForceSalesPortfolio, type ForceSalesPortfolioImportResult, type ForceSalesRouteSummary, type PortfolioCustomer, type PortfolioLocationRequest, type UnlinkedForceSalesProspect } from '../../services/force-sales-portfolios.service';
 import { getForceSalesImportErrorMessages, validateNicaraguanCustomerTaxId } from '../../utils/forceSalesPortfolioImportValidation';
 import { ForceSalesPortfolioImportPreview, type ForceSalesImportManager, type ForceSalesImportRow } from './ForceSalesPortfolioImportPreview';
 import { toast } from '../../services/toast';
@@ -128,6 +128,7 @@ export function ForceSalesPortfoliosView({
   canLocate,
   canCreateRoute,
   onBuildRoute,
+  onOpenRoute,
   onPickLocation,
   isSidebarCollapsed = false,
 }: {
@@ -137,10 +138,13 @@ export function ForceSalesPortfoliosView({
   canLocate: boolean;
   canCreateRoute: boolean;
   onBuildRoute: (request: { portfolioName: string; assignedToId: string | null; prospectIds: string[] }) => void;
+  onOpenRoute: (routeId: string, start: boolean) => void;
   onPickLocation: (request: PortfolioLocationRequest) => boolean | void;
   isSidebarCollapsed?: boolean;
 }) {
   const [portfolios, setPortfolios] = useState<ForceSalesPortfolio[]>([]);
+  const [routes, setRoutes] = useState<ForceSalesRouteSummary[]>([]);
+  const [routeLoadError, setRouteLoadError] = useState(false);
   const [managers, setManagers] = useState<ForceSalesImportManager[]>([]);
   const [loading, setLoading] = useState(true);
   const [importOpen, setImportOpen] = useState(false);
@@ -183,12 +187,15 @@ export function ForceSalesPortfoliosView({
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const [portfolioResult, managerResult] = await Promise.all([
+      const [portfolioResult, managerResult, routeResult] = await Promise.all([
         forceSalesPortfoliosService.list(true),
         canImport || canTransfer || canManage ? forceSalesPortfoliosService.assignees() : Promise.resolve([]),
+        forceSalesPortfoliosService.routes().then((value) => ({ value: Array.isArray(value) ? value : [], error: false })).catch(() => ({ value: [], error: true })),
       ]);
       setPortfolios(Array.isArray(portfolioResult) ? portfolioResult : []);
       setManagers(Array.isArray(managerResult) ? managerResult : []);
+      setRoutes(routeResult.value);
+      setRouteLoadError(routeResult.error);
     } catch (error: unknown) {
       toast.error(errorMessage(error, 'No se pudieron cargar las carteras.'));
     } finally { setLoading(false); }
@@ -198,13 +205,16 @@ export function ForceSalesPortfoliosView({
     let cancelled = false;
     const load = async () => {
       try {
-        const [portfolioResult, managerResult] = await Promise.all([
+        const [portfolioResult, managerResult, routeResult] = await Promise.all([
           forceSalesPortfoliosService.list(true),
           canImport || canTransfer || canManage ? forceSalesPortfoliosService.assignees() : Promise.resolve([]),
+          forceSalesPortfoliosService.routes().then((value) => ({ value: Array.isArray(value) ? value : [], error: false })).catch(() => ({ value: [], error: true })),
         ]);
         if (!cancelled) {
           setPortfolios(Array.isArray(portfolioResult) ? portfolioResult : []);
           setManagers(Array.isArray(managerResult) ? managerResult : []);
+          setRoutes(routeResult.value);
+          setRouteLoadError(routeResult.error);
         }
       } catch (error: unknown) {
         if (!cancelled) toast.error(errorMessage(error, 'No se pudieron cargar las carteras.'));
@@ -558,7 +568,22 @@ export function ForceSalesPortfoliosView({
           const activeRows = portfolio.customers.filter((row) => row.assignmentStatus === 'ACTIVE');
           const locatedRows = activeRows.filter((row) => row.hasMapLocation && row.mapPointId);
           const pendingLocations = Math.max(0, activeRows.length - locatedRows.length);
-          const canBuildRoute = canCreateRoute && portfolio.status === 'ACTIVE' && activeRows.length > 0 && pendingLocations === 0;
+          const prospectIds = locatedRows.map((row) => String(row.mapPointId));
+          const today = localDate();
+          const sameRouteStops = (route: ForceSalesRouteSummary) => {
+            const stops = [...new Set((route.stops || []).map((stop) => String(stop.prospectId)))].sort();
+            const target = [...new Set(prospectIds)].sort();
+            return stops.length > 0 && stops.length === target.length && stops.every((id, index) => id === target[index]);
+          };
+          const portfolioRoute = routes
+            .filter((route) => route.assignedToId === (portfolio.assignedTo?.id || null)
+              && (route.occurrenceDate || route.scheduledFor || '').slice(0, 10) === today
+              && sameRouteStops(route))
+            .sort((a, b) => {
+              const rank = (route: ForceSalesRouteSummary) => ({ IN_PROGRESS: 0, PLANNED: 1, CANCELLED: 2, COMPLETED: 3 }[String(route.status).toUpperCase()] ?? 4);
+              return rank(a) - rank(b);
+            })[0] || null;
+          const canBuildRoute = canCreateRoute && !routeLoadError && !portfolioRoute && portfolio.status === 'ACTIVE' && activeRows.length > 0 && pendingLocations === 0;
           const routeReadinessMessage = !activeRows.length
             ? 'Esta cartera no tiene clientes activos.'
             : pendingLocations
@@ -618,18 +643,27 @@ export function ForceSalesPortfoliosView({
               </DropdownMenu>}
               </div>
               {isExpanded && <div className="border-t border-border p-3 sm:p-5">
-                {portfolio.status === 'ACTIVE' && canCreateRoute && <div className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-primary/20 bg-primary/[0.035] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                {portfolio.status === 'ACTIVE' && (canCreateRoute || portfolioRoute || routeLoadError) && <div className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-primary/20 bg-primary/[0.035] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
                   <div className="min-w-0">
-                    <p className="font-bold text-foreground">Preparar ruta desde esta cartera</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{locatedRows.length} de {activeRows.length} clientes activos tienen ubicación. {routeReadinessMessage}</p>
+                    <p className="font-bold text-foreground">{portfolioRoute?.status === 'IN_PROGRESS' ? 'Ruta en curso' : portfolioRoute?.status === 'PLANNED' ? 'Ruta lista para iniciar' : portfolioRoute?.status === 'CANCELLED' ? 'Hoy no se hará la ruta' : portfolioRoute?.status === 'COMPLETED' ? 'Ruta completada hoy' : 'Preparar ruta desde esta cartera'}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{portfolioRoute?.status === 'CANCELLED'
+                      ? `Motivo: ${portfolioRoute.cancellationReason || 'No se indicó un motivo.'} La programación de los próximos días sigue activa.`
+                      : routeLoadError
+                        ? 'No se pudo consultar si ya existe una ruta para hoy. Actualiza la cartera antes de crear otra.'
+                        : portfolioRoute
+                          ? `${portfolioRoute.name} · ${portfolioRoute.stops?.length || 0} paradas asignadas a ${portfolio.assignedTo?.name || 'este gestor'}.`
+                          : `${locatedRows.length} de ${activeRows.length} clientes activos tienen ubicación. ${routeReadinessMessage}`}</p>
                   </div>
-                  <Button className="shrink-0" onClick={() => onBuildRoute({
+                  {portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(portfolioRoute.status) && <Button className="shrink-0" onClick={() => onOpenRoute(portfolioRoute.id, portfolioRoute.status === 'PLANNED')}>
+                    <Route className="mr-2 size-4" />{portfolioRoute.status === 'IN_PROGRESS' ? 'Continuar ruta' : 'Iniciar ruta'}
+                  </Button>}
+                  {!portfolioRoute && !routeLoadError && <Button className="shrink-0" onClick={() => onBuildRoute({
                     portfolioName: portfolio.name,
                     assignedToId: portfolio.assignedTo?.id || null,
-                    prospectIds: locatedRows.map((row) => String(row.mapPointId)),
+                    prospectIds,
                   })} disabled={!canBuildRoute} title={pendingLocations ? `Faltan ${pendingLocations} ubicaciones` : !activeRows.length ? 'La cartera no tiene clientes activos' : undefined}>
                     <Route className="mr-2 size-4" />Armar ruta
-                  </Button>
+                  </Button>}
                 </div>}
                 {!visibleCustomers.length ? <p className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground">No hay clientes que coincidan en esta cartera.</p> : <>
                   <section className="space-y-3 xl:hidden" aria-label={`Clientes de la cartera ${portfolio.name}`}>

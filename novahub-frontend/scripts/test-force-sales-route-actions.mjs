@@ -145,6 +145,14 @@ const indexedDB = {
 };
 
 const html = await readFile(new URL('../public/maps/diseñoui_mapas_freelancers.html', import.meta.url), 'utf8');
+assert.match(html, /force-sales-quick-route/, 'El resumen del mapa puede abrir la ruta asignada con una acción rápida');
+assert.match(html, /function forceSalesQuickRouteAction\(\)/, 'El acceso rápido prioriza rutas en curso y rutas planificadas para hoy');
+assert.match(html, /Hoy no se hará la ruta/, 'El seguimiento ofrece marcar que hoy no se realizará la ruta');
+assert.match(html, /routeSkipReason[\s\S]*?maxlength="500"[\s\S]*?required/, 'Posponer la ruta exige un motivo de hasta 500 caracteres');
+assert.match(html, /status:'CANCELLED',reason/, 'El motivo se envía al endpoint al marcar la ruta como no realizada');
+assert.match(html, /customerDebtHtml\(business,\{forRoute:true\}\)/, 'El seguimiento de ruta integra la ficha de deuda del próximo cliente');
+assert.match(html, /Marcar visita realizada · sin abono/, 'La visita se puede registrar sin que exista un pago');
+assert.match(html, /data-customer-general-balance-pay/, 'El abono del saldo importado conserva el diálogo de pago con ticket');
 const helperSource = html.match(/<script\s+id="nova-force-sales-route-action-queue">([\s\S]*?)<\/script>/i)?.[1];
 assert.ok(helperSource, 'El mapa debe incluir una cola persistente aislada para operaciones de ruta');
 

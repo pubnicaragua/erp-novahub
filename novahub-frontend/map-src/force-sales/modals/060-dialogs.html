@@ -37,10 +37,15 @@
    <p class="route-action-heading" id="routeActionHeading" aria-live="polite"></p>
    <button class="primary-action route-start-action" id="routeStart" type="button" hidden>Iniciar ruta</button>
    <p class="route-action-status route-next-stop-details" id="routeNextStopDetails" role="status" aria-live="polite"></p>
+   <p class="route-action-status" id="routeSkipReasonReadout" role="status" aria-live="polite" hidden></p>
    <p class="route-action-status" id="routeStartedAt" role="status" aria-live="polite"></p>
    <div class="route-action-buttons"><button id="routeOpenMaps" type="button">Abrir siguiente en Waze</button><button id="routeOpenGoogleMaps" type="button">Abrir siguiente en Google Maps</button><button id="routeOpenFullGoogleMaps" type="button">Abrir ruta completa en Google Maps</button></div>
    <label for="routeVisitNotes">Notas de visita (opcional)<textarea id="routeVisitNotes" maxlength="1000" rows="2" placeholder="Acuerdos, resultado o seguimiento"></textarea></label>
-   <div class="route-action-buttons"><button class="primary-action" id="routeCompleteStop" type="button">Marcar visita realizada</button><button id="routeRetryActions" type="button" hidden>Reintentar sincronización</button></div>
+   <div id="routeStopDebt" class="route-stop-debt" hidden></div>
+   <p class="route-action-status" id="routeVisitPaymentHint">Puedes registrar la visita aunque no recibas ningún abono.</p>
+   <div class="route-action-buttons"><button class="primary-action" id="routeCompleteStop" type="button">Marcar visita realizada · sin abono</button><button id="routeRetryActions" type="button" hidden>Reintentar sincronización</button></div>
+   <label for="routeSkipReason" id="routeSkipReasonLabel" hidden>Motivo por el que hoy no se hará la ruta<textarea id="routeSkipReason" maxlength="500" rows="2" placeholder="Ej. lluvia, enfermedad, cierre del negocio" required></textarea></label>
+   <button id="routeSkipToday" type="button" hidden disabled>Hoy no se hará la ruta</button>
    <p class="route-action-status" id="routeActionStatus" role="status" aria-live="polite" hidden></p>
   </section>
   <nav class="route-planner-tabs" role="tablist" aria-label="Gestión de rutas"><button type="button" role="tab" id="routePlanTab" aria-selected="true" aria-controls="routePlanPane">Planificar</button><button type="button" role="tab" id="routeListTab" aria-selected="false" aria-controls="routeListPane">Rutas</button></nav>

@@ -109,17 +109,19 @@ function refreshRoutePermissionVisibility(){
   const top=document.getElementById('routeTop');
   if(top){
     const canCreate=canForceSales('createRoute');
+    const quickRoute=forceSalesQuickRouteAction();
     top.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canCreate||canForceSales('changeRouteStatus')||Boolean(activeRemoteRouteId&&(canForceSales('editRoute')||canForceSales('assignRoute')||canOperateAssignedRouteAction('completeRouteStop'))));
-    top.textContent=canCreate?'Armar ruta':'Mis rutas';
-    top.setAttribute('aria-label',canCreate?'Armar una ruta comercial':'Consultar mis rutas asignadas');
+    top.textContent=quickRoute?.label||(canCreate?'Armar ruta':'Mis rutas');
+    top.setAttribute('aria-label',quickRoute?.label||(canCreate?'Armar una ruta comercial':'Consultar mis rutas asignadas'));
   }
   const routePlannerQuick=document.getElementById('routePlannerQuick');
   if(routePlannerQuick){
     const canManageRoutes=canForceSales('createRoute')||canForceSales('editRoute')||canForceSales('assignRoute');
+    const quickRoute=forceSalesQuickRouteAction();
     const title=routePlannerQuick.querySelector('.action-card-copy b');
     const description=routePlannerQuick.querySelector('.action-card-copy small');
-    if(title)title.textContent=canManageRoutes?'Rutas y gestores':'Mis rutas asignadas';
-    if(description)description.textContent=canManageRoutes?'Gestiona rutas y vendedores':'Inicia y sigue tus rutas comerciales';
+    if(title)title.textContent=quickRoute?.label||(canManageRoutes?'Rutas y gestores':'Mis rutas asignadas');
+    if(description)description.textContent=quickRoute?`Ruta ${quickRoute.start?'planificada para hoy':'en curso'} · acceso rápido`:canManageRoutes?'Gestiona rutas y vendedores':'Inicia y sigue tus rutas comerciales';
   }
 }
 function renderRoutePlanner(){
@@ -155,7 +157,7 @@ function renderRoutePlanner(){
   const completedCount=activeRoute?routeCompletedStopCount(activeRoute):routeProgress;
   if(count)count.textContent=String(routeBusinesses.length);
   if(completed)completed.textContent=String(completedCount);
-  if(next)next.textContent=activeStatus==='CANCELLED'?'Cancelada':activeStatus==='COMPLETED'?'Finalizada':routeBusinesses[routeProgress]?.name || (activeRoute?'Finalizada':'—');
+  if(next)next.textContent=activeStatus==='CANCELLED'?'No realizada hoy':activeStatus==='COMPLETED'?'Finalizada':routeBusinesses[routeProgress]?.name || (activeRoute?'Finalizada':'—');
   if(progressBar)progressBar.style.width=`${routeBusinesses.length ? Math.round((completedCount/routeBusinesses.length)*100) : 0}%`;
   const stops=document.getElementById('routeStops');
   if(stops){
@@ -183,7 +185,7 @@ function renderRoutePlanner(){
   if(title)title.textContent=activeRoute?'Seguimiento de ruta':'Planificar ruta comercial';
   const startIsPending=Boolean(activeRoute&&routeHasPendingStart(activeRoute.id));
   if(description)description.textContent=activeRoute
-    ? `${routeBusinesses.length} paradas · ${routeDate} · ${activeStatus==='IN_PROGRESS'?'la ruta está en curso.':startIsPending?'inicio pendiente de sincronizar.':activeStatus==='COMPLETED'?'la ruta está finalizada.':activeStatus==='CANCELLED'?'la ruta está cancelada.':'ordena las paradas antes de iniciar.'}`
+    ? `${routeBusinesses.length} paradas · ${routeDate} · ${activeStatus==='IN_PROGRESS'?'la ruta está en curso.':startIsPending?'inicio pendiente de sincronizar.':activeStatus==='COMPLETED'?'la ruta está finalizada.':activeStatus==='CANCELLED'?'hoy no se realizará.':'ordena las paradas antes de iniciar.'}`
     : routeBusinesses.length ? `${routeBusinesses.length} paradas · ${routeDate} · el recorrido comienza en la primera parada.` : routePlanningMode ? 'Empieza a marcar los puntos comerciales pulsando sus marcadores en el mapa. Cada punto agregado aparecerá aquí.' : 'Activa “Armar ruta” y empieza a marcar los puntos comerciales en el mapa.';
   if(orderLockHint)orderLockHint.textContent=startIsPending
     ? 'El inicio está pendiente de sincronizar. La ruta y su orden están bloqueados en este dispositivo.'
@@ -218,6 +220,7 @@ function renderRoutePlanner(){
   const saveButton=document.getElementById('routeSave');
   if(saveButton){saveButton.disabled=routeSaving||!navigator.onLine||!routeBusinesses.length;saveButton.textContent=routeSaving?'Guardando…':activeRoute&&routeDraftDirty?'Guardar cambios':'Guardar ruta'}
   renderRouteActionFeedback();
+  window.NovaForceSalesModes?.requestSummary();
   renderRouteMarkers();
   persistRoute();
   persistRouteDraft();

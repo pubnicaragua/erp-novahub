@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Search } from 'lucide-react';
+import { Maximize2, Route, Search } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { cn } from '../ui/utils';
@@ -18,13 +18,14 @@ interface ForceSalesMapHeaderProps {
   summary: ForceSalesSummary | null;
   onSearch: (query: string, submit: boolean) => void;
   onPrimaryAction: () => void;
+  onRouteAction: (routeId: string, start: boolean) => void;
   onToggleFullscreen: () => void;
 }
 
 /**
  * Parte superior del mapa en una sola fila: modos habilitados con «?», buscador, acción principal y pantalla completa. El mapa (iframe) publica el resumen; este componente solo lo dibuja.
  */
-export function ForceSalesMapHeader({ modes, activeMode, onModeChange, summary, onSearch, onPrimaryAction, onToggleFullscreen }: ForceSalesMapHeaderProps) {
+export function ForceSalesMapHeader({ modes, activeMode, onModeChange, summary, onSearch, onPrimaryAction, onRouteAction, onToggleFullscreen }: ForceSalesMapHeaderProps) {
   const [query, setQuery] = useState('');
   const timer = useRef<number | null>(null);
   const label = FORCE_SALES_MODE_LABELS[activeMode] || summary?.title || activeMode;
@@ -84,6 +85,11 @@ export function ForceSalesMapHeader({ modes, activeMode, onModeChange, summary, 
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        {summary?.routeAction && (
+          <Button type="button" variant="outline" onClick={() => onRouteAction(summary.routeAction!.routeId, summary.routeAction!.start)} className="h-9 rounded-xl px-3 text-sm font-bold">
+            <Route className="mr-1.5 size-4" aria-hidden="true" />{summary.routeAction.label}
+          </Button>
+        )}
         {summary?.primaryAction && (
           <Button type="button" onClick={onPrimaryAction} disabled={summary.primaryAction.disabled} className="hidden h-9 rounded-xl px-4 text-sm font-bold sm:inline-flex">
             {summary.primaryAction.label}

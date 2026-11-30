@@ -263,6 +263,27 @@ async function startCurrentRoute(){
     else toast(String(activeRemoteRoute()?.status||'').toUpperCase()==='IN_PROGRESS'?'Ruta iniciada':'Inicio guardado y sincronizado');
   }catch(error){console.warn('No se pudo guardar el inicio de la ruta',error);toast(error?.message||'No se pudo guardar el inicio de esta ruta')}
 }
+async function skipCurrentRouteToday(){
+  const route=activeRemoteRoute();
+  if(!route){toast('Abre una ruta asignada antes de marcar que hoy no se realizará');return}
+  if(String(route.status||'').toUpperCase()!=='PLANNED'){toast('Solo puedes marcar como no realizada una ruta que todavía no ha iniciado');return}
+  if(!canOperateAssignedRouteAction('changeRouteStatus',route)){toast('Tu rol no tiene permiso para cambiar el estado de esta ruta');return}
+  if(routeDraftDirty){toast('Guarda los cambios de la ruta antes de marcarla como no realizada');return}
+  if(!navigator.onLine){toast('Conéctate a internet para guardar el motivo de hoy');return}
+  const reason=String(document.getElementById('routeSkipReason')?.value||'').trim();
+  if(!reason){toast('Escribe el motivo por el que hoy no se hará la ruta');return}
+  try{
+    const updated=await forceSalesRequest(`/force-sales/routes/${encodeURIComponent(route.id)}`,{
+      method:'PATCH',headers:{'Idempotency-Key':newRouteIdempotencyKey()},
+      body:JSON.stringify({status:'CANCELLED',reason}),
+    });
+    remoteRoutes=remoteRoutes.map(item=>String(item.id)===String(route.id)?updated:item);
+    if(updated&&String(updated.id)===String(route.id))hydrateRemoteRoute(updated);
+    const field=document.getElementById('routeSkipReason');if(field)field.value='';
+    renderRoutePlanner();
+    toast('Ruta marcada como no realizada hoy. La programación de los próximos días continúa activa.');
+  }catch(error){console.warn('No se pudo marcar la ruta como no realizada hoy',error);toast(error?.message||'No se pudo guardar el motivo de hoy')}
+}
 async function completeCurrentRouteStop(){
   const route=activeRemoteRoute();
   if(!route){toast('Guarda la ruta en el ERP antes de completar una visita');return}

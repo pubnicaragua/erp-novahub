@@ -40,6 +40,18 @@ export type ForceSalesPortfolio = {
   customers: PortfolioCustomer[];
 };
 
+export type ForceSalesRouteSummary = {
+  id: string;
+  name: string;
+  status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | string;
+  scheduledFor?: string | null;
+  occurrenceDate?: string | null;
+  dailyScheduleId?: string | null;
+  cancellationReason?: string | null;
+  assignedToId?: string | null;
+  stops?: Array<{ prospectId: string }>;
+};
+
 export type ForceSalesPortfolioImportResult = {
   total: number;
   created: number;
@@ -97,6 +109,7 @@ export type PortfolioPointDetails = {
 
 export const forceSalesPortfoliosService = {
   list: (includeHistory = true) => api.get<ForceSalesPortfolio[]>('/force-sales/portfolios', { params: { includeHistory } }),
+  routes: () => api.get<ForceSalesRouteSummary[]>('/force-sales/routes'),
   assignees: () => api.get<Array<{ id: string; name: string; activeRouteCount: number }>>('/force-sales/assignees'),
   availableCustomers: (search = '', skip = 0, take = 50) => api.get<AvailablePortfolioCustomersPage>('/force-sales/portfolios/available-customers', { params: { search, skip, take } }),
   create: (data: { name: string; assignedToId: string; customerIds: string[] }) => api.post<{ id: string; name: string; status: 'ACTIVE'; assignedToId: string; createdAt: string; memberCount: number }>('/force-sales/portfolios', data),

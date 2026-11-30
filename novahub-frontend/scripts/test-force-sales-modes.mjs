@@ -69,6 +69,7 @@ assert.equal(summary.origin, 'https://novahub.test', 'El resumen solo se envía 
 assert.equal(summary.message.type, 'force-sales-summary');
 assert.equal(summary.message.mode, 'demo');
 assert.deepEqual(JSON.parse(JSON.stringify(summary.message.primaryAction)), { label: 'Hacer', disabled: false }, 'Al ERP solo viaja la etiqueta de la acción, no su código');
+assert.equal(summary.message.routeAction, null, 'El resumen no ofrece una ruta rápida si el usuario no tiene una ruta asignada disponible');
 assert.deepEqual(JSON.parse(JSON.stringify(summary.message.kpis)), [{ id: 'a', label: 'A', value: 3 }]);
 
 // --- Cada modo vive en su carpeta y se registra solo ----------------------------------------------------------
@@ -118,6 +119,7 @@ assert.deepEqual(react.enabledModesFromConfig({ enabledModes: ['delivery', 'visi
 assert.deepEqual(react.enabledModesFromConfig({}), ['visits', 'prospecting'], 'Un backend anterior conserva visitas + prospección');
 assert.deepEqual(react.enabledModesFromConfig({ enabledModes: ['visits', '<x>', 7] }), ['visits'], 'Se descartan modos con identificador inválido');
 assert.equal(react.resolveActiveMode(['visits', 'delivery'], 'delivery', 'map'), 'delivery', 'Se recuerda el último modo usado');
+assert.deepEqual(react.parseForceSalesSummary({ source: 'novahub-force-sales', type: 'force-sales-summary', mode: 'delivery', routeAction: { routeId: 'route-1', label: 'Continuar ruta', start: false } })?.routeAction, { routeId: 'route-1', label: 'Continuar ruta', start: false }, 'React recibe y valida la acción rápida de una ruta en curso');
 assert.equal(react.resolveActiveMode(['visits', 'delivery'], 'prospecting', 'map'), 'visits', 'Un modo recordado que ya no está habilitado se ignora');
 assert.equal(react.resolveActiveMode(['visits', 'prospecting'], 'visits', 'kanban'), 'prospecting', 'El Kanban pertenece a Prospección');
 assert.equal(react.resolveActiveMode(['visits'], null, 'kanban'), null, 'Sin Prospección no hay Kanban');

@@ -61,11 +61,13 @@ export function resolveActiveMode(allowedModes: readonly string[], stored: strin
 
 export interface ForceSalesKpi { id: string; label: string; value: string | number }
 export interface ForceSalesPrimaryAction { label: string; disabled: boolean }
+export interface ForceSalesRouteAction { label: string; routeId: string; start: boolean }
 export interface ForceSalesSummary {
   mode: string;
   title: string;
   searchPlaceholder: string;
   primaryAction: ForceSalesPrimaryAction | null;
+  routeAction: ForceSalesRouteAction | null;
   kpis: ForceSalesKpi[];
 }
 
@@ -84,12 +86,16 @@ export function parseForceSalesSummary(data: unknown): ForceSalesSummary | null 
     }).slice(0, 6)
     : [];
   const action = record.primaryAction as Record<string, unknown> | null | undefined;
+  const routeAction = record.routeAction as Record<string, unknown> | null | undefined;
   return {
     mode: record.mode,
     title: typeof record.title === 'string' ? record.title.slice(0, 80) : record.mode,
     searchPlaceholder: typeof record.searchPlaceholder === 'string' ? record.searchPlaceholder.slice(0, 120) : 'Buscar…',
     primaryAction: action && typeof action.label === 'string' && action.label
       ? { label: action.label.slice(0, 60), disabled: action.disabled === true }
+      : null,
+    routeAction: routeAction && typeof routeAction.routeId === 'string' && routeAction.routeId && typeof routeAction.label === 'string' && routeAction.label
+      ? { routeId: routeAction.routeId.slice(0, 120), label: routeAction.label.slice(0, 60), start: routeAction.start === true }
       : null,
     kpis,
   };
