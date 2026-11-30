@@ -16,6 +16,8 @@ export interface ForceSalesMapUrlInput {
   canViewCustomerSummary: boolean;
   /** El rol puede registrar pagos o abonos desde la ficha del cliente. */
   canPayCustomerContracts?: boolean;
+  /** El rol puede registrar abonos del saldo inicial importado. */
+  canPayCustomerGeneralBalance?: boolean;
   canOperateAssignedRoutes: boolean;
   permissions: Record<string, boolean>;
   /** Map ID completo (con lugares de Google) y Map ID limpio (sin ellos); el limpio es opcional. */
@@ -49,6 +51,7 @@ export function buildForceSalesMapUrl(input: ForceSalesMapUrlInput): string {
   params.set('canLinkCustomer', String(input.canLinkCustomer));
   params.set('canViewCustomerSummary', String(input.canViewCustomerSummary));
   params.set('canPayCustomerContracts', String(input.canPayCustomerContracts === true));
+  params.set('canPayCustomerGeneralBalance', String(input.canPayCustomerGeneralBalance === true));
   params.set('canOperateAssignedRoutes', String(input.canOperateAssignedRoutes));
   params.set('durableTracking', 'true');
   params.set('permissions', JSON.stringify(input.permissions));

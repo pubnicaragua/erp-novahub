@@ -161,6 +161,7 @@ assert.ok(style.some(item => item.featureType === 'road' && item.elementType ===
 assert.ok(style.some(item => item.featureType === 'administrative.neighborhood' && item.elementType === 'labels.text' && item.stylers?.some(styler => styler.visibility === 'on')), 'El estilo fijo conserva los nombres de los barrios');
 const mapPage = await readFile(new URL('../src/app/components/FuerzaComercialPage.tsx', import.meta.url), 'utf8');
 assert.match(mapPage, /VITE_GOOGLE_MAPS_MAP_ID/, 'El Map ID de producción se inyecta desde el entorno del frontend');
+assert.match(mapPage, /canPayCustomerGeneralBalance:\s*canPerform\('SALES_PAYMENTS', 'pay'\)/, 'La ficha solo habilita abonos generales para usuarios con permiso de cobro');
 
 assert.match(html, /id="mapLayersPanel"/, 'El usuario debe tener un panel de capas accesible');
 assert.match(html, /Elementos de NovaHub/, 'El panel distingue las capas propias de NovaHub del mapa base');
@@ -181,5 +182,52 @@ assert.match(html, /sourceKey:prospect\.sourceKey/, 'La transformación conserva
 assert.match(html, /function updateMapLayerVisibility\(\)[\s\S]*presenceMarkers\.forEach[\s\S]*routeStopMarkers\.forEach/, 'Las capas de usuarios y rutas controlan la visibilidad de sus marcadores');
 assert.match(html, /layerVisibleBusinesses=businesses\.filter[\s\S]*updatePipelineKpis\(layerVisibleBusinesses\)/, 'El listado y los contadores reflejan las capas comerciales activas');
 assert.match(html, /if\(!closingInfoWindowForRefresh&&focusedQuickPointBusinessId\)/, 'Cerrar la ficha de una notificación termina el foco temporal y restaura las capas');
+
+const customerDebtSource = html.match(/function customerDebtHtml\(business\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(customerDebtSource, 'La ficha de deuda del cliente debe poder renderizarse sin iniciar el mapa');
+const renderCustomerDebt = (canPay) => vm.runInNewContext(`${customerDebtSource};customerDebtHtml({id:'point-1'})`, {
+  ACTIVE_MODE: 'visits',
+  CAN_VIEW_CUSTOMER_SUMMARY: true,
+  CAN_PAY_CUSTOMER_CONTRACTS: false,
+  CAN_PAY_CUSTOMER_GENERAL_BALANCE: canPay,
+  stateOf: () => ({ remoteId: 'prospect-1', customerId: 'customer-1' }),
+  pointExtrasFor: () => ({ debt: {
+    linked: true,
+    customer: { id: 'customer-1', name: 'Cliente Demo' },
+    byCurrency: [{ currency: 'NIO', owed: 170, overdue: 0, upToDate: 170, paidLast30Days: 0 }],
+    openingBalances: [{ currency: 'NIO', balance: 170, exchangeRate: 1 }],
+  } }),
+  esc: (value) => String(value ?? ''),
+  debtMoney: (amount, currency) => `${currency} ${amount}`,
+  debtDate: () => '—',
+});
+const generalBalanceDebt = renderCustomerDebt(true);
+assert.match(generalBalanceDebt, /Saldo inicial pendiente/, 'La ficha del punto muestra el saldo inicial importado');
+assert.match(generalBalanceDebt, /data-customer-general-balance-pay/, 'El saldo inicial pendiente ofrece el acceso al registro de abono');
+assert.doesNotMatch(renderCustomerDebt(false), /data-customer-general-balance-pay/, 'El registro de abonos generales se oculta cuando falta permiso de pagos');
+const generalBalanceClickSource = html.match(/document\.addEventListener\('click', event => \{\s*const button = event\.target\?\.closest\?\.\('\[data-customer-general-balance-pay\]'\);[\s\S]*?\n\}\);/)?.[0];
+assert.ok(generalBalanceClickSource, 'El acceso al abono debe enviar la solicitud del punto al shell del ERP');
+const runGeneralBalanceClick = (canPay) => {
+  let clickHandler;
+  const messages = [];
+  const parentWindow = { postMessage: (message, origin) => messages.push({ message, origin }) };
+  const mapWindow = { parent: parentWindow };
+  vm.runInNewContext(generalBalanceClickSource, {
+    document: { addEventListener: (_type, handler) => { clickHandler = handler; } },
+    CAN_PAY_CUSTOMER_GENERAL_BALANCE: canPay,
+    window: mapWindow,
+    location: { origin: 'https://novahub.test' },
+  });
+  clickHandler({
+    target: { closest: () => ({ dataset: { customerGeneralBalancePay: 'prospect-1', currency: 'NIO' } }) },
+    preventDefault() {},
+  });
+  return messages;
+};
+assert.deepEqual(JSON.parse(JSON.stringify(runGeneralBalanceClick(true))), [{
+  message: { source: 'novahub-force-sales', type: 'force-sales-open-general-balance-payment', prospectId: 'prospect-1', currency: 'NIO' },
+  origin: 'https://novahub.test',
+}], 'El botón de abono envía el punto y moneda al ERP por el puente de mismo origen');
+assert.equal(runGeneralBalanceClick(false).length, 0, 'Un usuario sin permiso no puede abrir el flujo de abono');
 
 console.log('force-sales map layers: GPS filtering, clean defaults, scoped preferences, manual-point layers, and style affordances passed');

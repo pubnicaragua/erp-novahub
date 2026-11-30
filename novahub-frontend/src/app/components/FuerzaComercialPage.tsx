@@ -12,6 +12,7 @@ import { forceSalesPortfoliosService, type PortfolioLocationRequest, type Portfo
 import { ForceSalesMapHeader } from './force-sales/ForceSalesMapHeader';
 import { ForceSalesCustomerLinkDialog, type ForceSalesCustomerOption } from './force-sales/ForceSalesCustomerLinkDialog';
 import { CustomerCreditPaymentDialog, type CustomerPaymentTarget } from './ventas/CustomerCreditPaymentDialog';
+import { CustomerGeneralBalancePaymentDialog, type CustomerGeneralBalancePaymentTarget } from './ventas/CustomerGeneralBalancePaymentDialog';
 import { useForceSalesFrameBridge } from './force-sales/useForceSalesFrameBridge';
 import { buildForceSalesMapUrl } from './force-sales/forceSalesMapUrl';
 import {
@@ -94,6 +95,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
   const [customerLinkPoint, setCustomerLinkPoint] = useState<{ id: string; name: string; address: string; phone: string } | null>(null);
   const [customerPaymentTarget, setCustomerPaymentTarget] = useState<CustomerPaymentTarget | null>(null);
   const [paymentProspectId, setPaymentProspectId] = useState<string | null>(null);
+  const [generalBalancePaymentTarget, setGeneralBalancePaymentTarget] = useState<CustomerGeneralBalancePaymentTarget | null>(null);
   const [portfolioLocationDraft, setPortfolioLocationDraft] = useState<PortfolioLocationDraft | null>(null);
   const [portfolioLocationTarget, setPortfolioLocationTarget] = useState<PortfolioLocationRequest | null>(null);
   const [portfolioPointDetails, setPortfolioPointDetails] = useState<PortfolioPointDetails>({ name: '', address: '', phone: '', category: 'Cliente' });
@@ -229,6 +231,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
     canLinkCustomer,
     canViewCustomerSummary: canPerform('SALES_CLIENTS', 'read'),
     canPayCustomerContracts: canPerform('SALES_CREDIT_NOTES', 'pay'),
+    canPayCustomerGeneralBalance: canPerform('SALES_PAYMENTS', 'pay'),
     canOperateAssignedRoutes: canPerform('FORCE_SALES', 'view'),
     permissions: workflowPermissions,
     mapId: googleMapsMapId,
@@ -381,6 +384,29 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
           });
           setPaymentProspectId(prospectId || null);
         }).catch((error: unknown) => toast.error(forceSalesErrorMessage(error, 'No se pudo abrir el contrato para pago.')));
+      }
+      if (event.data?.type === 'force-sales-open-general-balance-payment') {
+        const prospectId = String(event.data.prospectId || '').trim();
+        const requestedCurrency = String(event.data.currency || '').trim().toUpperCase();
+        if (!prospectId || !canPerform('SALES_CLIENTS', 'read') || !canPerform('SALES_PAYMENTS', 'pay')) return;
+        void api.get<{
+          linked: boolean;
+          customer?: { id: string; name?: string };
+          openingBalances?: Array<{ currency: string; balance: number | string; exchangeRate: number | string }>;
+        }>(`/force-sales/prospects/${encodeURIComponent(prospectId)}/customer-summary`).then((summary) => {
+          if (!summary?.linked || !summary.customer?.id) throw new Error('El punto ya no está vinculado a un cliente de Ventas.');
+          const openingBalance = (summary.openingBalances || []).find((item) => String(item.currency || '').toUpperCase() === requestedCurrency && Number(item.balance || 0) > 0.01)
+            || (summary.openingBalances || []).find((item) => Number(item.balance || 0) > 0.01);
+          if (!openingBalance) throw new Error('El cliente no tiene saldo inicial pendiente para abonar.');
+          setGeneralBalancePaymentTarget({
+            prospectId,
+            customerId: summary.customer!.id,
+            customerName: summary.customer!.name || 'Cliente',
+            balance: Number(openingBalance.balance),
+            currency: String(openingBalance.currency || 'NIO'),
+            exchangeRate: Number(openingBalance.exchangeRate || 1),
+          });
+        }).catch((error: unknown) => toast.error(forceSalesErrorMessage(error, 'No se pudo abrir el saldo general del cliente.')));
       }
       if (event.data?.type === 'force-sales-summary') {
         const next = parseForceSalesSummary(event.data);
@@ -616,6 +642,16 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
           const prospectId = paymentProspectId;
           setCustomerPaymentTarget(null);
           setPaymentProspectId(null);
+          if (prospectId) sendToMap('force-sales-customer-summary-refresh', { prospectId });
+        }}
+      />
+      <CustomerGeneralBalancePaymentDialog
+        target={generalBalancePaymentTarget}
+        open={Boolean(generalBalancePaymentTarget)}
+        onOpenChange={(open) => { if (!open) setGeneralBalancePaymentTarget(null); }}
+        onPaid={() => {
+          const prospectId = generalBalancePaymentTarget?.prospectId;
+          setGeneralBalancePaymentTarget(null);
           if (prospectId) sendToMap('force-sales-customer-summary-refresh', { prospectId });
         }}
       />

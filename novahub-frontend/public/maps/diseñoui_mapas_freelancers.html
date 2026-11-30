@@ -2175,6 +2175,7 @@ const API_BASE = (mapQuery.get('api') || localStorage.getItem('novaApiBase') || 
 const CAN_LINK_CUSTOMER = mapQuery.get('canLinkCustomer') === 'true' && canForceSales('updateProspect');
 const CAN_VIEW_CUSTOMER_SUMMARY = mapQuery.get('canViewCustomerSummary') === 'true';
 const CAN_PAY_CUSTOMER_CONTRACTS = mapQuery.get('canPayCustomerContracts') === 'true';
+const CAN_PAY_CUSTOMER_GENERAL_BALANCE = mapQuery.get('canPayCustomerGeneralBalance') === 'true';
 const EXTERNAL_DURABLE_TRACKING = mapQuery.get('durableTracking') === 'true';
 const NOVAHUB_ISOTIPO_URL = mapQuery.get('isotipo') || '';
 let ROUTE_LOGO_URI = mapQuery.get('companyLogo') || NOVAHUB_ISOTIPO_URL;
@@ -3029,8 +3030,26 @@ function customerDebtHtml(business){
       : '';
     return `<div class="debt-contract"><div class="debt-contract-copy"><b>${esc(item.label)} ${esc(item.number || '')}</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span><span class="${overdue > 0.01 ? 'debt-overdue' : ''}">${esc(detail)}</span></div>${button}</div>`;
   }).join('')}</div>` : '';
-  return wrap(`${rows}${facts}${contracts}`);
+  const openingBalances = (debt.openingBalances || []).filter(item => Number(item.balance || 0) > 0.01);
+  const openingDebt = openingBalances.length ? `<div class="debt-contracts"><div class="meta"><b>Saldo inicial pendiente</b></div>${openingBalances.map(item => {
+    const button = CAN_PAY_CUSTOMER_GENERAL_BALANCE
+      ? `<button type="button" class="visit-action" data-customer-general-balance-pay="${esc(state.remoteId || '')}" data-currency="${esc(item.currency)}">Registrar abono</button>`
+      : '';
+    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Saldo importado</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span></div>${button}</div>`;
+  }).join('')}</div>` : '';
+  return wrap(`${rows}${openingDebt}${facts}${contracts}`);
 }
+document.addEventListener('click', event => {
+  const button = event.target?.closest?.('[data-customer-general-balance-pay]');
+  if (!button || !CAN_PAY_CUSTOMER_GENERAL_BALANCE || window.parent === window) return;
+  event.preventDefault();
+  window.parent.postMessage({
+    source: 'novahub-force-sales',
+    type: 'force-sales-open-general-balance-payment',
+    prospectId: String(button.dataset.customerGeneralBalancePay || ''),
+    currency: String(button.dataset.currency || ''),
+  }, location.origin);
+});
 document.addEventListener('click', event => {
   const button = event.target?.closest?.('[data-customer-debt-pay]');
   if (!button || !CAN_PAY_CUSTOMER_CONTRACTS || window.parent === window) return;
