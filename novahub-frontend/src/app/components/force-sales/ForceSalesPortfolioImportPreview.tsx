@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, RefreshCw, Upload } from 'lucide-react';
 import type { ForceSalesPortfolioImportResult } from '../../services/force-sales-portfolios.service';
 import { Badge } from '../ui/badge';
@@ -36,8 +36,8 @@ type ForceSalesPortfolioImportPreviewProps = {
 };
 
 const normalizeName = (value: unknown) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
-const gridTemplate = '72px 72px 300px 380px 136px 260px 230px';
-const tableWidth = '1450px';
+const gridTemplate = '64px 64px minmax(250px, 1.15fr) minmax(280px, 1.3fr) 128px minmax(220px, 1fr) minmax(220px, 1fr)';
+const tableMinWidth = 1226;
 
 export function ForceSalesPortfolioImportPreview({
   rows,
@@ -57,7 +57,20 @@ export function ForceSalesPortfolioImportPreview({
   useImportPreviewLayout();
   const desktopScrollRef = useRef<HTMLDivElement>(null);
   const mobileScrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizedImportRows(rows.length, desktopScrollRef, 64);
+  const [desktopViewportWidth, setDesktopViewportWidth] = useState(0);
+  useEffect(() => {
+    const element = desktopScrollRef.current;
+    if (!element) return undefined;
+    const updateWidth = () => {
+      const width = Math.floor(element.clientWidth);
+      setDesktopViewportWidth((current) => current === width ? current : width);
+    };
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const desktopTableWidth = Math.max(tableMinWidth, desktopViewportWidth);
+  const virtualizer = useVirtualizedImportRows(rows.length, desktopScrollRef, 72);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
 
@@ -120,8 +133,8 @@ export function ForceSalesPortfolioImportPreview({
         data-import-preview-shell="true"
         className={`fixed inset-y-0 right-0 left-0 z-40 flex h-dvh min-h-0 flex-col overflow-hidden bg-background p-3 sm:p-6 ${isSidebarCollapsed ? 'lg:left-[72px]' : 'lg:left-[270px]'}`}
       >
-        <div className="mx-auto flex min-h-0 w-full max-w-[1900px] flex-1 flex-col gap-3 sm:gap-4">
-          <header className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1900px] flex-1 flex-col gap-2 sm:gap-3">
+          <header className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-3">
             <div className="min-w-0">
               <p className="text-xs font-black uppercase tracking-[0.22em] text-primary">Importación de cartera</p>
               <h1 className="nh-module-title mt-1">Previsualizar clientes</h1>
@@ -129,7 +142,7 @@ export function ForceSalesPortfolioImportPreview({
             </div>
           </header>
 
-          <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
             <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Archivo Excel · lote</p>
               <p className="truncate text-sm font-bold text-foreground" title={fileName}>{fileName}</p>
@@ -142,28 +155,30 @@ export function ForceSalesPortfolioImportPreview({
             </div>
           </div>
 
-          <section className="min-w-0 shrink-0 rounded-2xl border border-border bg-card p-3 sm:p-4" aria-label="Nombres de las carteras">
-            <div className="mb-3">
-              <h2 className="text-sm font-bold text-foreground">Nombre de cada cartera</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Cada nombre se inicializa con el usuario asignado, por ejemplo, RUTA 3 o RUTA 5.</p>
-            </div>
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {usedManagers.map((manager) => <label key={manager.id} className="min-w-0 space-y-1 text-xs font-bold text-muted-foreground">
-                <span className="flex flex-wrap items-center justify-between gap-2"><span>{manager.name}</span><span className="font-normal">{manager.customerCount} clientes</span></span>
-                <Input
-                  value={portfolioNamesByAssignee[manager.id] ?? manager.name}
-                  onChange={(event) => onPortfolioNameChange(manager.id, event.target.value)}
-                  maxLength={180}
-                  disabled={importing}
-                  aria-label={`Nombre de la cartera de ${manager.name}`}
-                  className="min-w-0 max-w-full"
-                />
-              </label>)}
+          <section className="min-w-0 shrink-0 rounded-2xl border border-border bg-card p-3 sm:p-3.5" aria-label="Nombres de las carteras">
+            <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(220px,0.9fr)_minmax(0,2.1fr)] lg:items-center">
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-foreground">Nombre de cada cartera</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Cada nombre se inicializa con el usuario asignado, por ejemplo, RUTA 3 o RUTA 5.</p>
+              </div>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {usedManagers.map((manager) => <label key={manager.id} className="min-w-0 space-y-1 text-xs font-bold text-muted-foreground">
+                  <span className="flex flex-wrap items-center justify-between gap-2"><span>{manager.name}</span><span className="font-normal">{manager.customerCount} clientes</span></span>
+                  <Input
+                    value={portfolioNamesByAssignee[manager.id] ?? manager.name}
+                    onChange={(event) => onPortfolioNameChange(manager.id, event.target.value)}
+                    maxLength={180}
+                    disabled={importing}
+                    aria-label={`Nombre de la cartera de ${manager.name}`}
+                    className="h-9 min-w-0 max-w-full"
+                  />
+                </label>)}
+              </div>
             </div>
             {!portfolioNamesValid && <p role="alert" className="mt-2 text-xs text-destructive">Escribe un nombre para cada cartera antes de continuar.</p>}
           </section>
 
-          <ImportReviewSummary total={rows.length} valid={validCount} skipped={errorCount} warnings={warningCount} entityLabel="clientes" />
+          <ImportReviewSummary total={rows.length} valid={validCount} skipped={errorCount} warnings={warningCount} entityLabel="clientes" compact />
 
           {!!errors.length && <div role="alert" className="max-h-32 shrink-0 overflow-auto rounded-xl border border-destructive/35 bg-destructive/5 p-3 text-xs text-destructive">
             <p className="mb-1 font-bold">No se completó la carga</p>
@@ -172,17 +187,17 @@ export function ForceSalesPortfolioImportPreview({
           </div>}
 
           <div className="hidden min-h-0 min-w-0 max-w-full flex-1 sm:flex">
-            <HorizontalTableScroller scrollRef={desktopScrollRef} scrollBehavior="auto" className="min-h-0 flex-1" tableClassName="scrollbar-overlay" label="Desplazamiento horizontal · tabla de clientes">
-              <Table containerClassName="overflow-visible" containerStyle={{ width: tableWidth, minWidth: tableWidth, maxWidth: 'none' }} className="block w-[1450px] min-w-[1450px]">
+            <HorizontalTableScroller scrollRef={desktopScrollRef} scrollBehavior="auto" compact className="min-h-0 flex-1" tableClassName="scrollbar-overlay" label="Desplazamiento horizontal · tabla de clientes">
+              <Table containerClassName="overflow-visible" className="block w-full" style={{ width: desktopTableWidth, minWidth: tableMinWidth, maxWidth: 'none' }}>
                 <TableHeader className="sticky top-0 z-10 block bg-muted/95 backdrop-blur">
-                  <TableRow style={{ display: 'grid', gridTemplateColumns: gridTemplate }}>
-                    <TableHead className="w-[72px] min-w-[72px] whitespace-nowrap">Estado</TableHead>
-                    <TableHead className="w-[72px] min-w-[72px] whitespace-nowrap">Fila</TableHead>
-                    <TableHead className="w-[300px] min-w-[300px]">Cliente</TableHead>
-                    <TableHead className="w-[380px] min-w-[380px]">Dirección</TableHead>
-                    <TableHead className="w-[136px] min-w-[136px] whitespace-nowrap text-right">Saldo</TableHead>
-                    <TableHead className="w-[260px] min-w-[260px]">Gestor/Usuario *</TableHead>
-                    <TableHead className="w-[230px] min-w-[230px]">Revisión</TableHead>
+                  <TableRow style={{ display: 'grid', gridTemplateColumns: gridTemplate, width: '100%' }}>
+                    <TableHead className="min-w-0 whitespace-nowrap text-center">Estado</TableHead>
+                    <TableHead className="min-w-0 whitespace-nowrap text-center">Fila</TableHead>
+                    <TableHead className="min-w-0">Cliente</TableHead>
+                    <TableHead className="min-w-0">Dirección</TableHead>
+                    <TableHead className="min-w-0 whitespace-nowrap text-right">Saldo</TableHead>
+                    <TableHead className="min-w-0">Gestor/Usuario *</TableHead>
+                    <TableHead className="min-w-0">Revisión</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody style={{ display: 'block', position: 'relative', height: virtualizer.getTotalSize() }}>
@@ -195,15 +210,15 @@ export function ForceSalesPortfolioImportPreview({
                       ref={virtualizer.measureElement}
                       data-index={virtualRow.index}
                       style={{ display: 'grid', gridTemplateColumns: gridTemplate, position: 'absolute', left: 0, top: 0, width: '100%', transform: `translateY(${virtualRow.start}px)` }}
-                      className={review.error ? 'bg-rose-500/5' : review.warning ? 'bg-amber-500/5' : ''}
+                      className={`min-h-[72px] ${review.error ? 'bg-rose-500/5' : review.warning ? 'bg-amber-500/5' : ''}`}
                     >
-                      <TableCell className="flex items-center justify-center">{review.error ? <AlertCircle className="size-4 text-rose-500" /> : review.warning ? <AlertTriangle className="size-4 text-amber-500" /> : <CheckCircle2 className="size-4 text-emerald-500" />}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{row._rowNumber}</TableCell>
-                      <TableCell className="min-w-0"><p className="line-clamp-2 break-words font-bold text-foreground">{row._name || 'Cliente sin nombre'}</p></TableCell>
-                      <TableCell className="min-w-0"><p className="line-clamp-2 break-words text-xs text-muted-foreground">{String(row.address || 'Sin dirección')}</p></TableCell>
-                      <TableCell className="text-right font-mono text-xs">{row._signedBalance || '—'}</TableCell>
-                      <TableCell className="min-w-0">{renderManagerSelect(row, index)}</TableCell>
-                      <TableCell className="min-w-0">{renderStatus(row)}</TableCell>
+                      <TableCell className="flex min-w-0 items-center justify-center px-2 py-3">{review.error ? <AlertCircle className="size-4 text-rose-500" /> : review.warning ? <AlertTriangle className="size-4 text-amber-500" /> : <CheckCircle2 className="size-4 text-emerald-500" />}</TableCell>
+                      <TableCell className="min-w-0 px-2 py-3 text-center text-xs text-muted-foreground">{row._rowNumber}</TableCell>
+                      <TableCell className="min-w-0 px-3 py-3"><p className="line-clamp-2 break-words text-sm font-bold text-foreground">{row._name || 'Cliente sin nombre'}</p></TableCell>
+                      <TableCell className="min-w-0 px-3 py-3"><p className="line-clamp-2 break-words text-sm text-muted-foreground">{String(row.address || 'Sin dirección')}</p></TableCell>
+                      <TableCell className="min-w-0 px-3 py-3 text-right font-mono text-sm">{row._signedBalance || '—'}</TableCell>
+                      <TableCell className="min-w-0 px-3 py-3">{renderManagerSelect(row, index)}</TableCell>
+                      <TableCell className="min-w-0 px-3 py-3">{renderStatus(row)}</TableCell>
                     </TableRow>;
                   })}
                 </TableBody>
