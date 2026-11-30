@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Route, Search } from 'lucide-react';
+import { Maximize2, Search } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { cn } from '../ui/utils';
@@ -87,7 +87,7 @@ export function ForceSalesMapHeader({ modes, activeMode, onModeChange, summary, 
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {summary?.routeAction && (
           <Button type="button" variant="outline" onClick={() => onRouteAction(summary.routeAction!.routeId, summary.routeAction!.start)} className="h-9 rounded-xl px-3 text-sm font-bold">
-            <Route className="mr-1.5 size-4" aria-hidden="true" />{summary.routeAction.label}
+            {summary.routeAction.label}
           </Button>
         )}
         {summary?.primaryAction && (

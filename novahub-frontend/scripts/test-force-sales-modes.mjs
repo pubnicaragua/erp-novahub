@@ -87,6 +87,11 @@ assert.deepEqual(modeOnlyTokens.filter((token) => !registered.has(token)), [], '
 
 // --- Interfaz limpia por modo ---------------------------------------------------------------------------------
 const sidebar = await read(sourceDir, 'panel', '040-sidebar.html');
+const bodyOpen = await read(sourceDir, 'shell', '030-body-open.html');
+assert.match(bodyOpen, /<body>\s*<script>\s*if\(new URLSearchParams\(location\.search\)\.get\('embedded'\)==='1'\)document\.body\.classList\.add\('embedded-view'\);?\s*<\/script>/, 'Los estilos embebidos se activan antes de iniciar el mapa para conservar el panel si falla Google Maps');
+const mapHeader = await read(root, 'src', 'app', 'components', 'force-sales', 'ForceSalesMapHeader.tsx');
+assert.doesNotMatch(mapHeader, /import\s+\{[^}]*\bRoute\b[^}]*\}\s+from\s+'lucide-react'/, 'La acción rápida conserva la botonera original sin agregar un icono nuevo');
+assert.match(mapHeader, /summary\.routeAction\.label/, 'El acceso rápido a iniciar o continuar la ruta conserva su etiqueta');
 const prospectingBlock = sidebar.slice(sidebar.indexOf('<section class="mode-block" data-mode-only="prospecting"'), sidebar.indexOf('</section>'));
 for (const id of ['searchNearby', 'nearbyRadius', 'searchViewport', 'zoneChips', 'filtersPanel']) {
   assert.ok(prospectingBlock.includes(`id="${id}"`), `${id} pertenece solo al modo Prospección`);

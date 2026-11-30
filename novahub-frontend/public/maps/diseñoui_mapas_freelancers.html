@@ -798,6 +798,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
 </style>
 </head>
 <body>
+<script>if(new URLSearchParams(location.search).get('embedded')==='1')document.body.classList.add('embedded-view');</script>
 <div id="map"></div>
 <div class="map-status" id="mapStatus" hidden>
  <b>Nova Maps no pudo mostrar el mapa</b>
