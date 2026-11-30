@@ -10,6 +10,7 @@ import { ImportReviewSummary } from '../ui/ImportReviewSummary';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { VirtualizedImportList, useVirtualizedImportRows } from '../ui/VirtualizedImportList';
 import { useImportPreviewLayout } from '../../hooks/useImportPreviewLayout';
+import { validateNicaraguanCustomerTaxId } from '../../utils/forceSalesPortfolioImportValidation';
 
 export type ForceSalesImportManager = { id: string; name: string; activeRouteCount: number };
 export type ForceSalesImportRow = Record<string, unknown> & {
@@ -94,6 +95,8 @@ export function ForceSalesPortfolioImportPreview({
   const rowReview = (row: ForceSalesImportRow) => {
     if (!row._name.trim()) return { error: 'Falta el nombre del cliente.' };
     if (!row._managerId) return { error: 'Asigna un gestor activo.' };
+    const taxIdError = validateNicaraguanCustomerTaxId(row.countryCode, row.taxId);
+    if (taxIdError) return { error: taxIdError };
     if (row._signedBalance && !Number.isFinite(Number(row._signedBalance))) return { error: 'El saldo no es un número válido.' };
     if (duplicateNames.has(normalizeName(row._name))) return { warning: 'Nombre repetido; revisa que no sea un homónimo.' };
     return {};

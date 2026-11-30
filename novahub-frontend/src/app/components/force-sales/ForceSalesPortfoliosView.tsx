@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { ArrowLeftRight, Check, ChevronDown, Download, FileSpreadsheet, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RefreshCw, Route, Search, Upload, UserRound, X } from 'lucide-react';
 import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type ForceSalesPortfolio, type ForceSalesPortfolioImportResult, type PortfolioCustomer, type PortfolioLocationRequest, type UnlinkedForceSalesProspect } from '../../services/force-sales-portfolios.service';
+import { getForceSalesImportErrorMessages, validateNicaraguanCustomerTaxId } from '../../utils/forceSalesPortfolioImportValidation';
 import { ForceSalesPortfolioImportPreview, type ForceSalesImportManager, type ForceSalesImportRow } from './ForceSalesPortfolioImportPreview';
 import { toast } from '../../services/toast';
 import { normalizeSearchText } from '../../utils/searchText';
@@ -23,15 +24,6 @@ function errorMessage(error: unknown, fallback: string) {
     if (typeof value.message === 'string') return value.message;
   }
   return fallback;
-}
-function errorList(error: unknown) {
-  if (!error || typeof error !== 'object') return [];
-  const value = error as { response?: { data?: { errors?: unknown; message?: unknown } }; details?: unknown };
-  const body = value.response?.data;
-  if (Array.isArray(body?.errors)) return body.errors.map(String);
-  if (Array.isArray(body?.message)) return body.message.map(String);
-  if (Array.isArray(value.details)) return value.details.map(String);
-  return [];
 }
 const getCell = (row: Record<string, unknown>, aliases: string[]) => {
   const keys = new Map(Object.entries(row).map(([key, value]) => [normalizeHeader(key), value]));
@@ -354,6 +346,8 @@ export function ForceSalesPortfoliosView({
     const result: string[] = [];
     if (!row._name) result.push(`Fila ${row._rowNumber}: falta el nombre.`);
     if (!row._managerId) result.push(`Fila ${row._rowNumber}: asigna un gestor activo.`);
+    const taxIdError = validateNicaraguanCustomerTaxId(row.countryCode, row.taxId);
+    if (taxIdError) result.push(`Fila ${row._rowNumber}: ${taxIdError}`);
     if (row._signedBalance && !Number.isFinite(Number(row._signedBalance))) result.push(`Fila ${row._rowNumber}: el saldo inicial no es un número válido.`);
     return result;
   }), [rows]);
@@ -389,7 +383,7 @@ export function ForceSalesPortfoliosView({
       await reload();
       toast.success(response.idempotentReplay ? 'Se recuperó el resultado de la carga anterior.' : `Se crearon ${response.created} clientes en ${response.portfolios?.length || 0} carteras.`);
     } catch (error: unknown) {
-      const messages = errorList(error);
+      const messages = getForceSalesImportErrorMessages(error);
       const message = errorMessage(error, 'No se pudo importar el archivo.');
       setImportErrors(messages.length ? messages : [message]);
     } finally { setImporting(false); }
