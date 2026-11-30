@@ -122,6 +122,8 @@ function render(){
   const selectedCount=selectedBusinesses().length;
   const routeTop=document.getElementById('routeTop');
   if(routeTop){const quickRoute=forceSalesQuickRouteAction();routeTop.textContent=routeDraftDirty?`Retomar ruta (${routeBusinesses.length})`:quickRoute?.label||(canForceSales('createRoute')?'Armar ruta':'Mis rutas')}
+  const routeFinishQuick=document.getElementById('routeFinishQuick');
+  if(routeFinishQuick){const finish=forceSalesQuickRouteFinishAction();routeFinishQuick.hidden=!finish;routeFinishQuick.disabled=Boolean(finish?.pending||finish?.blocked);routeFinishQuick.textContent=finish?.pending?'Finalización pendiente':finish?.blocked?'Finalización requiere revisión':'Terminar ruta';routeFinishQuick.setAttribute('aria-label',routeFinishQuick.textContent)}
   document.getElementById('bulkbar')?.classList.toggle('is-empty',selectedCount===0);
 
   const list = document.getElementById('list');

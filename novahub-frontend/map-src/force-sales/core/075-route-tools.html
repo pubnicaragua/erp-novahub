@@ -9,6 +9,9 @@ window.NovaForceSalesRouteTools=(()=>{
       return !['COMPLETED','SKIPPED'].includes(status)&&!pending.has(String(stop?.id||''));
     });
   }
+  function shouldShowRouteMarkers({planningMode=false,plannedRoutes=false,executingRoute=false}={}){
+    return Boolean(planningMode||plannedRoutes||executingRoute);
+  }
   function stopCoordinates(stop){
     if(stop?.lat===null||stop?.lat===undefined||stop?.lat===''||stop?.lng===null||stop?.lng===undefined||stop?.lng==='')return null;
     const lat=Number(stop?.lat),lng=Number(stop?.lng);
@@ -44,6 +47,6 @@ window.NovaForceSalesRouteTools=(()=>{
     ].filter(Boolean);
     return {url:`https://www.google.com/maps/dir/?${params.join('&')}`,used:waypoints.length+(roundTrip?0:1),omitted:middle.length-waypoints.length};
   }
-  return Object.freeze({nextPendingStopIndex,navigationUrls,googleMapsRouteUrl,GOOGLE_MAPS_MAX_WAYPOINTS});
+  return Object.freeze({nextPendingStopIndex,shouldShowRouteMarkers,navigationUrls,googleMapsRouteUrl,GOOGLE_MAPS_MAX_WAYPOINTS});
 })();
 </script>

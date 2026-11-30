@@ -98,7 +98,7 @@ function requestGoogleDirections(service,request){
 }
 function scheduleActiveRouteMapRefresh(force=false){
   const route=activeRemoteRoute();
-  if(!route||!isRouteExecutionView(route)||!routeAssignedToCurrentUser(route)||!mapLayers.plannedRoutes||!window.google?.maps?.DirectionsService)return;
+  if(!route||!isRouteExecutionView(route)||!routeAssignedToCurrentUser(route)||!window.google?.maps?.DirectionsService)return;
   const origin=currentRouteOrigin(route,true);
   if(!origin)return;
   const now=Date.now();
@@ -185,9 +185,9 @@ async function drawRouteOnMap(options={}){
   if(liveRoute){totalDistance=mainDistance+previewDistance;totalDuration=mainDuration+previewDuration}
   if(requestId!==routeDirectionsRequestId||mainRoadPath.length<2)return;
   if(!mapLayers.plannedRoutes){mapLayers={...mapLayers,plannedRoutes:true};persistMapLayers();updateMapLayerControls();updateMapLayerVisibility()}
-  routePolyline=new google.maps.Polyline({map:mapLayers.plannedRoutes?googleMap:null,path:mainRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:.95,strokeWeight:5,zIndex:1101});
+  routePolyline=new google.maps.Polyline({map:shouldShowRouteMarkersOnMap()?googleMap:null,path:mainRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:.95,strokeWeight:5,zIndex:1101});
   if(liveRoute&&previewRoadPath.length>=2)routePreviewPolyline=new google.maps.Polyline({
-    map:mapLayers.plannedRoutes?googleMap:null,path:previewRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:0,strokeWeight:1,
+    map:shouldShowRouteMarkersOnMap()?googleMap:null,path:previewRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:0,strokeWeight:1,
     icons:[{icon:{path:google.maps.SymbolPath.CIRCLE,fillColor:'#08785a',fillOpacity:1,strokeColor:'#fff',strokeOpacity:.95,strokeWeight:1,scale:3},offset:'0',repeat:'12px'}],zIndex:1100,
   });
   if(metrics){metrics.hidden=false;metrics.textContent=liveRoute
@@ -263,6 +263,39 @@ async function startCurrentRoute(){
     else toast(String(activeRemoteRoute()?.status||'').toUpperCase()==='IN_PROGRESS'?'Ruta iniciada':'Inicio guardado y sincronizado');
   }catch(error){console.warn('No se pudo guardar el inicio de la ruta',error);toast(error?.message||'No se pudo guardar el inicio de esta ruta')}
 }
+async function finishCurrentRoute(routeId=activeRemoteRouteId){
+  if(routeFinishInProgress)return;
+  const route=remoteRoutes.find(item=>String(item.id)===String(routeId||''))||activeRemoteRoute();
+  if(!route){toast('No se encontró una ruta en curso para terminar');return}
+  if(String(route.status||'').toUpperCase()!=='IN_PROGRESS'){toast('Solo puedes terminar una ruta que ya inició');return}
+  if(!canForceSales('changeRouteStatus')&&!canOperateAssignedRouteAction('completeRouteStop',route)){toast('Tu rol no tiene permiso para terminar esta ruta');return}
+  if(!canForceSales('changeRouteStatus')&&!routeAssignedToCurrentUser(route)){toast('Solo la persona asignada puede terminar esta ruta');return}
+  if(routeDraftDirty){toast('Guarda o descarta los cambios pendientes antes de terminar la ruta');return}
+  if(routeHasBlockedAction(route.id)){toast('Resuelve primero las acciones de esta ruta que requieren revisión');return}
+  const existing=routeActionsFor(route.id).find(action=>action.type==='END_ROUTE');
+  if(existing){toast(existing.status==='BLOCKED'?'La finalización requiere revisión; reintenta desde el aviso de sincronización.':'La finalización ya está pendiente de sincronizar.');return}
+  const pendingIds=new Set(routePendingStopIds(route.id));
+  const remaining=(route.stops||[]).filter(stop=>!['COMPLETED','SKIPPED'].includes(String(stop.status||'PENDING').toUpperCase())&&!pendingIds.has(String(stop.id)));
+  const message=remaining.length
+    ? `¿Terminar “${route.name||'esta ruta'}” ahora? Quedarán ${remaining.length} parada${remaining.length===1?'':'s'} sin realizar y se conservarán pendientes en el historial.`
+    : `¿Terminar “${route.name||'esta ruta'}”?`;
+  if(!window.confirm(message))return;
+  routeFinishInProgress=true;
+  renderRouteActionFeedback();
+  try{
+    await window.NovaForceSalesRouteActionQueue.enqueue(CURRENT_IDENTITY,{
+      actionId:`END_ROUTE:${route.id}`,type:'END_ROUTE',routeId:String(route.id),
+      routeName:route.name||'Ruta comercial',idempotencyKey:newRouteIdempotencyKey(),payload:{status:'COMPLETED'},
+    });
+    await loadPendingRouteActions();
+    if(navigator.onLine)await flushPendingRouteActions();
+    const action=routeActionsFor(route.id).find(item=>item.type==='END_ROUTE');
+    if(action?.status==='BLOCKED')toast(`La finalización requiere revisión: ${action.error||'el servidor rechazó la acción.'}`);
+    else if(action?.status==='PENDING')toast('La finalización quedó pendiente de sincronizar; se conservará en este dispositivo.');
+    else toast('Ruta terminada. Las paradas pendientes se conservaron en el historial.');
+  }catch(error){console.warn('No se pudo terminar la ruta',error);toast(error?.message||'No se pudo guardar la finalización de la ruta')}
+  finally{routeFinishInProgress=false;renderRouteActionFeedback();if(routePlanningMode)renderRoutePlanner()}
+}
 async function skipCurrentRouteToday(){
   const route=activeRemoteRoute();
   if(!route){toast('Abre una ruta asignada antes de marcar que hoy no se realizará');return}
@@ -291,6 +324,7 @@ async function completeCurrentRouteStop(){
   if(!routeAssignedToCurrentUser(route)){toast('Solo la persona asignada puede registrar visitas de esta ruta');return}
   const started=String(route.status||'').toUpperCase()==='IN_PROGRESS'||routeHasPendingStart(route.id);
   if(!started){toast('Inicia la ruta antes de registrar una visita');return}
+  if(routeHasPendingEnd(route.id)){toast('La ruta está pendiente de finalizar y no admite nuevas visitas');return}
   if(routeHasBlockedAction(route.id)){toast('Hay una acción de esta ruta que necesita revisión antes de continuar');return}
   const index=routeNextPendingIndex(route);
   if(index>=routeBusinesses.length){toast('Todas las paradas ya están completadas');return}
@@ -350,10 +384,13 @@ function removeRouteStop(index){
   toast('Parada retirada de la ruta');
 }
 function closeRoutePanel(){
+  const keepMapFocus=routeExecutionVisibleOnMap()&&window.matchMedia?.('(max-width: 820px)').matches===true;
   clearRouteVicinityPreview();
   document.getElementById('routeModal').hidden=true;
   setRoutePlanningMode(false);
+  document.body.classList.toggle('route-map-focused',keepMapFocus);
   renderRouteMarkers();
+  if(keepMapFocus)fitActiveRouteOnMap();
   persistRouteDraft();
 }
 function clearRoute(){

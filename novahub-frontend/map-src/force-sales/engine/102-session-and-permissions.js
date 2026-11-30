@@ -82,7 +82,7 @@ function applyForceSalesPermissionVisibility(){
     refresh: 'importProspects', searchGoogle: 'importProspects', searchViewport: 'importProspects', newPoint: 'importProspects',
     clearCatalog: 'delete',
     zoneManager: 'assignProspect', bulkKanban: 'changeStage', bulkRoute: 'createRoute', bulkVisit: 'registerVisit', bulkWhatsApp: 'send', bulkDiscard: 'discardProspect',
-    routeImport: 'importProspects', routeImportQuick: 'importProspects', routeOptimize: 'editRoute', routeStart: 'changeRouteStatus', routeCompleteStop: 'completeRouteStop', routeSave: ['createRoute', 'editRoute'],
+    routeImport: 'importProspects', routeImportQuick: 'importProspects', routeOptimize: 'editRoute', routeStart: 'changeRouteStatus', routeCompleteStop: 'completeRouteStop', routeFinish: ['changeRouteStatus', 'completeRouteStop'], routeSave: ['createRoute', 'editRoute'],
     routeAssignee: 'assignRoute', zoneAssign: 'assignProspect', quickCaptureTakePhoto: ['attachEvidence', 'importProspects'], quickCaptureChoosePhoto: ['attachEvidence', 'importProspects'], quickCaptureRemovePhoto: ['attachEvidence', 'importProspects'],
     quickCaptureSave: 'importProspects',
   };
@@ -96,6 +96,8 @@ function applyForceSalesPermissionVisibility(){
   if(routePlannerQuick)routePlannerQuick.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute')||canForceSales('editRoute')||canForceSales('assignRoute')||canForceSales('completeRouteStop')||canForceSales('changeRouteStatus'));
   const routeTop=document.getElementById('routeTop');
   if(routeTop){routeTop.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute'));const quickRoute=typeof forceSalesQuickRouteAction==='function'?forceSalesQuickRouteAction():null;routeTop.textContent=quickRoute?.label||(canForceSales('createRoute')?'Armar ruta':'Mis rutas')}
+  const routeFinishQuick=document.getElementById('routeFinishQuick');
+  if(routeFinishQuick)routeFinishQuick.hidden=!(canForceSales('completeRouteStop')||canForceSales('changeRouteStatus')||CAN_OPERATE_ASSIGNED_ROUTES);
   const locationSettings=document.getElementById('locationSettings');
   if(locationSettings)locationSettings.hidden=!(canForceSales('updatePresence')||canForceSales('hidePresence'));
   const togglePresence=document.getElementById('togglePresence');

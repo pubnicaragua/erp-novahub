@@ -125,6 +125,12 @@ document.getElementById('routeOptimize').addEventListener('click',optimizeRoute)
 document.getElementById('routeDraw').addEventListener('click',drawRouteOnMap);
 document.getElementById('routeStart').addEventListener('click',()=>void startCurrentRoute());
 document.getElementById('routeCompleteStop').addEventListener('click',()=>void completeCurrentRouteStop());
+document.getElementById('routeFinish').addEventListener('click',()=>void finishCurrentRoute());
+document.getElementById('routeFinishQuick').addEventListener('click',event=>{
+  const action=forceSalesQuickRouteFinishAction();
+  event.currentTarget.closest('details')?.removeAttribute('open');
+  if(action)void finishCurrentRoute(action.routeId);
+});
 document.getElementById('routeSkipToday').addEventListener('click',()=>void skipCurrentRouteToday());
 document.getElementById('routeSkipReason').addEventListener('input',()=>renderRouteActionFeedback());
 document.getElementById('routeOpenMaps').addEventListener('click',()=>openNextRouteStop('waze'));

@@ -243,6 +243,8 @@ body.embedded-view details>summary::-webkit-details-marker{display:none!importan
 .route-action-heading{margin:0;color:var(--nova-ui-foreground,#123f35);font-size:13px;font-weight:800}
 .route-next-stop-details{font-size:11px;font-weight:700}
 .route-action-panel button.route-start-action{width:100%;min-height:48px;font-size:12px}
+.route-action-panel button.route-finish-action{grid-column:1/-1;border-color:#a33a40;background:var(--nova-ui-card,#fff);color:#a33a40}
+.route-action-panel button.route-finish-action:hover:not(:disabled){background:#fff0f0}
 #routeOrderLockHint{padding:8px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:9px;background:var(--nova-ui-muted,#f2f8f5)}
 .route-planner-tabs[hidden],#routePlanPane[hidden],#routeListPane[hidden]{display:none!important}
 @media(max-width:820px){.route-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.route-stat:nth-child(3){grid-column:1/-1}}

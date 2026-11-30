@@ -153,6 +153,10 @@ assert.match(html, /status:'CANCELLED',reason/, 'El motivo se envía al endpoint
 assert.match(html, /customerDebtHtml\(business,\{forRoute:true\}\)/, 'El seguimiento de ruta integra la ficha de deuda del próximo cliente');
 assert.match(html, /Marcar visita realizada · sin abono/, 'La visita se puede registrar sin que exista un pago');
 assert.match(html, /data-customer-general-balance-pay/, 'El abono del saldo importado conserva el diálogo de pago con ticket');
+assert.match(html, /id="routeFinish"/, 'El panel debe permitir terminar una ruta en curso de forma explícita');
+assert.match(html, /id="routeFinishQuick"/, 'El menú móvil debe ofrecer terminar la ruta sin cerrar su acceso de continuación');
+assert.match(html, /function closeRoutePanel\(\)[\s\S]*?route-map-focused/, 'Cerrar el panel debe conservar la vista amplia del mapa de la ruta');
+assert.match(html, /shouldShowRouteMarkers/, 'Los puntos de una ruta en curso deben permanecer visibles con la capa apagada');
 const helperSource = html.match(/<script\s+id="nova-force-sales-route-action-queue">([\s\S]*?)<\/script>/i)?.[1];
 assert.ok(helperSource, 'El mapa debe incluir una cola persistente aislada para operaciones de ruta');
 
@@ -188,10 +192,15 @@ const visitId = await queue.enqueue(identityA, {
   routeName: 'Ruta Centro', stopName: 'Tienda Uno', idempotencyKey: 'route-visit-key',
   payload: { lat: 12.1, lng: -86.2, notes: 'Cliente atendido', occurredAt: '2026-11-03T16:10:00.000Z', accessToken: 'must-not-persist' },
 });
+const finishId = await queue.enqueue(identityA, {
+  actionId: 'finish-action', type: 'END_ROUTE', routeId: 'route-1',
+  routeName: 'Ruta Centro', idempotencyKey: 'route-finish-key',
+  payload: { status: 'COMPLETED', completedAt: '2026-11-03T17:00:00.000Z', accessToken: 'must-not-persist' },
+});
 
 assert.deepEqual(
   (await queue.list(identityA)).map((item) => item.actionId),
-  ['start-action', 'visit-action'],
+  ['start-action', 'visit-action', 'finish-action'],
   'La cola debe conservar el orden de inicio y visitas',
 );
 assert.deepEqual(await queue.list(identityB), [], 'Otro usuario del tenant no puede leer la cola');
@@ -203,6 +212,7 @@ assert.equal((await queue.list(identityA))[1].payload.accessToken, undefined, 'L
 assert.equal((await queue.list(identityA))[1].payload.occurredAt, '2026-11-03T16:10:00.000Z', 'La visita conserva su hora original mientras espera conexión');
 assert.equal((await queue.list(identityA))[1].routeName, 'Ruta Centro', 'La acción bloqueada conserva el nombre seguro de la ruta para verla después de una reasignación');
 assert.equal((await queue.list(identityA))[1].stopName, 'Tienda Uno', 'La acción bloqueada conserva el nombre seguro de la parada');
+assert.deepEqual(JSON.parse(JSON.stringify((await queue.list(identityA))[2].payload)), { status: 'COMPLETED' }, 'El cierre offline solo conserva el estado final permitido');
 
 await queue.markBlocked(identityA, visitId, 'La ruta ya no está asignada a este usuario.');
 assert.equal((await queue.list(identityA))[1].status, 'BLOCKED', 'Los conflictos deben permanecer visibles para resolverlos');
@@ -214,6 +224,9 @@ assert.ok(routeToolsSource, 'El mapa debe exponer funciones comprobables para na
 const routeToolsSandbox = { window: {} };
 vm.runInNewContext(routeToolsSource, routeToolsSandbox, { filename: 'force-sales-route-tools.js' });
 const routeTools = routeToolsSandbox.window.NovaForceSalesRouteTools;
+assert.equal(routeTools.shouldShowRouteMarkers({ executingRoute: true }), true, 'Los puntos de ejecución siguen visibles aunque la capa se apague y el panel se cierre');
+assert.equal(routeTools.shouldShowRouteMarkers({ plannedRoutes: true }), true, 'La capa Rutas planificadas conserva su visibilidad habitual');
+assert.equal(routeTools.shouldShowRouteMarkers({}), false, 'Las rutas inactivas siguen obedeciendo la capa del mapa');
 assert.equal(routeTools.nextPendingStopIndex([
   { id: 'stop-1', status: 'COMPLETED' },
   { id: 'stop-2', status: 'PENDING' },
@@ -249,8 +262,9 @@ assert.match(html, /acciones requieren/, 'El aviso global usa el plural correcto
 assert.match(html, /occurredAt:new Date\(\)\.toISOString\(\)/, 'La hora de visita se captura al confirmar, antes de sincronizar');
 
 await queue.remove(identityB, startId);
-assert.equal((await queue.list(identityA)).length, 2, 'Otra identidad no puede eliminar una acción pendiente');
+assert.equal((await queue.list(identityA)).length, 3, 'Otra identidad no puede eliminar una acción pendiente');
 await queue.remove(identityA, startId);
+await queue.remove(identityA, finishId);
 assert.deepEqual((await queue.list(identityA)).map((item) => item.actionId), ['visit-action']);
 
 console.log('force-sales route actions: ordered offline queue, tenant/user isolation, visible conflicts, and token-free persistence passed');

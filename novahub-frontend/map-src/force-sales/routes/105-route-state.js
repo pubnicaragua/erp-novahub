@@ -31,6 +31,7 @@ let activeRemoteUpdatedAt = null;
 let routePlanningMode = false;
 let routeDraftDirty = false;
 let routeSaving = false;
+let routeFinishInProgress = false;
 let routeSaveAttemptKey = null;
 const ROUTE_DRAFT_STORAGE_KEY = `novaFuerzaRouteDraftV1:${CURRENT_IDENTITY}`;
 function markRouteDraftChanged(){

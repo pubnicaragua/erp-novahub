@@ -61,7 +61,14 @@ sheetHeader.addEventListener('click',()=>{
   if(innerWidth<=820&&!lastSheetDragMoved){setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed')}
   lastSheetDragMoved=false;
 });
-toggle.addEventListener('click', () => setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed'));
+toggle.addEventListener('click', () => {
+  if(document.body.classList.contains('route-map-focused')){
+    document.body.classList.remove('route-map-focused');
+    setSheetPreset('collapsed');
+    return;
+  }
+  setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed');
+});
 window.addEventListener('resize',()=>{
   if(innerWidth>820){sheet.classList.remove('collapsed','workspace-view','dragging');sheet.style.removeProperty('height')}
   else if(activeView!=='map'){sheet.classList.add('workspace-view');sheet.classList.remove('collapsed');sheet.style.removeProperty('height')}

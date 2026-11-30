@@ -526,9 +526,10 @@ function updateMapLayerControls(){
 function updateMapLayerVisibility(){
   presenceMarkers.forEach(marker=>setNovaMarkerMap(marker,mapLayers.users?googleMap:null));
   renderPresenceClusters();
-  routePolyline?.setMap(mapLayers.plannedRoutes?googleMap:null);
-  routePreviewPolyline?.setMap(mapLayers.plannedRoutes?googleMap:null);
-  routeStopMarkers.forEach(marker=>setNovaMarkerMap(marker,routePlanningMode||mapLayers.plannedRoutes?googleMap:null));
+  const showRoute=shouldShowRouteMarkersOnMap();
+  routePolyline?.setMap(showRoute?googleMap:null);
+  routePreviewPolyline?.setMap(showRoute?googleMap:null);
+  routeStopMarkers.forEach(marker=>setNovaMarkerMap(marker,showRoute?googleMap:null));
 }
 function saveMapCameraForReload(){
   const center=googleMap.getCenter?.();

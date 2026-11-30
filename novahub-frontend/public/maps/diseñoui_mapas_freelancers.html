@@ -148,6 +148,7 @@ body.theme-dark .route-transfer-option{background:var(--nova-ui-muted);color:var
  @media(min-width:1024px){.nova-map-marker-content.nova-business-point-marker img{width:32px!important;height:32px!important}}
 @media(max-width:820px){
  :root{--sheet:100%}
+ body.route-map-focused .sidebar{display:none!important}
  #map{top:0;right:0;bottom:0;left:0;width:100vw;height:var(--nova-vh);touch-action:pan-x pan-y}
  .map-status{left:16px;right:16px;top:calc(var(--nova-visible-top) + env(safe-area-inset-top) + 62px);transform:none;width:auto;padding:12px 14px}.map-status b{font-size:12px;margin-bottom:4px}.map-status span{font-size:9px;line-height:1.4}
  .sidebar{top:auto;left:0;right:0;width:100%;height:min(68vh,620px);height:var(--nova-sheet-height);max-height:var(--nova-vh);border-radius:22px 22px 0 0;border-right:0;border-top:1px solid rgba(15,72,57,.13);box-shadow:0 -14px 38px rgba(16,53,44,.19);transition:height .2s ease,border-radius .2s ease;will-change:height;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -526,6 +527,8 @@ body.embedded-view details>summary::-webkit-details-marker{display:none!importan
 .route-action-heading{margin:0;color:var(--nova-ui-foreground,#123f35);font-size:13px;font-weight:800}
 .route-next-stop-details{font-size:11px;font-weight:700}
 .route-action-panel button.route-start-action{width:100%;min-height:48px;font-size:12px}
+.route-action-panel button.route-finish-action{grid-column:1/-1;border-color:#a33a40;background:var(--nova-ui-card,#fff);color:#a33a40}
+.route-action-panel button.route-finish-action:hover:not(:disabled){background:#fff0f0}
 #routeOrderLockHint{padding:8px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:9px;background:var(--nova-ui-muted,#f2f8f5)}
 .route-planner-tabs[hidden],#routePlanPane[hidden],#routeListPane[hidden]{display:none!important}
 @media(max-width:820px){.route-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.route-stat:nth-child(3){grid-column:1/-1}}
@@ -992,7 +995,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
  <button class="float primary-float" id="newPoint" type="button" aria-label="Nuevo punto" title="Nuevo punto"><span aria-hidden="true">＋</span><span class="new-point-label">Nuevo punto</span></button>
  <button class="float location-float" id="locateMe" type="button" aria-label="Mi ubicación" title="Mi ubicación"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg><span class="gps-live-dot" aria-hidden="true"></span><span class="location-label">Mi ubicación</span></button>
  <button class="float" id="mobileSheetToggle" type="button" aria-label="Abrir panel">Panel</button>
- <details class="mobile-more-actions"><summary aria-label="Más acciones">Más</summary><div class="mobile-more-menu"><button class="float" id="openMapLayers" type="button">Capas del mapa</button><button class="float" id="routeTop" type="button">Armar ruta</button><button class="float fullscreen-float" id="fullscreenMap" type="button" title="Ver mapa en pantalla completa" aria-label="Ver mapa en pantalla completa">⛶ Pantalla completa</button></div></details>
+ <details class="mobile-more-actions"><summary aria-label="Más acciones">Más</summary><div class="mobile-more-menu"><button class="float" id="openMapLayers" type="button">Capas del mapa</button><button class="float" id="routeTop" type="button">Armar ruta</button><button class="float" id="routeFinishQuick" type="button" hidden>Terminar ruta</button><button class="float fullscreen-float" id="fullscreenMap" type="button" title="Ver mapa en pantalla completa" aria-label="Ver mapa en pantalla completa">⛶ Pantalla completa</button></div></details>
 </div>
 <div class="legend" id="potentialLegend" hidden><b>Potencial Nova Hub</b><div class="lr"><i class="ld" style="background:#08785a"></i>A · visita prioritaria</div><div class="lr"><i class="ld" style="background:#eea13d"></i>B · prospecto viable</div><div class="lr"><i class="ld" style="background:#83928d"></i>C · validar operación</div><div class="lr"><i class="ld" style="background:#2364d2"></i>Vendedor activo · últimos 10 min</div></div>
 <div class="zone-hint" id="workZoneHint" role="status" hidden><span>Toca el mapa donde va el centro de la zona</span><button id="workZoneHintCancel" type="button">Cancelar</button></div>
@@ -1062,7 +1065,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
    <label for="routeVisitNotes">Notas de visita (opcional)<textarea id="routeVisitNotes" maxlength="1000" rows="2" placeholder="Acuerdos, resultado o seguimiento"></textarea></label>
    <div id="routeStopDebt" class="route-stop-debt" hidden></div>
    <p class="route-action-status" id="routeVisitPaymentHint">Puedes registrar la visita aunque no recibas ningún abono.</p>
-   <div class="route-action-buttons"><button class="primary-action" id="routeCompleteStop" type="button">Marcar visita realizada · sin abono</button><button id="routeRetryActions" type="button" hidden>Reintentar sincronización</button></div>
+   <div class="route-action-buttons"><button class="primary-action" id="routeCompleteStop" type="button">Marcar visita realizada · sin abono</button><button id="routeRetryActions" type="button" hidden>Reintentar sincronización</button><button class="route-finish-action" id="routeFinish" type="button" hidden>Terminar ruta</button></div>
    <label for="routeSkipReason" id="routeSkipReasonLabel" hidden>Motivo por el que hoy no se hará la ruta<textarea id="routeSkipReason" maxlength="500" rows="2" placeholder="Ej. lluvia, enfermedad, cierre del negocio" required></textarea></label>
    <button id="routeSkipToday" type="button" hidden disabled>Hoy no se hará la ruta</button>
    <p class="route-action-status" id="routeActionStatus" role="status" aria-live="polite" hidden></p>
@@ -1464,7 +1467,7 @@ window.NovaForceSalesRouteActionQueue=(()=>{
     const normalized=window.NovaForceSalesOfflineIdentity.normalizedIdentity(identity);
     const scope=identityKey(normalized);
     if(!scope||!action?.actionId||!action?.routeId||!action?.idempotencyKey
-      ||!['START_ROUTE','COMPLETE_STOP'].includes(String(action.type||''))){
+      ||!['START_ROUTE','COMPLETE_STOP','END_ROUTE'].includes(String(action.type||''))){
       throw new Error('La acción de ruta no tiene identidad o datos válidos.');
     }
     if(action.type==='COMPLETE_STOP'&&!action.stopId)throw new Error('La visita no identifica una parada de ruta.');
@@ -1481,7 +1484,9 @@ window.NovaForceSalesRouteActionQueue=(()=>{
         const longitude=action.payload?.lng;
         const payload=action.type==='START_ROUTE'
           ? {status:'IN_PROGRESS',startedAt:new Date(action.payload?.startedAt||Date.now()).toISOString()}
-          : {
+          : action.type==='END_ROUTE'
+            ? {status:'COMPLETED'}
+            : {
             ...(latitude!==null&&latitude!==undefined&&latitude!==''&&Number.isFinite(Number(latitude))?{lat:Number(latitude)}:{}),
             ...(longitude!==null&&longitude!==undefined&&longitude!==''&&Number.isFinite(Number(longitude))?{lng:Number(longitude)}:{}),
             notes:String(action.payload?.notes||'').slice(0,1000),
@@ -1572,6 +1577,9 @@ window.NovaForceSalesRouteTools=(()=>{
       return !['COMPLETED','SKIPPED'].includes(status)&&!pending.has(String(stop?.id||''));
     });
   }
+  function shouldShowRouteMarkers({planningMode=false,plannedRoutes=false,executingRoute=false}={}){
+    return Boolean(planningMode||plannedRoutes||executingRoute);
+  }
   function stopCoordinates(stop){
     if(stop?.lat===null||stop?.lat===undefined||stop?.lat===''||stop?.lng===null||stop?.lng===undefined||stop?.lng==='')return null;
     const lat=Number(stop?.lat),lng=Number(stop?.lng);
@@ -1607,7 +1615,7 @@ window.NovaForceSalesRouteTools=(()=>{
     ].filter(Boolean);
     return {url:`https://www.google.com/maps/dir/?${params.join('&')}`,used:waypoints.length+(roundTrip?0:1),omitted:middle.length-waypoints.length};
   }
-  return Object.freeze({nextPendingStopIndex,navigationUrls,googleMapsRouteUrl,GOOGLE_MAPS_MAX_WAYPOINTS});
+  return Object.freeze({nextPendingStopIndex,shouldShowRouteMarkers,navigationUrls,googleMapsRouteUrl,GOOGLE_MAPS_MAX_WAYPOINTS});
 })();
 </script>
 <script id="nova-force-sales-location-core">
@@ -2229,7 +2237,7 @@ function applyForceSalesPermissionVisibility(){
     refresh: 'importProspects', searchGoogle: 'importProspects', searchViewport: 'importProspects', newPoint: 'importProspects',
     clearCatalog: 'delete',
     zoneManager: 'assignProspect', bulkKanban: 'changeStage', bulkRoute: 'createRoute', bulkVisit: 'registerVisit', bulkWhatsApp: 'send', bulkDiscard: 'discardProspect',
-    routeImport: 'importProspects', routeImportQuick: 'importProspects', routeOptimize: 'editRoute', routeStart: 'changeRouteStatus', routeCompleteStop: 'completeRouteStop', routeSave: ['createRoute', 'editRoute'],
+    routeImport: 'importProspects', routeImportQuick: 'importProspects', routeOptimize: 'editRoute', routeStart: 'changeRouteStatus', routeCompleteStop: 'completeRouteStop', routeFinish: ['changeRouteStatus', 'completeRouteStop'], routeSave: ['createRoute', 'editRoute'],
     routeAssignee: 'assignRoute', zoneAssign: 'assignProspect', quickCaptureTakePhoto: ['attachEvidence', 'importProspects'], quickCaptureChoosePhoto: ['attachEvidence', 'importProspects'], quickCaptureRemovePhoto: ['attachEvidence', 'importProspects'],
     quickCaptureSave: 'importProspects',
   };
@@ -2243,6 +2251,8 @@ function applyForceSalesPermissionVisibility(){
   if(routePlannerQuick)routePlannerQuick.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute')||canForceSales('editRoute')||canForceSales('assignRoute')||canForceSales('completeRouteStop')||canForceSales('changeRouteStatus'));
   const routeTop=document.getElementById('routeTop');
   if(routeTop){routeTop.hidden=!(CAN_OPERATE_ASSIGNED_ROUTES||canForceSales('createRoute'));const quickRoute=typeof forceSalesQuickRouteAction==='function'?forceSalesQuickRouteAction():null;routeTop.textContent=quickRoute?.label||(canForceSales('createRoute')?'Armar ruta':'Mis rutas')}
+  const routeFinishQuick=document.getElementById('routeFinishQuick');
+  if(routeFinishQuick)routeFinishQuick.hidden=!(canForceSales('completeRouteStop')||canForceSales('changeRouteStatus')||CAN_OPERATE_ASSIGNED_ROUTES);
   const locationSettings=document.getElementById('locationSettings');
   if(locationSettings)locationSettings.hidden=!(canForceSales('updatePresence')||canForceSales('hidePresence'));
   const togglePresence=document.getElementById('togglePresence');
@@ -2428,6 +2438,7 @@ let activeRemoteUpdatedAt = null;
 let routePlanningMode = false;
 let routeDraftDirty = false;
 let routeSaving = false;
+let routeFinishInProgress = false;
 let routeSaveAttemptKey = null;
 const ROUTE_DRAFT_STORAGE_KEY = `novaFuerzaRouteDraftV1:${CURRENT_IDENTITY}`;
 function markRouteDraftChanged(){
@@ -3799,6 +3810,30 @@ function forceSalesQuickRouteAction(){
   const allowed=start?canOperateAssignedRouteAction('changeRouteStatus',route):canOperateAssignedRouteAction('completeRouteStop',route);
   return allowed?{label:start?'Iniciar ruta':'Continuar ruta',routeId:String(route.id),start}:null;
 }
+function forceSalesQuickRouteFinishAction(){
+  const route=Array.isArray(remoteRoutes)?remoteRoutes.filter(item=>routeAssignedToCurrentUser(item)&&String(item.status||'').toUpperCase()==='IN_PROGRESS')
+    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0]:null;
+  if(!route)return null;
+  const allowed=canForceSales('changeRouteStatus')||canOperateAssignedRouteAction('completeRouteStop',route);
+  const existing=routeActionsFor(route.id).find(action=>action.type==='END_ROUTE');
+  return allowed?{routeId:String(route.id),pending:existing?.status==='PENDING',blocked:existing?.status==='BLOCKED'}:null;
+}
+function routeExecutionVisibleOnMap(){
+  const route=activeRemoteRoute();
+  return Boolean(route&&isRouteExecutionView(route)&&routeAssignedToCurrentUser(route));
+}
+function shouldShowRouteMarkersOnMap(){
+  return window.NovaForceSalesRouteTools.shouldShowRouteMarkers({planningMode:routePlanningMode,plannedRoutes:Boolean(mapLayers.plannedRoutes),executingRoute:routeExecutionVisibleOnMap()});
+}
+function fitActiveRouteOnMap(){
+  if(!googleMap||!window.google?.maps?.LatLngBounds)return;
+  const points=routeBusinesses.map(business=>routePointCoordinates(business)?{lat:Number(business.lat),lng:Number(business.lng)}:null).filter(Boolean);
+  if(!points.length)return;
+  if(points.length===1){googleMap.panTo(points[0]);googleMap.setZoom(Math.max(15,Number(googleMap.getZoom())||15));return}
+  const bounds=new google.maps.LatLngBounds();points.forEach(point=>bounds.extend(point));
+  const mobile=window.matchMedia?.('(max-width: 820px)').matches===true;
+  googleMap.fitBounds(bounds,mobile?{top:88,right:32,bottom:44,left:32}:64);
+}
 async function openForceSalesRouteAction(routeId,start=false){
   const id=String(routeId||'').trim();
   if(!id)return;
@@ -4063,7 +4098,7 @@ function renderRouteMarkers(){
     else if(ROUTE_LOGO_URI){const image=document.createElement('img');image.src=ROUTE_LOGO_URI;image.alt='Logo de la empresa';content.appendChild(image)}else content.textContent='R';
     if(!routePlanningMode){const badge=document.createElement('span');badge.textContent=isNextStop?'→':String(index+1);content.appendChild(badge)}
     content.setAttribute('role','button');content.setAttribute('aria-label',isNextStop?`Siguiente parada más cercana: ${business.name||'punto comercial'}`:`Parada ${index+1}: ${business.name || 'punto comercial'}`);
-    const marker=createMapMarker({map:routePlanningMode||mapLayers.plannedRoutes?googleMap:null,position:{lat,lng},title:`${isNextStop?'Siguiente parada más cercana: ':'Parada '+(index+1)+': '}${business.name || ''}`,content,zIndex:isNextStop?1300:1150+routeBusinesses.length-index});
+    const marker=createMapMarker({map:shouldShowRouteMarkersOnMap()?googleMap:null,position:{lat,lng},title:`${isNextStop?'Siguiente parada más cercana: ':'Parada '+(index+1)+': '}${business.name || ''}`,content,zIndex:isNextStop?1300:1150+routeBusinesses.length-index});
     const removeStop=()=>{if(routePlanningMode)toggleRouteBusiness(business)};
     if(typeof marker.addEventListener==='function')marker.addEventListener('gmp-click',removeStop);else marker.addListener?.('click',removeStop);
     routeStopMarkers.set(keyOf(business),marker);
@@ -5350,6 +5385,12 @@ document.getElementById('routeOptimize').addEventListener('click',optimizeRoute)
 document.getElementById('routeDraw').addEventListener('click',drawRouteOnMap);
 document.getElementById('routeStart').addEventListener('click',()=>void startCurrentRoute());
 document.getElementById('routeCompleteStop').addEventListener('click',()=>void completeCurrentRouteStop());
+document.getElementById('routeFinish').addEventListener('click',()=>void finishCurrentRoute());
+document.getElementById('routeFinishQuick').addEventListener('click',event=>{
+  const action=forceSalesQuickRouteFinishAction();
+  event.currentTarget.closest('details')?.removeAttribute('open');
+  if(action)void finishCurrentRoute(action.routeId);
+});
 document.getElementById('routeSkipToday').addEventListener('click',()=>void skipCurrentRouteToday());
 document.getElementById('routeSkipReason').addEventListener('input',()=>renderRouteActionFeedback());
 document.getElementById('routeOpenMaps').addEventListener('click',()=>openNextRouteStop('waze'));
@@ -6146,9 +6187,10 @@ function updateMapLayerControls(){
 function updateMapLayerVisibility(){
   presenceMarkers.forEach(marker=>setNovaMarkerMap(marker,mapLayers.users?googleMap:null));
   renderPresenceClusters();
-  routePolyline?.setMap(mapLayers.plannedRoutes?googleMap:null);
-  routePreviewPolyline?.setMap(mapLayers.plannedRoutes?googleMap:null);
-  routeStopMarkers.forEach(marker=>setNovaMarkerMap(marker,routePlanningMode||mapLayers.plannedRoutes?googleMap:null));
+  const showRoute=shouldShowRouteMarkersOnMap();
+  routePolyline?.setMap(showRoute?googleMap:null);
+  routePreviewPolyline?.setMap(showRoute?googleMap:null);
+  routeStopMarkers.forEach(marker=>setNovaMarkerMap(marker,showRoute?googleMap:null));
 }
 function saveMapCameraForReload(){
   const center=googleMap.getCenter?.();
@@ -6720,6 +6762,8 @@ function render(){
   const selectedCount=selectedBusinesses().length;
   const routeTop=document.getElementById('routeTop');
   if(routeTop){const quickRoute=forceSalesQuickRouteAction();routeTop.textContent=routeDraftDirty?`Retomar ruta (${routeBusinesses.length})`:quickRoute?.label||(canForceSales('createRoute')?'Armar ruta':'Mis rutas')}
+  const routeFinishQuick=document.getElementById('routeFinishQuick');
+  if(routeFinishQuick){const finish=forceSalesQuickRouteFinishAction();routeFinishQuick.hidden=!finish;routeFinishQuick.disabled=Boolean(finish?.pending||finish?.blocked);routeFinishQuick.textContent=finish?.pending?'Finalización pendiente':finish?.blocked?'Finalización requiere revisión':'Terminar ruta';routeFinishQuick.setAttribute('aria-label',routeFinishQuick.textContent)}
   document.getElementById('bulkbar')?.classList.toggle('is-empty',selectedCount===0);
 
   const list = document.getElementById('list');
@@ -7103,6 +7147,7 @@ function routeAssignedToCurrentUser(route=activeRemoteRoute()){
   return Boolean(route?.assignedToId&&CURRENT_USER_ID&&String(route.assignedToId)===String(CURRENT_USER_ID));
 }
 function routeHasPendingStart(routeId=activeRemoteRouteId){return routeActionsFor(routeId).some(action=>action.type==='START_ROUTE'&&action.status==='PENDING')}
+function routeHasPendingEnd(routeId=activeRemoteRouteId){return routeActionsFor(routeId).some(action=>action.type==='END_ROUTE'&&action.status==='PENDING')}
 function routeHasBlockedAction(routeId=activeRemoteRouteId){return routeActionsFor(routeId).some(action=>action.status==='BLOCKED')}
 function newRouteIdempotencyKey(){return window.crypto?.randomUUID?.()||`route-${CURRENT_USER_ID||'user'}-${Date.now()}-${Math.random().toString(36).slice(2)}`}
 function loadPendingRouteActions(){
@@ -7143,6 +7188,10 @@ async function applyConfirmedRouteAction(action,savedRoute){
       }
     }
     hydrateRemoteRoute(savedRoute);
+    if(action.type==='END_ROUTE'){
+      document.body.classList.remove('route-map-focused');
+      renderRouteMarkers();
+    }
   }else{
     renderSavedRouteOptions();
   }
@@ -7168,6 +7217,10 @@ async function flushPendingRouteActions(){
         }else if(action.type==='COMPLETE_STOP'){
           savedRoute=await forceSalesRequest(`/force-sales/routes/${encodeURIComponent(action.routeId)}/stops/${encodeURIComponent(action.stopId)}/complete`,{
             method:'POST',headers:{'Idempotency-Key':action.idempotencyKey},body:JSON.stringify(action.payload||{}),
+          });
+        }else if(action.type==='END_ROUTE'){
+          savedRoute=await forceSalesRequest(`/force-sales/routes/${encodeURIComponent(action.routeId)}`,{
+            method:'PATCH',headers:{'Idempotency-Key':action.idempotencyKey},body:JSON.stringify({status:'COMPLETED'}),
           });
         }else{
           await window.NovaForceSalesRouteActionQueue.markBlocked(CURRENT_IDENTITY,action.queueId,'Tipo de acción de ruta desconocido.');
@@ -7235,7 +7288,7 @@ function renderRouteQueueNotice(){
     : `${records.length} ${records.length===1?'acción pendiente':'acciones pendientes'} de sincronizar`;
   notice.innerHTML=`<h2>${heading}</h2><div class="route-sync-notice-list">${records.map(action=>{
     const blocked=action.status==='BLOCKED';
-    const name=action.type==='START_ROUTE'?action.routeName||'Ruta comercial':`${action.routeName||'Ruta comercial'} · ${action.stopName||'Parada de ruta'}`;
+    const name=action.type==='COMPLETE_STOP'?`${action.routeName||'Ruta comercial'} · ${action.stopName||'Parada de ruta'}`:action.routeName||'Ruta comercial';
     const state=blocked?`Requiere revisión: ${action.error||'El servidor no aceptó esta acción.'}`:'Pendiente de sincronizar; se conservará en este dispositivo.';
     const retry=blocked?`<button type="button" data-retry-route-action="${esc(action.queueId)}" ${navigator.onLine?'':'disabled'}>Reintentar</button>`:'';
     return `<article class="route-sync-notice-item" data-state="${blocked?'error':'pending'}"><div><b>${esc(name)}</b><span>${esc(state)}</span></div>${retry}</article>`;
@@ -7260,6 +7313,7 @@ function renderRouteActionFeedback(){
   const panel=document.getElementById('routeActionPanel');
   const start=document.getElementById('routeStart');
   const complete=document.getElementById('routeCompleteStop');
+  const finish=document.getElementById('routeFinish');
   const skipReason=document.getElementById('routeSkipReason');
   const skipReasonLabel=document.getElementById('routeSkipReasonLabel');
   const skipButton=document.getElementById('routeSkipToday');
@@ -7280,6 +7334,19 @@ function renderRouteActionFeedback(){
     start.disabled=pendingStart||blockedStart||routeActionsLoading||routeDraftDirty;
     start.textContent=pendingStart?'Inicio pendiente de sincronizar':blockedStart?'Inicio requiere revisión':routeDraftDirty?'Guarda cambios antes de iniciar':'Iniciar ruta';
   }
+  const pendingFinish=routeHasPendingEnd(route?.id);
+  const blockedFinish=routeActionsFor(route?.id).some(action=>action.type==='END_ROUTE'&&action.status==='BLOCKED');
+  const canFinish=Boolean(route&&routeStatus==='IN_PROGRESS'
+    &&(canForceSales('changeRouteStatus')||canOperateAssignedRouteAction('completeRouteStop',route))
+    &&(canForceSales('changeRouteStatus')||routeAssignedToCurrentUser(route)));
+  if(finish){
+    finish.hidden=!canFinish;
+    finish.disabled=routeFinishInProgress||routeActionsLoading||routeDraftDirty||routeHasBlockedAction(route?.id)||pendingFinish||blockedFinish;
+    finish.textContent=pendingFinish?'Finalización pendiente de sincronizar':blockedFinish?'Finalización requiere revisión':'Terminar ruta';
+  }
+  const finishQuick=forceSalesQuickRouteFinishAction();
+  const quickButton=document.getElementById('routeFinishQuick');
+  if(quickButton){quickButton.hidden=!finishQuick;quickButton.disabled=Boolean(routeFinishInProgress||finishQuick?.pending||finishQuick?.blocked);quickButton.textContent=finishQuick?.pending?'Finalización pendiente':finishQuick?.blocked?'Finalización requiere revisión':'Terminar ruta'}
   if(skipReasonLabel)skipReasonLabel.hidden=!route||routeStatus!=='PLANNED'||!canOperateAssignedRouteAction('changeRouteStatus',route);
   if(skipButton){
     skipButton.hidden=!route||routeStatus!=='PLANNED'||!canOperateAssignedRouteAction('changeRouteStatus',route);
@@ -7306,7 +7373,7 @@ function renderRouteActionFeedback(){
     status.dataset.state=blocked?'error':records.length?'pending':'ready';
   }
   if(retry){retry.hidden=!records.some(action=>action.status==='BLOCKED');retry.disabled=routeActionsFlushing||!navigator.onLine;}
-  const canVisit=Boolean(route&&routeAssignedToCurrentUser(route)&&canOperateAssignedRouteAction('completeRouteStop',route)&&(isStarted||pendingStart));
+  const canVisit=Boolean(route&&routeAssignedToCurrentUser(route)&&canOperateAssignedRouteAction('completeRouteStop',route)&&(isStarted||pendingStart)&&!pendingFinish);
   if(complete){complete.hidden=!route||['COMPLETED','CANCELLED'].includes(routeStatus)||!canOperateAssignedRouteAction('completeRouteStop',route);complete.disabled=!canVisit||routeNextPendingIndex(route)>=routeBusinesses.length||routeActionsFlushing||routeHasBlockedAction(route.id);}
   const index=route?routeNextPendingIndex(route):routeProgress;
   const business=routeBusinesses[index];
@@ -7333,7 +7400,7 @@ function canEditRouteComposition(){
   const route=activeRemoteRoute(),isPlanned=String(route?.status||'').toUpperCase()==='PLANNED';
   return Boolean(route&&isPlanned&&!routeHasPendingStart(route.id)&&canManageCurrentRoute());
 }
-function setRoutePlanningMode(active){routePlanningMode=Boolean(active);document.body.classList.toggle('route-planning-active',routePlanningMode)}
+function setRoutePlanningMode(active){routePlanningMode=Boolean(active);document.body.classList.toggle('route-planning-active',routePlanningMode);if(routePlanningMode)document.body.classList.remove('route-map-focused')}
 function renderRouteAssigneeOptions(){
   const picker=document.getElementById('routeAssigneeSearch');
   const hidden=document.getElementById('routeAssignee');
@@ -7764,7 +7831,7 @@ function requestGoogleDirections(service,request){
 }
 function scheduleActiveRouteMapRefresh(force=false){
   const route=activeRemoteRoute();
-  if(!route||!isRouteExecutionView(route)||!routeAssignedToCurrentUser(route)||!mapLayers.plannedRoutes||!window.google?.maps?.DirectionsService)return;
+  if(!route||!isRouteExecutionView(route)||!routeAssignedToCurrentUser(route)||!window.google?.maps?.DirectionsService)return;
   const origin=currentRouteOrigin(route,true);
   if(!origin)return;
   const now=Date.now();
@@ -7851,9 +7918,9 @@ async function drawRouteOnMap(options={}){
   if(liveRoute){totalDistance=mainDistance+previewDistance;totalDuration=mainDuration+previewDuration}
   if(requestId!==routeDirectionsRequestId||mainRoadPath.length<2)return;
   if(!mapLayers.plannedRoutes){mapLayers={...mapLayers,plannedRoutes:true};persistMapLayers();updateMapLayerControls();updateMapLayerVisibility()}
-  routePolyline=new google.maps.Polyline({map:mapLayers.plannedRoutes?googleMap:null,path:mainRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:.95,strokeWeight:5,zIndex:1101});
+  routePolyline=new google.maps.Polyline({map:shouldShowRouteMarkersOnMap()?googleMap:null,path:mainRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:.95,strokeWeight:5,zIndex:1101});
   if(liveRoute&&previewRoadPath.length>=2)routePreviewPolyline=new google.maps.Polyline({
-    map:mapLayers.plannedRoutes?googleMap:null,path:previewRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:0,strokeWeight:1,
+    map:shouldShowRouteMarkersOnMap()?googleMap:null,path:previewRoadPath,geodesic:false,strokeColor:'#08785a',strokeOpacity:0,strokeWeight:1,
     icons:[{icon:{path:google.maps.SymbolPath.CIRCLE,fillColor:'#08785a',fillOpacity:1,strokeColor:'#fff',strokeOpacity:.95,strokeWeight:1,scale:3},offset:'0',repeat:'12px'}],zIndex:1100,
   });
   if(metrics){metrics.hidden=false;metrics.textContent=liveRoute
@@ -7929,6 +7996,39 @@ async function startCurrentRoute(){
     else toast(String(activeRemoteRoute()?.status||'').toUpperCase()==='IN_PROGRESS'?'Ruta iniciada':'Inicio guardado y sincronizado');
   }catch(error){console.warn('No se pudo guardar el inicio de la ruta',error);toast(error?.message||'No se pudo guardar el inicio de esta ruta')}
 }
+async function finishCurrentRoute(routeId=activeRemoteRouteId){
+  if(routeFinishInProgress)return;
+  const route=remoteRoutes.find(item=>String(item.id)===String(routeId||''))||activeRemoteRoute();
+  if(!route){toast('No se encontró una ruta en curso para terminar');return}
+  if(String(route.status||'').toUpperCase()!=='IN_PROGRESS'){toast('Solo puedes terminar una ruta que ya inició');return}
+  if(!canForceSales('changeRouteStatus')&&!canOperateAssignedRouteAction('completeRouteStop',route)){toast('Tu rol no tiene permiso para terminar esta ruta');return}
+  if(!canForceSales('changeRouteStatus')&&!routeAssignedToCurrentUser(route)){toast('Solo la persona asignada puede terminar esta ruta');return}
+  if(routeDraftDirty){toast('Guarda o descarta los cambios pendientes antes de terminar la ruta');return}
+  if(routeHasBlockedAction(route.id)){toast('Resuelve primero las acciones de esta ruta que requieren revisión');return}
+  const existing=routeActionsFor(route.id).find(action=>action.type==='END_ROUTE');
+  if(existing){toast(existing.status==='BLOCKED'?'La finalización requiere revisión; reintenta desde el aviso de sincronización.':'La finalización ya está pendiente de sincronizar.');return}
+  const pendingIds=new Set(routePendingStopIds(route.id));
+  const remaining=(route.stops||[]).filter(stop=>!['COMPLETED','SKIPPED'].includes(String(stop.status||'PENDING').toUpperCase())&&!pendingIds.has(String(stop.id)));
+  const message=remaining.length
+    ? `¿Terminar “${route.name||'esta ruta'}” ahora? Quedarán ${remaining.length} parada${remaining.length===1?'':'s'} sin realizar y se conservarán pendientes en el historial.`
+    : `¿Terminar “${route.name||'esta ruta'}”?`;
+  if(!window.confirm(message))return;
+  routeFinishInProgress=true;
+  renderRouteActionFeedback();
+  try{
+    await window.NovaForceSalesRouteActionQueue.enqueue(CURRENT_IDENTITY,{
+      actionId:`END_ROUTE:${route.id}`,type:'END_ROUTE',routeId:String(route.id),
+      routeName:route.name||'Ruta comercial',idempotencyKey:newRouteIdempotencyKey(),payload:{status:'COMPLETED'},
+    });
+    await loadPendingRouteActions();
+    if(navigator.onLine)await flushPendingRouteActions();
+    const action=routeActionsFor(route.id).find(item=>item.type==='END_ROUTE');
+    if(action?.status==='BLOCKED')toast(`La finalización requiere revisión: ${action.error||'el servidor rechazó la acción.'}`);
+    else if(action?.status==='PENDING')toast('La finalización quedó pendiente de sincronizar; se conservará en este dispositivo.');
+    else toast('Ruta terminada. Las paradas pendientes se conservaron en el historial.');
+  }catch(error){console.warn('No se pudo terminar la ruta',error);toast(error?.message||'No se pudo guardar la finalización de la ruta')}
+  finally{routeFinishInProgress=false;renderRouteActionFeedback();if(routePlanningMode)renderRoutePlanner()}
+}
 async function skipCurrentRouteToday(){
   const route=activeRemoteRoute();
   if(!route){toast('Abre una ruta asignada antes de marcar que hoy no se realizará');return}
@@ -7957,6 +8057,7 @@ async function completeCurrentRouteStop(){
   if(!routeAssignedToCurrentUser(route)){toast('Solo la persona asignada puede registrar visitas de esta ruta');return}
   const started=String(route.status||'').toUpperCase()==='IN_PROGRESS'||routeHasPendingStart(route.id);
   if(!started){toast('Inicia la ruta antes de registrar una visita');return}
+  if(routeHasPendingEnd(route.id)){toast('La ruta está pendiente de finalizar y no admite nuevas visitas');return}
   if(routeHasBlockedAction(route.id)){toast('Hay una acción de esta ruta que necesita revisión antes de continuar');return}
   const index=routeNextPendingIndex(route);
   if(index>=routeBusinesses.length){toast('Todas las paradas ya están completadas');return}
@@ -8016,10 +8117,13 @@ function removeRouteStop(index){
   toast('Parada retirada de la ruta');
 }
 function closeRoutePanel(){
+  const keepMapFocus=routeExecutionVisibleOnMap()&&window.matchMedia?.('(max-width: 820px)').matches===true;
   clearRouteVicinityPreview();
   document.getElementById('routeModal').hidden=true;
   setRoutePlanningMode(false);
+  document.body.classList.toggle('route-map-focused',keepMapFocus);
   renderRouteMarkers();
+  if(keepMapFocus)fitActiveRouteOnMap();
   persistRouteDraft();
 }
 function clearRoute(){
@@ -8406,7 +8510,14 @@ sheetHeader.addEventListener('click',()=>{
   if(innerWidth<=820&&!lastSheetDragMoved){setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed')}
   lastSheetDragMoved=false;
 });
-toggle.addEventListener('click', () => setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed'));
+toggle.addEventListener('click', () => {
+  if(document.body.classList.contains('route-map-focused')){
+    document.body.classList.remove('route-map-focused');
+    setSheetPreset('collapsed');
+    return;
+  }
+  setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed');
+});
 window.addEventListener('resize',()=>{
   if(innerWidth>820){sheet.classList.remove('collapsed','workspace-view','dragging');sheet.style.removeProperty('height')}
   else if(activeView!=='map'){sheet.classList.add('workspace-view');sheet.classList.remove('collapsed');sheet.style.removeProperty('height')}

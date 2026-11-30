@@ -33,7 +33,7 @@ window.NovaForceSalesRouteActionQueue=(()=>{
     const normalized=window.NovaForceSalesOfflineIdentity.normalizedIdentity(identity);
     const scope=identityKey(normalized);
     if(!scope||!action?.actionId||!action?.routeId||!action?.idempotencyKey
-      ||!['START_ROUTE','COMPLETE_STOP'].includes(String(action.type||''))){
+      ||!['START_ROUTE','COMPLETE_STOP','END_ROUTE'].includes(String(action.type||''))){
       throw new Error('La acción de ruta no tiene identidad o datos válidos.');
     }
     if(action.type==='COMPLETE_STOP'&&!action.stopId)throw new Error('La visita no identifica una parada de ruta.');
@@ -50,7 +50,9 @@ window.NovaForceSalesRouteActionQueue=(()=>{
         const longitude=action.payload?.lng;
         const payload=action.type==='START_ROUTE'
           ? {status:'IN_PROGRESS',startedAt:new Date(action.payload?.startedAt||Date.now()).toISOString()}
-          : {
+          : action.type==='END_ROUTE'
+            ? {status:'COMPLETED'}
+            : {
             ...(latitude!==null&&latitude!==undefined&&latitude!==''&&Number.isFinite(Number(latitude))?{lat:Number(latitude)}:{}),
             ...(longitude!==null&&longitude!==undefined&&longitude!==''&&Number.isFinite(Number(longitude))?{lng:Number(longitude)}:{}),
             notes:String(action.payload?.notes||'').slice(0,1000),

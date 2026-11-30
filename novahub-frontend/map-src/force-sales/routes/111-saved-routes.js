@@ -57,6 +57,30 @@ function forceSalesQuickRouteAction(){
   const allowed=start?canOperateAssignedRouteAction('changeRouteStatus',route):canOperateAssignedRouteAction('completeRouteStop',route);
   return allowed?{label:start?'Iniciar ruta':'Continuar ruta',routeId:String(route.id),start}:null;
 }
+function forceSalesQuickRouteFinishAction(){
+  const route=Array.isArray(remoteRoutes)?remoteRoutes.filter(item=>routeAssignedToCurrentUser(item)&&String(item.status||'').toUpperCase()==='IN_PROGRESS')
+    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0]:null;
+  if(!route)return null;
+  const allowed=canForceSales('changeRouteStatus')||canOperateAssignedRouteAction('completeRouteStop',route);
+  const existing=routeActionsFor(route.id).find(action=>action.type==='END_ROUTE');
+  return allowed?{routeId:String(route.id),pending:existing?.status==='PENDING',blocked:existing?.status==='BLOCKED'}:null;
+}
+function routeExecutionVisibleOnMap(){
+  const route=activeRemoteRoute();
+  return Boolean(route&&isRouteExecutionView(route)&&routeAssignedToCurrentUser(route));
+}
+function shouldShowRouteMarkersOnMap(){
+  return window.NovaForceSalesRouteTools.shouldShowRouteMarkers({planningMode:routePlanningMode,plannedRoutes:Boolean(mapLayers.plannedRoutes),executingRoute:routeExecutionVisibleOnMap()});
+}
+function fitActiveRouteOnMap(){
+  if(!googleMap||!window.google?.maps?.LatLngBounds)return;
+  const points=routeBusinesses.map(business=>routePointCoordinates(business)?{lat:Number(business.lat),lng:Number(business.lng)}:null).filter(Boolean);
+  if(!points.length)return;
+  if(points.length===1){googleMap.panTo(points[0]);googleMap.setZoom(Math.max(15,Number(googleMap.getZoom())||15));return}
+  const bounds=new google.maps.LatLngBounds();points.forEach(point=>bounds.extend(point));
+  const mobile=window.matchMedia?.('(max-width: 820px)').matches===true;
+  googleMap.fitBounds(bounds,mobile?{top:88,right:32,bottom:44,left:32}:64);
+}
 async function openForceSalesRouteAction(routeId,start=false){
   const id=String(routeId||'').trim();
   if(!id)return;
@@ -321,7 +345,7 @@ function renderRouteMarkers(){
     else if(ROUTE_LOGO_URI){const image=document.createElement('img');image.src=ROUTE_LOGO_URI;image.alt='Logo de la empresa';content.appendChild(image)}else content.textContent='R';
     if(!routePlanningMode){const badge=document.createElement('span');badge.textContent=isNextStop?'→':String(index+1);content.appendChild(badge)}
     content.setAttribute('role','button');content.setAttribute('aria-label',isNextStop?`Siguiente parada más cercana: ${business.name||'punto comercial'}`:`Parada ${index+1}: ${business.name || 'punto comercial'}`);
-    const marker=createMapMarker({map:routePlanningMode||mapLayers.plannedRoutes?googleMap:null,position:{lat,lng},title:`${isNextStop?'Siguiente parada más cercana: ':'Parada '+(index+1)+': '}${business.name || ''}`,content,zIndex:isNextStop?1300:1150+routeBusinesses.length-index});
+    const marker=createMapMarker({map:shouldShowRouteMarkersOnMap()?googleMap:null,position:{lat,lng},title:`${isNextStop?'Siguiente parada más cercana: ':'Parada '+(index+1)+': '}${business.name || ''}`,content,zIndex:isNextStop?1300:1150+routeBusinesses.length-index});
     const removeStop=()=>{if(routePlanningMode)toggleRouteBusiness(business)};
     if(typeof marker.addEventListener==='function')marker.addEventListener('gmp-click',removeStop);else marker.addListener?.('click',removeStop);
     routeStopMarkers.set(keyOf(business),marker);

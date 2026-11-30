@@ -4,7 +4,7 @@ function canEditRouteComposition(){
   const route=activeRemoteRoute(),isPlanned=String(route?.status||'').toUpperCase()==='PLANNED';
   return Boolean(route&&isPlanned&&!routeHasPendingStart(route.id)&&canManageCurrentRoute());
 }
-function setRoutePlanningMode(active){routePlanningMode=Boolean(active);document.body.classList.toggle('route-planning-active',routePlanningMode)}
+function setRoutePlanningMode(active){routePlanningMode=Boolean(active);document.body.classList.toggle('route-planning-active',routePlanningMode);if(routePlanningMode)document.body.classList.remove('route-map-focused')}
 function renderRouteAssigneeOptions(){
   const picker=document.getElementById('routeAssigneeSearch');
   const hidden=document.getElementById('routeAssignee');

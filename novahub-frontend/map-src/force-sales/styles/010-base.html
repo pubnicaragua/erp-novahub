@@ -139,6 +139,7 @@ body.theme-dark .route-transfer-option{background:var(--nova-ui-muted);color:var
  @media(min-width:1024px){.nova-map-marker-content.nova-business-point-marker img{width:32px!important;height:32px!important}}
 @media(max-width:820px){
  :root{--sheet:100%}
+ body.route-map-focused .sidebar{display:none!important}
  #map{top:0;right:0;bottom:0;left:0;width:100vw;height:var(--nova-vh);touch-action:pan-x pan-y}
  .map-status{left:16px;right:16px;top:calc(var(--nova-visible-top) + env(safe-area-inset-top) + 62px);transform:none;width:auto;padding:12px 14px}.map-status b{font-size:12px;margin-bottom:4px}.map-status span{font-size:9px;line-height:1.4}
  .sidebar{top:auto;left:0;right:0;width:100%;height:min(68vh,620px);height:var(--nova-sheet-height);max-height:var(--nova-vh);border-radius:22px 22px 0 0;border-right:0;border-top:1px solid rgba(15,72,57,.13);box-shadow:0 -14px 38px rgba(16,53,44,.19);transition:height .2s ease,border-radius .2s ease;will-change:height;touch-action:pan-y;-webkit-overflow-scrolling:touch}

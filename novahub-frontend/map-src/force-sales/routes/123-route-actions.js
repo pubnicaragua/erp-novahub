@@ -114,6 +114,7 @@ function routeAssignedToCurrentUser(route=activeRemoteRoute()){
   return Boolean(route?.assignedToId&&CURRENT_USER_ID&&String(route.assignedToId)===String(CURRENT_USER_ID));
 }
 function routeHasPendingStart(routeId=activeRemoteRouteId){return routeActionsFor(routeId).some(action=>action.type==='START_ROUTE'&&action.status==='PENDING')}
+function routeHasPendingEnd(routeId=activeRemoteRouteId){return routeActionsFor(routeId).some(action=>action.type==='END_ROUTE'&&action.status==='PENDING')}
 function routeHasBlockedAction(routeId=activeRemoteRouteId){return routeActionsFor(routeId).some(action=>action.status==='BLOCKED')}
 function newRouteIdempotencyKey(){return window.crypto?.randomUUID?.()||`route-${CURRENT_USER_ID||'user'}-${Date.now()}-${Math.random().toString(36).slice(2)}`}
 function loadPendingRouteActions(){
@@ -154,6 +155,10 @@ async function applyConfirmedRouteAction(action,savedRoute){
       }
     }
     hydrateRemoteRoute(savedRoute);
+    if(action.type==='END_ROUTE'){
+      document.body.classList.remove('route-map-focused');
+      renderRouteMarkers();
+    }
   }else{
     renderSavedRouteOptions();
   }
@@ -179,6 +184,10 @@ async function flushPendingRouteActions(){
         }else if(action.type==='COMPLETE_STOP'){
           savedRoute=await forceSalesRequest(`/force-sales/routes/${encodeURIComponent(action.routeId)}/stops/${encodeURIComponent(action.stopId)}/complete`,{
             method:'POST',headers:{'Idempotency-Key':action.idempotencyKey},body:JSON.stringify(action.payload||{}),
+          });
+        }else if(action.type==='END_ROUTE'){
+          savedRoute=await forceSalesRequest(`/force-sales/routes/${encodeURIComponent(action.routeId)}`,{
+            method:'PATCH',headers:{'Idempotency-Key':action.idempotencyKey},body:JSON.stringify({status:'COMPLETED'}),
           });
         }else{
           await window.NovaForceSalesRouteActionQueue.markBlocked(CURRENT_IDENTITY,action.queueId,'Tipo de acción de ruta desconocido.');
@@ -246,7 +255,7 @@ function renderRouteQueueNotice(){
     : `${records.length} ${records.length===1?'acción pendiente':'acciones pendientes'} de sincronizar`;
   notice.innerHTML=`<h2>${heading}</h2><div class="route-sync-notice-list">${records.map(action=>{
     const blocked=action.status==='BLOCKED';
-    const name=action.type==='START_ROUTE'?action.routeName||'Ruta comercial':`${action.routeName||'Ruta comercial'} · ${action.stopName||'Parada de ruta'}`;
+    const name=action.type==='COMPLETE_STOP'?`${action.routeName||'Ruta comercial'} · ${action.stopName||'Parada de ruta'}`:action.routeName||'Ruta comercial';
     const state=blocked?`Requiere revisión: ${action.error||'El servidor no aceptó esta acción.'}`:'Pendiente de sincronizar; se conservará en este dispositivo.';
     const retry=blocked?`<button type="button" data-retry-route-action="${esc(action.queueId)}" ${navigator.onLine?'':'disabled'}>Reintentar</button>`:'';
     return `<article class="route-sync-notice-item" data-state="${blocked?'error':'pending'}"><div><b>${esc(name)}</b><span>${esc(state)}</span></div>${retry}</article>`;
@@ -271,6 +280,7 @@ function renderRouteActionFeedback(){
   const panel=document.getElementById('routeActionPanel');
   const start=document.getElementById('routeStart');
   const complete=document.getElementById('routeCompleteStop');
+  const finish=document.getElementById('routeFinish');
   const skipReason=document.getElementById('routeSkipReason');
   const skipReasonLabel=document.getElementById('routeSkipReasonLabel');
   const skipButton=document.getElementById('routeSkipToday');
@@ -291,6 +301,19 @@ function renderRouteActionFeedback(){
     start.disabled=pendingStart||blockedStart||routeActionsLoading||routeDraftDirty;
     start.textContent=pendingStart?'Inicio pendiente de sincronizar':blockedStart?'Inicio requiere revisión':routeDraftDirty?'Guarda cambios antes de iniciar':'Iniciar ruta';
   }
+  const pendingFinish=routeHasPendingEnd(route?.id);
+  const blockedFinish=routeActionsFor(route?.id).some(action=>action.type==='END_ROUTE'&&action.status==='BLOCKED');
+  const canFinish=Boolean(route&&routeStatus==='IN_PROGRESS'
+    &&(canForceSales('changeRouteStatus')||canOperateAssignedRouteAction('completeRouteStop',route))
+    &&(canForceSales('changeRouteStatus')||routeAssignedToCurrentUser(route)));
+  if(finish){
+    finish.hidden=!canFinish;
+    finish.disabled=routeFinishInProgress||routeActionsLoading||routeDraftDirty||routeHasBlockedAction(route?.id)||pendingFinish||blockedFinish;
+    finish.textContent=pendingFinish?'Finalización pendiente de sincronizar':blockedFinish?'Finalización requiere revisión':'Terminar ruta';
+  }
+  const finishQuick=forceSalesQuickRouteFinishAction();
+  const quickButton=document.getElementById('routeFinishQuick');
+  if(quickButton){quickButton.hidden=!finishQuick;quickButton.disabled=Boolean(routeFinishInProgress||finishQuick?.pending||finishQuick?.blocked);quickButton.textContent=finishQuick?.pending?'Finalización pendiente':finishQuick?.blocked?'Finalización requiere revisión':'Terminar ruta'}
   if(skipReasonLabel)skipReasonLabel.hidden=!route||routeStatus!=='PLANNED'||!canOperateAssignedRouteAction('changeRouteStatus',route);
   if(skipButton){
     skipButton.hidden=!route||routeStatus!=='PLANNED'||!canOperateAssignedRouteAction('changeRouteStatus',route);
@@ -317,7 +340,7 @@ function renderRouteActionFeedback(){
     status.dataset.state=blocked?'error':records.length?'pending':'ready';
   }
   if(retry){retry.hidden=!records.some(action=>action.status==='BLOCKED');retry.disabled=routeActionsFlushing||!navigator.onLine;}
-  const canVisit=Boolean(route&&routeAssignedToCurrentUser(route)&&canOperateAssignedRouteAction('completeRouteStop',route)&&(isStarted||pendingStart));
+  const canVisit=Boolean(route&&routeAssignedToCurrentUser(route)&&canOperateAssignedRouteAction('completeRouteStop',route)&&(isStarted||pendingStart)&&!pendingFinish);
   if(complete){complete.hidden=!route||['COMPLETED','CANCELLED'].includes(routeStatus)||!canOperateAssignedRouteAction('completeRouteStop',route);complete.disabled=!canVisit||routeNextPendingIndex(route)>=routeBusinesses.length||routeActionsFlushing||routeHasBlockedAction(route.id);}
   const index=route?routeNextPendingIndex(route):routeProgress;
   const business=routeBusinesses[index];
