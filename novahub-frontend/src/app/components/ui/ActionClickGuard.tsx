@@ -35,7 +35,8 @@ function getButtonLabel(button: HTMLButtonElement): string {
 
 function isLockableAction(button: HTMLButtonElement): boolean {
   const explicit = button.getAttribute('data-action-lock');
-  if (explicit === 'false' || button.hasAttribute('data-no-action-lock')) return false;
+  // También se excluye todo lo que esté dentro de una zona marcada, como la tienda pública, que evita sus propios envíos dobles.
+  if (explicit === 'false' || button.closest('[data-no-action-lock]')) return false;
   if (explicit === 'true') return true;
   if (button.disabled || button.type === 'reset') return false;
 

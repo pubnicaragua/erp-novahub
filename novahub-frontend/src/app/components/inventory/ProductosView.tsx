@@ -26,6 +26,7 @@ import { inventoryService, type SimilarProductGroup, type SimilarityResolution, 
 import { getApiErrorMessage } from '../../services/api';
 import { purchaseRequestsService } from '../../services/compras.service';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
+import { DigitalCatalogDialog } from './catalog/DigitalCatalogDialog';
 import { employeesService } from '../../services/rh.service';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -1461,6 +1462,8 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
   const [solicitudRequiredDate, setSolicitudRequiredDate] = useState('');
   const [solicitudSupplierOrderCode, setSolicitudSupplierOrderCode] = useState('');
   const solicitudFuelTrace = useEnabledTenantFeatures().has('SALES_FUEL_TRACE_REPORT');
+  const digitalCatalogEnabled = useEnabledTenantFeatures().has('DIGITAL_CATALOG');
+  const [digitalCatalogOpen, setDigitalCatalogOpen] = useState(false);
   const [solicitudPriority, setSolicitudPriority] = useState('NORMAL');
   const [solicitudCreating, setSolicitudCreating] = useState(false);
   const [solicitudRequesterMode, setSolicitudRequesterMode] = useState<'EMPLOYEE' | 'SALES_SELLER' | null>(null);
@@ -4486,6 +4489,14 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
 
       {/* ─── Acciones secundarias y primarias ─── */}
       <div className="erp-list-toolbar mb-4 flex flex-wrap items-center justify-start gap-2" data-tour="inventory-products-actions">
+        {!isServiceView && digitalCatalogEnabled && canPerform('INVENTORY_PRODUCTS', 'view') && (
+          <>
+            <Button type="button" size="sm" className="h-10 shrink-0 rounded-xl bg-primary px-4 text-[10px] font-black uppercase tracking-widest text-primary-foreground" onClick={() => setDigitalCatalogOpen(true)}>
+              <Store className="mr-2 size-4" />Catálogo digital
+            </Button>
+            {digitalCatalogOpen && <DigitalCatalogDialog open={digitalCatalogOpen} onOpenChange={setDigitalCatalogOpen} />}
+          </>
+        )}
 <div className="erp-toolbar-primary-group flex w-full min-w-0 flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
             <ViewLayoutSelect preferenceKey="inventory.products"
               value={layoutMode}

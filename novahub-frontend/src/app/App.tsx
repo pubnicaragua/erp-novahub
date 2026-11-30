@@ -46,6 +46,7 @@ function lazyWithChunkRecovery<T extends { default: React.ComponentType<any> }>(
 const OverviewDashboard = lazyWithChunkRecovery(() => import('./components/OverviewDashboard').then(m => ({ default: m.OverviewDashboard })), 'dashboard');
 const PublicAccessPage = lazyWithChunkRecovery(() => import('./components/public/PublicAccessPage').then(m => ({ default: m.PublicAccessPage })), 'public-access');
 const PublicRsvpPage = lazyWithChunkRecovery(() => import('./components/public/PublicRsvpPage').then(m => ({ default: m.PublicRsvpPage })), 'public-rsvp');
+const PublicCatalogPage = lazyWithChunkRecovery(() => import('./components/public/PublicCatalogPage').then((module) => ({ default: module.PublicCatalogPage })), 'public-catalog');
 const PublicRestaurantMenuPage = lazyWithChunkRecovery(() => import('./components/public/PublicRestaurantMenuPage').then(m => ({ default: m.PublicRestaurantMenuPage })), 'public-restaurant-menu');
 const PublicHotelGuestPage = lazyWithChunkRecovery(() => import('./components/public/PublicHotelGuestPage').then(m => ({ default: m.PublicHotelGuestPage })), 'public-hotel-guest');
 const ArcaSupplyEcommercePreviewPage = lazyWithChunkRecovery(() => import('./components/public/ArcaSupplyEcommercePreviewPage').then(m => ({ default: m.ArcaSupplyEcommercePreviewPage })), 'public-ecommerce-preview');
@@ -852,6 +853,7 @@ function AppContent() {
   if (location.pathname.startsWith('/public/project/')) return <Suspense fallback={<PageLoader />}><PublicProjectProgressPage /></Suspense>;
   if (location.pathname.startsWith('/firmar-contrato/')) return <Suspense fallback={<PageLoader />}><PublicContractSignPage /></Suspense>;
   if (location.pathname.startsWith('/public/subquotation/')) return <Suspense fallback={<PageLoader />}><PublicSupplierQuotationPage /></Suspense>;
+  if (location.pathname.startsWith('/catalogo/')) return <Suspense fallback={<PageLoader />}><PublicCatalogPage /></Suspense>;
   if (location.pathname.startsWith('/restaurant/menu/')) {
     const tableToken = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
     return <Suspense fallback={<PageLoader />}><PublicRestaurantMenuPage tableToken={tableToken} /></Suspense>;
