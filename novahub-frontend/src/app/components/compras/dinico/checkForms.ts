@@ -108,8 +108,8 @@ export function buildCheckPages(data: CheckFormData, full: boolean, bankLogo: st
   return [fixed + body];
 }
 
-/** Cheque preimpreso en media carta vertical (5.5 × 8.5 pulgadas = 140 × 216 mm): cheque arriba, concepto en medio y cuadro de cuentas abajo. Posiciones tomadas de la foto del formulario Banpro impreso por el otro sistema. */
-export const CHECK_PORTRAIT = { width: 140, height: 216 };
+/** Cheque preimpreso en hoja Carta vertical (216 × 279 mm): cheque arriba, concepto en medio y cuadro de cuentas. Posiciones medidas sobre el PDF «CHEQUE FORMATO» que genera el otro sistema de DINICO. */
+export const CHECK_PORTRAIT = { width: 216, height: 279 };
 const PORTRAIT_ROWS = 18;
 export function buildCheckPortrait(data: CheckFormData): string[] {
   const date = splitDate(data.date);
@@ -117,28 +117,29 @@ export function buildCheckPortrait(data: CheckFormData): string[] {
   const rows = data.lines.slice(0, PORTRAIT_ROWS);
   const totalDebit = data.lines.reduce((sum, row) => sum + row.debit, 0);
   const totalCredit = data.lines.reduce((sum, row) => sum + row.credit, 0);
-  const size = conceptFontSize(data.concept, 120, 13, 6);
-  const step = 3.4;
-  const totalY = 83 + rows.length * step + 1.4;
-  const underline = (x: number, w: number) => `<div style="left:${x}mm;top:${totalY - 0.4}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
+  const size = conceptFontSize(data.concept, 190, 20, 6);
+  const step = 4.9;
+  const firstY = 126.7;
+  const lastY = firstY + Math.max(rows.length - 1, 0) * step;
+  const underline = (x: number, w: number) => `<div style="left:${x}mm;top:${lastY + 6.4}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
   return [
-    value({ x: 83.6, y: 10, w: 18, size: 7.5 }, data.place)
-    + value({ x: 103, y: 10, w: 9, size: 8, align: 'center' }, String(Number(date.day) || date.day)) + value({ x: 114, y: 10, w: 8, size: 8, align: 'center' }, String(Number(date.month) || date.month)) + value({ x: 122, y: 10, w: 10, size: 8, align: 'center' }, String(date.year).slice(-2))
-    + value({ x: 24.6, y: 18.5, w: 85, size: 9 }, data.payee)
-    + at({ x: 108, y: 18.5, w: 14, size: 9, align: 'right' }, escapeHtml(formatNumber(data.amount)))
-    + value({ x: 16, y: 24, w: 110, size: 7.5 }, words)
-    + at({ x: 5, y: 60, w: 120, h: 13, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
-    + value({ x: 14.8, y: 70, w: 30, size: 7 }, data.number) + value({ x: 51, y: 70, w: 70, size: 7 }, `${data.bank.name} ${data.bank.account}`)
+    value({ x: 131.5, y: 14.4, w: 26, size: 8 }, data.place)
+    + value({ x: 162, y: 14.4, w: 9.6, size: 8.5, align: 'center' }, String(Number(date.day) || date.day)) + value({ x: 179, y: 14.4, w: 9, size: 8.5, align: 'center' }, String(Number(date.month) || date.month)) + value({ x: 190, y: 14.4, w: 10, size: 8.5, align: 'center' }, String(date.year).slice(-2))
+    + value({ x: 40.9, y: 27.3, w: 120, size: 10.5 }, data.payee)
+    + at({ x: 160, y: 27.3, w: 31, size: 10.5, align: 'right' }, escapeHtml(formatNumber(data.amount)))
+    + value({ x: 28, y: 35.9, w: 165, size: 8.5 }, words)
+    + at({ x: 10.9, y: 92, w: 190, h: 20, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
+    + value({ x: 25.9, y: 106.8, w: 50, size: 8 }, data.number) + value({ x: 81.8, y: 106.8, w: 100, size: 8 }, `${data.bank.name} ${data.bank.account}`)
     + rows.map((row, i) => {
-      const y = 83 + i * step;
-      return value({ x: 3.6, y, w: 23, size: 6.8 }, row.code)
-        + at({ x: 27.4, y, w: 62, size: 6.8 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
-        + value({ x: 92, y, w: 22.5, size: 6.8, align: 'right' }, formatNumber(row.debit))
-        + value({ x: 112, y, w: 20.7, size: 6.8, align: 'right' }, formatNumber(row.credit));
+      const y = firstY + i * step;
+      return value({ x: 8.5, y, w: 36, size: 9 }, row.code)
+        + at({ x: 45.3, y, w: 100, size: 9 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 150, y, w: 29.3, size: 9, align: 'right' }, formatNumber(row.debit))
+        + value({ x: 183, y, w: 24.2, size: 9, align: 'right' }, formatNumber(row.credit));
     }).join('')
-    + underline(97, 17.5) + underline(117, 15.7)
-    + at({ x: 92, y: totalY, w: 22.5, size: 6.8, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
-    + at({ x: 112, y: totalY, w: 20.7, size: 6.8, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
+    + underline(153, 26.3) + underline(183, 24.2)
+    + at({ x: 150, y: lastY + 7.4, w: 29.3, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
+    + at({ x: 183, y: lastY + 7.4, w: 24.2, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
   ];
 }
 
@@ -160,17 +161,17 @@ export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, di
     small(97, 18.9, 8, 'DIA'), small(106, 18.9, 8, 'MES'), small(115, 18.9, 12, 'AÑO'),
     tinted({ x: 6, y: 21, size: 4.2, bold: true }, 'PAGUESE A', ink), tinted({ x: 6, y: 23.2, size: 4.2, bold: true }, 'LA ORDEN DE:', ink), hline(22, 24.6, 106),
     tinted({ x: 6, y: 28, size: 4.2, bold: true }, 'LA SUMA DE:', ink), hline(22, 30.3, 74), hline(22, 34.3, 74),
-    tinted({ x: 90, y: 27.2, size: 6, bold: true }, 'C$', ink), box(98, 26.2, 28, 6.4, 1.2), small(98, 33, 28, 'CÓRDOBAS'),
+    tinted({ x: 90, y: 21.8, size: 6, bold: true }, 'C$', ink), box(98, 20.8, 28, 6.4, 1.2), small(98, 27.6, 28, 'CÓRDOBAS'),
     logoImg(bankLogo, 6, 34, 14), bankLogo ? '' : tinted({ x: 6, y: 36, size: 7, bold: true }, data.bank.name, ink),
     tinted({ x: 6, y: 41.5, size: 3.6 }, `CUENTA No. ${data.bank.account}`, '#333'),
     hline(28, 42, 40), hline(74, 42, 40), small(28, 42.6, 40, 'FIRMA AUTORIZADA'), small(74, 42.6, 40, 'FIRMA AUTORIZADA'),
     // Concepto
-    panel(1, 50, 138, 28, tint, ink, 3),
+    panel(1, 50, 138, 40, tint, ink, 3),
     tinted({ x: 4, y: 51, size: 4.8, bold: true }, 'CONCEPTO DE PAGO', ink), tinted({ x: 105, y: 54.5, w: 30, size: 8, bold: true, align: 'right' }, data.number, '#b42318'),
-    logoImg(bankLogo, 4, 71, 14),
+    logoImg(bankLogo, 4, 54, 14),
     // Cuadro de cuentas
-    box(1, 78, 139, 82), hline(1, 82, 139), vline(26.5, 78, 82), vline(92, 78, 82), vline(116, 78, 82),
-    small(1, 79.4, 25.5, 'CÓDIGO', { bold: true }), small(26.5, 79.4, 65.5, 'DESCRIPCIÓN', { bold: true }), small(92, 79.4, 24, 'DEBE', { bold: true }), small(116, 79.4, 23, 'HABER', { bold: true }),
+    box(1, 91, 139, 69), hline(1, 95.5, 139), vline(27.9, 91, 69), vline(94, 91, 69), vline(117.6, 91, 69),
+    small(1, 92.4, 26.9, 'CÓDIGO', { bold: true }), small(27.9, 92.4, 66.1, 'DESCRIPCIÓN', { bold: true }), small(94, 92.4, 23.6, 'DEBE', { bold: true }), small(117.6, 92.4, 21.4, 'HABER', { bold: true }),
     logoImg(dinicoLogo, 30, 108, 82).replace('style="', 'style="opacity:0.16;'),
     hline(1, 153, 139), tinted({ x: 60, y: 155.4, w: 34, size: 5, bold: true, align: 'right' }, 'TOTAL', ink),
     // Firmas y recibido
@@ -183,7 +184,9 @@ export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, di
     small(1, 197, 50, 'NOMBRE'), small(51, 197, 44, 'IDENTIFICACIÓN'), small(95, 197, 27, 'RECIBÍ CONFORME'), small(122, 197, 18, 'FECHA'),
   ].join('');
   const [data1] = buildCheckPortrait(data);
-  return [design + data1];
+  // El diseño se dibujó sobre 140 × 216 mm; se estira a la hoja Carta y los datos van encima con sus medidas reales.
+  const fit = `<style>.fx > * { position: absolute; white-space: nowrap; line-height: 1.15; }</style><div class="fx" style="left:0;top:0;width:140mm;height:216mm;transform:scale(${(CHECK_PORTRAIT.width / 140).toFixed(4)},${(CHECK_PORTRAIT.height / 216).toFixed(4)});transform-origin:top left">${design}</div>`;
+  return [fit + data1];
 }
 
 export const CHECK_DEFAULTS = { widthMm: 241, heightMm: 152, rotate180: false, rotation: 0 as const, pageHeightMm: undefined };
