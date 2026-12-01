@@ -23,11 +23,13 @@ const money = (value: number) => `C$ ${gallons(value)}`;
 
 interface LedgerRow {
   id: string; date: string; documentNumber: string | null; kind: string; counterparty: string | null;
-  quantityIn: number; quantityOut: number; costIn: number; costOut: number; saleAmount: number; balanceQuantity: number; averageCost: number; balanceCost: number;
+  quantityIn: number; quantityOut: number; balanceQuantity: number;
+  /** Los importes solo llegan a quien tiene «Ver costos». */
+  costIn?: number; costOut?: number; saleAmount?: number; averageCost?: number; balanceCost?: number;
 }
 interface LedgerResponse {
-  products: string[]; product: string | null; rows: LedgerRow[];
-  summary: Record<'openingQuantity' | 'openingCost' | 'purchasedQuantity' | 'purchasedCost' | 'soldQuantity' | 'salesAmount' | 'salesCost' | 'grossMargin' | 'selfConsumptionQuantity' | 'selfConsumptionCost' | 'closingQuantity' | 'closingCost', number>;
+  products: string[]; product: string | null; rows: LedgerRow[]; showMoney: boolean;
+  summary: Record<'openingQuantity' | 'purchasedQuantity' | 'soldQuantity' | 'selfConsumptionQuantity' | 'closingQuantity', number> & Partial<Record<'openingCost' | 'purchasedCost' | 'salesAmount' | 'salesCost' | 'grossMargin' | 'selfConsumptionCost' | 'closingCost', number>>;
 }
 
 /** Inventario de combustible por galones («galonaje»). Solo consulta: no cambia existencias ni contabilidad. */
@@ -58,17 +60,21 @@ export function FuelLedgerReport() {
     if (!data) return;
     const s = data.summary;
     const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(data.showMoney ? [
       [`Inventario por galones · ${data.product}`], [],
       ['Concepto', 'Galones', 'Córdobas'],
       ['Saldo inicial', s.openingQuantity, s.openingCost], ['Compras', s.purchasedQuantity, s.purchasedCost],
       ['Costo de lo vendido', s.soldQuantity, s.salesCost], ['Autoconsumo', s.selfConsumptionQuantity, s.selfConsumptionCost],
       ['Saldo final', s.closingQuantity, s.closingCost], ['Venta a precio', s.soldQuantity, s.salesAmount], ['Margen bruto', '', s.grossMargin],
+    ] : [
+      [`Inventario por galones · ${data.product}`], [],
+      ['Concepto', 'Galones'],
+      ['Saldo inicial', s.openingQuantity], ['Entradas', s.purchasedQuantity], ['Salidas por venta', s.soldQuantity], ['Autoconsumo', s.selfConsumptionQuantity], ['Saldo final', s.closingQuantity],
     ]), 'Resumen');
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(filtered.map((row) => ({
       Fecha: row.date, Documento: row.documentNumber || '', Movimiento: KIND_LABELS[row.kind] || row.kind, 'Proveedor / cliente': row.counterparty || '',
-      'Entrada (gal)': row.quantityIn, 'Costo entrada': row.costIn, 'Salida (gal)': row.quantityOut, 'Costo salida': row.costOut, 'Venta a precio': row.saleAmount,
-      'Saldo (gal)': row.balanceQuantity, 'Costo promedio': row.averageCost, 'Saldo C$': row.balanceCost,
+      'Entrada (gal)': row.quantityIn, ...(data.showMoney ? { 'Costo entrada': row.costIn } : {}), 'Salida (gal)': row.quantityOut, ...(data.showMoney ? { 'Costo salida': row.costOut, 'Venta a precio': row.saleAmount } : {}),
+      'Saldo (gal)': row.balanceQuantity, ...(data.showMoney ? { 'Costo promedio': row.averageCost, 'Saldo C$': row.balanceCost } : {}),
     }))), 'Movimientos');
     XLSX.writeFile(book, `galonaje_${String(data.product || 'combustible').toLowerCase()}_${from || data.rows[0]?.date || ''}_${to || data.rows[data.rows.length - 1]?.date || ''}.xlsx`);
   };
@@ -85,8 +91,8 @@ export function FuelLedgerReport() {
     <Card className="mb-4 space-y-4 rounded-2xl p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold"><Fuel className="size-5 text-primary" aria-hidden="true" />Inventario por galones (galonaje)</h3>
-          <p className="text-xs text-muted-foreground">Kárdex cargado desde su archivo. No mueve existencias ni genera asientos; los movimientos nuevos del ERP todavía no entran aquí.</p>
+          <h3 className="flex items-center gap-2 text-base font-bold"><Fuel className="size-5 text-primary" aria-hidden="true" />Inventario por galones (galonaje){data && <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{data.showMoney ? 'Administración' : 'Operaciones · solo galones'}</span>}</h3>
+          <p className="text-xs text-muted-foreground">Kárdex cargado desde su archivo. No mueve existencias ni genera asientos; los movimientos nuevos del ERP todavía no entran aquí.{data && !data.showMoney ? ' Tu rol ve solo galones; los precios y costos no se envían a esta pantalla.' : ''}</p>
         </div>
         <Button type="button" size="sm" variant="outline" onClick={exportExcel} disabled={!filtered.length}><Download className="mr-1 size-4" />Excel</Button>
       </div>
@@ -104,17 +110,17 @@ export function FuelLedgerReport() {
       {data && !data.rows.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No hay movimientos de galonaje en ese rango.</p>}
       {data && data.rows.length > 0 && (
         <>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
-            {tile('Saldo inicial', `${gallons(data.summary.openingQuantity)} gal`, money(data.summary.openingCost))}
-            {tile('Compras', `${gallons(data.summary.purchasedQuantity)} gal`, money(data.summary.purchasedCost))}
-            {tile('Vendido', `${gallons(data.summary.soldQuantity)} gal`, `Costo ${money(data.summary.salesCost)}`)}
-            {tile('Venta y margen bruto', money(data.summary.salesAmount), `Margen ${money(data.summary.grossMargin)}`)}
-            {tile('Autoconsumo', `${gallons(data.summary.selfConsumptionQuantity)} gal`, money(data.summary.selfConsumptionCost))}
-            {tile('Saldo final', `${gallons(data.summary.closingQuantity)} gal`, money(data.summary.closingCost))}
+          <div className={`grid gap-2 sm:grid-cols-2 ${data.showMoney ? 'xl:grid-cols-6' : 'xl:grid-cols-5'}`}>
+            {tile('Saldo inicial', `${gallons(data.summary.openingQuantity)} gal`, data.showMoney ? money(data.summary.openingCost || 0) : undefined)}
+            {tile(data.showMoney ? 'Compras' : 'Entradas', `${gallons(data.summary.purchasedQuantity)} gal`, data.showMoney ? money(data.summary.purchasedCost || 0) : undefined)}
+            {tile(data.showMoney ? 'Vendido' : 'Salidas por venta', `${gallons(data.summary.soldQuantity)} gal`, data.showMoney ? `Costo ${money(data.summary.salesCost || 0)}` : undefined)}
+            {data.showMoney && tile('Venta y margen bruto', money(data.summary.salesAmount || 0), `Margen ${money(data.summary.grossMargin || 0)}`)}
+            {tile('Autoconsumo', `${gallons(data.summary.selfConsumptionQuantity)} gal`, data.showMoney ? money(data.summary.selfConsumptionCost || 0) : undefined)}
+            {tile('Saldo final', `${gallons(data.summary.closingQuantity)} gal`, data.showMoney ? money(data.summary.closingCost || 0) : undefined)}
           </div>
           <div className="overflow-x-auto rounded-lg border">
-            <Table className="min-w-[1280px]" responsiveCards={false}>
-              <TableHeader><TableRow>{['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', 'Costo entrada', 'Salida gal', 'Costo salida', 'Venta', 'Saldo gal', 'Costo prom.', 'Saldo C$'].map((head, index) => <TableHead key={head} className={index >= 4 ? 'text-right' : ''}>{head}</TableHead>)}</TableRow></TableHeader>
+            <Table className={data.showMoney ? 'min-w-[1280px]' : 'min-w-[900px]'} responsiveCards={false}>
+              <TableHeader><TableRow>{(data.showMoney ? ['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', 'Costo entrada', 'Salida gal', 'Costo salida', 'Venta', 'Saldo gal', 'Costo prom.', 'Saldo C$'] : ['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', 'Salida gal', 'Saldo gal']).map((head, index) => <TableHead key={head} className={index >= 4 ? 'text-right' : ''}>{head}</TableHead>)}</TableRow></TableHeader>
               <TableBody>
                 {visible.map((row) => (
                   <TableRow key={row.id}>
@@ -122,7 +128,10 @@ export function FuelLedgerReport() {
                     <TableCell className="font-mono text-xs">{row.documentNumber || '—'}</TableCell>
                     <TableCell>{KIND_LABELS[row.kind] || row.kind}</TableCell>
                     <TableCell>{row.counterparty || '—'}</TableCell>
-                    {[row.quantityIn, row.costIn, row.quantityOut, row.costOut, row.saleAmount, row.balanceQuantity, row.averageCost, row.balanceCost].map((value, index) => <TableCell key={index} className="text-right tabular-nums">{value || index >= 5 ? gallons(value) : '—'}</TableCell>)}
+                    {(data.showMoney
+                      ? [[row.quantityIn, false], [row.costIn, false], [row.quantityOut, false], [row.costOut, false], [row.saleAmount, false], [row.balanceQuantity, true], [row.averageCost, true], [row.balanceCost, true]]
+                      : [[row.quantityIn, false], [row.quantityOut, false], [row.balanceQuantity, true]]
+                    ).map(([value, always], index) => <TableCell key={index} className="text-right tabular-nums">{value || always ? gallons(Number(value)) : '—'}</TableCell>)}
                   </TableRow>
                 ))}
               </TableBody>
