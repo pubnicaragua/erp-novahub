@@ -11,7 +11,7 @@ import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import type { PaymentMade } from '../../../types';
 import dinicoLogo from '../../ventas/dinico/dinico-logo.png';
-import { DINICO_FORMS_FEATURE, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
+import { DINICO_FORMS_FEATURE, PrintPreview, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
 import { DEFAULT_FORM_SETTINGS, buildPrintDocument, type FormSettings } from '../../ventas/dinico/officialForms';
 import { buildCheckPages, bankKeyOf, CHECK_DEFAULTS, type CheckFormData } from './checkForms';
 import bacLogo from './logo-bac.png';
@@ -35,6 +35,7 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
   const [settings, setSettings] = useState<FormSettings>(readSettings);
   const [concept, setConcept] = useState('');
   const [bankId, setBankId] = useState('');
+  const [preview, setPreview] = useState('');
   const isCheck = String(payment.method || '').toUpperCase() === 'CHECK';
   const active = enabled && isCheck;
   const banks = useTenantQuery(['cheque', 'bancos'], (signal) => api.get<any[]>('/bank-accounts', { signal }), { enabled: active && open });
@@ -58,10 +59,9 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
     </label>
   );
 
-  const print = async () => {
-    if (!bank) { toast.error('Elige la cuenta bancaria del cheque.'); return; }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  const buildHtml = async () => {
+    if (!bank) throw new Error('Elige la cuenta bancaria del cheque.');
+    {
       const full = settings.mode === 'FULL';
       const key = bankKeyOf(bank.bankName);
       const amount = Number(payment.amount) || 0;
@@ -76,7 +76,16 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
       };
       const dinico = full ? await asDataUrl(dinicoLogo) : '';
       const logo = full && BANK_LOGOS[key] ? await asDataUrl(BANK_LOGOS[key]) : '';
-      printHtml(buildPrintDocument(buildCheckPages(data, full, logo, dinico), settings, `Cheque ${data.number}`, { width: 241, height: 152 }));
+      return buildPrintDocument(buildCheckPages(data, full, logo, dinico), settings, `Cheque ${data.number}`, { width: 241, height: 152 });
+    }
+  };
+  const showPreview = async () => {
+    try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
+  };
+  const print = async () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      printHtml(await buildHtml());
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo preparar el cheque.');
@@ -113,7 +122,8 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
               <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
             </NativeSelect>
           </label>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
+          {preview && <PrintPreview html={preview} settings={{ ...settings, widthMm: settings.widthMm, heightMm: settings.heightMm }} />}
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

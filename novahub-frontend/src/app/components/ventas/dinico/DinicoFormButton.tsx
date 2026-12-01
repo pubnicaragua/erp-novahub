@@ -48,10 +48,28 @@ export function printHtml(html: string) {
   document.body.appendChild(frame);
 }
 
+/** Vista previa de la hoja tal como saldrá: mismo HTML que se manda a la impresora, ya con el giro elegido. */
+export function PrintPreview({ html, settings }: { html: string; settings: FormSettings }) {
+  const turn = settings.rotation ?? (settings.rotate180 ? 180 : 0);
+  const quarter = turn === 90 || turn === 270;
+  const pageW = (quarter ? settings.heightMm : settings.widthMm) * 3.7795;
+  const pageH = (quarter ? settings.widthMm : settings.heightMm) * 3.7795;
+  const scale = Math.min(1, 440 / pageW);
+  return (
+    <div className="rounded-xl border bg-muted/40 p-2">
+      <p className="mb-2 text-xs text-muted-foreground">Así saldrá la hoja ({quarter ? settings.heightMm : settings.widthMm} × {quarter ? settings.widthMm : settings.heightMm} mm). El texto que se vea derecho aquí sale derecho en el papel, si la impresora toma la hoja con ese mismo sentido.</p>
+      <div style={{ width: pageW * scale, height: pageH * scale }} className="mx-auto overflow-hidden bg-white shadow">
+        <iframe title="Vista previa de impresión" srcDoc={html} sandbox="" style={{ width: pageW, height: pageH, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left', pointerEvents: 'none' }} />
+      </div>
+    </div>
+  );
+}
+
 export function DinicoFormButton(props: Props) {
   const enabled = useEnabledTenantFeatures().has(DINICO_FORMS_FEATURE);
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(() => readSettings(props.kind));
+  const [preview, setPreview] = useState('');
   if (!enabled) return null;
   const title = props.kind === 'invoice' ? 'Factura oficial de caja' : props.kind === 'receipt' ? 'Recibo oficial de caja' : props.data.kind === 'credit' ? 'Nota de crédito oficial' : 'Nota de débito oficial';
   const set = (change: Partial<FormSettings>) => setSettings((current) => ({ ...current, ...change }));
@@ -61,14 +79,21 @@ export function DinicoFormButton(props: Props) {
     </label>
   );
 
+  const buildHtml = async () => {
+    const full = settings.mode === 'FULL';
+    const logo = full ? await asDataUrl(logoUrl) : '';
+    const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages(props.data, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
+    return buildPrintDocument(pages, settings, `${title} ${props.data.number}`);
+  };
+  const showPreview = async () => {
+    try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
+  };
+
   const print = async () => {
     if (!(settings.widthMm >= 100 && settings.widthMm <= 300 && settings.heightMm >= 80 && settings.heightMm <= 300)) { toast.error('Revisa el tamaño del papel en milímetros.'); return; }
     try {
       localStorage.setItem(storageKey(props.kind), JSON.stringify(settings));
-      const full = settings.mode === 'FULL';
-      const logo = full ? await asDataUrl(logoUrl) : '';
-      const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages(props.data, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
-      printHtml(buildPrintDocument(pages, settings, `${title} ${props.data.number}`));
+      printHtml(await buildHtml());
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo preparar la impresión.');
@@ -113,9 +138,11 @@ export function DinicoFormButton(props: Props) {
               </label>
             </>
           )}
+          {preview && <PrintPreview html={preview} settings={settings} />}
           <p className="text-xs text-muted-foreground">Estos ajustes se guardan en esta computadora.</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button>
             <Button type="button" onClick={() => void print()}>Imprimir</Button>
           </DialogFooter>
         </DialogContent>
