@@ -1178,7 +1178,9 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
         open={Boolean(detailPayment)}
         onClose={() => setDetailPayment(null)}
         extraActions={detailPayment ? <>
-          {canPerform('PURCHASES_PAYMENTS', 'export') && !detailPayment.isGroupedPayment && <CheckFormButton payment={detailPayment} />}
+          {canPerform('PURCHASES_PAYMENTS', 'export') && (detailPayment.isGroupedPayment
+            ? (detailPayment.payments || []).filter((row) => String(row.method || '').toUpperCase() === 'CHECK').map((row) => <CheckFormButton key={row.id} payment={{ ...detailPayment, ...row, supplier: row.supplier || detailPayment.supplier, supplierInvoice: row.supplierInvoice || detailPayment.supplierInvoice, notes: row.notes || detailPayment.notes }} />)
+            : <CheckFormButton payment={detailPayment} />)}
           {canPerform('PURCHASES_PAYMENTS', 'edit') && !detailPayment.isGroupedPayment && <Button type="button" variant="outline" className="gap-2 rounded-xl text-xs" onClick={() => { setDetailPayment(null); setEditingId(detailPayment.id); }}><Pencil className="size-4" /> Editar</Button>}
           {canPerform('PURCHASES_PAYMENTS', 'read') && canPerform('PURCHASES_PAYMENTS', 'cancel') && <Button type="button" variant="outline" className="gap-2 rounded-xl text-xs text-rose-500" onClick={() => { setPendingCancelId(detailPayment.id); setPendingCancelGroup(detailPayment); setCancelReason(''); }}><Ban className="size-4" /> Anular</Button>}
         </> : undefined}

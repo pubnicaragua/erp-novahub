@@ -10,6 +10,8 @@ export interface FormSettings {
   offsetYMm: number;
   /** El formulario continuo se alimenta en vertical y el controlador de la impresora lo toma de cabeza: se gira 180° el contenido. */
   rotate180: boolean;
+  /** Giro del contenido en grados (0, 90, 180 o 270). Si no viene, se usa rotate180. */
+  rotation?: 0 | 90 | 180 | 270;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;
@@ -193,15 +195,21 @@ export function buildReceiptPages(data: ReceiptFormData, full: boolean, _setting
 export function buildPrintDocument(pages: string[], settings: FormSettings, title: string, canvas: { width: number; height: number } = CANVAS): string {
   const scaleX = settings.widthMm / canvas.width;
   const scaleY = settings.heightMm / canvas.height;
+  const turn = settings.rotation ?? (settings.rotate180 ? 180 : 0);
+  const quarter = turn === 90 || turn === 270;
+  const pageW = quarter ? settings.heightMm : settings.widthMm;
+  const pageH = quarter ? settings.widthMm : settings.heightMm;
+  const turnCss = turn === 90 ? `transform: translateX(${settings.heightMm}mm) rotate(90deg); transform-origin: top left;` : turn === 270 ? `transform: translateY(${settings.widthMm}mm) rotate(270deg); transform-origin: top left;` : turn === 180 ? 'transform: rotate(180deg); transform-origin: 50% 50%;' : '';
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-@page { size: ${settings.widthMm}mm ${settings.heightMm}mm; margin: 0; }
+@page { size: ${pageW}mm ${pageH}mm; margin: 0; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { background: #fff; color: #111; font-family: Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page { position: relative; width: ${settings.widthMm}mm; height: ${settings.heightMm}mm; overflow: hidden; break-after: page;${settings.rotate180 ? ' transform: rotate(180deg); transform-origin: 50% 50%;' : ''} }
+.page { position: relative; width: ${pageW}mm; height: ${pageH}mm; overflow: hidden; break-after: page; }
+.turn { position: absolute; left: 0; top: 0; width: ${settings.widthMm}mm; height: ${settings.heightMm}mm; ${turnCss} }
 .page:last-child { break-after: auto; }
 .sheet { position: absolute; left: ${settings.offsetXMm}mm; top: ${settings.offsetYMm}mm; width: ${canvas.width}mm; height: ${canvas.height}mm; transform: scale(${scaleX}, ${scaleY}); transform-origin: top left; }
 .sheet > * { position: absolute; white-space: nowrap; line-height: 1.15; }
-</style></head><body>${pages.map((page) => `<section class="page"><div class="sheet">${page}</div></section>`).join('')}</body></html>`;
+</style></head><body>${pages.map((page) => `<section class="page"><div class="turn"><div class="sheet">${page}</div></div></section>`).join('')}</body></html>`;
 }
 
 export interface NoteFormData {

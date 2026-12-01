@@ -3,7 +3,6 @@ import { Printer } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { Input } from '../../ui/input';
-import { Checkbox } from '../../ui/checkbox';
 import { Textarea } from '../../ui/textarea';
 import { NativeSelect } from '../../organizacion/OrgBits';
 import { toast } from '@/app/services/toast';
@@ -99,9 +98,10 @@ export function DinicoFormButton(props: Props) {
             {number('offsetXMm', 'Mover a la derecha (mm)')}
             {number('offsetYMm', 'Mover hacia abajo (mm)')}
           </div>
-          <label className="flex items-start gap-2 text-xs font-semibold">
-            <Checkbox checked={settings.rotate180} onCheckedChange={(checked) => set({ rotate180: checked === true })} className="mt-0.5" />
-            <span>Girar 180° <span className="block font-normal text-muted-foreground">Déjalo marcado si el formulario sale al revés. Desmárcalo si tu impresora ya lo imprime derecho.</span></span>
+          <label className="block text-xs font-semibold">Giro al imprimir
+            <NativeSelect value={String(settings.rotation ?? (settings.rotate180 ? 180 : 0))} onChange={(event) => set({ rotation: Number(event.target.value) as 0 | 90 | 180 | 270, rotate180: Number(event.target.value) === 180 })} className="mt-1 h-9">
+              <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
+            </NativeSelect>
           </label>
           {settings.mode === 'FULL' && props.kind === 'invoice' && (
             <>
