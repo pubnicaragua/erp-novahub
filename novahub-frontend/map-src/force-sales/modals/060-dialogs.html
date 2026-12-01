@@ -56,7 +56,7 @@
    <label for="routeVisitNotes">Notas de visita (opcional)<textarea id="routeVisitNotes" maxlength="1000" rows="2" placeholder="Acuerdos, resultado o seguimiento"></textarea></label>
    <div id="routeStopDebt" class="route-stop-debt" hidden></div>
    <p class="route-action-status" id="routeVisitPaymentHint">Puedes registrar la visita aunque no recibas ningún abono.</p>
-   <div class="route-action-buttons"><button class="primary-action" id="routeCompleteStop" type="button">Marcar visita realizada · sin abono</button><button id="routeRetryActions" type="button" hidden>Reintentar sincronización</button><button class="route-finish-action" id="routeFinish" type="button" hidden>Terminar ruta</button></div>
+   <div class="route-action-buttons"><span class="route-payment-action-slot" id="routePaymentActionSlot"></span><button class="primary-action" id="routeCompleteStop" type="button">Marcar visita realizada · sin abono</button><button id="routeRetryActions" type="button" hidden>Reintentar sincronización</button><button class="route-finish-action" id="routeFinish" type="button" hidden>Terminar ruta</button></div>
    <label for="routeSkipReason" id="routeSkipReasonLabel" hidden>Motivo por el que hoy no se hará la ruta<textarea id="routeSkipReason" maxlength="500" rows="2" placeholder="Ej. lluvia, enfermedad, cierre del negocio" required></textarea></label>
    <button id="routeSkipToday" type="button" hidden disabled>Hoy no se hará la ruta</button>
    <p class="route-action-status" id="routeActionStatus" role="status" aria-live="polite" hidden></p>

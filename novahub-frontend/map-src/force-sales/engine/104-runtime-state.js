@@ -118,6 +118,6 @@ gpsRuntimeToggle?.addEventListener('click',()=>{
   const rect=gpsRuntimeToggle.getBoundingClientRect();
   window.parent.postMessage({
     source:'novahub-force-sales',type:'force-sales-gps-panel-toggle',open:gpsRuntimeToggle.getAttribute('aria-expanded')!=='true',
-    controlRect:{top:rect.top,right:rect.right},
+    controlRect:{left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom},
   },window.location.origin);
 });

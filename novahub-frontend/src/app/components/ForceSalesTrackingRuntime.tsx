@@ -100,7 +100,7 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
   const trackerRef = useRef<ReturnType<typeof createForceSalesLocationTracker> | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [mapOverlayOpen, setMapOverlayOpen] = useState(false);
-  const [gpsPanelPosition, setGpsPanelPosition] = useState<{ top: number; right: number } | null>(null);
+  const [gpsPanelPosition, setGpsPanelPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const [wakePreferenceState, setWakePreferenceState] = useState(() => ({ scope: identityKey, enabled: readWakeLockPreference(identity) }));
   const wakeRequested = wakePreferenceState.scope === identityKey ? wakePreferenceState.enabled : readWakeLockPreference(identity);
   const wakeRequestedRef = useRef(wakeRequested);
@@ -154,19 +154,33 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
         return;
       }
       if (event.data?.type !== 'force-sales-gps-panel-toggle') return;
-      const controlTop = Number(event.data?.controlRect?.top);
-      const controlRight = Number(event.data?.controlRect?.right);
-      if (!Number.isFinite(controlTop) || !Number.isFinite(controlRight)) return;
+      const controlLeft = Number(event.data?.controlRect?.left);
+      const controlBottom = Number(event.data?.controlRect?.bottom);
+      if (!Number.isFinite(controlLeft) || !Number.isFinite(controlBottom)) return;
       const frameRect = mapFrame.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const panelWidth = Math.min(368, Math.max(0, viewportWidth - 16), Math.max(0, frameRect.width - 16));
+      const minLeft = Math.max(8, frameRect.left + 8);
+      const maxLeft = Math.max(minLeft, Math.min(viewportWidth - 8, frameRect.right - 8) - panelWidth);
+      const desiredTop = frameRect.top + controlBottom + 8;
       setGpsPanelPosition({
-        top: Math.max(8, frameRect.top + controlTop),
-        right: Math.max(8, window.innerWidth - (frameRect.left + controlRight)),
+        top: Math.max(8, Math.min(desiredTop, window.innerHeight - 188)),
+        left: Math.max(minLeft, Math.min(frameRect.left + controlLeft, maxLeft)),
+        width: panelWidth,
       });
       setPanelOpen(Boolean(event.data.open));
     };
     window.addEventListener('message', onMapMessage);
     return () => window.removeEventListener('message', onMapMessage);
   }, [postGpsRuntimeStateToMap]);
+
+  useEffect(() => {
+    const clearMobileMapAnchorOnDesktop = () => {
+      if (window.innerWidth >= 821) setGpsPanelPosition(null);
+    };
+    window.addEventListener('resize', clearMobileMapAnchorOnDesktop);
+    return () => window.removeEventListener('resize', clearMobileMapAnchorOnDesktop);
+  }, []);
 
   useEffect(() => {
     document.querySelectorAll<HTMLIFrameElement>('iframe[title="Fuerza Comercial NovaHub"]')
@@ -454,8 +468,8 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
 
   return (
     <aside
-      className="pointer-events-auto absolute right-3 top-[4.25rem] z-[150] text-card-foreground sm:right-5 sm:top-[4.5rem]"
-      style={gpsPanelPosition ? { top: `${gpsPanelPosition.top}px`, right: `${gpsPanelPosition.right}px` } : undefined}
+      className={`pointer-events-auto absolute z-[150] text-card-foreground ${gpsPanelPosition ? 'left-0 top-0' : 'right-3 top-[4.25rem] sm:right-5 sm:top-[4.5rem]'}`}
+      style={gpsPanelPosition ? { top: `${gpsPanelPosition.top}px`, left: `clamp(8px, ${gpsPanelPosition.left}px, calc(100vw - min(${gpsPanelPosition.width}px, calc(100vw - 1rem)) - 8px))` } : undefined}
       aria-label="Estado del rastreo GPS"
     >
       <button
@@ -475,8 +489,8 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
       <section
         id="force-sales-tracking-panel"
         aria-label="Estado del rastreo GPS"
-        style={gpsPanelPosition ? { maxHeight: `${Math.max(180, window.innerHeight - gpsPanelPosition.top - 72)}px` } : undefined}
-        className={`${panelOpen ? 'block' : 'hidden'} absolute right-0 top-12 w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 p-4 shadow-xl backdrop-blur sm:p-3`}
+        style={gpsPanelPosition ? { width: `min(${gpsPanelPosition.width}px, calc(100vw - 1rem))`, maxHeight: `calc(100dvh - ${gpsPanelPosition.top}px - 8px)` } : undefined}
+        className={`${panelOpen ? 'block' : 'hidden'} absolute ${gpsPanelPosition ? 'left-0 top-0' : 'right-0 top-12'} w-[min(23rem,calc(100vw-1rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 p-4 shadow-xl backdrop-blur sm:p-3`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

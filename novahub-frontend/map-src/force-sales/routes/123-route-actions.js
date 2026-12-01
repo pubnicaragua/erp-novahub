@@ -286,6 +286,7 @@ function renderRouteActionFeedback(){
   const skipButton=document.getElementById('routeSkipToday');
   const skipReadout=document.getElementById('routeSkipReasonReadout');
   const debtPanel=document.getElementById('routeStopDebt');
+  const paymentActionSlot=document.getElementById('routePaymentActionSlot');
   const visitPaymentHint=document.getElementById('routeVisitPaymentHint');
   const waze=document.getElementById('routeOpenMaps');
   const google=document.getElementById('routeOpenGoogleMaps');
@@ -350,8 +351,15 @@ function renderRouteActionFeedback(){
       const debtHtml=customerDebtHtml(business,{forRoute:true});
       debtPanel.innerHTML=debtHtml;
       debtPanel.hidden=!debtHtml;
+      if(paymentActionSlot){
+        const paymentActions=[...debtPanel.querySelectorAll('.customer-debt .visit-action')];
+        paymentActionSlot.replaceChildren(...paymentActions);
+      }
     }
-  }else if(debtPanel){debtPanel.innerHTML='';debtPanel.hidden=true}
+  }else{
+    if(debtPanel){debtPanel.innerHTML='';debtPanel.hidden=true}
+    paymentActionSlot?.replaceChildren();
+  }
   if(visitPaymentHint)visitPaymentHint.hidden=!business||routeStatus!=='IN_PROGRESS';
   const nextSequencePosition=route?Math.min(routeBusinesses.length,routeCompletedStopCount(route)+1):index+1;
   if(nextDetails){nextDetails.hidden=!route;nextDetails.textContent=routeStatus==='CANCELLED'?'La ruta fue cancelada.':business?`Siguiente parada: ${business.name||'Punto comercial'} · ${nextSequencePosition} de ${routeBusinesses.length}`:routeBusinesses.length?'Todas las paradas están completadas.':'La ruta no tiene paradas.'}
