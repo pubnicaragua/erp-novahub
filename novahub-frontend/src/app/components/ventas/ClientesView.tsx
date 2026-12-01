@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import * as XLSX from 'xlsx';
 import { 
@@ -818,7 +817,9 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
   };
 
   const filtered = data.filter(c => {
-    const search = searchTerm.toLowerCase();
+    // En la vista principal el servidor ya aplica la búsqueda sobre el conjunto
+    // completo; no vuelvas a filtrar una página parcial con una segunda regla.
+    const search = onSearchChange ? '' : searchTerm.trim().toLocaleLowerCase('es-NI');
     const customerStatus = String(c.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
     if (statusFilter !== 'ALL' && customerStatus !== statusFilter) return false;
     if (customerTypeFilter !== 'ALL' && String(c.type || '').toUpperCase() !== customerTypeFilter) return false;
@@ -827,6 +828,8 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       String(c.companyName || '').toLowerCase().includes(search) ||
       (c.email || '').toLowerCase().includes(search) ||
       (c.code || '').toLowerCase().includes(search) ||
+      (c.taxId || '').toLowerCase().includes(search) ||
+      (c.ruc || '').toLowerCase().includes(search) ||
       (c.phone || '').toLowerCase().includes(search)
     );
   });
