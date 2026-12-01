@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import JsBarcode from 'jsbarcode';
+import * as pdfjs from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   Building2, Check, ChevronDown, Download, Eye, FileText, Folder, FolderPlus, ImagePlus, LayoutTemplate, Loader2,
   PanelBottom, Pencil, Plus, Trash2, Upload
@@ -31,6 +33,30 @@ import { clearPdfAppearanceFallback, PDF_CURATED_TEMPLATE_TARGETS, PDF_DEFAULT_T
 import { getBase64Image } from '../../utils/export-utils';
 
 const DOCUMENTS = PDF_TEMPLATE_TARGETS.filter(target => target.branchCustomizable !== false);
+
+async function createPdfThumbnail(blob: Blob) {
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(await blob.arrayBuffer()),
+    isEvalSupported: false,
+  });
+  const pdf = await loadingTask.promise;
+  try {
+    const page = await pdf.getPage(1);
+    const sourceViewport = page.getViewport({ scale: 1 });
+    const scale = Math.min(240 / sourceViewport.width, 320 / sourceViewport.height, 1);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No se pudo crear la miniatura del PDF.');
+    await page.render({ canvasContext: context, viewport }).promise;
+    return canvas.toDataURL('image/jpeg', 0.86);
+  } finally {
+    await pdf.destroy();
+  }
+}
 
 type CuratedPreviewSelection = {
   templateId: string;
@@ -239,6 +265,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
   const documentViewStorageKey = `novahub.pdf-customizer.view.${scopeKind}.${tenantId || 'current'}.${branchName || 'default'}`;
   const [designs, setDesigns] = useState<PdfDocumentDesignRecord[]>([]);
   const [curatedTemplates, setCuratedTemplates] = useState<PdfCuratedTemplateRecord[]>([]);
+  const [curatedThumbnails, setCuratedThumbnails] = useState<Record<string, string>>({});
   const [curatedBusy, setCuratedBusy] = useState(false);
   const [previewedCuratedRevisions, setPreviewedCuratedRevisions] = useState<Record<string, boolean>>({});
   const [curatedPreviewTargets, setCuratedPreviewTargets] = useState<Record<string, string>>({});
@@ -831,6 +858,9 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         format: curatedFormatForTarget(targetKey, effectiveSettings.paperSize),
       });
       showPdfPreviewBlob(blob, getPdfTemplateTarget(targetKey).label);
+      void createPdfThumbnail(blob)
+        .then(thumbnail => setCuratedThumbnails(previous => ({ ...previous, [revision.id]: thumbnail })))
+        .catch(() => undefined);
       setPreviewedCuratedSelection({ templateId: template.id, revisionId: revision.id, targetKey, scope, overrides });
       setCuratedPreviewTargets(previous => ({ ...previous, [revision.id]: targetKey }));
       setPreviewedCuratedRevisions(previous => ({ ...previous, [`${revision.id}:${targetKey}`]: true }));
@@ -1404,8 +1434,21 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
               </div>
               {curatedTemplates.length > 0 && <div className="space-y-2">
                 <p className="text-[10px] font-medium text-muted-foreground">Biblioteca privada · {managerScope ? companyName || 'grupo empresarial' : branchName || 'sucursal activa'}</p>
-                {curatedTemplates.map(template => <details key={template.id} className="group rounded-lg border border-border/50 bg-background/50">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-2.5 [&::-webkit-details-marker]:hidden"><span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{template.name}</span><span className="block truncate text-[9px] text-muted-foreground">{template.description || `Paquete privado de ${pdfSharedScopePhrase}`}</span></span><Badge variant="outline" className="shrink-0 text-[9px]">{template.revisions.length} rev.</Badge></summary>
+                {curatedTemplates.map(template => {
+                  const latestRevision = template.revisions[0];
+                  const thumbnail = latestRevision ? curatedThumbnails[latestRevision.id] : undefined;
+                  return <details key={template.id} className="group rounded-lg border border-border/50 bg-background/50">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-2.5 [&::-webkit-details-marker]:hidden">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded border border-border/50 bg-white shadow-sm">
+                        {thumbnail
+                          ? <img src={thumbnail} alt={`Mini vista previa de ${template.name}`} className="h-full w-full object-contain" />
+                          : <FileText aria-hidden="true" className="size-5 text-muted-foreground/60" />}
+                      </span>
+                      <span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{template.name}</span><span className="block truncate text-[9px] text-muted-foreground">{template.description || `Paquete privado de ${pdfSharedScopePhrase}`}</span><span className="mt-1 block text-[9px] text-muted-foreground">{thumbnail ? 'Mini vista previa del documento' : 'La mini vista previa aparecerá al generar una muestra'}</span></span>
+                    </span>
+                    <Badge variant="outline" className="shrink-0 text-[9px]">{template.revisions.length} rev.</Badge>
+                  </summary>
                   <div className="space-y-2 border-t border-border/40 p-2">
                     <Button type="button" size="sm" variant="outline" className="h-7 cursor-pointer px-2 text-[10px]" onClick={() => { curatedImportTargetIdRef.current = template.id; curatedPackageInputRef.current?.click(); }} disabled={!hasActiveBranchScope || !canImport || curatedBusy}><Upload className="mr-1 size-3" />Instalar nueva versión</Button>
                     {template.revisions.map(revision => {
@@ -1431,7 +1474,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
                       </div>;
                     })}
                   </div>
-                </details>)}
+                </details>})}
               </div>}
               {scopedCuratedSelection && scopedCuratedTemplate && scopedCuratedRevision && <div className="flex items-start justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5">
                 <span className="min-w-0"><span className="block text-[10px] font-semibold">{scopedCuratedTemplate.name}</span><span className="mt-0.5 block text-[9px] text-muted-foreground">v{scopedCuratedRevision.version} · {appearanceScope === 'document' ? 'Guardada en el diseño abierto' : `Guardada para ${pdfSharedScopePhrase}`}</span></span>
