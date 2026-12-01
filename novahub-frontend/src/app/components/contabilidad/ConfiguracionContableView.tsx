@@ -672,7 +672,7 @@ function AccountCodeInput({ code, field, moduleId, account, accountOptions, sugg
           onChange={onChange}
           placeholder={`Seleccionar ${field.label.toLowerCase()}`}
           searchPlaceholder="Buscar por código o nombre..."
-          maxVisibleOptions={500}
+          maxVisibleOptions={5000}
           className="h-9 min-w-0 flex-1 text-xs"
           ariaLabel={ariaLabel}
           emptyMessage="No se encontraron cuentas con ese código o nombre."

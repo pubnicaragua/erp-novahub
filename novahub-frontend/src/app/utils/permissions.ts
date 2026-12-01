@@ -387,7 +387,7 @@ const VIEW_PERMISSION_ACTIONS: Record<string, readonly PermissionMatrixAction[]>
   INVENTORY_SERVICES: ['read', 'create', 'edit', 'deactivate', 'import', 'export', 'viewCost'],
   INVENTORY_ATTRIBUTES: ['read', 'create', 'edit', 'delete', 'export'],
   INVENTORY_WAREHOUSES: ['read', 'create', 'edit', 'deactivate', 'export'],
-  INVENTORY_TRANSFERS: ['read', 'create', 'edit', 'export'],
+  INVENTORY_TRANSFERS: ['read', 'create', 'edit', 'approve', 'export'],
   INVENTORY_ADJUSTMENTS: ['read', 'create', 'approve', 'export', 'viewCost'],
   INVENTORY_MOVEMENTS: ['read', 'create', 'export', 'viewCost'],
   INVENTORY_AUDITS: ['read', 'create', 'delete', 'start', 'close', 'approve', 'reopen', 'cancel', 'export'],

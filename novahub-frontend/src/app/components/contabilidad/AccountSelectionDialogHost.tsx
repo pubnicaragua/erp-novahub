@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '../../utils/searchText'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Check } from 'lucide-react'
 import { Button } from '../ui/button'
@@ -88,6 +89,7 @@ function getChoiceDescription(choice: AccountSelectionChoice) {
 
 export function AccountSelectionDialogHost() {
   const [active, setActive] = useState<SelectionRequest | null>(null)
+  const [searches, setSearches] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<Record<string, string>>({})
   const [choiceIndex, setChoiceIndex] = useState(0)
   const activeRef = useRef<SelectionRequest | null>(null)
@@ -181,6 +183,16 @@ export function AccountSelectionDialogHost() {
                 <span className="mt-1.5 block text-xs leading-5 text-muted-foreground">
                   <span className="font-semibold text-foreground">Motivo: </span>{getChoiceDescription(currentChoice)}
                 </span>
+                {currentChoice.accounts.length > 8 && (
+                  <input
+                    type="search"
+                    value={searches[currentChoice.key] || ''}
+                    onChange={event => setSearches(previous => ({ ...previous, [currentChoice.key]: event.target.value }))}
+                    placeholder={`Buscar entre ${currentChoice.accounts.length} cuentas por código o nombre`}
+                    className="mt-3 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`Buscar cuenta para ${currentChoice.label}`}
+                  />
+                )}
                 <select
                   value={selected[currentChoice.key] || ''}
                   onChange={event => setSelected(previous => ({ ...previous, [currentChoice.key]: event.target.value }))}
@@ -188,7 +200,8 @@ export function AccountSelectionDialogHost() {
                   aria-label={`Cuenta contable para ${currentChoice.label}`}
                 >
                   <option value="">Seleccionar cuenta…</option>
-                  {currentChoice.accounts.map(account => (
+                  {currentChoice.accounts.filter(account => account.code === selected[currentChoice.key]
+                    || normalizeSearchText(`${account.code} ${account.name}`).includes(normalizeSearchText(searches[currentChoice.key] || ''))).map(account => (
                     <option key={account.code} value={account.code}>{account.code} · {account.name}</option>
                   ))}
                 </select>

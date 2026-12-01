@@ -16,6 +16,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { GuidedTour, type GuidedTourStep } from '../ui/GuidedTour';
 import { InventoryDetailPanel } from './InventoryDetailPanel';
+import { TransferApprovalActions, transferStatusTone } from './TransferApprovalActions';
 import type { SalesPaginationControls } from '../../types';
 import { InventoryViewTutorial } from './InventoryViewTutorial';
 import { useDetailOpeningFeedback } from '../../hooks/useDetailOpeningFeedback';
@@ -814,8 +815,8 @@ export function TransferenciasView({ transfers, warehouses, products, series = [
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{formatDateOnly(trf.date)}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="bg-success/10 text-[9px] font-black uppercase tracking-widest text-success">
-                        <Check className="mr-1 size-3" /> {getTransferStatusLabel(trf.status)}
+                      <Badge variant="outline" className={`text-[9px] font-black uppercase tracking-widest ${transferStatusTone(trf.status)}`}>
+                        {String(trf.status).toUpperCase() === 'COMPLETED' && <Check className="mr-1 size-3" />}{getTransferStatusLabel(trf.status)}
                       </Badge>
                     </TableCell>
                   </TableRow>
@@ -841,11 +842,18 @@ export function TransferenciasView({ transfers, warehouses, products, series = [
       </div>
         </div>
         {selectedTransfer && (
-          <InventoryDetailPanel
-            kind="transfer"
-            data={selectedTransfer}
-            onClose={() => setSelectedTransfer(null)}
-          />
+          <div className="min-w-0 space-y-3">
+            <TransferApprovalActions
+              key={selectedTransfer.id}
+              transfer={selectedTransfer}
+              onResolved={(status) => { setSelectedTransfer((current: any) => (current ? { ...current, status } : current)); onRefresh(); }}
+            />
+            <InventoryDetailPanel
+              kind="transfer"
+              data={selectedTransfer}
+              onClose={() => setSelectedTransfer(null)}
+            />
+          </div>
         )}
       </div>
       <Dialog open={serialPickerItemKey !== null} onOpenChange={(open) => { if (!open) setSerialPickerItemKey(null); }}>

@@ -327,9 +327,9 @@ export function BankAccountsView() {
                   }))}
                 value={form.cardCommissionAccountId || ''}
                 onChange={(v) => setForm({ ...form, cardCommissionAccountId: v })}
-                placeholder="Seleccionar cuenta de gastos (ej. 5300-003 Comisiones bancarias)"
+                placeholder="Seleccionar cuenta de gastos (busca por código o nombre)"
                 searchPlaceholder="Buscar por código o nombre..."
-                maxVisibleOptions={200}
+                maxVisibleOptions={5000}
                 className="h-9 text-xs"
                 emptyMessage="No hay cuentas de gastos disponibles. Crea la cuenta en el Plan de Cuentas."
               />
@@ -343,7 +343,7 @@ export function BankAccountsView() {
                 onChange={(v) => setForm({ ...form, accountId: v })}
                 placeholder="Seleccionar cuenta hija (ej. 1101-001-001 LAFISE)"
                 searchPlaceholder="Buscar por código o nombre..."
-                maxVisibleOptions={200}
+                maxVisibleOptions={5000}
                 className="h-9 text-xs"
                 emptyMessage="No hay cuentas de activo de detalle disponibles. Crea la cuenta en el Plan de Cuentas."
               />
