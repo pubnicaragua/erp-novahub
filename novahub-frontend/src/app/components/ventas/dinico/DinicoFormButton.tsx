@@ -124,6 +124,18 @@ export function DinicoFormButton(props: Props) {
             {number('offsetXMm', 'Mover a la derecha (mm)')}
             {number('offsetYMm', 'Mover hacia abajo (mm)')}
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-xs font-semibold">Hoja que espera la impresora
+              <NativeSelect value={settings.pageHeightMm ? 'SHEET' : 'FORM'} onChange={(event) => set({ pageHeightMm: event.target.value === 'SHEET' ? 279 : undefined })} className="mt-1 h-9">
+                <option value="FORM">Solo el formulario</option><option value="SHEET">Hoja continua de 11 pulgadas</option>
+              </NativeSelect>
+            </label>
+            <label className="block text-xs font-semibold">Formulario en la hoja
+              <NativeSelect value={String(settings.slot ?? 0)} onChange={(event) => set({ slot: Number(event.target.value) as 0 | 1 })} className="mt-1 h-9" disabled={!settings.pageHeightMm}>
+                <option value="0">El de arriba</option><option value="1">El de abajo</option>
+              </NativeSelect>
+            </label>
+          </div>
           <label className="block text-xs font-semibold">Giro al imprimir
             <NativeSelect value={String(settings.rotation ?? (settings.rotate180 ? 180 : 0))} onChange={(event) => set({ rotation: Number(event.target.value) as 0 | 90 | 180 | 270, rotate180: Number(event.target.value) === 180 })} className="mt-1 h-9">
               <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
