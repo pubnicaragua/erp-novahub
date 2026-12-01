@@ -48,20 +48,40 @@ export function printHtml(html: string) {
   document.body.appendChild(frame);
 }
 
-/** Vista previa de la hoja tal como saldrá: mismo HTML que se manda a la impresora, ya con el giro elegido. */
+/** Vista previa de la hoja tal como saldrá: mismo HTML que se manda a la impresora, ya con el giro elegido. Opcionalmente se coloca debajo la foto o el escaneo del formulario en blanco para comparar. */
 export function PrintPreview({ html, settings }: { html: string; settings: FormSettings }) {
+  const [background, setBackground] = useState('');
+  const [opacity, setOpacity] = useState(0.55);
   const turn = settings.rotation ?? (settings.rotate180 ? 180 : 0);
   const quarter = turn === 90 || turn === 270;
   const fullH = settings.pageHeightMm && settings.pageHeightMm > settings.heightMm ? settings.pageHeightMm : settings.heightMm;
   const pageW = (quarter ? fullH : settings.widthMm) * 3.7795;
   const pageH = (quarter ? settings.widthMm : fullH) * 3.7795;
   const scale = Math.min(1, 440 / pageW);
+  const shown = background ? html.replace('background: #fff;', 'background: transparent;') : html;
+  const pick = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setBackground(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  };
   return (
     <div className="rounded-xl border bg-muted/40 p-2">
       <p className="mb-2 text-xs text-muted-foreground">Así saldrá la hoja ({Math.round(pageW / 3.7795)} × {Math.round(pageH / 3.7795)} mm). El texto que se vea derecho aquí sale derecho en el papel, si la impresora toma la hoja con ese mismo sentido.</p>
-      <div style={{ width: pageW * scale, height: pageH * scale }} className="mx-auto overflow-hidden bg-white shadow">
-        <iframe title="Vista previa de impresión" srcDoc={html} sandbox="" style={{ width: pageW, height: pageH, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left', pointerEvents: 'none' }} />
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+        <label className="cursor-pointer rounded-lg border bg-background px-2 py-1 font-semibold">Comparar con el formulario en blanco
+          <input type="file" accept="image/*" className="sr-only" onChange={(event) => pick(event.target.files?.[0])} />
+        </label>
+        {background && <>
+          <label className="flex items-center gap-1">Transparencia<input type="range" min="0.15" max="0.9" step="0.05" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} /></label>
+          <button type="button" className="rounded-lg border px-2 py-1" onClick={() => setBackground('')}>Quitar</button>
+        </>}
       </div>
+      <div style={{ width: pageW * scale, height: pageH * scale }} className="relative mx-auto overflow-hidden bg-white shadow">
+        {background && <img src={background} alt="Formulario en blanco" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill', opacity }} />}
+        <iframe title="Vista previa de impresión" srcDoc={shown} sandbox="" style={{ position: 'absolute', left: 0, top: 0, width: pageW, height: pageH, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left', pointerEvents: 'none', background: 'transparent' }} />
+      </div>
+      {background && <p className="mt-2 text-xs text-muted-foreground">Foto o escaneo del formulario, de frente y recortado al borde de la hoja, se ajusta al tamaño de la página. Si lo que ve cae dentro de los recuadros aquí, saldrá bien en el papel.</p>}
     </div>
   );
 }
