@@ -12,7 +12,7 @@ import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeature
 import type { PaymentMade } from '../../../types';
 import dinicoLogo from '../../ventas/dinico/dinico-logo.png';
 import { DINICO_FORMS_FEATURE, PrintPreview, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
-import { DEFAULT_FORM_SETTINGS, buildPrintDocument, type FormSettings } from '../../ventas/dinico/officialForms';
+import { DEFAULT_FORM_SETTINGS, buildPrintDocument, buildTestSheet, type FormSettings } from '../../ventas/dinico/officialForms';
 import { buildCheckPages, bankKeyOf, CHECK_DEFAULTS, type CheckFormData } from './checkForms';
 import bacLogo from './logo-bac.png';
 import lafiseLogo from './logo-lafise.png';
@@ -79,6 +79,7 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
       return buildPrintDocument(buildCheckPages(data, full, logo, dinico), settings, `Cheque ${data.number}`, { width: 241, height: 152 });
     }
   };
+  const printTest = () => printHtml(buildPrintDocument([buildTestSheet(settings.widthMm, settings.heightMm)], settings, 'Hoja de prueba', { width: settings.widthMm, height: settings.heightMm }));
   const showPreview = async () => {
     try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
   };
@@ -123,7 +124,7 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
             </NativeSelect>
           </label>
           {preview && <PrintPreview html={preview} settings={{ ...settings, widthMm: settings.widthMm, heightMm: settings.heightMm }} />}
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" variant="outline" onClick={printTest}>Hoja de prueba</Button><Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

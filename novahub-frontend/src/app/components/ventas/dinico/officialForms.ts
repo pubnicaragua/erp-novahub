@@ -283,3 +283,14 @@ export function buildNotePages(data: NoteFormData, full: boolean, _settings: For
       + rows + total;
   });
 }
+
+/** Hoja de prueba de orientación: marco, flecha hacia ARRIBA y medidas, para ver cómo toma el papel la impresora sin gastar un formulario. */
+export function buildTestSheet(widthMm: number, heightMm: number): string {
+  const w = widthMm, h = heightMm;
+  return rect(2, 2, w - 4, h - 4, 3)
+    + label({ x: 0, y: 6, w, size: 16, bold: true, align: 'center' }, 'ARRIBA  ▲')
+    + label({ x: 6, y: h / 2 - 4, size: 11, bold: true }, 'IZQUIERDA ◄')
+    + label({ x: w - 46, y: h / 2 - 4, w: 40, size: 11, bold: true, align: 'right' }, 'DERECHA ►')
+    + label({ x: 0, y: h - 14, w, size: 10, align: 'center' }, 'ABAJO ▼  ·  Hoja ' + w + ' × ' + h + ' mm')
+    + label({ x: 0, y: h / 2 + 8, w, size: 9, align: 'center' }, 'Si lees esto derecho y la flecha ARRIBA queda arriba, el giro es el correcto.');
+}

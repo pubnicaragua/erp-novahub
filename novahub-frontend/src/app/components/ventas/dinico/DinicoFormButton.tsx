@@ -9,7 +9,7 @@ import { toast } from '@/app/services/toast';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import logoUrl from './dinico-logo.png';
 import {
-  DEFAULT_FORM_SETTINGS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages,
+  DEFAULT_FORM_SETTINGS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
   type FormSettings, type InvoiceFormData, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
@@ -85,6 +85,7 @@ export function DinicoFormButton(props: Props) {
     const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages(props.data, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
     return buildPrintDocument(pages, settings, `${title} ${props.data.number}`);
   };
+  const printTest = () => printHtml(buildPrintDocument([buildTestSheet(settings.widthMm, settings.heightMm)], settings, 'Hoja de prueba', { width: settings.widthMm, height: settings.heightMm }));
   const showPreview = async () => {
     try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
   };
@@ -142,6 +143,7 @@ export function DinicoFormButton(props: Props) {
           <p className="text-xs text-muted-foreground">Estos ajustes se guardan en esta computadora.</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={printTest}>Hoja de prueba</Button>
             <Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button>
             <Button type="button" onClick={() => void print()}>Imprimir</Button>
           </DialogFooter>
