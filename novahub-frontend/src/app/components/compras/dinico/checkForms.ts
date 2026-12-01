@@ -1,0 +1,112 @@
+// Cheque de DINICO con su talonario de concepto. Se dibuja en milímetros sobre un lienzo de 241 × 152 mm.
+// El color y el logo dependen del banco de la cuenta: BAC rojo, Lafise azul morado, Banpro celeste.
+import { amountInWords } from '../../ventas/dinico/amountInWords';
+import { at, escapeHtml, formatNumber, label, line, rect, shortDate, splitDate, symbol, value, type Box } from '../../ventas/dinico/officialForms';
+
+export type BankKey = 'BAC' | 'LAFISE' | 'BANPRO' | 'OTRO';
+
+export interface CheckFormData {
+  number: string;
+  payee: string;
+  amount: number;
+  currency: string;
+  /** AAAA-MM-DD */
+  date: string;
+  place: string;
+  bank: { key: BankKey; name: string; account: string };
+  concept: string;
+  /** Líneas del asiento del pago: código y nombre de la cuenta del plan, debe y haber. */
+  lines: Array<{ code: string; description: string; debit: number; credit: number }>;
+}
+
+export const BANK_STYLES: Record<BankKey, { tint: string; ink: string }> = {
+  BAC: { tint: '#fbe4e6', ink: '#d8232a' },
+  LAFISE: { tint: '#e4e6f7', ink: '#4b4f9b' },
+  BANPRO: { tint: '#dff0f9', ink: '#2c8cc2' },
+  OTRO: { tint: '#eeeeee', ink: '#555555' },
+};
+
+export function bankKeyOf(name: string): BankKey {
+  const text = String(name || '').toLowerCase();
+  if (/\bbac\b|america central/.test(text)) return 'BAC';
+  if (/lafise|bancentro/.test(text)) return 'LAFISE';
+  if (/banpro|promerica/.test(text)) return 'BANPRO';
+  return 'OTRO';
+}
+
+const MAX_LINES = 4;
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** Corta el monto en letras en dos renglones sin partir palabras. */
+function splitWords(text: string, max = 64): [string, string] {
+  if (text.length <= max) return [text, ''];
+  const cut = text.lastIndexOf(' ', max);
+  return [text.slice(0, cut), text.slice(cut + 1)];
+}
+
+/** El párrafo del concepto admite hasta 6 renglones: si es largo se reduce la letra para que quepa entero. */
+export function conceptFontSize(text: string, widthMm = 212, heightMm = 19.5, maxLines = 6) {
+  const length = String(text || '').trim().length;
+  for (const size of [9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5]) {
+    const charsPerLine = widthMm / (size * 0.19);
+    const lines = Math.ceil(length / charsPerLine);
+    if (lines <= maxLines && lines * size * 0.3528 * 1.15 <= heightMm) return size;
+  }
+  return 5;
+}
+
+const panel = (x: number, y: number, w: number, h: number, fill: string, stroke: string, radius = 3) =>
+  `<div style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;border:0.25mm solid ${stroke};background:${fill};border-radius:${radius}mm"></div>`;
+const tinted = (box: Box, text: string, color: string) => at(box, escapeHtml(text), `color:${color};`);
+
+export function buildCheckPages(data: CheckFormData, full: boolean, bankLogo: string, dinicoLogo: string): string[] {
+  const style = BANK_STYLES[data.bank.key];
+  const date = splitDate(data.date);
+  const [words1, words2] = splitWords(amountInWords(data.amount, data.currency));
+  const lines = data.lines.slice(0, MAX_LINES);
+  const totalDebit = data.lines.reduce((sum, row) => sum + row.debit, 0);
+  const totalCredit = data.lines.reduce((sum, row) => sum + row.credit, 0);
+  let fixed = '';
+  if (full) {
+    const ink = style.ink;
+    fixed = panel(8, 6, 225, 90, style.tint, ink) + panel(8, 98, 225, 53, style.tint, ink)
+      + `<img src="${dinicoLogo}" alt="DINICO" style="left:12mm;top:9mm;width:42mm">`
+      + tinted({ x: 12, y: 22.5, w: 42, size: 7, align: 'center' }, 'Energía en movimiento', '#333')
+      + label({ x: 80, y: 13, w: 60, size: 12, bold: true, align: 'center' }, 'DINICO, S. A.')
+      + tinted({ x: 160, y: 9, size: 8, bold: true }, 'CHEQUE No.', ink) + tinted({ x: 187, y: 9, w: 42, size: 11, bold: true }, data.number, '#b42318')
+      + tinted({ x: 142, y: 26, size: 6.5, bold: true }, 'LUGAR Y FECHA', ink) + line(166, 30.5, 60)
+      + ['DIA', 'MES', 'AÑO'].map((text, i) => tinted({ x: 184 + i * 14, y: 32, w: 12, size: 5.5, align: 'center' }, text, ink)).join('')
+      + tinted({ x: 12, y: 35, size: 6, bold: true }, 'PAGUESE A', ink) + tinted({ x: 12, y: 38, size: 6, bold: true }, 'LA ORDEN DE:', ink) + line(36, 42, 190)
+      + tinted({ x: 12, y: 47, size: 6, bold: true }, 'LA SUMA DE:', ink) + line(36, 52, 150) + line(36, 58, 150)
+      + tinted({ x: 190, y: 49, size: 8, bold: true }, 'C$', ink) + rect(197, 46, 30, 8, 1.5) + tinted({ x: 197, y: 55.5, w: 30, size: 5.5, align: 'center' }, 'CÓRDOBAS', ink)
+      + (bankLogo ? `<img src="${bankLogo}" alt="${escapeHtml(data.bank.name)}" style="left:12mm;top:62mm;width:26mm">` : tinted({ x: 12, y: 64, size: 10, bold: true }, data.bank.name, ink))
+      + tinted({ x: 12, y: 78, size: 5.5 }, `CUENTA No. ${data.bank.account}`, '#333')
+      + line(30, 86, 58) + line(118, 86, 58) + tinted({ x: 30, y: 87, w: 58, size: 6, align: 'center' }, 'FIRMA AUTORIZADA', ink) + tinted({ x: 118, y: 87, w: 58, size: 6, align: 'center' }, 'FIRMA AUTORIZADA', ink)
+      + tinted({ x: 12, y: 99.6, size: 6.5, bold: true }, 'CONCEPTO DE PAGO', ink)
+      + line(8, 123.5, 225) + tinted({ x: 12, y: 124.3, w: 28, size: 6, bold: true, align: 'center' }, 'CÓDIGO', ink) + tinted({ x: 40, y: 124.3, w: 110, size: 6, bold: true, align: 'center' }, 'DESCRIPCIÓN', ink)
+      + tinted({ x: 150, y: 124.3, w: 40, size: 6, bold: true, align: 'center' }, 'DEBE', ink) + tinted({ x: 190, y: 124.3, w: 40, size: 6, bold: true, align: 'center' }, 'HABER', ink)
+      + [40, 150, 190].map((x) => `<div style="left:${x}mm;top:123.5mm;height:27mm;border-left:0.25mm solid ${ink}"></div>`).join('')
+      + tinted({ x: 12, y: 145.4, w: 135, size: 6, bold: true, align: 'right' }, 'TOTAL', ink);
+  }
+  const size = conceptFontSize(data.concept);
+  const body = (full ? at({ x: 205, y: 99.6, w: 24, size: 9, bold: true, align: 'right' }, escapeHtml(data.number), 'color:#b42318;') : '')
+    + value({ x: 167, y: 27.5, w: 17, size: 7.5 }, data.place)
+    + value({ x: 184, y: 27.5, w: 12, size: 8.5, align: 'center' }, date.day) + value({ x: 198, y: 27.5, w: 12, size: 8.5, align: 'center' }, date.month) + value({ x: 212, y: 27.5, w: 14, size: 8.5, align: 'center' }, date.year)
+    + value({ x: 38, y: 38.6, w: 186, size: 10 }, data.payee)
+    + value({ x: 38, y: 48, w: 148, size: 8.5 }, words1) + value({ x: 38, y: 54, w: 148, size: 8.5 }, words2)
+    + at({ x: 197, y: 47, w: 28, size: 10, bold: true, align: 'right' }, escapeHtml(formatNumber(data.amount)))
+    + at({ x: 14, y: 103.6, w: 212, h: 19.5, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
+    + lines.map((row, i) => {
+      const y = 128.4 + i * 4;
+      return value({ x: 12, y, w: 27, size: 7.5 }, row.code)
+        + at({ x: 42, y, w: 106, size: 7.5 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 150, y, w: 38, size: 7.5, align: 'right' }, row.debit ? formatNumber(row.debit) : '')
+        + value({ x: 190, y, w: 38, size: 7.5, align: 'right' }, row.credit ? formatNumber(row.credit) : '');
+    }).join('')
+    + at({ x: 150, y: 145.4, w: 38, size: 7.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
+    + at({ x: 190, y: 145.4, w: 38, size: 7.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit)));
+  return [fixed + body];
+}
+
+export const CHECK_DEFAULTS = { widthMm: 241, heightMm: 152 };
+export { MONTHS, shortDate, symbol };

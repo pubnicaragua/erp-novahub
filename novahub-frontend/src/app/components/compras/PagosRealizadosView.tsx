@@ -1,3 +1,4 @@
+import { CheckFormButton } from './dinico/CheckFormButton';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search, Eye, Pencil, CheckCircle2, TrendingDown, Hash, ChevronLeft, Trash2, Ban } from 'lucide-react';
@@ -1177,6 +1178,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
         open={Boolean(detailPayment)}
         onClose={() => setDetailPayment(null)}
         extraActions={detailPayment ? <>
+          {canPerform('PURCHASES_PAYMENTS', 'export') && !detailPayment.isGroupedPayment && <CheckFormButton payment={detailPayment} />}
           {canPerform('PURCHASES_PAYMENTS', 'edit') && !detailPayment.isGroupedPayment && <Button type="button" variant="outline" className="gap-2 rounded-xl text-xs" onClick={() => { setDetailPayment(null); setEditingId(detailPayment.id); }}><Pencil className="size-4" /> Editar</Button>}
           {canPerform('PURCHASES_PAYMENTS', 'read') && canPerform('PURCHASES_PAYMENTS', 'cancel') && <Button type="button" variant="outline" className="gap-2 rounded-xl text-xs text-rose-500" onClick={() => { setPendingCancelId(detailPayment.id); setPendingCancelGroup(detailPayment); setCancelReason(''); }}><Ban className="size-4" /> Anular</Button>}
         </> : undefined}

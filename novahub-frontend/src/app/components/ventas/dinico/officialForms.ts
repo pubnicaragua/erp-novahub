@@ -59,25 +59,25 @@ const MAX_INVOICE_LINES = 7;
 /** El diseño se dibuja sobre este lienzo y se ajusta al tamaño de papel elegido. */
 const CANVAS = { width: 241, height: 140 };
 
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+export const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 export const formatNumber = (value: number) => (Number(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const symbol = (currency: string) => (String(currency).toUpperCase() === 'USD' ? 'US$' : 'C$');
+export const symbol = (currency: string) => (String(currency).toUpperCase() === 'USD' ? 'US$' : 'C$');
 
 export function splitDate(value: string) {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? { day: match[3], month: match[2], year: match[1] } : { day: '', month: '', year: '' };
 }
-const shortDate = (value: string) => { const d = splitDate(value); return d.day ? `${d.day}/${d.month}/${d.year}` : ''; };
+export const shortDate = (value: string) => { const d = splitDate(value); return d.day ? `${d.day}/${d.month}/${d.year}` : ''; };
 
-type Box = { x: number; y: number; w?: number; h?: number; size?: number; align?: 'left' | 'center' | 'right'; bold?: boolean; wrap?: boolean };
-const at = (box: Box, html: string, extra = '') => `<div style="left:${box.x}mm;top:${box.y}mm;${box.w ? `width:${box.w}mm;` : ''}${box.h ? `height:${box.h}mm;` : ''}font-size:${box.size ?? 9}pt;text-align:${box.align ?? 'left'};${box.bold ? 'font-weight:700;' : ''}${box.wrap ? 'white-space:normal;' : ''}${extra}">${html}</div>`;
+export type Box = { x: number; y: number; w?: number; h?: number; size?: number; align?: 'left' | 'center' | 'right'; bold?: boolean; wrap?: boolean };
+export const at = (box: Box, html: string, extra = '') => `<div style="left:${box.x}mm;top:${box.y}mm;${box.w ? `width:${box.w}mm;` : ''}${box.h ? `height:${box.h}mm;` : ''}font-size:${box.size ?? 9}pt;text-align:${box.align ?? 'left'};${box.bold ? 'font-weight:700;' : ''}${box.wrap ? 'white-space:normal;' : ''}${extra}">${html}</div>`;
 /** Dato variable. */
-const value = (box: Box, text: unknown) => at(box, escapeHtml(text));
+export const value = (box: Box, text: unknown) => at(box, escapeHtml(text));
 /** Texto, líneas y cajas fijas del formulario. */
-const label = (box: Box, text: string) => at(box, escapeHtml(text));
-const rect = (x: number, y: number, w: number, h: number, radius = 2) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;border:0.25mm solid #222;border-radius:${radius}mm"></div>`;
-const line = (x: number, y: number, w: number) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
-const column = (x: number, y: number, h: number) => `<div style="left:${x}mm;top:${y}mm;height:${h}mm;border-left:0.25mm solid #222"></div>`;
+export const label = (box: Box, text: string) => at(box, escapeHtml(text));
+export const rect = (x: number, y: number, w: number, h: number, radius = 2) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;border:0.25mm solid #222;border-radius:${radius}mm"></div>`;
+export const line = (x: number, y: number, w: number) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
+export const column = (x: number, y: number, h: number) => `<div style="left:${x}mm;top:${y}mm;height:${h}mm;border-left:0.25mm solid #222"></div>`;
 
 function header(logo: string, subtitle: string) {
   return `<img src="${logo}" alt="DINICO" style="left:15mm;top:6mm;width:62mm">`
@@ -190,16 +190,16 @@ export function buildReceiptPages(data: ReceiptFormData, full: boolean, _setting
     + value({ x: 112, y: 114, w: 18, size: 10 }, data.exchangeRate ? data.exchangeRate.toFixed(4) : '')];
 }
 
-export function buildPrintDocument(pages: string[], settings: FormSettings, title: string): string {
-  const scaleX = settings.widthMm / CANVAS.width;
-  const scaleY = settings.heightMm / CANVAS.height;
+export function buildPrintDocument(pages: string[], settings: FormSettings, title: string, canvas: { width: number; height: number } = CANVAS): string {
+  const scaleX = settings.widthMm / canvas.width;
+  const scaleY = settings.heightMm / canvas.height;
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
 @page { size: ${settings.widthMm}mm ${settings.heightMm}mm; margin: 0; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { background: #fff; color: #111; font-family: Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { position: relative; width: ${settings.widthMm}mm; height: ${settings.heightMm}mm; overflow: hidden; break-after: page;${settings.rotate180 ? ' transform: rotate(180deg); transform-origin: 50% 50%;' : ''} }
 .page:last-child { break-after: auto; }
-.sheet { position: absolute; left: ${settings.offsetXMm}mm; top: ${settings.offsetYMm}mm; width: ${CANVAS.width}mm; height: ${CANVAS.height}mm; transform: scale(${scaleX}, ${scaleY}); transform-origin: top left; }
+.sheet { position: absolute; left: ${settings.offsetXMm}mm; top: ${settings.offsetYMm}mm; width: ${canvas.width}mm; height: ${canvas.height}mm; transform: scale(${scaleX}, ${scaleY}); transform-origin: top left; }
 .sheet > * { position: absolute; white-space: nowrap; line-height: 1.15; }
 </style></head><body>${pages.map((page) => `<section class="page"><div class="sheet">${page}</div></section>`).join('')}</body></html>`;
 }

@@ -24,7 +24,7 @@ function readSettings(kind: string): FormSettings {
 }
 
 /** El logo viaja dentro del documento para que la impresión no dependa de la red. */
-async function asDataUrl(url: string) {
+export async function asDataUrl(url: string) {
   const blob = await (await fetch(url)).blob();
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -34,7 +34,7 @@ async function asDataUrl(url: string) {
   });
 }
 
-function printHtml(html: string) {
+export function printHtml(html: string) {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';

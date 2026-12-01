@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { Printer } from 'lucide-react';
+import { Button } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
+import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
+import { NativeSelect } from '../../organizacion/OrgBits';
+import { toast } from '@/app/services/toast';
+import { api } from '../../../services/api';
+import { useTenantQuery } from '../../../hooks/useTenantQuery';
+import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
+import type { PaymentMade } from '../../../types';
+import dinicoLogo from '../../ventas/dinico/dinico-logo.png';
+import { DINICO_FORMS_FEATURE, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
+import { DEFAULT_FORM_SETTINGS, buildPrintDocument, type FormSettings } from '../../ventas/dinico/officialForms';
+import { buildCheckPages, bankKeyOf, CHECK_DEFAULTS, type CheckFormData } from './checkForms';
+import bacLogo from './logo-bac.png';
+import lafiseLogo from './logo-lafise.png';
+import banproLogo from './logo-banpro.png';
+
+const BANK_LOGOS = { BAC: bacLogo, LAFISE: lafiseLogo, BANPRO: banproLogo, OTRO: '' };
+const STORAGE_KEY = 'nh-dinico-form:check';
+const accountingLinesOf = (journals: any[]): CheckFormData['lines'] => journals.flatMap((journal) => (journal.lines || []).map((row: any) => ({
+  code: String(row.account?.code || ''), description: String(row.account?.name || row.description || ''), debit: Number(row.debit) || 0, credit: Number(row.credit) || 0,
+})));
+
+function readSettings(): FormSettings {
+  try { return { ...DEFAULT_FORM_SETTINGS, ...CHECK_DEFAULTS, mode: 'DATA_ONLY', ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; } catch { return { ...DEFAULT_FORM_SETTINGS, ...CHECK_DEFAULTS }; }
+}
+
+/** Cheque de un pago a proveedor hecho con método «Cheque»: toma banco, número, proveedor y asiento contable del pago. */
+export function CheckFormButton({ payment }: { payment: PaymentMade }) {
+  const enabled = useEnabledTenantFeatures().has(DINICO_FORMS_FEATURE);
+  const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState<FormSettings>(readSettings);
+  const [concept, setConcept] = useState('');
+  const [bankId, setBankId] = useState('');
+  const isCheck = String(payment.method || '').toUpperCase() === 'CHECK';
+  const active = enabled && isCheck;
+  const banks = useTenantQuery(['cheque', 'bancos'], (signal) => api.get<any[]>('/bank-accounts', { signal }), { enabled: active && open });
+  const journals = useTenantQuery(['cheque', 'asiento', payment.id], async (signal) => {
+    const ids = [payment.id, payment.supplierInvoiceId].filter(Boolean) as string[];
+    const found: any[] = [];
+    for (const referenceId of ids) {
+      const response: any = await api.get('/accounting/journals', { params: { referenceId, status: 'POSTED', page: 1, pageSize: 20 }, signal });
+      found.push(...((response?.data ?? response) || []));
+    }
+    return found.filter((journal) => /PAYMENT/.test(String(journal.referenceType || '')));
+  }, { enabled: active && open });
+  if (!active) return null;
+
+  const bankList: any[] = Array.isArray(banks.data) ? banks.data : (banks.data as any)?.data || [];
+  const bank = bankList.find((item) => item.id === (bankId || payment.bankAccountId));
+  const set = (change: Partial<FormSettings>) => setSettings((current) => ({ ...current, ...change }));
+  const num = (key: 'widthMm' | 'heightMm' | 'offsetXMm' | 'offsetYMm', text: string) => (
+    <label className="block text-xs font-semibold">{text}
+      <Input type="number" step="0.5" value={settings[key]} onChange={(event) => set({ [key]: Number(event.target.value) } as Partial<FormSettings>)} className="mt-1 h-9" />
+    </label>
+  );
+
+  const print = async () => {
+    if (!bank) { toast.error('Elige la cuenta bancaria del cheque.'); return; }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      const full = settings.mode === 'FULL';
+      const key = bankKeyOf(bank.bankName);
+      const amount = Number(payment.amount) || 0;
+      const entry = accountingLinesOf(journals.data || []);
+      const data: CheckFormData = {
+        number: String(payment.reference || payment.number || ''),
+        payee: payment.supplier?.name || '',
+        amount, currency: payment.currency || 'NIO', date: String(payment.date || '').slice(0, 10), place: 'Managua',
+        bank: { key, name: bank.bankName, account: bank.accountNumber },
+        concept: concept.trim() || payment.notes || (payment.supplierInvoice?.number ? `Pago de factura ${payment.supplierInvoice.number}` : ''),
+        lines: entry.length ? entry : [{ code: '', description: `Cuentas por pagar · ${payment.supplier?.name || ''}`, debit: amount, credit: 0 }, { code: '', description: `${bank.bankName} ${bank.accountNumber}`, debit: 0, credit: amount }],
+      };
+      const dinico = full ? await asDataUrl(dinicoLogo) : '';
+      const logo = full && BANK_LOGOS[key] ? await asDataUrl(BANK_LOGOS[key]) : '';
+      printHtml(buildPrintDocument(buildCheckPages(data, full, logo, dinico), settings, `Cheque ${data.number}`, { width: 241, height: 152 }));
+      setOpen(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo preparar el cheque.');
+    }
+  };
+
+  return (
+    <>
+      <Button type="button" variant="outline" className="gap-2 rounded-xl text-xs" onClick={() => setOpen(true)} data-no-action-lock><Printer className="size-3.5" aria-hidden="true" />Imprimir cheque</Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto" data-no-action-lock>
+          <DialogHeader>
+            <DialogTitle>Cheque {payment.reference || payment.number}</DialogTitle>
+            <DialogDescription>Pagar a {payment.supplier?.name || 'el proveedor'}. En la ventana de impresión usa márgenes «Ninguno» y escala 100 %.</DialogDescription>
+          </DialogHeader>
+          <label className="block text-xs font-semibold">Cuenta del cheque
+            <NativeSelect value={bankId || payment.bankAccountId || ''} onChange={(event) => setBankId(event.target.value)} className="mt-1 h-9">
+              <option value="">Elige la cuenta</option>{bankList.map((item) => <option key={item.id} value={item.id}>{item.bankName} · {item.accountNumber}</option>)}
+            </NativeSelect>
+          </label>
+          <label className="block text-xs font-semibold">Concepto de pago <span className="font-normal text-muted-foreground">(un párrafo de hasta 6 renglones; la letra se ajusta sola)</span>
+            <Textarea rows={5} value={concept} onChange={(event) => setConcept(event.target.value)} placeholder={payment.notes || (payment.supplierInvoice?.number ? `Pago de factura ${payment.supplierInvoice.number}` : 'Escribe el concepto')} className="mt-1" />
+          </label>
+          <p className="text-xs text-muted-foreground">{journals.isLoading ? 'Buscando el asiento del pago…' : (journals.data?.length ? 'Las cuentas, el debe y el haber salen del asiento del pago.' : 'Este pago aún no tiene asiento: se imprimen las dos líneas básicas sin código.')}</p>
+          <label className="block text-xs font-semibold">Qué se imprime
+            <NativeSelect value={settings.mode} onChange={(event) => set({ mode: event.target.value as FormSettings['mode'] })} className="mt-1 h-9">
+              <option value="DATA_ONLY">Solo los datos, sobre el cheque ya impreso</option>
+              <option value="FULL">Diseño completo con el color del banco (no sirve para cobrar)</option>
+            </NativeSelect>
+          </label>
+          <div className="grid grid-cols-2 gap-3">{num('widthMm', 'Ancho del papel (mm)')}{num('heightMm', 'Alto del papel (mm)')}{num('offsetXMm', 'Mover a la derecha (mm)')}{num('offsetYMm', 'Mover hacia abajo (mm)')}</div>
+          <label className="flex items-start gap-2 text-xs font-semibold">
+            <Checkbox checked={settings.rotate180} onCheckedChange={(checked) => set({ rotate180: checked === true })} className="mt-0.5" />
+            <span>Girar 180° <span className="block font-normal text-muted-foreground">Déjalo marcado si el cheque sale al revés.</span></span>
+          </label>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
