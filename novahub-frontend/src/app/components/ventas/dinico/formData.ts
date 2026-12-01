@@ -1,5 +1,5 @@
 import type { Invoice, PaymentReceived } from '../../../types';
-import type { InvoiceFormData, ReceiptFormData } from './officialForms';
+import type { InvoiceFormData, NoteFormData, ReceiptFormData } from './officialForms';
 
 const dateOnly = (value: unknown) => String(value || '').slice(0, 10);
 
@@ -33,6 +33,22 @@ export function invoiceFormData(invoice: Invoice, customerName: string): Invoice
     subtotal: Number(invoice.subtotal) || 0,
     tax: Number(invoice.taxAmount) || 0,
     total: Number(invoice.total) || 0,
+  };
+}
+
+/** Nota de crédito o de débito. La fecha de la factura se pasa aparte porque el documento solo trae su número. */
+export function noteFormData(kind: NoteFormData['kind'], note: { number: string; date: string; currency: string; invoice?: { number?: string } | null; items?: Array<{ description: string; quantity: number; unitPrice: number; total: number }> }, customer: { name?: string; address?: string; phone?: string } | undefined, invoiceDate?: string): NoteFormData {
+  return {
+    kind,
+    number: note.number,
+    customer: customer?.name || '',
+    address: customer?.address || '',
+    phone: customer?.phone || '',
+    issueDate: dateOnly(note.date),
+    invoiceNumber: note.invoice?.number || '',
+    invoiceDate: dateOnly(invoiceDate),
+    currency: note.currency,
+    lines: (note.items || []).map((item) => ({ description: item.description || '', quantity: Number(item.quantity) || 0, unitPrice: Number(item.unitPrice) || 0, total: Number(item.total) || 0 })),
   };
 }
 

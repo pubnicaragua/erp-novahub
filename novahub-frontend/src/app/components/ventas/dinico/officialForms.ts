@@ -203,3 +203,75 @@ html, body { background: #fff; color: #111; font-family: Helvetica, Arial, sans-
 .sheet > * { position: absolute; white-space: nowrap; line-height: 1.15; }
 </style></head><body>${pages.map((page) => `<section class="page"><div class="sheet">${page}</div></section>`).join('')}</body></html>`;
 }
+
+export interface NoteFormData {
+  kind: 'credit' | 'debit';
+  number: string;
+  customer: string;
+  address: string;
+  phone: string;
+  issueDate: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  currency: string;
+  lines: Array<{ description: string; quantity: number; unitPrice: number; total: number }>;
+}
+
+const NOTE_LINES_PER_PAGE = 9;
+
+/** Nota de crédito o de débito de DINICO: datos del cliente, factura que afecta y detalle con cantidad, precio y valor. */
+export function buildNotePages(data: NoteFormData, full: boolean, _settings: FormSettings, logo: string): string[] {
+  const credit = data.kind === 'credit';
+  const pages: NoteFormData['lines'][] = [];
+  for (let i = 0; i < Math.max(1, data.lines.length); i += NOTE_LINES_PER_PAGE) pages.push(data.lines.slice(i, i + NOTE_LINES_PER_PAGE));
+  return pages.map((lines, index) => {
+    const last = index === pages.length - 1;
+    let fixed = '';
+    if (full) {
+      fixed = watermark(logo)
+        + `<img src="${logo}" alt="DINICO" style="left:15mm;top:6mm;width:55mm">`
+        + label({ x: 15, y: 21.5, w: 55, size: 10, align: 'center' }, COMPANY.slogan)
+        + label({ x: 15, y: 27, size: 9.5 }, COMPANY.ruc)
+        + label({ x: 78, y: 6, w: 100, size: 11.5, bold: true, align: 'center' }, 'Ventas de Combustible')
+        + ['Dirección: Carretera nueva a león km9,', 'entrada a Mostastepe 300 mts, al sur,', 'Teléfono: (505) 7654-7548'].map((text, i) => label({ x: 78, y: 11.5 + i * 4, w: 100, size: 8.5, align: 'center' }, text)).join('')
+        + label({ x: 78, y: 27, w: 70, size: 13, bold: true, align: 'center' }, credit ? 'NOTA DE CREDITO' : 'NOTA DE DEBITO')
+        + label({ x: 172, y: 28, size: 11, bold: true }, 'Nº')
+        + rect(15, 36, 211, 24, 3) + line(15, 41.5, 211)
+        + label({ x: 15, y: 36.6, w: 211, size: 9.5, bold: true, align: 'center' }, 'DATOS DEL CLIENTE')
+        + label({ x: 18, y: 43, size: 8.5 }, 'Nombre o Razon social:') + line(55, 47, 66)
+        + label({ x: 18, y: 49, size: 8.5 }, 'Dirección:') + line(36, 53, 85)
+        + label({ x: 18, y: 55, size: 8.5 }, 'Teléfono:') + line(33, 59, 88)
+        + label({ x: 125, y: 43, size: 8.5 }, 'Fecha de elaboración') + line(158, 47, 65)
+        + label({ x: 125, y: 49, size: 8.5 }, 'Numero de factura') + line(152, 53, 71)
+        + label({ x: 125, y: 55, size: 8.5 }, 'Fecha de factura') + line(149, 59, 74)
+        + label({ x: 15, y: 62, w: 211, size: 9.5, align: 'center' }, `Sirvase tomar nota de los siguientes ${credit ? 'abonos' : 'cargo'} hechos a su preciable cuenta`)
+        + rect(15, 68, 211, 52, 3) + line(15, 74.5, 211) + column(150, 68, 52) + column(175, 68, 52) + column(200, 68, 52)
+        + label({ x: 15, y: 69.3, w: 135, size: 8.5, bold: true, align: 'center' }, 'DESCRIPCIÓN')
+        + label({ x: 150, y: 69.3, w: 25, size: 8.5, bold: true, align: 'center' }, 'CANTIDAD')
+        + label({ x: 175, y: 69.3, w: 25, size: 8.5, bold: true, align: 'center' }, 'P.UNITARIO')
+        + label({ x: 200, y: 69.3, w: 26, size: 8.5, bold: true, align: 'center' }, 'VALOR TOTAL')
+        + line(20, 131, 50) + label({ x: 20, y: 132, w: 50, size: 8, align: 'center' }, 'REVISADO')
+        + line(95, 131, 50) + label({ x: 95, y: 132, w: 50, size: 8, align: 'center' }, 'AUTORIZADO')
+        + line(170, 131, 50) + label({ x: 170, y: 132, w: 50, size: 8, align: 'center' }, 'ELABORADO');
+    }
+    const rows = lines.map((row, i) => {
+      const y = 76 + i * 4.9;
+      return at({ x: 17, y, w: 131 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 150, y, w: 23, align: 'right' }, formatNumber(row.quantity))
+        + value({ x: 175, y, w: 23, align: 'right' }, formatNumber(row.unitPrice))
+        + value({ x: 200, y, w: 24, align: 'right' }, formatNumber(row.total));
+    }).join('');
+    const total = last
+      ? at({ x: 150, y: 121.8, w: 74, size: 10, bold: true, align: 'right' }, escapeHtml(`Total ${symbol(data.currency)} ${formatNumber(data.lines.reduce((sum, row) => sum + row.total, 0))}`))
+      : value({ x: 150, y: 121.8, w: 74, align: 'right' }, 'Continúa…');
+    return fixed
+      + (full ? at({ x: 178, y: 28, w: 46, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
+      + value({ x: 56, y: 42.8, w: 68, size: 9 }, data.customer)
+      + value({ x: 37, y: 48.8, w: 86, size: 8.5 }, data.address)
+      + value({ x: 34, y: 54.8, w: 86, size: 8.5 }, data.phone)
+      + value({ x: 160, y: 42.8, w: 64, size: 9 }, shortDate(data.issueDate))
+      + value({ x: 154, y: 48.8, w: 70, size: 9 }, data.invoiceNumber)
+      + value({ x: 151, y: 54.8, w: 72, size: 9 }, shortDate(data.invoiceDate))
+      + rows + total;
+  });
+}

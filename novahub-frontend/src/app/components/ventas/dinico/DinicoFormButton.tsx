@@ -10,13 +10,13 @@ import { toast } from '@/app/services/toast';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import logoUrl from './dinico-logo.png';
 import {
-  DEFAULT_FORM_SETTINGS, buildInvoicePages, buildPrintDocument, buildReceiptPages,
-  type FormSettings, type InvoiceFormData, type ReceiptFormData,
+  DEFAULT_FORM_SETTINGS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages,
+  type FormSettings, type InvoiceFormData, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
 export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
 
-type Props = { className?: string } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData });
+type Props = { className?: string } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData } | { kind: 'note'; data: NoteFormData });
 
 const storageKey = (kind: string) => `nh-dinico-form:${kind}`;
 function readSettings(kind: string): FormSettings {
@@ -54,7 +54,7 @@ export function DinicoFormButton(props: Props) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(() => readSettings(props.kind));
   if (!enabled) return null;
-  const title = props.kind === 'invoice' ? 'Factura oficial de caja' : 'Recibo oficial de caja';
+  const title = props.kind === 'invoice' ? 'Factura oficial de caja' : props.kind === 'receipt' ? 'Recibo oficial de caja' : props.data.kind === 'credit' ? 'Nota de crédito oficial' : 'Nota de débito oficial';
   const set = (change: Partial<FormSettings>) => setSettings((current) => ({ ...current, ...change }));
   const number = (key: 'widthMm' | 'heightMm' | 'offsetXMm' | 'offsetYMm', text: string) => (
     <label className="block text-xs font-semibold">{text}
@@ -68,7 +68,7 @@ export function DinicoFormButton(props: Props) {
       localStorage.setItem(storageKey(props.kind), JSON.stringify(settings));
       const full = settings.mode === 'FULL';
       const logo = full ? await asDataUrl(logoUrl) : '';
-      const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : buildReceiptPages(props.data, full, settings, logo);
+      const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages(props.data, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
       printHtml(buildPrintDocument(pages, settings, `${title} ${props.data.number}`));
       setOpen(false);
     } catch (error) {

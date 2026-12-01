@@ -1,3 +1,5 @@
+import { DinicoFormButton } from './dinico/DinicoFormButton';
+import { noteFormData } from './dinico/formData';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -1837,6 +1839,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
           startEdit(detailCredit.id);
         }}
         extraActions={detailCredit ? <>
+          {detailCredit.kind === 'CREDIT_NOTE' && canPerform('SALES_CREDIT_NOTES', 'export') && <DinicoFormButton kind="note" data={noteFormData('credit', detailCredit, { ...(detailCredit.customer || {}), ...(customers.find((customer) => customer.id === detailCredit.customerId) || {}) }, (detailCredit as any).invoice?.date)} />}
           {(detailCredit.planEnabled || Boolean(detailCredit.installments?.length)) && canPerform('SALES_CREDIT_NOTES', 'export') && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void handleExportInstallmentPlan(detailCredit)}><Printer className="mr-2 size-4" />Imprimir plan</Button>}
           {canPerform('SALES_CREDIT_NOTES', 'export') && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void handleExportDebtStatement(detailCredit)}><Printer className="mr-2 size-4" />Imprimir estado</Button>}
           {detailCredit.kind === 'CREDIT_NOTE' && canPerform('SALES_CREDIT_NOTES', 'issue') && normalizeStatus(detailCredit.status) === 'DRAFT' && <Button type="button" className="rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => handleApprove(detailCredit.id)}><CheckCircle2 className="mr-2 size-4" />Aprobar</Button>}
