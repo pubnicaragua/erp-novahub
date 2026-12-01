@@ -440,7 +440,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
       </div>
 
       <div className="hidden overflow-x-auto rounded-lg border lg:block" data-tour="movements-table">
-        <Table>
+        <Table className="min-w-[1120px]">
           <TableHeader>
             <TableRow className="bg-muted/50 border-b border-border/50">
               <TableHead className="font-black text-[10px] uppercase tracking-widest w-40"><span className="inline-flex items-center gap-1">Fecha<ColumnFilterMenu label="Fecha" sort={colFilters.state.date?.sort || null} onSort={(sort) => colFilters.setSort('date', sort)} sortOptions={[{ value: 'desc', label: 'Más recientes' }, { value: 'asc', label: 'Más antiguas' }]} /></span></TableHead>

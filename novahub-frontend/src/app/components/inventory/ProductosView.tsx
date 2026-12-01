@@ -5514,7 +5514,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                 </div>
 
                 <div className="border rounded-md flex-1 overflow-auto">
-                  <div className="min-w-[900px]">
+                  <div className="min-w-[1900px]">
                     <Table>
                       <TableHeader className="bg-muted sticky top-0 z-10 shadow-sm">
                         <TableRow>

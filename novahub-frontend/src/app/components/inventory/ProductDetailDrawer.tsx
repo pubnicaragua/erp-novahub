@@ -1138,7 +1138,7 @@ export function ProductDetailDrawer({
                     />
                   ) : (
                     <Card className="gap-0 overflow-hidden">
-                      <Table>
+                      <Table className="min-w-[960px]">
                         <TableHeader>
                           <TableRow className="bg-muted/30">
                             <TableHead className="text-[10px] uppercase tracking-widest">Fecha</TableHead>

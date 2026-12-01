@@ -847,8 +847,15 @@ main.module-overview [data-slot="card-description"] {
   max-width: 100%;
   flex-shrink: 1 !important;
   overflow: visible !important;
-  overflow-wrap: anywhere;
+  /* break-word y no anywhere: así la columna reserva al menos la palabra completa y la etiqueta no queda en vertical. */
+  overflow-wrap: break-word;
+  word-break: normal;
   white-space: normal !important;
+}
+
+/* Dentro de una tabla la columna reserva la palabra completa de la etiqueta; si no cabe, la tabla se desplaza. */
+[data-slot="table-cell"] [data-slot="badge"] {
+  min-width: min-content !important;
 }
 
 :is(main[class*="module-"], .manager-shell, .master-console-module) [data-slot="table-cell"] :is(.font-black, .font-extrabold, .font-bold, .font-semibold),

@@ -865,7 +865,7 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
           ) : (
             <div className="rounded-xl border border-border/50 overflow-hidden">
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="min-w-[960px]">
                   <TableHeader className="bg-muted/30">
                     <TableRow className="hover:bg-transparent border-border/50">
                       <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground w-[100px]">Código</TableHead>
