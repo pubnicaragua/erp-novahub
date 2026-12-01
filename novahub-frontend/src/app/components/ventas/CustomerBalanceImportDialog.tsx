@@ -24,6 +24,15 @@ interface CustomerBalanceImportDialogProps {
 const normalizeHeader = (value: unknown) => String(value || '').trim().toLocaleLowerCase('es-NI')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
 
+const exclusionReasonLabel = (reason: string) => {
+  const labels: Record<string, string> = {
+    HAS_BALANCE_DUE: 'tiene deuda pendiente',
+    HAS_BALANCE_FAVOR: 'tiene saldo a favor',
+    OPEN_CUSTOMER_LOAN: 'tiene un préstamo activo',
+  };
+  return String(reason || '').split(',').map((code) => labels[code] || code.replaceAll('_', ' ').toLocaleLowerCase('es-NI')).join('; ');
+};
+
 const parseAmount = (value: unknown): string | number | null => {
   if (value === null || value === undefined || String(value).trim() === '') return null;
   if (typeof value === 'number') return value;
@@ -51,7 +60,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileBatchId, setFileBatchId] = useState('');
-  const [prepareLoading, setPrepareLoading] = useState(false);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const [readLoading, setReadLoading] = useState(false);
   const [readProgress, setReadProgress] = useState(0);
   const [importLoading, setImportLoading] = useState(false);
@@ -63,10 +72,10 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
     ? rows.filter(({ code }) => !batch.customers.some((customer) => customer.code.toLocaleUpperCase('es-NI') === code.toLocaleUpperCase('es-NI')))
     : [];
 
-  const prepareTemplate = async () => {
+  const reviewSelection = async () => {
     if (!canPrepare) return;
     if (!customerIds.length) return void toast.error('Selecciona al menos un cliente de la tabla.');
-    setPrepareLoading(true);
+    setReviewLoading(true);
     try {
       const prepared = await customersService.prepareBalanceImportBatch([...new Set(customerIds)]);
       setBatch(prepared);
@@ -74,40 +83,40 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
       setFileName('');
       setFileBatchId('');
       setResult(null);
-      if (!prepared.customers.length) {
-        toast.error('Ninguno de los clientes seleccionados está al día para recibir un saldo.');
-        return;
-      }
-
-      const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Saldo pendiente (${prepared.currency})`];
-      const sheet = XLSX.utils.aoa_to_sheet([
-        headers,
-        ...prepared.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '']),
-      ]);
-      sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 25 }];
-      sheet['!autofilter'] = { ref: `A1:D${prepared.customers.length + 1}` };
-      const guide = XLSX.utils.aoa_to_sheet([
-        ['GUÍA DE CARGA DE SALDOS DE CLIENTES'],
-        ['La plantilla incluye clientes cuya deuda y saldo a favor estaban en cero al prepararla.'],
-        ['Escribe un importe positivo en “Saldo pendiente”. Deja la celda vacía para no cargar saldo a ese cliente.'],
-        ['El saldo importado se registra como un cargo auditable en la moneda base de la empresa.'],
-        ['No cambies el Código cliente; se usa para validar que el importe corresponda a la persona correcta.'],
-        ['Si cambió el saldo del cliente antes de importar, el sistema rechazará esa fila y no duplicará el cargo.'],
-      ]);
-      guide['!cols'] = [{ wch: 112 }];
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, sheet, 'Saldos');
-      XLSX.utils.book_append_sheet(workbook, guide, 'Guía de llenado');
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Lote interno'], [prepared.batchId]]), '_Sistema');
-      XLSX.utils.book_set_sheet_visibility(workbook, '_Sistema', 2);
-      const date = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(workbook, `plantilla_saldos_clientes_${date}.xlsx`, { compression: true });
-      toast.success(`Plantilla preparada con ${prepared.customers.length} clientes elegibles.`);
+      toast.success(`Revisión lista: ${prepared.customers.length} elegibles · ${prepared.excluded.length} excluidos.`);
     } catch (error: unknown) {
-      toast.error(getApiErrorMessage(error, 'No se pudo preparar la plantilla de saldos.'));
+      toast.error(getApiErrorMessage(error, 'No se pudo revisar la selección de clientes.'));
     } finally {
-      setPrepareLoading(false);
+      setReviewLoading(false);
     }
+  };
+
+  const downloadTemplate = () => {
+    if (!batch?.customers.length) return;
+    const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Saldo pendiente (${batch.currency})`];
+    const sheet = XLSX.utils.aoa_to_sheet([
+      headers,
+      ...batch.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '']),
+    ]);
+    sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 25 }];
+    sheet['!autofilter'] = { ref: `A1:D${batch.customers.length + 1}` };
+    const guide = XLSX.utils.aoa_to_sheet([
+      ['GUÍA DE CARGA DE SALDOS DE CLIENTES'],
+      ['La plantilla incluye clientes cuya deuda y saldo a favor estaban en cero al prepararla.'],
+      ['Escribe un importe positivo en “Saldo pendiente”. Deja la celda vacía para no cargar saldo a ese cliente.'],
+      ['El saldo importado se registra como un cargo auditable en la moneda base de la empresa.'],
+      ['No cambies el Código cliente; se usa para validar que el importe corresponda a la persona correcta.'],
+      ['Si cambió el saldo del cliente antes de importar, el sistema rechazará esa fila y no duplicará el cargo.'],
+    ]);
+    guide['!cols'] = [{ wch: 112 }];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Saldos');
+    XLSX.utils.book_append_sheet(workbook, guide, 'Guía de llenado');
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Lote interno'], [batch.batchId]]), '_Sistema');
+    XLSX.utils.book_set_sheet_visibility(workbook, '_Sistema', 2);
+    const date = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(workbook, `plantilla_saldos_clientes_${date}.xlsx`, { compression: true });
+    toast.success(`Excel generado con ${batch.customers.length} clientes elegibles.`);
   };
 
   const readFile = async (file: File) => {
@@ -180,11 +189,11 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!prepareLoading && !readLoading && !importLoading) onOpenChange(next); }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!reviewLoading && !readLoading && !importLoading) onOpenChange(next); }}>
       <DialogContent className="max-h-[92dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="size-5 text-primary" /> Importar saldos de clientes</DialogTitle>
-          <DialogDescription>Genera una plantilla para clientes al día y registra cada importe como un cargo auditable en el saldo del cliente.</DialogDescription>
+          <DialogDescription>Primero revisa qué clientes son elegibles y cuáles se excluirán. Después podrás generar la plantilla para los elegibles.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <section className="rounded-xl border border-primary/20 bg-primary/[0.035] p-4 text-sm">
@@ -195,12 +204,12 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
               </div>
               {batch && <Badge variant="outline" className="shrink-0">{batch.currency}</Badge>}
             </div>
-            {canPrepare && <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => void prepareTemplate()} disabled={prepareLoading || !customerIds.length} className="gap-2">
-                {prepareLoading ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-                {prepareLoading ? 'Preparando…' : `Preparar Excel${customerIds.length ? ` (${customerIds.length})` : ''}`}
+            {canPrepare && !batch && <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => void reviewSelection()} disabled={reviewLoading || !customerIds.length} className="gap-2">
+                {reviewLoading ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+                {reviewLoading ? 'Revisando…' : `Revisar selección${customerIds.length ? ` (${customerIds.length})` : ''}`}
               </Button>
-              {!customerIds.length && <span className="text-xs text-muted-foreground">Selecciona clientes en la tabla para crear una plantilla.</span>}
+              {!customerIds.length && <span className="text-xs text-muted-foreground">Selecciona clientes en la tabla para revisar su elegibilidad.</span>}
             </div>}
             {batch && <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
               <div className="flex items-center gap-2 rounded-lg bg-background/70 p-2.5"><CheckCircle2 className="size-4 shrink-0 text-emerald-500" /><span>{batch.customers.length} clientes elegibles</span></div>
@@ -208,12 +217,29 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
             </div>}
           </section>
 
-          {batch?.excluded.length ? <details className="rounded-xl border border-border/60 p-3 text-xs">
+          {batch?.excluded.length ? <details open className="rounded-xl border border-border/60 p-3 text-xs">
             <summary className="cursor-pointer font-bold">Ver clientes excluidos</summary>
             <ul className="mt-2 max-h-36 space-y-1 overflow-y-auto text-muted-foreground">
-              {batch.excluded.map((customer) => <li key={customer.id} className="break-words"><b className="text-foreground">{customer.code} · {customer.name}</b> — {customer.reason === 'HAS_BALANCE_DUE' ? 'tiene deuda pendiente' : customer.reason === 'HAS_BALANCE_FAVOR' ? 'tiene saldo a favor' : customer.reason === 'OPEN_CUSTOMER_LOAN' ? 'tiene un préstamo activo' : customer.reason.replaceAll('_', ' ').toLocaleLowerCase('es-NI')}</li>)}
+              {batch.excluded.map((customer) => <li key={customer.id} className="break-words"><b className="text-foreground">{customer.code} · {customer.name}</b> — {exclusionReasonLabel(customer.reason)}</li>)}
             </ul>
           </details> : null}
+
+          {batch?.customers.length ? <details className="rounded-xl border border-border/60 p-3 text-xs">
+            <summary className="cursor-pointer font-bold">Ver clientes que se incluirán</summary>
+            <ul className="mt-2 max-h-36 space-y-1 overflow-y-auto text-muted-foreground">
+              {batch.customers.map((customer) => <li key={customer.id} className="break-words"><b className="text-foreground">{customer.code}</b> · {customer.name}</li>)}
+            </ul>
+          </details> : null}
+
+          {batch && <section className="rounded-xl border border-primary/20 bg-primary/[0.035] p-4">
+            {batch.customers.length > 0 ? <>
+              <p className="text-sm font-bold text-foreground">Revisa los resultados antes de generar el archivo</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">El Excel incluirá únicamente los {batch.customers.length} clientes elegibles. Los {batch.excluded.length} excluidos no aparecerán en la plantilla.</p>
+              {canPrepare && <Button type="button" onClick={downloadTemplate} className="mt-3 gap-2">
+                <Download className="size-4" /> Descargar Excel revisado
+              </Button>}
+            </> : <p className="text-sm font-semibold text-amber-700 dark:text-amber-300" role="status">Ningún cliente seleccionado es elegible; no se generó el Excel.</p>}
+          </section>}
 
           {canImport && <section className="space-y-2 rounded-xl border border-border/60 p-4">
             <label className="block text-sm font-bold text-foreground" htmlFor="customer-balance-import-file">Archivo Excel completado</label>
@@ -257,7 +283,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
           </section>}
         </div>
         <DialogFooter className="flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={prepareLoading || readLoading || importLoading}>Cerrar</Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={reviewLoading || readLoading || importLoading}>Cerrar</Button>
           {canImport && <Button type="button" onClick={() => void importFile()} disabled={importLoading || readLoading || Boolean(result) || !rows.length || !validAmountCount || invalidAmountCount > 0 || outOfBatchRows.length > 0 || !fileBatchId} className="gap-2">
             {importLoading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
             {importLoading ? 'Importando…' : 'Importar saldos'}
