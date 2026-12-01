@@ -22,7 +22,7 @@ import { FinanceLossesView } from './finanzas/FinanceLossesView';
 import { FinanceFundingModal } from './finanzas/FinanceFundingModal';
 import { LoanInstallmentsPanel } from './finanzas/LoanInstallmentsPanel';
 import { incomeKindLabel, isLoanKind, isOperatingIncome } from './finanzas/incomeKinds';
-import { accountsService, financeDashboardService, incomeService, expensesService, recurringExpensesService, recurringIncomesService } from '../services/finanzas.service';
+import { accountsService, financeDashboardService, financialIntegrationService, incomeService, expensesService, recurringExpensesService, recurringIncomesService } from '../services/finanzas.service';
 import { FinancialJournalView } from './finanzas/FinancialJournalView';
 import { contabilidadService } from '../services/contabilidad.service';
 import { toast } from '@/app/services/toast';
@@ -205,6 +205,20 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
 
   const tenantKey = user?.clientTenantId || user?.tenantId || 'current';
   const financeParams = { pageSize: 5000, report: true, ...(dateFrom && { dateFrom }), ...(dateTo && { dateTo }) };
+  const integrationPolicyQuery = useQuery({
+    queryKey: ['finance', 'integration-policy', tenantKey],
+    queryFn: ({ signal }) => financialIntegrationService.getPolicy(signal),
+    enabled: canReadFinancial,
+    staleTime: 60_000,
+  });
+  const integrationPolicy = integrationPolicyQuery.data as { accountingEnabled?: boolean } | undefined;
+  const accountingConnectionEnabled = integrationPolicy?.accountingEnabled ?? true;
+  const resolveAccountingConnectionEnabled = async () => {
+    const policy = integrationPolicyQuery.isSuccess
+      ? integrationPolicyQuery.data
+      : (await integrationPolicyQuery.refetch()).data;
+    return (policy as { accountingEnabled?: boolean } | undefined)?.accountingEnabled ?? true;
+  };
   const activeDataTabs = {
     income: ['ingresos', 'analisis', 'balance-general'].includes(activeTab),
     expense: ['gastos', 'analisis', 'balance-general'].includes(activeTab),
@@ -281,7 +295,10 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
   const accountsQuery = useQuery({
     queryKey: ['finance', 'accounts', tenantKey],
     queryFn: ({ signal }) => fetchAllReportPages((filters) => accountsService.getAll(filters, signal), { pageSize: 5000, report: true }, signal),
-    enabled: (canReadFinancial || canPerform('FINANCIAL_ACCOUNTS', 'view')) && activeDataTabs.accounts,
+    enabled: (integrationPolicyQuery.isSuccess || integrationPolicyQuery.isError)
+      && accountingConnectionEnabled
+      && (canReadFinancial || canPerform('FINANCIAL_ACCOUNTS', 'view'))
+      && activeDataTabs.accounts,
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
@@ -562,7 +579,10 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
   const handleAddRecurring = async (type: 'EXPENSE' | 'INCOME') => {
     const actionToken = beginNotificationAction();
     try {
-      const defaultAccount = await ensureDefaultAccount(type === 'INCOME' ? 'INCOME' : 'EXPENSE');
+      const needsAccounting = await resolveAccountingConnectionEnabled();
+      const defaultAccount = needsAccounting
+        ? await ensureDefaultAccount(type === 'INCOME' ? 'INCOME' : 'EXPENSE')
+        : null;
       const payload: any = {
         source: type === 'INCOME' ? 'Nuevo Ingreso Recurrente' : 'Nuevo Gasto Recurrente',
         description: '',
@@ -570,12 +590,12 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
         dayOfMonth: new Date().getDate(),
         amount: 0,
         startDate: new Date().toISOString(),
-        accountId: defaultAccount.id,
         status: 'ACTIVE',
         category: 'OTROS',
         currency: 'NIO' as any,
         exchangeRate: initialDocumentExchangeRate('NIO', baseCurrency, globalRate),
       };
+      if (defaultAccount?.id) payload.accountId = defaultAccount.id;
       if (type === 'INCOME') {
         await recurringIncomesService.create(payload);
         await queryClient.invalidateQueries({ queryKey: ['finance', 'recurring-incomes'] });
@@ -596,8 +616,9 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
   const handleAddExpense = async () => {
     const actionToken = beginNotificationAction();
     try {
-      const defaultAccount = await ensureDefaultAccount('EXPENSE');
-      const newItem = { source: 'Manual', description: 'Nuevo Gasto', category: 'OTROS', amount: 0, date: new Date().toISOString(), accountId: defaultAccount.id, currency: 'NIO' as any, exchangeRate: initialDocumentExchangeRate('NIO', baseCurrency, globalRate), status: 'PENDING' as any, notes: '' };
+      const needsAccounting = await resolveAccountingConnectionEnabled();
+      const defaultAccount = needsAccounting ? await ensureDefaultAccount('EXPENSE') : null;
+      const newItem = { source: 'Manual', description: 'Nuevo Gasto', category: 'OTROS', amount: 0, date: new Date().toISOString(), ...(defaultAccount?.id ? { accountId: defaultAccount.id } : {}), currency: 'NIO' as any, exchangeRate: initialDocumentExchangeRate('NIO', baseCurrency, globalRate), status: 'PENDING' as any, notes: '' };
       await expensesService.create(newItem);
       await queryClient.invalidateQueries({ queryKey: ['finance', 'expenses'] });
       await invalidateDashboardSummary();
@@ -855,6 +876,8 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
                     open={fundingOpen}
                     onOpenChange={setFundingOpen}
                     exchangeRate={globalRate}
+                    accountingEnabled={accountingConnectionEnabled}
+                    accountingPolicyLoading={integrationPolicyQuery.isLoading}
                     onSaved={async () => {
                       await Promise.all([
                         queryClient.invalidateQueries({ queryKey: ['finance', 'income'] }),

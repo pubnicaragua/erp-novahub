@@ -51,6 +51,14 @@ export const financeDashboardService = {
     api.get<FinanceOperationalDashboardSummary>('/financials/dashboard-summary', { params: filters as any, signal }),
 };
 
+export const financialIntegrationService = {
+  getPolicy: (signal?: AbortSignal) =>
+    api.get<{ accountingEnabled: boolean; routes?: Record<string, unknown> }>(
+      '/financials/integration-policy',
+      { signal },
+    ),
+};
+
 export const sourceDocumentsService = {
   getLookup: (filters?: ApiFilters & { origin: 'SALES' | 'PURCHASES'; branchId?: string; warehouseId?: string }, signal?: AbortSignal) =>
     api.get<PaginatedResponse<FinanceSourceDocumentLookup>>('/financials/source-documents/lookup', { params: filters as any, signal }),

@@ -550,6 +550,7 @@ export const SIDEBAR_SUBMENU_PERMISSION_MODULES: Record<string, string[]> = {
   'analisis-ingresos-gastos': ['FINANCIAL_ANALYSIS', 'FINANCIAL_BALANCE'],
   'finanzas:perdidas': ['FINANCIAL_LOSSES', 'FINANCIAL_EXPENSES'],
   'rh:comisiones': ['HR_COMMISSIONS', 'HR_COMMISSIONS_CONFIG'],
+  'rh:solicitudes-pago-interno': ['HR_PAYROLL', 'HR_TRAINING', 'HR_BENEFITS'],
   'inventario:productos': ['INVENTORY_PRODUCTS'],
   'inventario:marcas-clientes': ['INVENTORY_PRODUCTS'],
   'inventario:servicios': ['INVENTORY_SERVICES'],

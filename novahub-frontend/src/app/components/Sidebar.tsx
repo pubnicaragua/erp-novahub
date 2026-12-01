@@ -370,6 +370,7 @@ const menuItems: MenuItem[] = [
       { id: 'empleados', label: 'Empleados', icon: <Users className="size-4" /> },
       { id: 'departamentos', label: 'Departamentos', icon: <Building2 className="size-4" /> },
       { id: 'nominas', label: 'Nóminas', icon: <DollarSign className="size-4" /> },
+      { id: 'solicitudes-pago-interno', label: 'Solicitudes de pago', icon: <ClipboardCheck className="size-4" /> },
       { id: 'comisiones', label: 'Comisiones', icon: <BadgePercent className="size-4" /> },
       { id: 'asistencia', label: 'Asistencia', icon: <CalendarClock className="size-4" /> },
       { id: 'ausencias', label: 'Vacaciones', icon: <CalendarClock className="size-4" /> },
