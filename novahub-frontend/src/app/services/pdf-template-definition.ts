@@ -213,7 +213,7 @@ export function applyStandardPdfLayoutSettings<T extends Record<string, unknown>
     tableLayout: 'boxed',
     pdfTableStyle: 'boxed',
     ...(getPdfTemplateTarget(targetKey).key === 'compras.supplier-history'
-      ? { paperSize: 'LETTER', orientation: 'portrait', fontSize: 9 }
+      ? { paperSize: 'LETTER', orientation: 'portrait' }
       : {}),
   };
 }

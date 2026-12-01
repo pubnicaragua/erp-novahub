@@ -1,7 +1,7 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import JsBarcode from 'jsbarcode';
-import { getPdfTemplateTarget, isPdfTemplateFixed } from '../services/pdf-document-catalog';
+import { canEditPdfTemplate, getPdfTemplateTarget, isPdfTemplateFixed } from '../services/pdf-document-catalog';
 import { applyPdfHeaderComposition, applyStandardPdfLayoutSettings, createDefaultTemplateDefinition, createSystemDefaultPdfSettings, ensureDashboardChartNodes, formatPdfPageNumber, hasCurrentStandardPdfLayout, isPurchasePdfLayoutTarget, isStandardPdfLayoutTarget, isSalesPdfLayoutTarget, normalizePdfCompanySettings, normalizePdfPaperSettings, PDF_DEFAULT_FONT_SCALE, pdfTemplateImageShapeStyles, resolveTemplateToken, type PdfHeaderComposition, type PdfHeaderContentSpacing, type PdfTemplateColumn, type PdfTemplateData, type PdfTemplateDefinition, type PdfTemplateNode, type PdfTemplateReportSection } from '../services/pdf-template-definition';
 import { pdfDocumentDesignService } from '../services/pdf-document-design.service';
 import { applyPdfStyleToDefinition, createDefaultPdfStyleConfig, getPdfTableCellBorders, getPdfTablePresentation, isPdfFrameFooterNode, isPdfFrameHeaderNode, normalizePdfFrameGeometry, normalizePdfFontFamily, normalizePdfStyleConfig, resolvePdfHtmlTokens, resolvePdfTableRowBackground, sanitizePdfHtmlFragment, sanitizePdfTemplateCss, type PdfTableStyle } from '../services/pdf-document-style';
@@ -1039,10 +1039,18 @@ function normalizeDecorativeTemplateFrame<T extends PdfTemplateDefinition>(
  * PDF final. 96 dpi equivalen aproximadamente a 1.333 px por punto y la
  * salida nativa aplica una escala de lectura del 40%.
  */
-function pdfPointsToCss(value: unknown, minimum = 6) {
+function pdfPointsToCss(value: unknown, minimum = 1) {
   const points = Number(value);
   if (!Number.isFinite(points)) return `${minimum * 1.333 * PDF_DEFAULT_FONT_SCALE}px`;
   return `${Math.max(minimum, Math.min(96, points * 1.333 * PDF_DEFAULT_FONT_SCALE))}px`;
+}
+
+function pdfFontRatio(settings: PdfTemplateRenderSettings) {
+  return (Number(settings.fontSize) || 9) / 9;
+}
+
+function pdfRelativePointsToCss(points: number, settings: PdfTemplateRenderSettings) {
+  return pdfPointsToCss(points * pdfFontRatio(settings));
 }
 
 function isDecorativeSection(node: PdfTemplateNode) {
@@ -1210,7 +1218,7 @@ function createTextNode(node: PdfTemplateNode, data: PdfTemplateData, settings: 
     Object.assign(element.style, { height: 'auto', minHeight: '0', overflow: 'visible', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: '1px', padding: '0.2% 0.4%' });
     const fieldLabel = document.createElement('span');
     fieldLabel.textContent = node.label;
-    Object.assign(fieldLabel.style, { display: 'block', width: '100%', color: '#64748b', fontSize: pdfPointsToCss(5.8), fontWeight: '700', letterSpacing: '0.35px', textTransform: 'uppercase', lineHeight: '1' });
+    Object.assign(fieldLabel.style, { display: 'block', width: '100%', color: '#64748b', fontSize: pdfRelativePointsToCss(5.8, settings), fontWeight: '700', letterSpacing: '0.35px', textTransform: 'uppercase', lineHeight: '1' });
     const fieldValue = document.createElement('span');
     fieldValue.textContent = content || '—';
     Object.assign(fieldValue.style, { position: 'relative', zIndex: '1', display: 'block', width: '100%', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155'), fontSize: pdfPointsToCss(node.fontSize || 8), fontWeight: String(node.fontWeight || (node.bold ? 700 : 400)), lineHeight: '1.15', textAlign: node.align || 'left', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' });
@@ -1254,7 +1262,7 @@ function createTextNode(node: PdfTemplateNode, data: PdfTemplateData, settings: 
       ...(isProductLabelValue ? { fontSize: pdfPointsToCss(fittedProductLabelFontSize, 2.5), lineHeight: '1.2', whiteSpace: 'nowrap', textOverflow: 'clip' } : {}),
     });
     if (node.type === 'section' && node.id === 'party-section') {
-      Object.assign(text.style, { fontSize: pdfPointsToCss(7), fontWeight: '700', letterSpacing: '0.45px', textTransform: 'uppercase', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155') });
+      Object.assign(text.style, { fontSize: pdfRelativePointsToCss(7, settings), fontWeight: '700', letterSpacing: '0.45px', textTransform: 'uppercase', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155') });
     }
     element.appendChild(text);
   }
@@ -1303,7 +1311,9 @@ function createTableNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
   table.style.width = '100%'; table.style.height = 'auto'; table.style.borderCollapse = isTransactionTable ? 'collapse' : tablePresentation.rowGap ? 'separate' : 'collapse'; table.style.borderSpacing = isTransactionTable ? '0' : tablePresentation.rowGap ? `0 ${tablePresentation.rowGap}px` : '0';
   const columns = node.columns?.length ? node.columns : [{ id: 'description', label: 'Descripción', token: 'description', width: 70 }, { id: 'total', label: 'Total', token: 'total', width: 30, align: 'right' as const }];
   const compact = node.id === 'items-table' || columns.length >= 5 || isRollPaper;
-  table.style.fontSize = pdfPointsToCss(Math.max(isRollPaper ? 6.5 : compact ? 7 : 7.5, (node.fontSize || settings.fontSize || 9) - (isRollPaper ? 1.2 : compact ? 1.8 : 1) + salesTableTextBoost));
+  const fontRatio = isRollPaper ? 1 : pdfFontRatio(settings);
+  const tableBaseFontSize = node.fontSize || settings.fontSize || 9;
+  table.style.fontSize = pdfPointsToCss(Math.max((isRollPaper ? 6.5 : compact ? 7 : 7.5) * fontRatio, tableBaseFontSize + (salesTableTextBoost - (isRollPaper ? 1.2 : compact ? 1.8 : 1)) * fontRatio));
   table.style.fontFamily = browserFontFamily(settings.fontFamily); table.style.tableLayout = 'fixed'; table.style.lineHeight = compact ? '1.12' : '1.25';
   const head = table.createTHead().insertRow();
   const tableLayout = settings.tableLayout || 'standard';
@@ -1330,7 +1340,7 @@ function createTableNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
     cell.style.backgroundColor = safeHtml2CanvasColor(column.backgroundColor || headerBackground, headerBackground);
     cell.style.color = safeHtml2CanvasColor(column.color || headerColor, headerColor);
     cell.style.fontWeight = pdfTableStyle === 'bold' ? '800' : '700';
-    cell.style.fontSize = pdfPointsToCss(Math.max(isRollPaper ? 6.5 : compact ? 6.8 : 7.5, (node.fontSize || settings.fontSize || 9) - (isRollPaper ? 1.5 : compact ? 2 : 1.5) + salesTableTextBoost));
+    cell.style.fontSize = pdfPointsToCss(Math.max((isRollPaper ? 6.5 : compact ? 6.8 : 7.5) * fontRatio, tableBaseFontSize + (salesTableTextBoost - (isRollPaper ? 1.5 : compact ? 2 : 1.5)) * fontRatio));
     cell.style.lineHeight = headerCellLayout.lineHeight;
     cell.style.letterSpacing = isRollPaper || compact ? '0' : '0.15px';
     cell.style.textTransform = tablePresentation.headerTextTransform;
@@ -1454,10 +1464,10 @@ function createReportSectionsNode(node: PdfTemplateNode, data: PdfTemplateData, 
   const compact = tableLayout === 'compact' || (settings.orientation !== 'landscape' && sections.some(section => section.columns.length >= 5));
   const isStandardReportTable = Boolean(targetKey && isStandardPdfLayoutTarget(targetKey));
   const standardTableTextBoost = fullWidthReportSections ? 1.25 : 0;
-  const baseFontSize = Number(settings.fontSize || 9) + standardTableTextBoost;
-  const tableFontSize = Math.max(6, Math.min(12, baseFontSize * (compact ? 7 / 9 : 7.5 / 9)));
-  const tableHeaderFontSize = Math.max(5.5, Math.min(11, baseFontSize * (compact ? 6.8 / 9 : 7.5 / 9)));
-  const tableTitleFontSize = Math.max(7, Math.min(14, baseFontSize * 10 / 9));
+  const baseFontSize = (9 + standardTableTextBoost) * pdfFontRatio(settings);
+  const tableFontSize = baseFontSize * (compact ? 7 / 9 : 7.5 / 9);
+  const tableHeaderFontSize = baseFontSize * (compact ? 6.8 / 9 : 7.5 / 9);
+  const tableTitleFontSize = baseFontSize * 10 / 9;
 
   sections.forEach((section, sectionIndex) => {
     const styleIndex = section.templateIndex ?? sectionIndex;
@@ -1537,7 +1547,7 @@ function createReportSectionsNode(node: PdfTemplateNode, data: PdfTemplateData, 
   if (!sections.length) {
     const empty = document.createElement('div');
     empty.textContent = 'Sin secciones para el período';
-    Object.assign(empty.style, { padding: '10px', color: '#64748b', fontSize: pdfPointsToCss(8) });
+    Object.assign(empty.style, { padding: '10px', color: '#64748b', fontSize: pdfRelativePointsToCss(8, settings) });
     content.appendChild(empty);
   }
   element.appendChild(content);
@@ -1574,7 +1584,11 @@ function createTotalsNode(node: PdfTemplateNode, data: PdfTemplateData, settings
     }));
   rows.forEach((summaryRow, index) => {
     const isLast = index === rows.length - 1;
-    const row = document.createElement('div'); row.style.display = 'flex'; row.style.justifyContent = 'space-between'; row.style.gap = '8px'; row.style.marginBottom = isLast ? '0' : isRollPaper ? '2px' : '3px'; row.style.lineHeight = '1.35'; row.style.fontSize = pdfPointsToCss(summaryRow.emphasis ? (isRollPaper ? 8.5 : 9.5) : (isRollPaper ? 7.5 : 8)); if (summaryRow.separatorBefore) { row.style.borderTop = `1px solid ${safeHtml2CanvasColor(settings.lineColor, '#cbd5e1')}`; row.style.marginTop = isRollPaper ? '4px' : '6px'; row.style.paddingTop = isRollPaper ? '4px' : '5px'; }
+    const row = document.createElement('div'); row.style.display = 'flex'; row.style.justifyContent = 'space-between'; row.style.gap = '8px'; row.style.marginBottom = isLast ? '0' : isRollPaper ? '2px' : '3px'; row.style.lineHeight = '1.35';
+    row.style.fontSize = isRollPaper
+      ? pdfPointsToCss(summaryRow.emphasis ? 8.5 : 7.5)
+      : pdfRelativePointsToCss(summaryRow.emphasis ? 9.5 : 8, settings);
+    if (summaryRow.separatorBefore) { row.style.borderTop = `1px solid ${safeHtml2CanvasColor(settings.lineColor, '#cbd5e1')}`; row.style.marginTop = isRollPaper ? '4px' : '6px'; row.style.paddingTop = isRollPaper ? '4px' : '5px'; }
     const labelElement = document.createElement('span'); labelElement.textContent = summaryRow.label;
     const valueElement = document.createElement('span'); valueElement.textContent = escapeValue(summaryRow.value);
     valueElement.style.fontWeight = summaryRow.emphasis ? '800' : '600';
@@ -1653,7 +1667,7 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
   const chartType = node.chartType || chart.type;
   const title = document.createElement('div');
   title.textContent = chart.title || node.label;
-  Object.assign(title.style, { flex: '0 0 auto', minHeight: pdfPointsToCss(8), maxHeight: pdfPointsToCss(20), fontFamily: browserFontFamily(settings.fontFamily), fontSize: pdfPointsToCss(8), fontWeight: '700', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155'), lineHeight: '1.15', whiteSpace: 'normal', overflow: 'hidden', textOverflow: 'ellipsis', overflowWrap: 'anywhere', position: 'relative', zIndex: '1' });
+  Object.assign(title.style, { flex: '0 0 auto', minHeight: pdfRelativePointsToCss(8, settings), maxHeight: pdfRelativePointsToCss(20, settings), fontFamily: browserFontFamily(settings.fontFamily), fontSize: pdfRelativePointsToCss(8, settings), fontWeight: '700', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155'), lineHeight: '1.15', whiteSpace: 'normal', overflow: 'hidden', textOverflow: 'ellipsis', overflowWrap: 'anywhere', position: 'relative', zIndex: '1' });
   element.appendChild(title);
   const viewBox = chartType === 'area' ? '0 0 420 230' : '0 0 360 220';
   const svg = svgElement('svg', { viewBox, preserveAspectRatio: 'xMidYMid meet', width: '100%', height: '100%' });
@@ -2232,7 +2246,7 @@ function createPdfDocumentSummary(fields: Array<{ id: string; label: string; val
     const heading = document.createElement('div');
     heading.textContent = singularDocumentTitle(title.value);
     Object.assign(heading.style, {
-      color: primary, fontSize: pdfPointsToCss(9), fontWeight: '700', lineHeight: '1.2',
+      color: primary, fontSize: pdfRelativePointsToCss(9, settings), fontWeight: '700', lineHeight: '1.2',
       overflowWrap: 'anywhere', marginBottom: '1.5mm',
     });
     content.appendChild(heading);
@@ -2246,12 +2260,12 @@ function createPdfDocumentSummary(fields: Array<{ id: string; label: string; val
     const label = document.createElement('span');
     label.textContent = `${field.label}: `;
     Object.assign(label.style, {
-      color: muted, fontSize: pdfPointsToCss(5.7), fontWeight: '700', textTransform: 'uppercase',
+      color: muted, fontSize: pdfRelativePointsToCss(5.7, settings), fontWeight: '700', textTransform: 'uppercase',
     });
     const value = document.createElement('span');
     value.textContent = field.value;
     Object.assign(value.style, {
-      color: text, fontSize: pdfPointsToCss(7.4),
+      color: text, fontSize: pdfRelativePointsToCss(7.4, settings),
       fontWeight: field.id === 'document-number' ? '700' : '400',
     });
     row.append(label, value);
@@ -2277,7 +2291,7 @@ function createPdfPartySummary(fields: Array<{ id: string; label: string; value:
     const heading = document.createElement('div');
     heading.textContent = name.value;
     Object.assign(heading.style, {
-      color: text, fontSize: pdfPointsToCss(9), fontWeight: '700', lineHeight: '1.2',
+      color: text, fontSize: pdfRelativePointsToCss(9, settings), fontWeight: '700', lineHeight: '1.2',
       overflowWrap: 'anywhere', marginBottom: '1.5mm',
     });
     content.appendChild(heading);
@@ -2291,12 +2305,12 @@ function createPdfPartySummary(fields: Array<{ id: string; label: string; value:
     const label = document.createElement('span');
     label.textContent = `${field.label}: `;
     Object.assign(label.style, {
-      color: muted, fontSize: pdfPointsToCss(5.7), fontWeight: '700', textTransform: 'uppercase',
+      color: muted, fontSize: pdfRelativePointsToCss(5.7, settings), fontWeight: '700', textTransform: 'uppercase',
     });
     const value = document.createElement('span');
     value.textContent = field.value;
     Object.assign(value.style, {
-      color: text, fontSize: pdfPointsToCss(7.4),
+      color: text, fontSize: pdfRelativePointsToCss(7.4, settings),
       fontWeight: field.id === 'party-tax-id' ? '700' : '400',
     });
     row.append(label, value);
@@ -2378,7 +2392,7 @@ function reflowSingleEntityHistory(page: HTMLElement, definition: PdfTemplateDef
     heading.textContent = partyName;
     Object.assign(heading.style, {
       ...(titleStartsOnRightHalf ? { position: 'absolute', left: '5%', top: `${titleTop}px`, width: `${headingWidth}%` } : {}),
-      width: titleStartsOnRightHalf ? `${headingWidth}%` : '100%', minWidth: '0', fontSize: pdfPointsToCss(9), fontWeight: '700', lineHeight: '1.2',
+      width: titleStartsOnRightHalf ? `${headingWidth}%` : '100%', minWidth: '0', fontSize: pdfRelativePointsToCss(9, settings), fontWeight: '700', lineHeight: '1.2',
       whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
     });
     if (titleStartsOnRightHalf) {
@@ -2404,10 +2418,10 @@ function reflowSingleEntityHistory(page: HTMLElement, definition: PdfTemplateDef
         Object.assign(cell.style, { minWidth: '0', display: 'flex', flexDirection: 'column', gap: '0.5mm', overflow: 'visible' });
         const label = document.createElement('span');
         label.textContent = field.label;
-        Object.assign(label.style, { color: '#64748b', fontSize: pdfPointsToCss(5.8), fontWeight: '700', letterSpacing: '0.35px', textTransform: 'uppercase', lineHeight: '1.05' });
+        Object.assign(label.style, { color: '#64748b', fontSize: pdfRelativePointsToCss(5.8, settings), fontWeight: '700', letterSpacing: '0.35px', textTransform: 'uppercase', lineHeight: '1.05' });
         const value = document.createElement('span');
         value.textContent = field.value;
-        Object.assign(value.style, { color: safeHtml2CanvasColor(settings.textColor, '#334155'), fontSize: pdfPointsToCss(7.4), lineHeight: '1.2', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'normal' });
+        Object.assign(value.style, { color: safeHtml2CanvasColor(settings.textColor, '#334155'), fontSize: pdfRelativePointsToCss(7.4, settings), lineHeight: '1.2', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'normal' });
         cell.append(label, value);
         row.appendChild(cell);
       });
@@ -2463,9 +2477,9 @@ function reflowCompanyIdentitySummary(page: HTMLElement, definition: PdfTemplate
   summaryElement.style.overflow = 'visible';
 }
 
-/** Desplaza el contenido de primera página solo cuando el header real lo alcanza. */
+/** Alinea el primer bloque del contenido con el espacio guardado bajo el encabezado. */
 function reflowFirstPageBelowCompanyHeader(page: HTMLElement, definition: PdfTemplateDefinition, settings: PdfTemplateRenderSettings, targetKey: string, pageNumber: number) {
-  if (pageNumber !== 1 || !isStandardPdfLayoutTarget(targetKey)) return;
+  if (pageNumber !== 1 || !canEditPdfTemplate(targetKey)) return;
   const pageRect = page.getBoundingClientRect();
   if (pageRect.height <= 0) return;
 
@@ -2617,12 +2631,7 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   const target = getPdfTemplateTarget(targetKey);
   const isLegacyStandardDefinition = isStandardPdfLayoutTarget(target.key) && !hasCurrentStandardPdfLayout(target.key, definition);
   const standardSettings = isLegacyStandardDefinition
-    ? createSystemDefaultPdfSettings({
-      paperSize: requestedSettings.paperSize,
-      orientation: requestedSettings.orientation,
-      headerComposition: requestedSettings.headerComposition,
-      headerContentSpacing: requestedSettings.headerContentSpacing,
-    })
+    ? createSystemDefaultPdfSettings({ ...requestedSettings })
     : requestedSettings as unknown as Record<string, unknown>;
   const baseSettings = normalizePdfPaperSettings(target.key, applyStandardPdfLayoutSettings(target.key, standardSettings)) as PdfTemplateRenderSettings & Record<string, unknown>;
   // El estándar fija la geometría base del ERP; una personalización guardada
@@ -2704,7 +2713,13 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   const composedDefinition = hasCustomHtmlHeader
     ? templateDefinition
     : applyPdfHeaderComposition(templateDefinition, settings.headerComposition, targetKey);
-  const initiallyStyledDefinition = pdfStyleConfig ? applyPdfStyleToDefinition(composedDefinition, pdfStyleConfig) : composedDefinition;
+  const fontRatio = canEditPdfTemplate(target) ? pdfFontRatio(settings) : 1;
+  const initiallyStyledDefinition = pdfStyleConfig
+    ? applyPdfStyleToDefinition(composedDefinition, pdfStyleConfig)
+    : fontRatio === 1 ? composedDefinition : {
+      ...composedDefinition,
+      nodes: composedDefinition.nodes.map(node => ({ ...node, fontSize: (node.fontSize || 9) * fontRatio })),
+    };
   const styledDefinition = normalizeDecorativeTemplateFrame(initiallyStyledDefinition, target.key, settings);
   const baseDefinition = target.templateMode === 'fixed'
     ? styledDefinition
@@ -2743,9 +2758,19 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   const visibleReportSections = reportNode
     ? indexedReportSections.filter(section => reportNode.reportSectionVisibility?.[String(section.templateIndex)] !== false)
     : indexedReportSections;
+  const firstPageSpaceRatio = canEditPdfTemplate(target)
+    ? 1 - Math.max(0, normalizePdfHeaderContentSpacing(settings.headerContentSpacing) - PDF_HEADER_CONTENT_SPACING_DEFAULT_MM) / (height * 0.6)
+    : 1;
+  const fontSpaceRatio = Math.max(1, fontRatio);
+  const firstPageCapacity = (base: number) => Math.max(3, Math.floor(base * firstPageSpaceRatio / fontSpaceRatio));
+  const continuationPageCapacity = (base: number) => Math.max(3, Math.floor(base / fontSpaceRatio));
   const reportPagination = getPdfReportPagination(targetKey, height);
   const sectionGroups: Array<PdfTemplateReportSection[] | null> = reportNode
-    ? (visibleReportSections.length ? paginatePdfReportSections(visibleReportSections, reportPagination) : [[]])
+    ? (visibleReportSections.length ? paginatePdfReportSections(visibleReportSections, {
+      ...reportPagination,
+      firstPageCapacity: firstPageCapacity(reportPagination?.firstPageCapacity ?? 11),
+      continuationPageCapacity: continuationPageCapacity(reportPagination?.continuationPageCapacity ?? 20),
+    }) : [[]])
     : visibleReportSections.length
       ? visibleReportSections.map(section => [section])
       : [null];
@@ -2815,8 +2840,8 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
       ? paginatePdfTableRows(
         rows,
         tableNode.columns?.length ? tableNode.columns : [],
-        expandedReportCapacity ? 27 : purchaseDocument ? (denseTable ? 12 : 15) : denseTable ? 12 : 14,
-        expandedReportCapacity ? 28 : purchaseDocument ? (denseTable ? 18 : 22) : denseTable ? 18 : 20,
+        firstPageCapacity(expandedReportCapacity ? 27 : purchaseDocument ? (denseTable ? 12 : 15) : denseTable ? 12 : 14),
+        continuationPageCapacity(expandedReportCapacity ? 28 : purchaseDocument ? (denseTable ? 18 : 22) : denseTable ? 18 : 20),
       )
       : [[]];
     const renderChunks = isRepeatedLabel && rows.length ? rows.map(row => [row]) : chunks;

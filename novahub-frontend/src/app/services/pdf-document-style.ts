@@ -277,7 +277,7 @@ export function applyPdfStyleToDefinition<T extends { nodes: any[]; metadata?: R
         ...(node.id === 'footer-contact' ? { x: 8, width: Math.max(60, Number(node.width || 0)) } : {}),
         ...(isSplitFooterAccent ? { width: 65 } : {}),
         fontFamily: config.fontFamily,
-        fontSize: Math.max(5, Math.min(72, styledFontSize)),
+        fontSize: Math.max(1, Math.min(72, styledFontSize)),
         color: reportKpiText ? readableTextOn(reportKpiTextBackground)
           : companyNameOnFilledHeader || companySummaryOnFilledHeader || footerTextOnFilledFooter ? '#ffffff'
             : accent ? config.palette.primary : config.palette.text,

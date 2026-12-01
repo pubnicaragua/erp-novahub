@@ -19,6 +19,7 @@ import { pdfStatusLabel } from './pdfStatus';
 import { formatPdfItemDescription as commercialItemDescription } from './pdf-line-details';
 import { isEstimateCustomFieldExpired, normalizeEstimateImages, type EstimateCustomField } from '../types';
 import { resolvePdfDesignAppearance, type PdfAppearanceProfile, type PdfCuratedTemplateSelection } from '../services/pdf-appearance';
+import { normalizePdfHeaderContentSpacing } from '../services/pdf-header-spacing';
 import { closePdfBrowserPreview, ensurePdfBrowserPreview, showPdfInBrowserPreview } from './pdfBrowserPreview';
 
 type PdfRgb = [number, number, number];
@@ -478,6 +479,10 @@ export function getGlobalReportSettings(source: Record<string, any> | undefined,
     tableBorderColor: value('tableBorderColor', defaults.tableBorderColor),
     appearanceOverrides: value('appearanceOverrides', defaults.appearanceOverrides),
     pdfAppearancePalette: value('pdfAppearancePalette', defaults.pdfAppearancePalette),
+    footerText: value('footerText', defaults.footerText),
+    showPageNumber: value('showPageNumber', defaults.showPageNumber),
+    pageNumberFormat: value('pageNumberFormat', defaults.pageNumberFormat),
+    pageNumberCustom: value('pageNumberCustom', defaults.pageNumberCustom),
   };
 }
 
@@ -2814,6 +2819,8 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
     ? { ...(baseDesign || {}), settings: mergedSettings }
     : withPdfDownloadFormat({ ...(baseDesign || {}), settings: mergedSettings }, normalizedFormat);
   const settings = design?.settings || mergedSettings;
+  const fontRatio = (Number(settings.fontSize) || 9) / 9;
+  const headerGap = normalizePdfHeaderContentSpacing(settings.headerContentSpacing);
   const templateColumns = columns.map((column, index) => ({
     id: `column-${index}`,
     label: String(column.header || column.label || `Columna ${index + 1}`),
@@ -2845,7 +2852,7 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
   // impracticable; para esos volúmenes usamos la salida vectorial de abajo,
   // conservando los ajustes de marca y papel. Los reportes pequeños siguen
   // usando la definición semántica editable.
-  if (!forceVector && rows.length <= 500) {
+  if (settings.curatedTemplateSelection || (!forceVector && rows.length <= 500)) {
     const configured = await renderConfiguredDefinition({
       targetKey,
       data: semanticData,
@@ -2901,8 +2908,8 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
   const reportMetrics = customReportMetrics.length ? customReportMetrics : customerListMetrics.map(metric => ({ ...metric, detail: '' }));
   const hasCustomReportMetrics = customReportMetrics.length > 0;
   const customerKpiHeight = reportMetrics.length ? (hasCustomReportMetrics ? 16 : 13) : 0;
-  const reportMetricY = 48;
-  const tableStartY = hasCustomReportMetrics ? 68 : customerListMetrics.length ? 66 : 49;
+  const metricHeight = customerKpiHeight * Math.max(1, fontRatio);
+  let tableStartY = 49;
   const drawReportHeader = (pageNumber: number) => {
     doc.setDrawColor(...primary);
     doc.setLineWidth(0.35);
@@ -2917,28 +2924,35 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
     if (pageNumber === 1) {
       doc.setTextColor(...text);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
+      doc.setFontSize(14 * fontRatio);
       if (companyName) doc.text(doc.splitTextToSize(companyName, contentWidth * 0.58).slice(0, 1), margin, 18);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
+      doc.setFontSize(7 * fontRatio);
       const identityWidth = contentWidth * 0.58;
-      let identityY = 23;
+      const identityLineHeight = Math.max(3.4, 3.4 * fontRatio);
+      let identityY = 18 + Math.max(5, 5 * fontRatio);
       identityRows.forEach(value => {
         const content = String(value || '').trim();
         if (!content) return;
         const lines = doc.splitTextToSize(content, identityWidth);
         doc.text(lines, margin, identityY, { lineHeightFactor: 1.05 });
-        identityY += Math.max(3.4, lines.length * 3.4);
+        identityY += lines.length * identityLineHeight;
       });
+      const contentY = Math.max(24, identityY - identityLineHeight * 0.5) + headerGap;
       doc.setTextColor(...primary);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.text(doc.splitTextToSize(title.toLocaleUpperCase('es-NI'), contentWidth * 0.42).slice(0, 2), pageWidth - margin, 34, { align: 'right', lineHeightFactor: 1.05 });
+      doc.setFontSize(10 * fontRatio);
+      const titleLines = doc.splitTextToSize(title.toLocaleUpperCase('es-NI'), contentWidth * 0.42).slice(0, 2);
+      doc.text(titleLines, pageWidth - margin, contentY, { align: 'right', baseline: 'top', lineHeightFactor: 1.05 });
       doc.setTextColor(...text);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      if (subtitle) doc.text(doc.splitTextToSize(subtitle, contentWidth * 0.68).slice(0, 2), margin, 42, { lineHeightFactor: 1.05 });
-      doc.text(`Generado: ${generatedAt}`, pageWidth - margin, 42, { align: 'right' });
+      doc.setFontSize(7.5 * fontRatio);
+      const detailY = contentY + Math.max(5, titleLines.length * 4 * fontRatio) + 2;
+      const subtitleLines = subtitle ? doc.splitTextToSize(subtitle, contentWidth * 0.68).slice(0, 2) : [];
+      if (subtitleLines.length) doc.text(subtitleLines, margin, detailY, { lineHeightFactor: 1.05 });
+      doc.text(`Generado: ${generatedAt}`, pageWidth - margin, detailY, { align: 'right' });
+      const reportMetricY = detailY + Math.max(1, subtitleLines.length) * Math.max(3, 3 * fontRatio) + 3;
+      tableStartY = reportMetrics.length ? reportMetricY + metricHeight + 4 : reportMetricY;
 
       if (reportMetrics.length) {
         const gap = 2;
@@ -2946,17 +2960,17 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
         reportMetrics.forEach((metric, index) => {
           const x = margin + index * (cardWidth + gap);
           doc.setFillColor(...(index % 2 ? secondary : primary));
-          doc.roundedRect(x, reportMetricY, cardWidth, customerKpiHeight, 1.5, 1.5, 'F');
+          doc.roundedRect(x, reportMetricY, cardWidth, metricHeight, 1.5, 1.5, 'F');
           doc.setTextColor(255, 255, 255);
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(6.2);
-          doc.text(metric.label, x + cardWidth / 2, reportMetricY + 4, { align: 'center' });
-          doc.setFontSize(9);
-          doc.text(String(metric.value), x + cardWidth / 2, reportMetricY + 9, { align: 'center' });
+          doc.setFontSize(6.2 * fontRatio);
+          doc.text(metric.label, x + cardWidth / 2, reportMetricY + metricHeight * 4 / customerKpiHeight, { align: 'center' });
+          doc.setFontSize(9 * fontRatio);
+          doc.text(String(metric.value), x + cardWidth / 2, reportMetricY + metricHeight * 9 / customerKpiHeight, { align: 'center' });
           if (hasCustomReportMetrics && metric.detail) {
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(5.5);
-            doc.text(doc.splitTextToSize(metric.detail, cardWidth - 5).slice(0, 1), x + cardWidth / 2, reportMetricY + 13, { align: 'center' });
+            doc.setFontSize(5.5 * fontRatio);
+            doc.text(doc.splitTextToSize(metric.detail, cardWidth - 5).slice(0, 1), x + cardWidth / 2, reportMetricY + metricHeight * 13 / customerKpiHeight, { align: 'center' });
           }
         });
       }
@@ -2975,7 +2989,7 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
   autoTable(doc, {
     startY,
     tableWidth: contentWidth,
-    margin: { left: margin, right: margin, bottom: 22, top: reportMetrics.length ? 27 : startY },
+    margin: { left: margin, right: margin, bottom: 22, top: 27 },
     head: [effectiveColumns.map(columnHeader)],
     body: rows.length ? rows.map(row => effectiveColumns.map(column => String(column.value(row) ?? '—'))) : [effectiveColumns.map(() => '—')],
     foot: tableSummary ? [(() => {
@@ -2988,9 +3002,9 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
     })()] : undefined,
     showFoot: tableSummary ? 'lastPage' : undefined,
     theme: 'grid',
-    headStyles: { fillColor: headerColor, textColor: headerTextColor, fontStyle: 'bold', fontSize: 8, cellPadding: 3, halign: 'center' },
-    bodyStyles: { ...(rowColor ? { fillColor: rowColor } : {}), textColor: rowTextColor, fontSize: 8, cellPadding: 3, valign: 'middle' },
-    footStyles: { fillColor: [248, 250, 252], textColor: text, fontStyle: 'bold', fontSize: 8, cellPadding: 3 },
+    headStyles: { fillColor: headerColor, textColor: headerTextColor, fontStyle: 'bold', fontSize: 8 * fontRatio, cellPadding: 3, halign: 'center' },
+    bodyStyles: { ...(rowColor ? { fillColor: rowColor } : {}), textColor: rowTextColor, fontSize: 8 * fontRatio, cellPadding: 3, valign: 'middle' },
+    footStyles: { fillColor: [248, 250, 252], textColor: text, fontStyle: 'bold', fontSize: 8 * fontRatio, cellPadding: 3 },
     alternateRowStyles: { fillColor: stripeColor },
     columnStyles,
     styles: { overflow: 'linebreak', lineColor: line, lineWidth: 0.15, cellPadding: 3 },
@@ -3028,7 +3042,7 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
       ]),
       theme: 'plain',
       columnStyles: { 0: { fontStyle: 'bold', textColor: text }, 1: { halign: 'right', fontStyle: 'bold', textColor: text } },
-      styles: { fontSize: 8.5, cellPadding: 2.5, lineColor: line },
+      styles: { fontSize: 8.5 * fontRatio, cellPadding: 2.5, lineColor: line },
       didParseCell: (hookData) => { if (hookData.row.index === totalRows.length - 1) hookData.cell.styles.lineWidth = { top: 0.3 } as any; },
     });
   }
@@ -3353,9 +3367,12 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       const loadedSettings = (loadedDesign?.settings && typeof loadedDesign.settings === 'object' ? loadedDesign.settings : {}) as Record<string, any>;
       // Este destino conserva su layout nativo; una plantilla ZIP explícita
       // sigue siendo una composición separada y puede adaptarse a sus datos.
-      return loadedSettings.curatedTemplateSelection
-        ? { ...systemDesign, settings: { ...systemSettings, curatedTemplateSelection: loadedSettings.curatedTemplateSelection } }
-        : systemDesign;
+      return { ...systemDesign, settings: {
+        ...systemSettings,
+        fontSize: loadedSettings.fontSize ?? systemSettings.fontSize,
+        headerContentSpacing: loadedSettings.headerContentSpacing ?? systemSettings.headerContentSpacing,
+        ...(loadedSettings.curatedTemplateSelection ? { curatedTemplateSelection: loadedSettings.curatedTemplateSelection } : {}),
+      } };
     })()
     : loadedDesign;
   const baseSettings = (design?.settings && typeof design.settings === 'object' ? design.settings : {}) as Record<string, any>;
@@ -3409,7 +3426,7 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   const firstSection = reportSections[0];
   const firstRowSet = reportSections.flatMap(section => section.rows);
   let configuredOutput: Awaited<ReturnType<typeof renderConfiguredDefinition>> = null;
-  if (!useNativeVectorTables) {
+  if (!useNativeVectorTables || baseSettings.curatedTemplateSelection) {
     try {
       configuredOutput = await renderConfiguredDefinition({
         targetKey,
@@ -3455,39 +3472,46 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   const line = pdfDesignColor(settings.lineColor, [226, 232, 240]);
   const logoSource = getPdfTemplateLogo(settings, tenantLogo, targetKey);
   const logo = logoSource ? await getBase64Image(logoSource) : null;
+  const fontRatio = (Number(settings.fontSize) || 9) / 9;
+  const headerHeight = 32 * Math.max(1, fontRatio);
+  const contentTop = 8 + headerHeight + normalizePdfHeaderContentSpacing(settings.headerContentSpacing);
   doc.setFillColor(...primary);
-  doc.roundedRect(margin, 8, contentWidth, 32, 2, 2, 'F');
+  doc.roundedRect(margin, 8, contentWidth, headerHeight, 2, 2, 'F');
   if (logo) {
     try { doc.addImage(logo, 'PNG', margin + 4, 13, 22, 22, undefined, 'FAST'); } catch { /* continúa sin logo */ }
   }
   const identityX = margin + 35;
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12.5);
+  doc.setFontSize(12.5 * fontRatio);
   if (settings.showCompanyName !== false) doc.text(doc.splitTextToSize(String(settings.companyName || tenantName || 'Nuestra Empresa'), contentWidth * 0.48), identityX, 20, { lineHeightFactor: 1.05 });
-  doc.setFontSize(10);
+  doc.setFontSize(10 * fontRatio);
   doc.text(doc.splitTextToSize(title, contentWidth * 0.42).slice(0, 2), pageWidth - margin - 4, 20, { align: 'right', lineHeightFactor: 1.05 });
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
+  doc.setFontSize(7 * fontRatio);
   const meta = [settings.slogan, settings.fiscalInfo, settings.address, settings.phone, settings.email, settings.website]
     .map(value => String(value ?? '').trim()).filter(Boolean).join(' · ');
   if (meta) doc.text(doc.splitTextToSize(meta, contentWidth - 43).slice(0, 2), identityX, 34, { lineHeightFactor: 1.05 });
   doc.setTextColor(...text);
-  doc.setFontSize(8);
+  doc.setFontSize(8 * fontRatio);
   const nativePeriodText = periodLabel ? `Período: ${periodLabel}` : `Generado: ${new Date().toLocaleDateString('es-NI')}`;
-  doc.text(nativePeriodText, margin, 47);
+  doc.text(nativePeriodText, margin, contentTop, { baseline: 'top' });
 
-  let currentY = 53;
+  let currentY = contentTop + Math.max(6, 6 * fontRatio);
   if (kpis?.length) {
-    currentY = drawReportKpiCards({ doc, kpis: kpis.map(kpi => ({ ...kpi, color: primary })), marginX: margin, contentWidth, currentY, columns: Math.min(4, Math.max(1, kpis.length)), boxHeight: 22 });
+    currentY = drawReportKpiCards({
+      doc, kpis: kpis.map(kpi => ({ ...kpi, color: primary })), marginX: margin, contentWidth, currentY,
+      columns: Math.min(4, Math.max(1, kpis.length)), boxHeight: 22 * Math.max(1, fontRatio),
+      labelFontSize: 7.5 * fontRatio, valueFontSize: 10 * fontRatio, detailFontSize: 6.5 * fontRatio,
+    });
   }
   for (const { section, templateIndex: sectionIndex } of vectorReportSections) {
     if (currentY > pageHeight - 35) { doc.addPage(); currentY = 53; }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(10 * fontRatio);
     doc.setTextColor(...text);
     doc.text(section.title, margin, currentY);
-    currentY += 4;
+    currentY += Math.max(4, 4 * fontRatio);
     const widths = section.columns.map(column => Number(column.width) || 100 / Math.max(section.columns.length, 1));
     const widthTotal = widths.reduce((sum, width) => sum + width, 0) || 100;
     const sectionStyle = reportNode?.reportSectionStyles?.[String(sectionIndex)] || {};
@@ -3521,8 +3545,8 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       head: [section.columns.map(column => column.label)],
       body: section.rows.length ? section.rows.map(row => section.columns.map(column => String(row[column.token] ?? row[column.id] ?? '—'))) : [section.columns.map(() => '—')],
       theme: 'grid',
-      headStyles: { fillColor: headerColor, textColor: headerTextColor, fontStyle: 'bold', fontSize: 7.5, cellPadding: 3, halign: 'center' },
-      bodyStyles: { textColor: rowTextColor, fontSize: 7.5, cellPadding: 3, valign: 'middle' },
+      headStyles: { fillColor: headerColor, textColor: headerTextColor, fontStyle: 'bold', fontSize: 7.5 * fontRatio, cellPadding: 3, halign: 'center' },
+      bodyStyles: { textColor: rowTextColor, fontSize: 7.5 * fontRatio, cellPadding: 3, valign: 'middle' },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: Object.fromEntries(section.columns.map((column, index) => [index, { halign: column.align || 'left', cellWidth: contentWidth * widths[index] / widthTotal }])),
       styles: { overflow: 'linebreak', lineColor: line, lineWidth: 0.15, cellPadding: 3 },

@@ -180,7 +180,7 @@ export function normalizePdfAppearanceProfile(value: unknown): PdfAppearanceProf
           if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) overrides[key] = color;
         }
         if (typeof rawOverrides.fontFamily === 'string' && rawOverrides.fontFamily.length <= 80) overrides.fontFamily = rawOverrides.fontFamily;
-        if (typeof rawOverrides.fontSize === 'number' && Number.isFinite(rawOverrides.fontSize) && rawOverrides.fontSize >= 6 && rawOverrides.fontSize <= 16) overrides.fontSize = rawOverrides.fontSize;
+        if (typeof rawOverrides.fontSize === 'number' && Number.isFinite(rawOverrides.fontSize) && rawOverrides.fontSize >= PDF_APPEARANCE_FONT_SIZE_MIN && rawOverrides.fontSize <= PDF_APPEARANCE_FONT_SIZE_MAX) overrides.fontSize = rawOverrides.fontSize;
         if (typeof rawOverrides.contentOffsetMm === 'number' && Number.isFinite(rawOverrides.contentOffsetMm) && rawOverrides.contentOffsetMm >= 0 && rawOverrides.contentOffsetMm <= 50) overrides.contentOffsetMm = rawOverrides.contentOffsetMm;
         if (HEADER_COMPOSITIONS.includes(rawOverrides.headerComposition as PdfHeaderComposition)) overrides.headerComposition = rawOverrides.headerComposition as PdfHeaderComposition;
         const headerContentSpacing = parsePdfHeaderContentSpacing(rawOverrides.headerContentSpacing);
@@ -389,14 +389,12 @@ export function resolveCuratedTemplateAppearanceOverrides(
   const headerComposition = local.headerComposition
     ?? (branch.headerComposition && !sameLegacyValue(branch.headerComposition, 'company-left-logo-right') ? branch.headerComposition : undefined);
   if (headerComposition) result.headerComposition = headerComposition;
-  const headerContentSpacing = local.headerContentSpacing
-    ?? (branch.headerContentSpacing !== undefined && !sameLegacyValue(branch.headerContentSpacing, PDF_HEADER_CONTENT_SPACING_DEFAULT_MM) ? branch.headerContentSpacing : undefined);
+  const headerContentSpacing = local.headerContentSpacing ?? branch.headerContentSpacing;
   if (typeof headerContentSpacing === 'number') result.headerContentSpacing = headerContentSpacing;
   const fontFamily = local.fontFamily
     ?? (branch.fontFamily && !sameLegacyValue(branch.fontFamily, 'Arial') ? branch.fontFamily : undefined);
   if (fontFamily) result.fontFamily = fontFamily;
-  const fontSize = local.fontSize
-    ?? (branch.fontSize !== undefined && !sameLegacyValue(branch.fontSize, 9) ? branch.fontSize : undefined);
+  const fontSize = local.fontSize ?? branch.fontSize;
   if (typeof fontSize === 'number') result.fontSize = fontSize;
 
   const palette: PdfAppearancePalette = { ...(templateOverrides?.palette || {}) };

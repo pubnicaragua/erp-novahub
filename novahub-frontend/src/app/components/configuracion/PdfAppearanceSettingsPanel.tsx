@@ -17,10 +17,8 @@ import {
 } from '../../services/pdf-appearance';
 import {
   normalizePdfHeaderContentSpacing,
-  parsePdfHeaderContentSpacing,
   PDF_HEADER_CONTENT_SPACING_MAX_MM,
   PDF_HEADER_CONTENT_SPACING_MIN_MM,
-  type PdfHeaderContentSpacing,
 } from '../../services/pdf-header-spacing';
 
 const COMPOSITIONS = [
@@ -56,53 +54,38 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <div className="min-w-0 space-y-1"><Label className="text-xs">{label}</Label>{children}</div>;
 }
 
-function PdfHeaderSpacingInput({ value, disabled, onChange }: { value: PdfHeaderContentSpacing; disabled: boolean; onChange: (spacing: number) => void }) {
-  const normalizedValue = normalizePdfHeaderContentSpacing(value);
-  const [draftState, setDraftState] = React.useState({ value: normalizedValue, text: String(normalizedValue) });
-  const draft = draftState.value === normalizedValue ? draftState.text : String(normalizedValue);
+function PdfAppearanceNumberInput({ label, value, min, max, unit, disabled, onChange }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  disabled: boolean;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null);
 
-  const commit = () => {
-    const spacing = parsePdfHeaderContentSpacing(draft);
-    if (spacing === null) {
-      setDraftState({ value: normalizedValue, text: String(normalizedValue) });
-      return;
-    }
-    onChange(spacing);
-    setDraftState({ value: spacing, text: String(spacing) });
-  };
-
-  return <div>
-    <div className="flex items-center gap-2">
-      <Input
-        aria-label="Espacio después del encabezado PDF en milímetros"
-        type="number"
-        min={PDF_HEADER_CONTENT_SPACING_MIN_MM}
-        max={PDF_HEADER_CONTENT_SPACING_MAX_MM}
-        step={0.5}
-        inputMode="decimal"
-        value={draft}
-        disabled={disabled}
-        onChange={event => {
-          const next = event.target.value;
-          if (!next.trim() || next.endsWith('.')) {
-            setDraftState({ value: normalizedValue, text: next });
-            return;
-          }
-          const spacing = Number(next);
-          if (Number.isFinite(spacing) && spacing >= PDF_HEADER_CONTENT_SPACING_MIN_MM && spacing <= PDF_HEADER_CONTENT_SPACING_MAX_MM) {
-            setDraftState({ value: spacing, text: next });
-            onChange(spacing);
-          } else {
-            setDraftState({ value: normalizedValue, text: next });
-          }
-        }}
-        onBlur={commit}
-        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-        className="h-9 min-w-0 text-xs"
-      />
-      <span className="shrink-0 text-xs text-muted-foreground">mm</span>
-    </div>
-    <p className="pt-1 text-[10px] text-muted-foreground">De 0 a 50 mm; admite medios milímetros.</p>
+  return <div className="flex items-center gap-2">
+    <Input
+      aria-label={label}
+      type="number"
+      min={min}
+      max={max}
+      step={0.5}
+      inputMode="decimal"
+      value={draft ?? value}
+      disabled={disabled}
+      onChange={event => {
+        const text = event.target.value;
+        const next = Number(text);
+        setDraft(text);
+        if (text.trim() && Number.isFinite(next) && next >= min && next <= max) onChange(next);
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+      className="h-9 min-w-0 text-xs"
+    />
+    <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>
   </div>;
 }
 
@@ -280,9 +263,9 @@ export function PdfAppearanceSettingsPanel({
         <div className="flex items-center gap-2 text-xs font-semibold"><Type className="size-3.5 text-primary" />Encabezado y tipografía</div>
         {property('headerComposition', effective.headerComposition, <select aria-label="Composición del encabezado PDF" value={effective.headerComposition || 'company-left-logo-right'} disabled={disabled || hasImportedHtmlHeader} onChange={event => onChange('headerComposition', event.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs disabled:cursor-not-allowed disabled:opacity-60">{COMPOSITIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>)}
         {hasImportedHtmlHeader && <p className="text-[10px] text-muted-foreground">El encabezado HTML importado conserva su propia composición.</p>}
-        {property('headerContentSpacing', effective.headerContentSpacing, <PdfHeaderSpacingInput value={normalizePdfHeaderContentSpacing(effective.headerContentSpacing)} disabled={disabled} onChange={spacing => onChange('headerContentSpacing', spacing)} />)}
+        {property('headerContentSpacing', effective.headerContentSpacing, <div><PdfAppearanceNumberInput label="Espacio después del encabezado PDF en milímetros" value={normalizePdfHeaderContentSpacing(effective.headerContentSpacing)} min={PDF_HEADER_CONTENT_SPACING_MIN_MM} max={PDF_HEADER_CONTENT_SPACING_MAX_MM} unit="mm" disabled={disabled} onChange={spacing => onChange('headerContentSpacing', spacing)} /><p className="pt-1 text-[10px] text-muted-foreground">De 0 a 50 mm; admite medios milímetros.</p></div>)}
         {property('fontFamily', effective.fontFamily, <PdfFontFamilyPicker value={effective.fontFamily || 'Inter'} disabled={disabled} packagedFamilies={packagedFontFamilies} onChange={font => onChange('fontFamily', font)} />)}
-        {property('fontSize', effective.fontSize, <div className="flex items-center gap-2"><Input aria-label="Tamaño base de fuente PDF" type="number" min={PDF_APPEARANCE_FONT_SIZE_MIN} max={PDF_APPEARANCE_FONT_SIZE_MAX} step={0.5} value={effective.fontSize || 9} disabled={disabled} onChange={event => onChange('fontSize', Number(event.target.value))} className="h-9 text-xs" /><span className="text-xs text-muted-foreground">pt</span></div>)}
+        {property('fontSize', effective.fontSize, <PdfAppearanceNumberInput label="Tamaño base de fuente PDF" value={effective.fontSize ?? 9} min={PDF_APPEARANCE_FONT_SIZE_MIN} max={PDF_APPEARANCE_FONT_SIZE_MAX} unit="pt" disabled={disabled} onChange={size => onChange('fontSize', size)} />)}
       </div>
       <div className="space-y-2 border-t border-border/50 pt-3">
         <div className="flex items-center gap-2 text-xs font-semibold"><SwatchBook className="size-3.5 text-primary" />Colores del PDF</div>
