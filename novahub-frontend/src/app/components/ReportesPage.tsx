@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { FinanceReportTab } from './reportes/FinanceReportTab';
 import { SalesReportTab } from './reportes/SalesReportTab';
 import { FuelTraceReport } from './reportes/FuelTraceReport';
+import { FuelLedgerReport } from './reportes/FuelLedgerReport';
 import { ProvidersReportTab } from './reportes/ProvidersReportTab';
 import { PurchasesReportTab } from './reportes/PurchasesReportTab';
 import { CustomersReportTab } from './reportes/CustomersReportTab';
@@ -168,6 +169,7 @@ export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarColl
           {activeTab === 'reportes-financieros' && <FinanceReportTab ref={financeRef} dateRange={dateRange} />}
         </TabsContent>
         <TabsContent value="reportes-inventario" className="m-0 mt-4 outline-none">
+          {activeTab === 'reportes-inventario' && <FuelLedgerReport />}
           {activeTab === 'reportes-inventario' && <InventoryReportTab ref={inventoryRef} dateRange={dateRange} />}
         </TabsContent>
         <TabsContent value="reportes-clientes" className="m-0 mt-4 outline-none">
