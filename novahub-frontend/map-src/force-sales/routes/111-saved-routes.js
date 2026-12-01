@@ -90,7 +90,7 @@ async function openForceSalesRouteAction(routeId,start=false){
   const status=String(route.status||'').toUpperCase();
   if(start&&status==='PLANNED')await startSavedRoute(id);
   else if(status==='IN_PROGRESS'){
-    if(openSavedRoute(id))setRoutePlannerTab('plan');
+    if(openSavedRoute(id,{focusNextStop:true}))setRoutePlannerTab('plan');
   }else if(status==='PLANNED'&&!start){
     if(openSavedRoute(id))setRoutePlannerTab('plan');
   }else toast('Esta ruta ya no está disponible para iniciar o continuar.');
@@ -298,7 +298,7 @@ function hydrateRemoteRoute(route){
   renderRoutePlanner();
   // Seleccionar una ruta sincronizada no debe desplazar la cámara.
 }
-function openSavedRoute(routeId){
+function openSavedRoute(routeId,{focusNextStop=false}={}){
   if(routeDraftDirty&&!confirm('Tienes cambios pendientes en el borrador. ¿Descartarlos y abrir otra ruta?'))return false;
   const route=remoteRoutes.find(item=>String(item.id)===String(routeId));
   if(!route)return false;
@@ -306,8 +306,17 @@ function openSavedRoute(routeId){
   hydrateRemoteRoute(route);
   autoDisplayedRouteId=routeAssignedToCurrentUser(route)?String(route.id):null;
   document.getElementById('routeModal').hidden=false;
-  void drawRouteOnMap({closeModal:false,silent:true});
-  void loadPendingRouteActions().then(()=>renderRoutePlanner());
+  if(focusNextStop){
+    void loadPendingRouteActions().then(async()=>{
+      renderRoutePlanner();
+      if(String(activeRemoteRouteId)!==String(route.id))return;
+      await drawRouteOnMap({closeModal:false,silent:true,fitBounds:false});
+      focusNextRouteStop(activeRemoteRoute());
+    });
+  }else{
+    void drawRouteOnMap({closeModal:false,silent:true});
+    void loadPendingRouteActions().then(()=>renderRoutePlanner());
+  }
   return true;
 }
 document.addEventListener('click',event=>{
@@ -345,7 +354,8 @@ function renderRouteMarkers(){
   if(!googleMap)return;
   const activeRoute=activeRemoteRoute();
   const isExecutingAssignedRoute=Boolean(activeRoute&&isRouteExecutionView(activeRoute)&&routeAssignedToCurrentUser(activeRoute));
-  const nextStopId=isExecutingAssignedRoute?String(nextPendingRouteStop(activeRoute)?.prospectId||''):'';
+  const nextBusiness=isExecutingAssignedRoute?nextNavigationStop(activeRoute):null;
+  const nextStopId=nextBusiness?String(stateOf(nextBusiness).remoteId||''):'';
   routeBusinesses.forEach((business,index)=>{
     const lat=Number(business.lat),lng=Number(business.lng);
     if(!Number.isFinite(lat)||!Number.isFinite(lng))return;

@@ -72,9 +72,19 @@ function openRoutePlanner(ids){
   if(!routeBusinesses.length)toast('Empieza a marcar los puntos comerciales pulsando sus marcadores en el mapa.');
 }
 function focusRouteStop(index){
-  const business=routeBusinesses[index];if(!business||!routePointCoordinates(business))return;
+  const business=routeBusinesses[index];if(!googleMap||!business||!routePointCoordinates(business))return;
   googleMap.panTo({lat:Number(business.lat),lng:Number(business.lng)});googleMap.setZoom(Math.max(15,Number(googleMap.getZoom())||15));
   const marker=routeStopMarkers.get(keyOf(business));if(marker?.openPopup)marker.openPopup();
+}
+function focusNextRouteStop(route=activeRemoteRoute()){
+  const business=nextNavigationStop(route);
+  let index=business?routeBusinesses.indexOf(business):-1;
+  if(index<0&&business){
+    const remoteId=String(stateOf(business).remoteId||business.id||'');
+    if(remoteId)index=routeBusinesses.findIndex(candidate=>String(stateOf(candidate).remoteId||candidate.id||'')===remoteId);
+  }
+  if(index<0)index=route?routeNextPendingIndex(route):routeProgress;
+  if(index>=0)focusRouteStop(index);
 }
 function routeDistance(a,b){return Math.hypot(Number(a.lat)-Number(b.lat),Number(a.lng)-Number(b.lng))}
 function optimizeRoute(){

@@ -1153,7 +1153,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           pagination={pagination}
           columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailPayment(row)} isLoading={loading} actionsWidth="w-28" fitContent showHorizontalControls
           showSelection={false}
-          layoutMode={layoutMode}
+          layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
           verticalScroll
           highlightedRowId={highlightedAlertId}
           actions={(row) => (
