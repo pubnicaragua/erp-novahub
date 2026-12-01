@@ -123,10 +123,10 @@ export function buildCheckPortrait(data: CheckFormData): string[] {
   const lastY = firstY + Math.max(rows.length - 1, 0) * step;
   const underline = (x: number, w: number) => `<div style="left:${x}mm;top:${lastY + 6.4}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
   return [
-    value({ x: 131.5, y: 14.4, w: 26, size: 8 }, data.place)
-    + value({ x: 162, y: 14.4, w: 9.6, size: 8.5, align: 'center' }, String(Number(date.day) || date.day)) + value({ x: 179, y: 14.4, w: 9, size: 8.5, align: 'center' }, String(Number(date.month) || date.month)) + value({ x: 190, y: 14.4, w: 10, size: 8.5, align: 'center' }, String(date.year).slice(-2))
+    value({ x: 121.5, y: 17.4, w: 26, size: 8 }, data.place)
+    + value({ x: 152, y: 17.4, w: 9.6, size: 8.5, align: 'center' }, String(Number(date.day) || date.day)) + value({ x: 169, y: 17.4, w: 9, size: 8.5, align: 'center' }, String(Number(date.month) || date.month)) + value({ x: 180, y: 17.4, w: 10, size: 8.5, align: 'center' }, String(date.year).slice(-2))
     + value({ x: 40.9, y: 27.3, w: 120, size: 10.5 }, data.payee)
-    + at({ x: 160, y: 27.3, w: 31, size: 10.5, align: 'right' }, escapeHtml(formatNumber(data.amount)))
+    + at({ x: 150, y: 30.3, w: 31, size: 10.5, align: 'right' }, escapeHtml(formatNumber(data.amount)))
     + value({ x: 28, y: 35.9, w: 165, size: 8.5 }, words)
     + at({ x: 10.9, y: 92, w: 190, h: 20, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
     + value({ x: 25.9, y: 106.8, w: 50, size: 8 }, data.number) + value({ x: 81.8, y: 106.8, w: 100, size: 8 }, `${data.bank.name} ${data.bank.account}`)
@@ -134,12 +134,12 @@ export function buildCheckPortrait(data: CheckFormData): string[] {
       const y = firstY + i * step;
       return value({ x: 8.5, y, w: 36, size: 9 }, row.code)
         + at({ x: 45.3, y, w: 100, size: 9 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
-        + value({ x: 150, y, w: 29.3, size: 9, align: 'right' }, formatNumber(row.debit))
-        + value({ x: 183, y, w: 24.2, size: 9, align: 'right' }, formatNumber(row.credit));
+        + value({ x: 135, y, w: 29.3, size: 9, align: 'right' }, formatNumber(row.debit))
+        + value({ x: 168, y, w: 24.2, size: 9, align: 'right' }, formatNumber(row.credit));
     }).join('')
-    + underline(153, 26.3) + underline(183, 24.2)
-    + at({ x: 150, y: lastY + 7.4, w: 29.3, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
-    + at({ x: 183, y: lastY + 7.4, w: 24.2, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
+    + underline(138, 26.3) + underline(168, 24.2)
+    + at({ x: 135, y: lastY + 7.4, w: 29.3, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
+    + at({ x: 168, y: lastY + 7.4, w: 24.2, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
   ];
 }
 
