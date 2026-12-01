@@ -1685,6 +1685,8 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
             <EditableDataTable preferenceKey="sales.customers" showColumnVisibility={false}
               data={filteredData}
               columns={visibleColumns}
+              preserveSelectionAcrossPages
+              selectionScopeKey={JSON.stringify({ search: searchTerm.trim(), statusFilter, customerTypeFilter, dateFrom, dateTo, columnFilters: colFilters.state })}
               onRowUpdate={handleUpdate}
               onRowClick={(row) => setSelectedCustomerDetail(row)}
               showRowEditAction={false}

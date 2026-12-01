@@ -78,6 +78,10 @@ interface EditableDataTableProps<T> {
   bulkAction?: 'delete' | 'cancel' | 'reject';
   /** Disable selection for rows whose workflow is already approved/applied. */
   isRowSelectable?: (row: T) => boolean;
+  /** Keep selected row IDs when paginated data changes, within the same selection scope. */
+  preserveSelectionAcrossPages?: boolean;
+  /** Clear preserved selections when the active search or filters change. */
+  selectionScopeKey?: string;
   onBulkDuplicate?: (ids: (string | number)[]) => Promise<void>;
   onBulkUpdate?: (ids: (string | number)[], updates: Partial<T>) => Promise<void>;
   idField?: keyof T;
@@ -123,6 +127,8 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   onBulkDelete,
   bulkAction = 'delete',
   isRowSelectable,
+  preserveSelectionAcrossPages = false,
+  selectionScopeKey,
   onBulkDuplicate,
   idField = 'id' as keyof T,
   isLoading,
@@ -211,6 +217,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const selectableRows = data.filter((row) => isRowSelectable?.(row) ?? true);
   const selectableIds = selectableRows.map((row) => row[idField]);
   const allSelectableRowsSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
+  const someSelectableRowsSelected = selectableIds.some((id) => selectedIds.has(id));
 
   useEffect(() => {
     if (!showViewLayoutControl || savedView.isLoading || savedView.loadError) return;
@@ -226,13 +233,18 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   };
 
   useEffect(() => {
+    if (preserveSelectionAcrossPages) return;
     const selectableIdSet = new Set<string | number>(selectableIds as Array<string | number>);
     setSelectedIds((current) => {
       const next = new Set([...current].filter((id) => selectableIdSet.has(id)));
       if (next.size === current.size && [...next].every((id) => current.has(id))) return current;
       return next;
     });
-  }, [data, idField, isRowSelectable]);
+  }, [data, idField, isRowSelectable, preserveSelectionAcrossPages]);
+
+  useEffect(() => {
+    if (preserveSelectionAcrossPages) setSelectedIds(new Set());
+  }, [preserveSelectionAcrossPages, selectionScopeKey]);
   const markRowOpening = useCallback((row: T) => {
     const rowId = row[idField];
     setOpeningRowId(rowId);
@@ -476,6 +488,15 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   };
 
   const toggleSelectAll = () => {
+    if (preserveSelectionAcrossPages) {
+      setSelectedIds((current) => {
+        const next = new Set(current);
+        if (allSelectableRowsSelected) selectableIds.forEach((id) => next.delete(id));
+        else selectableIds.forEach((id) => next.add(id));
+        return next;
+      });
+      return;
+    }
     if (allSelectableRowsSelected) {
       setSelectedIds(new Set());
     } else {
@@ -564,9 +585,9 @@ export function EditableDataTable<T extends { [key: string]: any }>({
             style={verticalScroll ? { position: 'sticky', top: 0, zIndex: 60, backgroundColor: 'var(--card)', backgroundClip: 'padding-box' } : undefined}
           >
             <Checkbox
-              checked={allSelectableRowsSelected ? true : selectedIds.size > 0 ? 'indeterminate' : false}
+              checked={allSelectableRowsSelected ? true : (preserveSelectionAcrossPages ? someSelectableRowsSelected : selectedIds.size > 0) ? 'indeterminate' : false}
               disabled={selectableIds.length === 0}
-              aria-label="Seleccionar todas las filas"
+              aria-label={preserveSelectionAcrossPages ? 'Seleccionar todas las filas de esta página' : 'Seleccionar todas las filas'}
               onCheckedChange={toggleSelectAll}
             />
           </TableHead>
@@ -687,6 +708,9 @@ export function EditableDataTable<T extends { [key: string]: any }>({
               <span className="text-xs font-black uppercase tracking-widest text-primary">
                 {selectedIds.size} Seleccionados
               </span>
+              {preserveSelectionAcrossPages && (
+                <span className="text-xs text-muted-foreground">La selección se conserva al cambiar de página.</span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
                {bulkActions && bulkActions(Array.from(selectedIds))}
