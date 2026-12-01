@@ -69,6 +69,7 @@ type PendingCuratedPackage = {
   file: File;
   templateId?: string;
   preflight: PdfCuratedTemplatePreflight;
+  selectedTargetKeys: string[];
 };
 
 type PdfSettings = {
@@ -189,6 +190,24 @@ function curatedTargetsForRevision(revision: PdfCuratedTemplateRevision | null |
     return revision.compatibleTargets.map(target => target.targetKey).filter(target => CURATED_TARGET_SET.has(target));
   }
   return revision.manifest.documentTypes.filter(target => CURATED_TARGET_SET.has(target));
+}
+
+function curatedTargetsForPreflight(preflight: PdfCuratedTemplatePreflight) {
+  const targets = new Map<string, NonNullable<PdfCuratedTemplatePreflight['compatibleTargets']>[number]>();
+  for (const targetKey of preflight.documentTypes) {
+    if (CURATED_TARGET_SET.has(targetKey)) targets.set(targetKey, { targetKey, adapter: '', relation: 'declarado', layoutId: '' });
+  }
+  for (const target of preflight.compatibleTargets || []) {
+    if (!CURATED_TARGET_SET.has(target.targetKey)) continue;
+    targets.set(target.targetKey, preflight.documentTypes.includes(target.targetKey)
+      ? { ...target, relation: 'declarado' }
+      : target);
+  }
+  return [...targets.values()].sort((left, right) => {
+    if (left.relation !== right.relation) return left.relation === 'declarado' ? -1 : 1;
+    return getPdfTemplateTarget(left.targetKey).moduleLabel.localeCompare(getPdfTemplateTarget(right.targetKey).moduleLabel)
+      || getPdfTemplateTarget(left.targetKey).label.localeCompare(getPdfTemplateTarget(right.targetKey).label);
+  });
 }
 
 function curatedTargetLabel(targetKey: string, includeModule = false) {
@@ -862,15 +881,15 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     }
   };
 
-  const saveCuratedTemplateSelection = async (template: PdfCuratedTemplateRecord, revision: PdfCuratedTemplateRevision, scope: PdfCuratedTemplateScope, overrides: PdfCuratedTemplateSelection['overrides'] = {}, targetKey = previewDocument): Promise<boolean> => {
+  const saveCuratedTemplateSelection = async (template: PdfCuratedTemplateRecord, revision: PdfCuratedTemplateRevision, scope: PdfCuratedTemplateScope, overrides: PdfCuratedTemplateSelection['overrides'] = {}, targetKey = previewDocument, selectedTargetKeys?: string[], notify = true): Promise<boolean> => {
     const mayEditScope = scope === 'branch' ? canEditCompanyProfile : canManageCuratedForTarget;
     if (!hasActiveBranchScope || !mayEditScope) return false;
     const targetKeys = scope === 'branch'
-      ? [...new Set(curatedTargetsForRevision(revision))]
+      ? [...new Set(selectedTargetKeys ?? curatedTargetsForRevision(revision))]
       : [targetKey];
     const compatibleTargets = new Set(curatedTargetsForRevision(revision));
     if (!targetKeys.length || targetKeys.some(candidate => !CURATED_TARGET_SET.has(candidate) || !compatibleTargets.has(candidate))) {
-      toast.error(scope === 'branch'
+      if (notify) toast.error(scope === 'branch'
         ? `La plantilla no tiene salidas PDF de ${managerScope ? 'Manager' : 'sucursal'} que pueda declarar o adaptar.`
         : 'La plantilla no tiene una composición que pueda adaptarse al tipo de PDF seleccionado.');
       return false;
@@ -892,12 +911,12 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       setAppearanceProfile(savedProfile);
       setPreviewedCuratedSelection(null);
       clearPdfDesignCache();
-      toast.success(scope === 'branch'
+      if (notify) toast.success(scope === 'branch'
         ? `«${template.name}» quedó aplicada a ${targetKeys.length} ${targetKeys.length === 1 ? 'documento compatible' : 'documentos compatibles'} de ${pdfSharedScopePhrase}.`
         : `«${template.name}» quedó seleccionada para este PDF.`);
       return true;
     } catch (error: any) {
-      toast.error(error?.message || 'No se pudo activar la plantilla preparada.');
+      if (notify) toast.error(error?.message || 'No se pudo activar la plantilla preparada.');
       return false;
     } finally {
       setCuratedBusy(false);
@@ -922,7 +941,10 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     setCuratedBusy(true);
     try {
       const preflight = await pdfDocumentDesignService.inspectCuratedTemplatePackage(file);
-      setPendingCuratedPackage({ file, templateId, preflight });
+      const declaredTargets = curatedTargetsForPreflight(preflight)
+        .filter(target => target.relation === 'declarado')
+        .map(target => target.targetKey);
+      setPendingCuratedPackage({ file, templateId, preflight, selectedTargetKeys: declaredTargets });
       setIsCuratedPackagePreflightOpen(true);
     } catch (error: any) {
       toast.error(error?.message || 'No se pudo revisar el paquete ZIP.');
@@ -931,9 +953,11 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     }
   };
 
-  const confirmCuratedPackageInstall = async () => {
+  const confirmCuratedPackageInstall = async (applySelectedTargets = false) => {
     if (!pendingCuratedPackage || !hasActiveBranchScope || !canImport) return;
-    const { file, templateId, preflight } = pendingCuratedPackage;
+    const { file, templateId, preflight, selectedTargetKeys } = pendingCuratedPackage;
+    const targetsToApply = [...new Set(selectedTargetKeys)].filter(targetKey => curatedTargetsForPreflight(preflight).some(target => target.targetKey === targetKey));
+    if (applySelectedTargets && (!canEditCompanyProfile || !targetsToApply.length)) return;
     setCuratedBusy(true);
     try {
       const installed = await pdfDocumentDesignService.importCuratedTemplate(file, templateId);
@@ -950,7 +974,16 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       const revision = installed.revisions[0];
       const supportedTargets = curatedTargetsForRevision(revision);
       const targetKey = supportedTargets.includes(previewDocument) ? previewDocument : preferredCuratedPreviewTarget(supportedTargets);
-      toast.success(`«${installed.name}» se instaló como borrador de ${pdfSharedScopePhrase}. Se abrirá una muestra de un documento compatible.`);
+      const applied = applySelectedTargets && revision
+        ? await saveCuratedTemplateSelection(installed, revision, 'branch', {}, targetKey, targetsToApply, false)
+        : false;
+      if (applied) {
+        toast.success(`«${installed.name}» se aplicó a ${targetsToApply.length} ${targetsToApply.length === 1 ? 'destino' : 'destinos'} seleccionado${targetsToApply.length === 1 ? '' : 's'} de ${pdfSharedScopePhrase}.`);
+      } else if (applySelectedTargets) {
+        toast.error(`«${installed.name}» se importó, pero no se pudo aplicar a los destinos elegidos. Quedó disponible en la biblioteca privada.`);
+      } else {
+        toast.success(`«${installed.name}» se instaló como borrador de ${pdfSharedScopePhrase}. Se abrirá una muestra de un documento compatible.`);
+      }
       if (revision && targetKey) {
         setCuratedPreviewTargets(previous => ({ ...previous, [revision.id]: targetKey }));
         await renderCuratedRevisionPreview(installed, revision, appearanceScope, {}, targetKey);
@@ -1282,8 +1315,18 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
   const pendingCuratedRevision = pendingCuratedTemplate?.revisions.find(item => item.id === pendingCuratedSave?.revisionId);
   const pendingCuratedTargets = curatedTargetsForRevision(pendingCuratedRevision);
   const pendingCuratedModuleSummary = groupCuratedTargetsByModule(pendingCuratedTargets).map(([module, labels]) => `${module} (${labels.length})`).join(', ');
-  const pendingPreflightAdaptedTargets = pendingCuratedPackage?.preflight.compatibleTargets?.filter(target => target.relation === 'adaptable') || [];
-  const pendingPreflightModuleSummary = groupCuratedTargetsByModule(pendingPreflightAdaptedTargets.map(target => target.targetKey)).map(([module, labels]) => `${module} (${labels.length})`).join(' · ');
+  const pendingPreflightTargets = pendingCuratedPackage ? curatedTargetsForPreflight(pendingCuratedPackage.preflight) : [];
+  const pendingPreflightDeclaredTargets = pendingPreflightTargets.filter(target => target.relation === 'declarado');
+  const pendingPreflightAdaptedTargets = pendingPreflightTargets.filter(target => target.relation === 'adaptable');
+  const pendingPreflightSelectedCount = pendingCuratedPackage?.selectedTargetKeys.length || 0;
+  const updatePendingPreflightTargets = (targetKeys: string[]) => setPendingCuratedPackage(current => current
+    ? { ...current, selectedTargetKeys: [...new Set(targetKeys)].filter(targetKey => pendingPreflightTargets.some(target => target.targetKey === targetKey)) }
+    : current);
+  const togglePendingPreflightTarget = (targetKey: string, checked: boolean) => updatePendingPreflightTargets(
+    checked
+      ? [...(pendingCuratedPackage?.selectedTargetKeys || []), targetKey]
+      : (pendingCuratedPackage?.selectedTargetKeys || []).filter(selected => selected !== targetKey),
+  );
   return <div className="flex min-w-0 flex-col gap-3 xl:min-h-[calc(100vh-11rem)]">
     <div className={cn('grid grid-cols-3 gap-1 rounded-xl border border-border/60 bg-muted/30 p-1 xl:hidden', isPreviewExpanded && 'hidden')} role="group" aria-label="Panel del editor PDF">
       <Button type="button" size="sm" variant={activeMobilePanel === 'assignment' ? 'default' : 'ghost'} className="cursor-pointer" aria-pressed={activeMobilePanel === 'assignment'} onClick={() => setActiveMobilePanel('assignment')}>Asignación</Button>
@@ -1528,47 +1571,71 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         setIsCuratedPackagePreflightOpen(open);
         if (!open) setPendingCuratedPackage(null);
       }}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Revisión del paquete PDF</DialogTitle>
-            <DialogDescription>Revisa qué destinos declara el ZIP y cuáles detecta NovaHub que puede adaptar antes de instalarlo como borrador para {pdfSharedScopePhrase}.</DialogDescription>
+            <DialogTitle className="text-lg">Revisión del paquete PDF</DialogTitle>
+            <DialogDescription>Elige los documentos PDF donde quieres aplicar este diseño para {pdfSharedScopePhrase}. Puedes seleccionar destinos individuales o todos.</DialogDescription>
           </DialogHeader>
-          {pendingCuratedPackage && <div className="space-y-3 text-sm">
-            <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
-              <p className="font-semibold">{pendingCuratedPackage.preflight.name}</p>
-              {pendingCuratedPackage.preflight.description && <p className="mt-1 text-xs text-muted-foreground">{pendingCuratedPackage.preflight.description}</p>}
-              <p className="mt-1 text-[10px] text-muted-foreground">Formato del paquete v{pendingCuratedPackage.preflight.schemaVersion} · Carta como base · se adapta a Carta, Oficio, A4, Legal y rollos de 80/58 mm.</p>
-            </div>
-            <section className="space-y-1.5" aria-label="Compatibilidad detectada por NovaHub">
-              <h3 className="text-xs font-semibold">Declarados en el ZIP ({pendingCuratedPackage.preflight.documentTypes.length})</h3>
-              <p className="text-[10px] leading-relaxed text-muted-foreground">Estos tipos aparecen explícitamente en <code>manifest.json</code> y tienen composición validada.</p>
-              <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                {pendingCuratedPackage.preflight.documentTypes.map(target => <li key={target} className="rounded-md border border-border/40 px-2 py-1.5 text-xs">{curatedTargetLabel(target, true)}</li>)}
-              </ul>
-            </section>
-            <section className="space-y-1.5" aria-label="Destinos adaptables en otros módulos">
-              <details className="rounded-md border border-border/40 px-2 py-1.5 text-[10px]">
-                <summary className="cursor-pointer font-medium">Detectados y adaptables por NovaHub ({pendingPreflightAdaptedTargets.length}) · {pendingPreflightModuleSummary || 'sin destinos adicionales'}</summary>
-                <p className="mt-1 leading-relaxed text-muted-foreground">La detección no depende de que dos PDF estén en el mismo módulo: NovaHub mapea los datos del adaptador de cada salida a las regiones dinámicas del ZIP. Si no hay una composición específica, usa una composición de referencia del paquete para generar una muestra. Los datos del ERP se conservan; la vista previa permite revisar el resultado antes de activarlo. Tickets y etiquetas físicos siguen excluidos.</p>
-                <div className="mt-1 space-y-1 rounded-md bg-muted/20 p-2">
-                  {groupCuratedTargetsByModule(pendingPreflightAdaptedTargets.map(target => target.targetKey)).map(([module, labels]) => <p key={module} className="leading-relaxed"><strong>{module}:</strong> <span className="text-muted-foreground">{labels.join(', ')}</span></p>)}
+          {pendingCuratedPackage && <div className="space-y-4 text-sm">
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">{pendingCuratedPackage.preflight.name}</p>
+                  {pendingCuratedPackage.preflight.description && <p className="mt-1 text-xs text-muted-foreground">{pendingCuratedPackage.preflight.description}</p>}
                 </div>
-              </details>
+                <span className="shrink-0 rounded-full border border-border/60 px-2.5 py-1 text-[11px] text-muted-foreground">ZIP v{pendingCuratedPackage.preflight.schemaVersion}</span>
+              </div>
+              <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Los destinos declarados en el ZIP aparecen marcados inicialmente. Los adaptables quedan disponibles para que también puedas elegirlos. Solo se aplicará a los marcados; los demás conservan su configuración actual.</p>
+            </div>
+
+            <section className="overflow-hidden rounded-xl border border-border/60" aria-label="Destinos PDF donde aplicar el paquete">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 bg-muted/20 px-4 py-3">
+                <div>
+                  <h3 className="font-semibold">Destinos compatibles</h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{pendingPreflightSelectedCount} de {pendingPreflightTargets.length} seleccionados · {pendingPreflightDeclaredTargets.length} declarados · {pendingPreflightAdaptedTargets.length} adaptables</p>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  <Button type="button" size="sm" variant="ghost" className="h-8 cursor-pointer px-2 text-xs" onClick={() => updatePendingPreflightTargets(pendingPreflightTargets.map(target => target.targetKey))} disabled={curatedBusy || pendingPreflightSelectedCount === pendingPreflightTargets.length}>Marcar todos</Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-8 cursor-pointer px-2 text-xs" onClick={() => updatePendingPreflightTargets(pendingPreflightDeclaredTargets.map(target => target.targetKey))} disabled={curatedBusy || pendingPreflightSelectedCount === pendingPreflightDeclaredTargets.length}>Solo declarados</Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-8 cursor-pointer px-2 text-xs text-muted-foreground" onClick={() => updatePendingPreflightTargets([])} disabled={curatedBusy || pendingPreflightSelectedCount === 0}>Limpiar</Button>
+                </div>
+              </div>
+              <div className="max-h-[42vh] space-y-4 overflow-y-auto p-3 sm:p-4">
+                {pendingPreflightTargets.length ? groupCuratedTargetsByModule(pendingPreflightTargets.map(target => target.targetKey)).map(([module]) => {
+                  const moduleTargets = pendingPreflightTargets.filter(target => getPdfTemplateTarget(target.targetKey).moduleLabel === module);
+                  return <fieldset key={module} className="min-w-0">
+                    <legend className="mb-2 px-1 text-xs font-semibold text-muted-foreground">{module}</legend>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {moduleTargets.map(target => {
+                        const documentTarget = getPdfTemplateTarget(target.targetKey);
+                        const selected = pendingCuratedPackage.selectedTargetKeys.includes(target.targetKey);
+                        return <label key={target.targetKey} className={cn('flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:border-primary/40', selected ? 'border-primary/40 bg-primary/5' : 'border-border/50 bg-background')}>
+                          <input type="checkbox" checked={selected} onChange={event => togglePendingPreflightTarget(target.targetKey, event.target.checked)} disabled={curatedBusy} aria-label={`Aplicar a ${documentTarget.moduleLabel}: ${documentTarget.label}`} className="mt-0.5 size-4 shrink-0 accent-primary" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-medium text-foreground">{documentTarget.label}</span>
+                            <span className={cn('mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px]', target.relation === 'declarado' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>{target.relation === 'declarado' ? 'Declarado en el ZIP' : 'Adaptable por NovaHub'}</span>
+                          </span>
+                        </label>;
+                      })}
+                    </div>
+                  </fieldset>;
+                }) : <p className="rounded-lg border border-dashed border-border/60 p-4 text-xs text-muted-foreground">Este paquete no tiene destinos compatibles para aplicar. Puedes importarlo como borrador para revisarlo en la biblioteca.</p>}
+              </div>
             </section>
-            <section className="space-y-1.5" aria-label="Composiciones del paquete">
-              <h3 className="text-xs font-semibold">Composiciones ({pendingCuratedPackage.preflight.layouts.length})</h3>
-              <ul className="space-y-1">
-                {pendingCuratedPackage.preflight.layouts.map(layout => <li key={layout.id} className="rounded-md border border-border/40 px-2 py-1.5 text-[10px]"><span className="font-medium">{layout.id}</span><span className="text-muted-foreground"> · {layout.documentTypes.map(target => getPdfTemplateTarget(target).label).join(', ')}</span></li>)}
-              </ul>
-            </section>
-            <section className="space-y-1.5" aria-label="Fuentes locales incluidas">
-              <h3 className="text-xs font-semibold">Fuentes incluidas</h3>
-              <p className="rounded-md border border-border/40 px-2 py-1.5 text-xs text-muted-foreground">{pendingCuratedPackage.preflight.fontFamilies.length ? pendingCuratedPackage.preflight.fontFamilies.join(', ') : 'El paquete no incluye archivos tipográficos; se aplicará la fuente local indicada por su CSS.'}</p>
-            </section>
+
+            {!canEditCompanyProfile && canImport && <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">Tu permiso actual permite importar el ZIP, pero no aplicar diseños a {pdfSharedScopePhrase}. Puedes guardarlo como borrador.</p>}
+            <details className="rounded-lg border border-border/50 px-3 py-2">
+              <summary className="cursor-pointer text-xs font-medium">Detalles del paquete</summary>
+              <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+                <div><p className="font-medium">Composiciones ({pendingCuratedPackage.preflight.layouts.length})</p><ul className="mt-1 space-y-1 text-muted-foreground">{pendingCuratedPackage.preflight.layouts.map(layout => <li key={layout.id}><span className="font-medium text-foreground">{layout.id}</span> · {layout.documentTypes.map(target => getPdfTemplateTarget(target).label).join(', ')}</li>)}</ul></div>
+                <div><p className="font-medium">Fuentes incluidas</p><p className="mt-1 text-muted-foreground">{pendingCuratedPackage.preflight.fontFamilies.length ? pendingCuratedPackage.preflight.fontFamilies.join(', ') : 'El paquete no incluye archivos tipográficos; se aplicará la fuente local indicada por su CSS.'}</p><p className="mt-3 text-muted-foreground">Carta como base; adapta Carta, Oficio, A4, Legal y rollos de 80/58 mm.</p></div>
+              </div>
+            </details>
           </div>}
           <DialogFooter>
             <Button type="button" variant="outline" className="cursor-pointer" onClick={() => { setIsCuratedPackagePreflightOpen(false); setPendingCuratedPackage(null); }} disabled={curatedBusy}>Cancelar</Button>
-            <Button type="button" className="cursor-pointer gap-2" onClick={() => void confirmCuratedPackageInstall()} disabled={!pendingCuratedPackage || curatedBusy || !canImport}>{curatedBusy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{curatedBusy ? 'Instalando…' : 'Instalar como borrador'}</Button>
+            <Button type="button" variant="outline" className="cursor-pointer gap-2" onClick={() => void confirmCuratedPackageInstall()} disabled={!pendingCuratedPackage || curatedBusy || !canImport}>{curatedBusy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{curatedBusy ? 'Importando…' : 'Solo importar borrador'}</Button>
+            <Button type="button" className="cursor-pointer gap-2" onClick={() => void confirmCuratedPackageInstall(true)} disabled={!pendingCuratedPackage || curatedBusy || !canImport || !canEditCompanyProfile || pendingPreflightSelectedCount === 0}>{curatedBusy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{curatedBusy ? 'Importando y aplicando…' : `Importar y aplicar (${pendingPreflightSelectedCount})`}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
