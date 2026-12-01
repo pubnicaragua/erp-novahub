@@ -113,29 +113,35 @@ export const CHECK_PORTRAIT = { width: 140, height: 216 };
 const PORTRAIT_ROWS = 18;
 export function buildCheckPortrait(data: CheckFormData): string[] {
   const date = splitDate(data.date);
-  const [words1, words2] = splitWords(amountInWords(data.amount, data.currency), 58);
+  const words = `** ${amountInWords(data.amount, data.currency).toUpperCase()} **`;
   const rows = data.lines.slice(0, PORTRAIT_ROWS);
   const totalDebit = data.lines.reduce((sum, row) => sum + row.debit, 0);
   const totalCredit = data.lines.reduce((sum, row) => sum + row.credit, 0);
-  const size = conceptFontSize(data.concept, 105, 13, 6);
+  const size = conceptFontSize(data.concept, 120, 13, 6);
+  const step = 3.4;
+  const totalY = 83 + rows.length * step + 1.4;
+  const underline = (x: number, w: number) => `<div style="left:${x}mm;top:${totalY - 0.4}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
   return [
-    value({ x: 78, y: 15, w: 18, size: 7 }, data.place)
-    + value({ x: 97, y: 15, w: 8, size: 8, align: 'center' }, date.day) + value({ x: 106, y: 15, w: 8, size: 8, align: 'center' }, date.month) + value({ x: 115, y: 15, w: 12, size: 8, align: 'center' }, date.year)
-    + value({ x: 18, y: 20.6, w: 100, size: 9 }, data.payee)
-    + value({ x: 18, y: 26.5, w: 100, size: 7.5 }, words1) + value({ x: 18, y: 30.5, w: 100, size: 7.5 }, words2)
-    + at({ x: 92, y: 28, w: 28, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(data.amount)))
-    + at({ x: 3, y: 60, w: 105, h: 13, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
+    value({ x: 83.6, y: 10, w: 18, size: 7.5 }, data.place)
+    + value({ x: 103, y: 10, w: 9, size: 8, align: 'center' }, String(Number(date.day) || date.day)) + value({ x: 114, y: 10, w: 8, size: 8, align: 'center' }, String(Number(date.month) || date.month)) + value({ x: 122, y: 10, w: 10, size: 8, align: 'center' }, String(date.year).slice(-2))
+    + value({ x: 24.6, y: 18.5, w: 85, size: 9 }, data.payee)
+    + at({ x: 108, y: 18.5, w: 14, size: 9, align: 'right' }, escapeHtml(formatNumber(data.amount)))
+    + value({ x: 16, y: 24, w: 110, size: 7.5 }, words)
+    + at({ x: 5, y: 60, w: 120, h: 13, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
+    + value({ x: 14.8, y: 70, w: 30, size: 7 }, data.number) + value({ x: 51, y: 70, w: 70, size: 7 }, `${data.bank.name} ${data.bank.account}`)
     + rows.map((row, i) => {
-      const y = 83 + i * 3.6;
-      return value({ x: 6, y, w: 25, size: 6.5 }, row.code)
-        + at({ x: 32, y, w: 62, size: 6.5 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
-        + value({ x: 98, y, w: 24, size: 6.5, align: 'right' }, row.debit ? formatNumber(row.debit) : '')
-        + value({ x: 118, y, w: 21, size: 6.5, align: 'right' }, row.credit ? formatNumber(row.credit) : '');
+      const y = 83 + i * step;
+      return value({ x: 3.6, y, w: 23, size: 6.8 }, row.code)
+        + at({ x: 27.4, y, w: 62, size: 6.8 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 92, y, w: 22.5, size: 6.8, align: 'right' }, formatNumber(row.debit))
+        + value({ x: 112, y, w: 20.7, size: 6.8, align: 'right' }, formatNumber(row.credit));
     }).join('')
-    + at({ x: 98, y: 155, w: 24, size: 6.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
-    + at({ x: 118, y: 155, w: 21, size: 6.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
+    + underline(97, 17.5) + underline(117, 15.7)
+    + at({ x: 92, y: totalY, w: 22.5, size: 6.8, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
+    + at({ x: 112, y: totalY, w: 20.7, size: 6.8, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
   ];
 }
+
 /** Diseño completo del cheque en media carta vertical: cheque, concepto, cuadro de cuentas, firmas, preparado/revisado/aprobado y datos de quien recibe. No sirve para cobrar (falta la línea magnética del banco). */
 export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, dinicoLogo: string): string[] {
   const { tint, ink } = BANK_STYLES[data.bank.key];
@@ -163,8 +169,8 @@ export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, di
     tinted({ x: 4, y: 51, size: 4.8, bold: true }, 'CONCEPTO DE PAGO', ink), tinted({ x: 105, y: 54.5, w: 30, size: 8, bold: true, align: 'right' }, data.number, '#b42318'),
     logoImg(bankLogo, 4, 71, 14),
     // Cuadro de cuentas
-    box(1, 78, 139, 82), hline(1, 82, 139), vline(31, 78, 82), vline(96, 78, 82), vline(123, 78, 82),
-    small(1, 79.4, 30, 'CÓDIGO', { bold: true }), small(31, 79.4, 65, 'DESCRIPCIÓN', { bold: true }), small(96, 79.4, 27, 'DEBE', { bold: true }), small(123, 79.4, 17, 'HABER', { bold: true }),
+    box(1, 78, 139, 82), hline(1, 82, 139), vline(26.5, 78, 82), vline(92, 78, 82), vline(116, 78, 82),
+    small(1, 79.4, 25.5, 'CÓDIGO', { bold: true }), small(26.5, 79.4, 65.5, 'DESCRIPCIÓN', { bold: true }), small(92, 79.4, 24, 'DEBE', { bold: true }), small(116, 79.4, 23, 'HABER', { bold: true }),
     logoImg(dinicoLogo, 30, 108, 82).replace('style="', 'style="opacity:0.16;'),
     hline(1, 153, 139), tinted({ x: 60, y: 155.4, w: 34, size: 5, bold: true, align: 'right' }, 'TOTAL', ink),
     // Firmas y recibido
