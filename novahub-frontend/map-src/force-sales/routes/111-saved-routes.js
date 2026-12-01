@@ -260,7 +260,18 @@ function hydrateRemoteRoute(route){
   const hydrated=(route.stops || []).map(stop=>{
     const existing=businesses.find(item=>String(stateOf(item).remoteId||'')===String(stop.prospectId));
     if(!stop.prospect)return null;
-    if(existing){const state=stateOf(existing);state.assignedToId=Object.prototype.hasOwnProperty.call(stop.prospect,'assignedToId')?stop.prospect.assignedToId:null;state.assignedToName=stop.prospect.assignedTo?.name || (state.assignedToId?state.assignedToName:null);return existing}
+    if(existing){
+      const state=stateOf(existing);
+      if(Object.prototype.hasOwnProperty.call(stop.prospect,'customerId')){
+        const customerId=stop.prospect.customerId||null;
+        if(String(state.customerId||'')!==String(customerId||''))state.customer=stop.prospect.customer||null;
+        state.customerId=customerId;
+      }
+      if(Object.prototype.hasOwnProperty.call(stop.prospect,'customer'))state.customer=stop.prospect.customer||null;
+      state.assignedToId=Object.prototype.hasOwnProperty.call(stop.prospect,'assignedToId')?stop.prospect.assignedToId:null;
+      state.assignedToName=stop.prospect.assignedTo?.name || (state.assignedToId?state.assignedToName:null);
+      return existing;
+    }
     const business=remoteBusiness({...stop.prospect,id:stop.prospect.id});
     const state=stateOf(business);
     state.remoteId=stop.prospect.id;
