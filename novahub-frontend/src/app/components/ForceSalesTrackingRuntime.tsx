@@ -100,6 +100,7 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
   const trackerRef = useRef<ReturnType<typeof createForceSalesLocationTracker> | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [mapOverlayOpen, setMapOverlayOpen] = useState(false);
+  const [gpsPanelPosition, setGpsPanelPosition] = useState<{ top: number; right: number } | null>(null);
   const [wakePreferenceState, setWakePreferenceState] = useState(() => ({ scope: identityKey, enabled: readWakeLockPreference(identity) }));
   const wakeRequested = wakePreferenceState.scope === identityKey ? wakePreferenceState.enabled : readWakeLockPreference(identity);
   const wakeRequestedRef = useRef(wakeRequested);
@@ -107,26 +108,70 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
     gps: 'stopped', enabled: false, online: navigator.onLine,
     pending: 0, lastCapturedAt: null, lastSyncedAt: null, message: '', wakeLock: false,
   });
+  const gpsRuntimeStateRef = useRef({
+    gps: state.gps,
+    label: gpsLabel(state),
+    enabled: state.enabled,
+    online: state.online,
+    panelOpen,
+    available: Boolean(identity && canTrack && activeModule === 'fuerza-comercial'),
+  });
+  gpsRuntimeStateRef.current = {
+    gps: state.gps,
+    label: gpsLabel(state),
+    enabled: state.enabled,
+    online: state.online,
+    panelOpen,
+    available: Boolean(identity && canTrack && activeModule === 'fuerza-comercial'),
+  };
+  const postGpsRuntimeStateToMap = useCallback((target: Window | null) => {
+    if (!target) return;
+    target.postMessage({
+      source: 'novahub-force-sales',
+      type: 'force-sales-gps-state',
+      ...gpsRuntimeStateRef.current,
+    }, window.location.origin);
+  }, []);
 
   useEffect(() => { sharingRef.current = sharing; }, [sharing]);
   useEffect(() => { activeModuleRef.current = activeModule; }, [activeModule]);
   useEffect(() => { wakeRequestedRef.current = wakeRequested; }, [wakeRequested]);
 
   useEffect(() => {
-    const onMapOverlayState = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin
-        || event.data?.source !== 'novahub-force-sales'
-        || event.data?.type !== 'force-sales-map-overlay-state') return;
+    const onMapMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.source !== 'novahub-force-sales') return;
       const mapFrame = [...document.querySelectorAll<HTMLIFrameElement>('iframe[title="Fuerza Comercial NovaHub"]')]
-        .some(frame => frame.contentWindow === event.source);
+        .find(frame => frame.contentWindow === event.source);
       if (!mapFrame) return;
-      const open = Boolean(event.data.open);
-      setMapOverlayOpen(open);
-      if (open) setPanelOpen(false);
+      if (event.data?.type === 'force-sales-map-overlay-state') {
+        const open = Boolean(event.data.open);
+        setMapOverlayOpen(open);
+        if (open) setPanelOpen(false);
+        return;
+      }
+      if (event.data?.type === 'force-sales-map-ready') {
+        postGpsRuntimeStateToMap(mapFrame.contentWindow);
+        return;
+      }
+      if (event.data?.type !== 'force-sales-gps-panel-toggle') return;
+      const controlTop = Number(event.data?.controlRect?.top);
+      const controlRight = Number(event.data?.controlRect?.right);
+      if (!Number.isFinite(controlTop) || !Number.isFinite(controlRight)) return;
+      const frameRect = mapFrame.getBoundingClientRect();
+      setGpsPanelPosition({
+        top: Math.max(8, frameRect.top + controlTop),
+        right: Math.max(8, window.innerWidth - (frameRect.left + controlRight)),
+      });
+      setPanelOpen(Boolean(event.data.open));
     };
-    window.addEventListener('message', onMapOverlayState);
-    return () => window.removeEventListener('message', onMapOverlayState);
-  }, []);
+    window.addEventListener('message', onMapMessage);
+    return () => window.removeEventListener('message', onMapMessage);
+  }, [postGpsRuntimeStateToMap]);
+
+  useEffect(() => {
+    document.querySelectorAll<HTMLIFrameElement>('iframe[title="Fuerza Comercial NovaHub"]')
+      .forEach(frame => postGpsRuntimeStateToMap(frame.contentWindow));
+  }, [activeModule, canTrack, identity, state.gps, state.enabled, state.online, panelOpen, sharing, postGpsRuntimeStateToMap]);
 
   useEffect(() => {
     if (activeModule !== 'fuerza-comercial') {
@@ -408,15 +453,19 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
   if (!identity || !canTrack || activeModule !== 'fuerza-comercial' || mapOverlayOpen) return null;
 
   return (
-    <aside className="pointer-events-auto absolute right-3 top-[4.25rem] z-[150] text-card-foreground sm:right-5 sm:top-[4.5rem]" aria-label="Estado del rastreo GPS">
+    <aside
+      className="pointer-events-auto absolute right-3 top-[4.25rem] z-[150] text-card-foreground sm:right-5 sm:top-[4.5rem]"
+      style={gpsPanelPosition ? { top: `${gpsPanelPosition.top}px`, right: `${gpsPanelPosition.right}px` } : undefined}
+      aria-label="Estado del rastreo GPS"
+    >
       <button
         type="button"
-        onClick={() => setPanelOpen((open) => !open)}
+        onClick={() => { setGpsPanelPosition(null); setPanelOpen((open) => !open); }}
         aria-expanded={panelOpen}
         aria-controls="force-sales-tracking-panel"
         aria-label={`${panelOpen ? 'Ocultar' : 'Mostrar'} estado del rastreo GPS. ${label}`}
         title={`${panelOpen ? 'Ocultar' : 'Mostrar'} estado del rastreo GPS`}
-        className="flex min-h-10 items-center justify-center gap-2 rounded-full border border-border/80 bg-card/95 px-3 shadow-xl backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="force-sales-gps-header-trigger hidden min-h-10 items-center justify-center gap-2 rounded-full border border-border/80 bg-card/95 px-3 shadow-xl backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[821px]:flex"
       >
         <span className={`size-2 shrink-0 rounded-full ${gpsDotClass}`} aria-hidden="true" />
         <MapPin className={`size-4 ${gpsIconClass}`} aria-hidden="true" />
@@ -426,6 +475,7 @@ export function ForceSalesTrackingRuntime({ activeModule, user, canTrack, canHid
       <section
         id="force-sales-tracking-panel"
         aria-label="Estado del rastreo GPS"
+        style={gpsPanelPosition ? { maxHeight: `${Math.max(180, window.innerHeight - gpsPanelPosition.top - 72)}px` } : undefined}
         className={`${panelOpen ? 'block' : 'hidden'} absolute right-0 top-12 w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 p-4 shadow-xl backdrop-blur sm:p-3`}
       >
         <div className="flex items-start justify-between gap-3">

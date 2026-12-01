@@ -216,7 +216,7 @@ body.theme-dark .confirm-modal select,body.theme-dark .confirm-modal textarea,bo
 body.theme-dark .route-action-panel{background:var(--nova-ui-muted);color:var(--nova-ui-foreground)}
 body.theme-dark .history-status{background:var(--nova-ui-muted)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--nova-ui-primary);outline-offset:2px}
-.mobile-more-actions{position:relative;display:none}.mobile-more-actions>summary{display:flex;min-height:44px;align-items:center;justify-content:center;padding:0 12px;border:1px solid rgba(25,77,63,.12);border-radius:12px;background:var(--nova-ui-card);color:var(--nova-ui-foreground);font-size:14px;font-weight:800;box-shadow:0 7px 22px rgba(18,57,47,.13);cursor:pointer;list-style:none;touch-action:manipulation}.mobile-more-actions>summary::-webkit-details-marker{display:none}.mobile-more-menu{position:absolute;right:0;top:calc(100% + 8px);display:grid;min-width:190px;gap:6px;padding:8px;border:1px solid var(--nova-ui-border);border-radius:14px;background:var(--nova-ui-card);box-shadow:0 12px 32px rgba(12,53,43,.2)}.mobile-more-menu .float{min-height:44px;background:var(--nova-ui-muted);color:var(--nova-ui-foreground);font-size:14px}
+.mobile-more-actions{position:relative;display:none}.mobile-more-actions>summary{display:flex;min-height:44px;align-items:center;justify-content:center;padding:0 12px;border:1px solid rgba(25,77,63,.12);border-radius:12px;background:var(--nova-ui-card);color:var(--nova-ui-foreground);font-size:14px;font-weight:800;box-shadow:0 7px 22px rgba(18,57,47,.13);cursor:pointer;list-style:none;touch-action:manipulation}.mobile-more-actions>summary::-webkit-details-marker{display:none}.mobile-more-menu{position:absolute;right:0;top:calc(100% + 8px);display:grid;min-width:190px;gap:6px;padding:8px;border:1px solid var(--nova-ui-border);border-radius:14px;background:var(--nova-ui-card);box-shadow:0 12px 32px rgba(12,53,43,.2)}.mobile-more-menu .float{min-height:44px;background:var(--nova-ui-muted);color:var(--nova-ui-foreground);font-size:14px}.gps-runtime-float{position:relative;display:none;width:44px;min-width:44px;height:44px;min-height:44px;align-items:center;justify-content:center;padding:0;border-radius:50%;background:var(--nova-ui-card);color:var(--nova-ui-muted-foreground)}.gps-runtime-float[hidden]{display:none!important}.gps-runtime-float .gps-runtime-icon{width:19px;height:19px;flex:none}.gps-runtime-float .gps-runtime-dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border:2px solid var(--nova-ui-card);border-radius:50%;background:#9aa7a1}.gps-runtime-float[data-gps-state="recent"]{color:#168451}.gps-runtime-float[data-gps-state="recent"] .gps-runtime-dot{background:#16a34a}.gps-runtime-float[data-gps-state="searching"],.gps-runtime-float[data-gps-state="stale"],.gps-runtime-float[data-gps-state="paused"],.gps-runtime-float[data-gps-state="other-tab"]{color:#a66b09}.gps-runtime-float[data-gps-state="searching"] .gps-runtime-dot,.gps-runtime-float[data-gps-state="stale"] .gps-runtime-dot,.gps-runtime-float[data-gps-state="paused"] .gps-runtime-dot,.gps-runtime-float[data-gps-state="other-tab"] .gps-runtime-dot{background:#e7a51b}.gps-runtime-float[data-gps-state="denied"],.gps-runtime-float[data-gps-state="error"]{color:#b63849}.gps-runtime-float[data-gps-state="denied"] .gps-runtime-dot,.gps-runtime-float[data-gps-state="error"] .gps-runtime-dot{background:#b63849}.gps-runtime-float[data-panel-open="true"]{border-color:var(--nova-ui-primary);box-shadow:0 0 0 3px rgba(8,120,90,.18),0 7px 22px rgba(18,57,47,.13)}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .quick-capture{z-index:1900;max-height:calc(var(--nova-visible-height) - 24px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}.quick-capture h2{font-size:18px;line-height:1.3;overflow-wrap:anywhere}.quick-capture p{font-size:14px;line-height:1.45;overflow-wrap:anywhere}.quick-capture .quick-capture-hint{font-size:14px!important;line-height:1.45!important;color:var(--nova-ui-muted-foreground)!important}.quick-capture-grid label{display:block;margin:6px 0;color:var(--nova-ui-muted-foreground);font-size:14px;font-weight:700}.quick-capture input{height:48px;padding:0 12px;font-size:16px}.quick-capture-photo{min-width:0}.quick-capture-photo img{width:68px;height:68px;flex:none}.quick-capture-photo span{min-width:0;overflow-wrap:anywhere;font-size:13px}.quick-capture-photo button,.quick-capture-actions button{min-height:44px;font-size:14px;touch-action:manipulation}.quick-capture-actions .save{grid-column:1/-1}.quick-capture-actions .gallery{background:var(--nova-ui-muted);color:var(--nova-ui-primary)}
 .confirm-modal{max-height:calc(var(--nova-visible-height) - 24px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;color:var(--nova-ui-foreground);background:var(--nova-ui-card)}
@@ -224,7 +224,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:820px){
  .sidebar{height:var(--nova-sheet-height);max-height:var(--nova-visible-height);padding-bottom:env(safe-area-inset-bottom)}.sidebar.workspace-view{height:min(var(--nova-workspace-height),var(--nova-visible-height))}.sidebar.collapsed,.sidebar.workspace-view.collapsed{height:90px}
  .modal-backdrop{top:calc(var(--nova-visible-top) + env(safe-area-inset-top));right:0;bottom:calc(var(--nova-visible-bottom) + env(safe-area-inset-bottom));left:0;overflow-y:auto;overscroll-behavior:contain;padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}
- .scroll{min-width:0;padding:12px 14px calc(24px + env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto}.fabbar{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--nova-visible-top) + env(safe-area-inset-top) + 8px);grid-template-columns:minmax(0,1fr) 44px 68px 58px;gap:6px;padding:0}.fabbar>button,.mobile-more-actions>summary{min-width:0;min-height:46px;font-size:14px;padding:8px;white-space:normal;text-align:center}.fabbar .location-float{position:relative;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--nova-ui-card);color:var(--nova-ui-foreground)}.fabbar .location-float .location-label{display:none}.mobile-more-actions{display:block}.fabbar #routeTop,.fabbar #fullscreenMap{max-width:none;overflow:visible;text-overflow:clip;white-space:normal}
+ .scroll{min-width:0;padding:12px 14px calc(24px + env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto}.fabbar{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--nova-visible-top) + env(safe-area-inset-top) + 8px);grid-template-columns:minmax(0,1fr) 44px 68px 44px 58px;gap:5px;padding:0}.fabbar>button,.mobile-more-actions>summary{min-width:0;min-height:46px;font-size:14px;padding:8px;white-space:normal;text-align:center}.fabbar .location-float{position:relative;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--nova-ui-card);color:var(--nova-ui-foreground)}.fabbar .location-float .location-label{display:none}.fabbar .gps-runtime-float{display:inline-flex}.mobile-more-actions{display:block}.fabbar #routeTop,.fabbar #fullscreenMap{max-width:none;overflow:visible;text-overflow:clip;white-space:normal}
  .quick-capture{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(var(--nova-visible-bottom) + env(safe-area-inset-bottom) + 10px);width:auto;max-height:calc(var(--nova-visible-height) - 20px);padding:16px;border-radius:22px 22px 14px 14px}.quick-capture-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.quick-capture-actions .save{min-height:50px}.quick-capture-actions .cancel{grid-column:1/-1;grid-row:2}.quick-capture-actions .save{grid-column:1/-1;grid-row:3}
  .kanban-board{grid-template-columns:minmax(0,1fr);gap:10px}.kanban-column{min-width:0;padding:0;overflow:hidden}.kanban-column-head{min-height:50px;margin:0;padding:8px 12px;font-size:14px;touch-action:manipulation}.kanban-column-head button{display:flex;width:100%;min-width:0;min-height:44px;align-items:center;justify-content:space-between;gap:10px;border:0;background:transparent;color:var(--nova-ui-foreground);font-size:14px;font-weight:800;text-align:left;overflow-wrap:anywhere}.kanban-column-head button span{flex:none;min-width:28px;height:28px;font-size:13px}.kanban-cards{gap:9px;padding:0 10px 10px}.kanban-card{min-width:0;padding:12px;border-radius:12px}.kanban-card b{font-size:15px;line-height:1.4;overflow-wrap:anywhere}.kanban-card .meta{font-size:13px;line-height:1.45;overflow-wrap:anywhere}.kanban-card select,.kanban-card button{min-height:44px;font-size:14px}.kanban-card button{margin-top:8px}.kanban-cards[hidden]{display:none}
  .item{min-width:0;padding:14px}.itemname{font-size:15px;line-height:1.4;overflow-wrap:anywhere}.meta{font-size:13px;line-height:1.45;overflow-wrap:anywhere;white-space:normal}.search input{font-size:16px}.search-zone,.search-tools button,.search-tools select,.chips .chip,.filters select,.segment button,.view-tabs button,.actions .btn{min-height:44px;font-size:14px}.filters{grid-template-columns:1fr}.search-tools{grid-template-columns:minmax(0,1fr) auto auto}.search-tools button,.search-tools select{min-width:0}.search-meta{font-size:12px;line-height:1.4}.search-meta button{min-height:40px;font-size:13px}.stitle{min-height:36px;font-size:12px}.workspace-heading b{font-size:18px}.resultsHead,.resultsHead b{font-size:14px}
@@ -232,9 +232,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .route-action-panel{padding:10px}.route-action-panel button{min-height:46px;font-size:13px}.route-action-panel label{font-size:13px}.route-action-panel textarea{min-height:66px;font-size:16px}.route-action-status{font-size:13px;line-height:1.45}
  .toast{top:calc(var(--nova-visible-top) + env(safe-area-inset-top) + 62px);bottom:auto;max-width:calc(100vw - 32px);padding:8px 11px;font-size:13px;line-height:1.35;text-align:center}.popup{font-size:14px}.popup h3{font-size:18px}.crm label{font-size:13px}.crm select,.crm input:not([type="checkbox"]):not([type="radio"]),.crm textarea,.crm button{min-height:44px;font-size:15px}.crm input[type=file]{font-size:13px}.history-empty,.kanban-empty{font-size:14px;line-height:1.5}
 }
-@media(max-width:390px){.fabbar{grid-template-columns:minmax(0,1fr) 44px 62px 54px;gap:5px}.fabbar>button,.mobile-more-actions>summary{min-height:44px;padding:6px;font-size:13px}.fabbar .location-float{width:44px;min-width:44px;height:44px;min-height:44px;padding:0}.quick-capture{padding:14px}}
+@media(max-width:390px){.fabbar{grid-template-columns:minmax(0,1fr) 42px 60px 42px 54px;gap:4px}.fabbar>button,.mobile-more-actions>summary{min-height:44px;padding:6px;font-size:13px}.fabbar .location-float,.fabbar .gps-runtime-float{width:42px;min-width:42px;height:42px;min-height:42px;padding:0}.quick-capture{padding:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}.location-float .gps-live-dot{animation:none!important}}
-@media(min-width:821px){.mobile-more-actions{display:contents}.mobile-more-actions>summary{display:none}.mobile-more-menu{position:static;display:flex;gap:7px;min-width:0;padding:0;border:0;background:transparent;box-shadow:none}}
+@media(min-width:821px){.gps-runtime-float{display:none!important}.mobile-more-actions{display:contents}.mobile-more-actions>summary{display:none}.mobile-more-menu{position:static;display:flex;gap:7px;min-width:0;padding:0;border:0;background:transparent;box-shadow:none}}
 /* Keep prospect details and their form controls readable at normal map zoom. */
 .popup{font-size:14px;line-height:1.45}
 .popup h3{font-size:19px;line-height:1.3}
@@ -330,8 +330,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:820px){.business-detail-card{width:calc(100vw - 16px);max-height:calc(var(--nova-visible-height) - 24px);border-radius:15px}}
 </style>
 <style>
-@media(max-width:820px){.fabbar{grid-template-columns:44px 44px 68px 58px}.fabbar #newPoint{display:grid;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;place-items:center;font-size:22px;line-height:1}.new-point-label{display:none}}
-@media(max-width:390px){.fabbar{grid-template-columns:44px 44px 62px 54px}}
+@media(max-width:820px){.fabbar{grid-template-columns:44px 44px 68px 44px 58px}.fabbar #newPoint{display:grid;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;place-items:center;font-size:22px;line-height:1}.new-point-label{display:none}}
+@media(max-width:390px){.fabbar{grid-template-columns:42px 42px 60px 42px 54px}}
 </style>
 <style>
 .route-stop{flex-wrap:wrap}
@@ -529,9 +529,31 @@ body.embedded-view details>summary::-webkit-details-marker{display:none!importan
 .route-action-panel button.route-start-action{width:100%;min-height:48px;font-size:12px}
 .route-action-panel button.route-finish-action{grid-column:1/-1;border-color:#a33a40;background:var(--nova-ui-card,#fff);color:#a33a40}
 .route-action-panel button.route-finish-action:hover:not(:disabled){background:#fff0f0}
+.modal-backdrop.route-finish-confirm-backdrop{z-index:6200;background:rgba(8,18,16,.68)}
+.route-finish-confirm-card{width:min(460px,100%);padding:22px;border-color:var(--nova-ui-border,#d6e7df);background:var(--nova-ui-card,#fff);color:var(--nova-ui-foreground,#123f35)}
+.route-finish-confirm-heading{display:flex;align-items:flex-start;gap:13px}
+.route-finish-confirm-icon{display:grid;width:44px;height:44px;flex:none;place-items:center;border:1px solid #f2d391;border-radius:14px;background:#fff7e5;color:#a76200}
+.route-finish-confirm-icon svg{width:22px;height:22px}
+.route-finish-confirm-copy{min-width:0;flex:1}
+.route-finish-confirm-copy h2{font-size:18px;line-height:1.3;color:var(--nova-ui-foreground,#123f35)}
+.route-finish-confirm-copy p{margin:5px 0 0;color:var(--nova-ui-muted-foreground,#64766f);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.route-finish-confirm-copy strong{color:var(--nova-ui-foreground,#123f35)}
+.route-finish-summary{display:flex;align-items:center;gap:13px;margin-top:18px;padding:13px;border:1px solid #f0d79f;border-radius:14px;background:#fff8e8;color:#76531b}
+.route-finish-summary.is-complete{border-color:#bfe3d3;background:#edf9f3;color:#176343}
+.route-finish-summary-count{display:grid;width:44px;height:44px;flex:none;place-items:center;border-radius:12px;background:rgba(255,255,255,.72);font-size:21px;font-weight:900;line-height:1}
+.route-finish-summary>div{min-width:0}
+.route-finish-summary b{display:block;font-size:13px;line-height:1.35}
+.route-finish-summary p{margin:3px 0 0;color:inherit;font-size:11px;line-height:1.45;opacity:.88}
+.route-finish-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.route-finish-confirm-actions button{min-height:46px;border-radius:12px;font-size:12px}
+.route-finish-confirm-actions .danger{background:#a93040;color:#fff}
+.route-finish-confirm-actions .danger:hover{background:#922738}
+body.theme-dark .route-finish-confirm-icon{border-color:#674b22;background:#322719;color:#f0bb61}
+body.theme-dark .route-finish-summary{border-color:#6c5327;background:#302818;color:#f0ca7c}
+body.theme-dark .route-finish-summary.is-complete{border-color:#285f4a;background:#172d24;color:#82d5a8}
 #routeOrderLockHint{padding:8px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:9px;background:var(--nova-ui-muted,#f2f8f5)}
 .route-planner-tabs[hidden],#routePlanPane[hidden],#routeListPane[hidden]{display:none!important}
-@media(max-width:820px){.route-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.route-stat:nth-child(3){grid-column:1/-1}}
+@media(max-width:820px){.route-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.route-stat:nth-child(3){grid-column:1/-1}.route-finish-confirm-card{padding:18px}.route-finish-confirm-actions{grid-template-columns:1fr}.route-finish-confirm-actions button{min-height:48px;font-size:14px}}
 </style>
 <style>
 .business-detail-card{width:min(540px,calc(100vw - var(--sheet,0px) - 32px));max-width:calc(100vw - 24px);max-height:min(82dvh,calc(var(--nova-visible-height,100dvh) - 28px));border:1px solid var(--nova-ui-border,#d6e7df);border-radius:18px;background:var(--nova-ui-card,#fff);color:var(--nova-ui-foreground,#123f35);box-shadow:0 22px 60px rgba(8,42,32,.3)}
@@ -995,6 +1017,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
  <button class="float primary-float" id="newPoint" type="button" aria-label="Nuevo punto" title="Nuevo punto"><span aria-hidden="true">＋</span><span class="new-point-label">Nuevo punto</span></button>
  <button class="float location-float" id="locateMe" type="button" aria-label="Mi ubicación" title="Mi ubicación"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg><span class="gps-live-dot" aria-hidden="true"></span><span class="location-label">Mi ubicación</span></button>
  <button class="float" id="mobileSheetToggle" type="button" aria-label="Abrir panel">Panel</button>
+ <button class="float gps-runtime-float" id="gpsRuntimeToggle" type="button" aria-label="Estado del rastreo GPS" title="Estado del rastreo GPS" aria-expanded="false" hidden><svg class="gps-runtime-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10c0 5.2-8 11-8 11S4 15.2 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg><span class="gps-runtime-dot" aria-hidden="true"></span></button>
  <details class="mobile-more-actions"><summary aria-label="Más acciones">Más</summary><div class="mobile-more-menu"><button class="float" id="openMapLayers" type="button">Capas del mapa</button><button class="float" id="routeTop" type="button">Armar ruta</button><button class="float" id="routeFinishQuick" type="button" hidden>Terminar ruta</button><button class="float fullscreen-float" id="fullscreenMap" type="button" title="Ver mapa en pantalla completa" aria-label="Ver mapa en pantalla completa">⛶ Pantalla completa</button></div></details>
 </div>
 <div class="legend" id="potentialLegend" hidden><b>Potencial Nova Hub</b><div class="lr"><i class="ld" style="background:#08785a"></i>A · visita prioritaria</div><div class="lr"><i class="ld" style="background:#eea13d"></i>B · prospecto viable</div><div class="lr"><i class="ld" style="background:#83928d"></i>C · validar operación</div><div class="lr"><i class="ld" style="background:#2364d2"></i>Vendedor activo · últimos 10 min</div></div>
@@ -1047,6 +1070,19 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
   <div class="evidence-modal-media" id="evidenceModalMedia"></div>
   <div class="confirm-modal-actions"><button class="cancel" id="evidenceClose" type="button">Cerrar</button></div>
  </div>
+</div>
+<div class="modal-backdrop route-finish-confirm-backdrop" id="routeFinishConfirmModal" hidden>
+ <section class="confirm-modal route-finish-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="routeFinishConfirmTitle" aria-describedby="routeFinishConfirmDescription routeFinishSummaryTitle routeFinishSummaryDescription">
+  <div class="route-finish-confirm-heading">
+   <span class="route-finish-confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 19H3l9-15.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4.5M12 16.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+   <div class="route-finish-confirm-copy"><h2 id="routeFinishConfirmTitle">Terminar ruta</h2><p id="routeFinishConfirmDescription">Se finalizará la ruta <strong id="routeFinishConfirmName"></strong>.</p></div>
+  </div>
+  <div class="route-finish-summary is-pending" id="routeFinishSummary" role="status">
+   <span class="route-finish-summary-count" id="routeFinishSummaryCount">0</span>
+   <div><b id="routeFinishSummaryTitle">paradas pendientes</b><p id="routeFinishSummaryDescription">Se conservarán en el historial para que puedas darles seguimiento después.</p></div>
+  </div>
+  <div class="confirm-modal-actions route-finish-confirm-actions"><button class="cancel" id="routeFinishConfirmCancel" type="button">Seguir ruta</button><button class="danger" id="routeFinishConfirmAccept" type="button">Terminar ruta</button></div>
+ </section>
 </div>
 <div class="modal-backdrop" id="routeModal" hidden>
  <section class="confirm-modal route-planner-card" role="region" aria-labelledby="routeTitle">
@@ -2405,6 +2441,31 @@ if(window.parent!==window){
   });
   scheduleParentMapOverlayState();
 }
+const gpsRuntimeToggle=document.getElementById('gpsRuntimeToggle');
+function syncGpsRuntimeToggle(data={}){
+  if(!gpsRuntimeToggle)return;
+  const available=Boolean(data.available);
+  const gps=String(data.gps||'stopped');
+  const label=String(data.label||'Captura GPS detenida');
+  gpsRuntimeToggle.hidden=!available;
+  gpsRuntimeToggle.dataset.gpsState=gps;
+  gpsRuntimeToggle.dataset.panelOpen=String(Boolean(data.panelOpen));
+  gpsRuntimeToggle.setAttribute('aria-expanded',String(Boolean(data.panelOpen)));
+  gpsRuntimeToggle.setAttribute('aria-label',`Estado del rastreo GPS: ${label}`);
+  gpsRuntimeToggle.title=`Estado del rastreo GPS: ${label}`;
+}
+window.addEventListener('message',event=>{
+  if(event.origin!==window.location.origin||event.source!==window.parent||event.data?.source!=='novahub-force-sales'||event.data?.type!=='force-sales-gps-state')return;
+  syncGpsRuntimeToggle(event.data);
+});
+gpsRuntimeToggle?.addEventListener('click',()=>{
+  if(window.parent===window)return;
+  const rect=gpsRuntimeToggle.getBoundingClientRect();
+  window.parent.postMessage({
+    source:'novahub-force-sales',type:'force-sales-gps-panel-toggle',open:gpsRuntimeToggle.getAttribute('aria-expanded')!=='true',
+    controlRect:{top:rect.top,right:rect.right},
+  },window.location.origin);
+});
 let assignees = [];
 let assigneesLoadState = 'loading';
 let routeBusinesses = [];
@@ -2667,14 +2728,6 @@ function openBusinessDetailPopup(marker){
   const id=String(markerBusiness?.id??'');
   const business=findBusiness(id)||businesses.find(item=>String(item.id)===id)||markerBusiness;
   if(!id||!business)return;
-  if(!routePlanningMode){
-    const route=preferredSavedRouteForBusiness(business);
-    if(route&&openSavedRoute(route.id)){
-      setRoutePlannerTab('plan');
-      toast(`Este punto pertenece a la ruta «${route.name||'Ruta comercial'}»`);
-      return;
-    }
-  }
   const overlay=document.getElementById('businessDetailOverlay');
   const wasAlreadyOpen=!overlay?.hidden&&String(currentPopupBusinessId||'')===id;
   if(nativeInfoWindowOpen){
@@ -7996,6 +8049,62 @@ async function startCurrentRoute(){
     else toast(String(activeRemoteRoute()?.status||'').toUpperCase()==='IN_PROGRESS'?'Ruta iniciada':'Inicio guardado y sincronizado');
   }catch(error){console.warn('No se pudo guardar el inicio de la ruta',error);toast(error?.message||'No se pudo guardar el inicio de esta ruta')}
 }
+let routeFinishConfirmationResolve=null;
+let routeFinishConfirmationReturnFocus=null;
+function resolveRouteFinishConfirmation(confirmed){
+  const modal=document.getElementById('routeFinishConfirmModal');
+  if(!modal||modal.hidden)return;
+  modal.hidden=true;
+  const resolve=routeFinishConfirmationResolve;
+  const returnFocus=routeFinishConfirmationReturnFocus;
+  routeFinishConfirmationResolve=null;
+  routeFinishConfirmationReturnFocus=null;
+  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+  resolve?.(Boolean(confirmed));
+}
+function requestRouteFinishConfirmation(route,remainingCount){
+  const modal=document.getElementById('routeFinishConfirmModal');
+  if(!modal){toast('No se pudo abrir la confirmación para terminar la ruta');return Promise.resolve(false)}
+  if(routeFinishConfirmationResolve)resolveRouteFinishConfirmation(false);
+  const safeRemaining=Math.max(0,Number(remainingCount)||0);
+  const summary=document.getElementById('routeFinishSummary');
+  const count=document.getElementById('routeFinishSummaryCount');
+  const title=document.getElementById('routeFinishSummaryTitle');
+  const description=document.getElementById('routeFinishSummaryDescription');
+  const routeName=document.getElementById('routeFinishConfirmName');
+  if(routeName)routeName.textContent=`«${route.name||'esta ruta'}»`;
+  if(summary)summary.classList.toggle('is-complete',safeRemaining===0);
+  if(count)count.textContent=safeRemaining?String(safeRemaining):'✓';
+  if(title)title.textContent=safeRemaining?`parada${safeRemaining===1?'':'s'} pendiente${safeRemaining===1?'':'s'}`:'Todas las paradas están realizadas';
+  if(description)description.textContent=safeRemaining
+    ? 'Se conservarán en el historial para que puedas darles seguimiento después.'
+    : 'La ruta quedará marcada como terminada en el historial.';
+  routeFinishConfirmationReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  const promise=new Promise(resolve=>{routeFinishConfirmationResolve=resolve});
+  modal.hidden=false;
+  requestAnimationFrame(()=>document.getElementById('routeFinishConfirmCancel')?.focus({preventScroll:true}));
+  return promise;
+}
+document.getElementById('routeFinishConfirmCancel')?.addEventListener('click',()=>resolveRouteFinishConfirmation(false));
+document.getElementById('routeFinishConfirmAccept')?.addEventListener('click',()=>resolveRouteFinishConfirmation(true));
+document.getElementById('routeFinishConfirmModal')?.addEventListener('click',event=>{
+  if(event.target===event.currentTarget)resolveRouteFinishConfirmation(false);
+});
+document.addEventListener('keydown',event=>{
+  const modal=document.getElementById('routeFinishConfirmModal');
+  if(!modal||modal.hidden)return;
+  if(event.key==='Escape'){
+    event.preventDefault();
+    resolveRouteFinishConfirmation(false);
+    return;
+  }
+  if(event.key!=='Tab')return;
+  const controls=[...modal.querySelectorAll('button:not([disabled])')].filter(control=>control.getClientRects().length>0);
+  if(!controls.length)return;
+  const first=controls[0],last=controls[controls.length-1];
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+});
 async function finishCurrentRoute(routeId=activeRemoteRouteId){
   if(routeFinishInProgress)return;
   const route=remoteRoutes.find(item=>String(item.id)===String(routeId||''))||activeRemoteRoute();
@@ -8009,10 +8118,7 @@ async function finishCurrentRoute(routeId=activeRemoteRouteId){
   if(existing){toast(existing.status==='BLOCKED'?'La finalización requiere revisión; reintenta desde el aviso de sincronización.':'La finalización ya está pendiente de sincronizar.');return}
   const pendingIds=new Set(routePendingStopIds(route.id));
   const remaining=(route.stops||[]).filter(stop=>!['COMPLETED','SKIPPED'].includes(String(stop.status||'PENDING').toUpperCase())&&!pendingIds.has(String(stop.id)));
-  const message=remaining.length
-    ? `¿Terminar “${route.name||'esta ruta'}” ahora? Quedarán ${remaining.length} parada${remaining.length===1?'':'s'} sin realizar y se conservarán pendientes en el historial.`
-    : `¿Terminar “${route.name||'esta ruta'}”?`;
-  if(!window.confirm(message))return;
+  if(!await requestRouteFinishConfirmation(route,remaining.length))return;
   routeFinishInProgress=true;
   renderRouteActionFeedback();
   try{

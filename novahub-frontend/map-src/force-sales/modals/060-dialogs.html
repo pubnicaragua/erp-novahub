@@ -26,6 +26,19 @@
   <div class="confirm-modal-actions"><button class="cancel" id="evidenceClose" type="button">Cerrar</button></div>
  </div>
 </div>
+<div class="modal-backdrop route-finish-confirm-backdrop" id="routeFinishConfirmModal" hidden>
+ <section class="confirm-modal route-finish-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="routeFinishConfirmTitle" aria-describedby="routeFinishConfirmDescription routeFinishSummaryTitle routeFinishSummaryDescription">
+  <div class="route-finish-confirm-heading">
+   <span class="route-finish-confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 19H3l9-15.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4.5M12 16.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+   <div class="route-finish-confirm-copy"><h2 id="routeFinishConfirmTitle">Terminar ruta</h2><p id="routeFinishConfirmDescription">Se finalizará la ruta <strong id="routeFinishConfirmName"></strong>.</p></div>
+  </div>
+  <div class="route-finish-summary is-pending" id="routeFinishSummary" role="status">
+   <span class="route-finish-summary-count" id="routeFinishSummaryCount">0</span>
+   <div><b id="routeFinishSummaryTitle">paradas pendientes</b><p id="routeFinishSummaryDescription">Se conservarán en el historial para que puedas darles seguimiento después.</p></div>
+  </div>
+  <div class="confirm-modal-actions route-finish-confirm-actions"><button class="cancel" id="routeFinishConfirmCancel" type="button">Seguir ruta</button><button class="danger" id="routeFinishConfirmAccept" type="button">Terminar ruta</button></div>
+ </section>
+</div>
 <div class="modal-backdrop" id="routeModal" hidden>
  <section class="confirm-modal route-planner-card" role="region" aria-labelledby="routeTitle">
   <header class="route-planner-head"><div><h2 id="routeTitle">Planificar ruta comercial</h2><p id="routeDescription">Elige los puntos en el mapa.</p></div><button class="route-panel-close" id="routePanelClose" type="button" aria-label="Cerrar panel de rutas" title="Cerrar panel de rutas">×</button></header>

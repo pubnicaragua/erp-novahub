@@ -96,3 +96,28 @@ if(window.parent!==window){
   });
   scheduleParentMapOverlayState();
 }
+const gpsRuntimeToggle=document.getElementById('gpsRuntimeToggle');
+function syncGpsRuntimeToggle(data={}){
+  if(!gpsRuntimeToggle)return;
+  const available=Boolean(data.available);
+  const gps=String(data.gps||'stopped');
+  const label=String(data.label||'Captura GPS detenida');
+  gpsRuntimeToggle.hidden=!available;
+  gpsRuntimeToggle.dataset.gpsState=gps;
+  gpsRuntimeToggle.dataset.panelOpen=String(Boolean(data.panelOpen));
+  gpsRuntimeToggle.setAttribute('aria-expanded',String(Boolean(data.panelOpen)));
+  gpsRuntimeToggle.setAttribute('aria-label',`Estado del rastreo GPS: ${label}`);
+  gpsRuntimeToggle.title=`Estado del rastreo GPS: ${label}`;
+}
+window.addEventListener('message',event=>{
+  if(event.origin!==window.location.origin||event.source!==window.parent||event.data?.source!=='novahub-force-sales'||event.data?.type!=='force-sales-gps-state')return;
+  syncGpsRuntimeToggle(event.data);
+});
+gpsRuntimeToggle?.addEventListener('click',()=>{
+  if(window.parent===window)return;
+  const rect=gpsRuntimeToggle.getBoundingClientRect();
+  window.parent.postMessage({
+    source:'novahub-force-sales',type:'force-sales-gps-panel-toggle',open:gpsRuntimeToggle.getAttribute('aria-expanded')!=='true',
+    controlRect:{top:rect.top,right:rect.right},
+  },window.location.origin);
+});

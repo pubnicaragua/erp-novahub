@@ -263,6 +263,62 @@ async function startCurrentRoute(){
     else toast(String(activeRemoteRoute()?.status||'').toUpperCase()==='IN_PROGRESS'?'Ruta iniciada':'Inicio guardado y sincronizado');
   }catch(error){console.warn('No se pudo guardar el inicio de la ruta',error);toast(error?.message||'No se pudo guardar el inicio de esta ruta')}
 }
+let routeFinishConfirmationResolve=null;
+let routeFinishConfirmationReturnFocus=null;
+function resolveRouteFinishConfirmation(confirmed){
+  const modal=document.getElementById('routeFinishConfirmModal');
+  if(!modal||modal.hidden)return;
+  modal.hidden=true;
+  const resolve=routeFinishConfirmationResolve;
+  const returnFocus=routeFinishConfirmationReturnFocus;
+  routeFinishConfirmationResolve=null;
+  routeFinishConfirmationReturnFocus=null;
+  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+  resolve?.(Boolean(confirmed));
+}
+function requestRouteFinishConfirmation(route,remainingCount){
+  const modal=document.getElementById('routeFinishConfirmModal');
+  if(!modal){toast('No se pudo abrir la confirmación para terminar la ruta');return Promise.resolve(false)}
+  if(routeFinishConfirmationResolve)resolveRouteFinishConfirmation(false);
+  const safeRemaining=Math.max(0,Number(remainingCount)||0);
+  const summary=document.getElementById('routeFinishSummary');
+  const count=document.getElementById('routeFinishSummaryCount');
+  const title=document.getElementById('routeFinishSummaryTitle');
+  const description=document.getElementById('routeFinishSummaryDescription');
+  const routeName=document.getElementById('routeFinishConfirmName');
+  if(routeName)routeName.textContent=`«${route.name||'esta ruta'}»`;
+  if(summary)summary.classList.toggle('is-complete',safeRemaining===0);
+  if(count)count.textContent=safeRemaining?String(safeRemaining):'✓';
+  if(title)title.textContent=safeRemaining?`parada${safeRemaining===1?'':'s'} pendiente${safeRemaining===1?'':'s'}`:'Todas las paradas están realizadas';
+  if(description)description.textContent=safeRemaining
+    ? 'Se conservarán en el historial para que puedas darles seguimiento después.'
+    : 'La ruta quedará marcada como terminada en el historial.';
+  routeFinishConfirmationReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  const promise=new Promise(resolve=>{routeFinishConfirmationResolve=resolve});
+  modal.hidden=false;
+  requestAnimationFrame(()=>document.getElementById('routeFinishConfirmCancel')?.focus({preventScroll:true}));
+  return promise;
+}
+document.getElementById('routeFinishConfirmCancel')?.addEventListener('click',()=>resolveRouteFinishConfirmation(false));
+document.getElementById('routeFinishConfirmAccept')?.addEventListener('click',()=>resolveRouteFinishConfirmation(true));
+document.getElementById('routeFinishConfirmModal')?.addEventListener('click',event=>{
+  if(event.target===event.currentTarget)resolveRouteFinishConfirmation(false);
+});
+document.addEventListener('keydown',event=>{
+  const modal=document.getElementById('routeFinishConfirmModal');
+  if(!modal||modal.hidden)return;
+  if(event.key==='Escape'){
+    event.preventDefault();
+    resolveRouteFinishConfirmation(false);
+    return;
+  }
+  if(event.key!=='Tab')return;
+  const controls=[...modal.querySelectorAll('button:not([disabled])')].filter(control=>control.getClientRects().length>0);
+  if(!controls.length)return;
+  const first=controls[0],last=controls[controls.length-1];
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+});
 async function finishCurrentRoute(routeId=activeRemoteRouteId){
   if(routeFinishInProgress)return;
   const route=remoteRoutes.find(item=>String(item.id)===String(routeId||''))||activeRemoteRoute();
@@ -276,10 +332,7 @@ async function finishCurrentRoute(routeId=activeRemoteRouteId){
   if(existing){toast(existing.status==='BLOCKED'?'La finalización requiere revisión; reintenta desde el aviso de sincronización.':'La finalización ya está pendiente de sincronizar.');return}
   const pendingIds=new Set(routePendingStopIds(route.id));
   const remaining=(route.stops||[]).filter(stop=>!['COMPLETED','SKIPPED'].includes(String(stop.status||'PENDING').toUpperCase())&&!pendingIds.has(String(stop.id)));
-  const message=remaining.length
-    ? `¿Terminar “${route.name||'esta ruta'}” ahora? Quedarán ${remaining.length} parada${remaining.length===1?'':'s'} sin realizar y se conservarán pendientes en el historial.`
-    : `¿Terminar “${route.name||'esta ruta'}”?`;
-  if(!window.confirm(message))return;
+  if(!await requestRouteFinishConfirmation(route,remaining.length))return;
   routeFinishInProgress=true;
   renderRouteActionFeedback();
   try{
