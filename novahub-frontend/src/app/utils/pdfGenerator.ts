@@ -301,7 +301,7 @@ async function loadPdfDesign(targetKey: string) {
         // Las plantillas importadas antiguas pueden contener fragmentos de
         // texto posicionados, pero no la estructura comercial semántica.
         // Se conservan guardadas y esta salida usa la nueva base completa.
-        return createSystemDefaultPdfDesign(target.key);
+        return resolvePdfDesignForRender(target.key, savedDesign);
       }
       // Diseños SYSTEM de versiones anteriores solo guardaban settings. Los
       // elevamos al contrato semántico para que también sean editables y no
@@ -368,8 +368,8 @@ export async function getPdfDesign(targetKey: string) {
       ? storedSettings.curatedTemplateSelection as PdfCuratedTemplateSelection
       : null;
     const selectedCuratedTemplate = attachedCuratedTemplate
-      || profile?.curatedTemplates?.document[normalizedTarget]
-      || profile?.curatedTemplates?.branch[normalizedTarget];
+      || profile?.curatedTemplates?.document?.[normalizedTarget]
+      || profile?.curatedTemplates?.branch?.[normalizedTarget];
     if (isPdfTemplateFixed(normalizedTarget)) {
       return {
         ...design,

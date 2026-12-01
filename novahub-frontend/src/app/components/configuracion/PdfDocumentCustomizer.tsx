@@ -232,7 +232,7 @@ function createCuratedPreviewData(targetKey: string, companyProfile: PdfCompanyP
 
 export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName = '', corporateColor = '#10b981', logo, canEdit = true, canCreate = true, canImport = false, canDelete = true, managerScope = false, designService }: { tenantId?: string; branchName?: string; companyName?: string; corporateColor?: string; logo?: string | null; canEdit?: boolean; canCreate?: boolean; canImport?: boolean; canDelete?: boolean; managerScope?: boolean; designService?: typeof branchPdfDocumentDesignService }) {
   const pdfDocumentDesignService = designService || branchPdfDocumentDesignService;
-  const documentTargets = managerScope ? PDF_TEMPLATE_TARGETS.filter(target => target.module === 'manager') : DOCUMENTS;
+  const documentTargets = useMemo(() => managerScope ? PDF_TEMPLATE_TARGETS.filter(target => target.module === 'manager') : DOCUMENTS, [managerScope]);
   const documentModules = managerScope ? PDF_TEMPLATE_MODULES.filter(module => module.id === 'manager') : PDF_TEMPLATE_MODULES;
   const defaultDocumentType = managerScope ? 'manager.overview.overview.pdf' : 'ventas.estimate';
   const scopeKind = managerScope ? 'manager-group' : 'branch';
@@ -247,7 +247,6 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
   const [pendingCuratedPackage, setPendingCuratedPackage] = useState<PendingCuratedPackage | null>(null);
   const [isCuratedPackagePreflightOpen, setIsCuratedPackagePreflightOpen] = useState(false);
   const [previewTitle, setPreviewTitle] = useState('');
-  const [curatedOverridesDraft, setCuratedOverridesDraft] = useState<PdfCuratedTemplateSelection['overrides']>({});
   const curatedPackageInputRef = useRef<HTMLInputElement>(null);
   const curatedImportTargetIdRef = useRef<string | undefined>(undefined);
   const [folders, setFolders] = useState<PdfDocumentDesignFolder[]>([]);
@@ -460,22 +459,12 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       return () => { cancelled = true; };
     }
     const load = async () => {
-      let savedAppearanceProfile = await pdfDocumentDesignService.getAppearanceProfile().catch(() => null);
-      if (cancelled) return;
-      if (savedAppearanceProfile && canEditCompanyProfile && savedAppearanceProfile.templateId !== PDF_DEFAULT_TEMPLATE_ID) {
-        try {
-          await pdfDocumentDesignService.applyTemplate(PDF_DEFAULT_TEMPLATE_ID);
-          clearPdfDesignCache();
-          savedAppearanceProfile = await pdfDocumentDesignService.getAppearanceProfile().catch(() => savedAppearanceProfile);
-        } catch (error: any) {
-          toast.error(error?.message || `No se pudo activar la plantilla Predeterminada para ${managerScope ? 'el grupo empresarial' : 'esta sucursal'}`);
-        }
-      }
-      const [records, folderRecords, savedCompanyProfile, curatedRecords] = await Promise.all([
+      const [records, folderRecords, savedCompanyProfile, curatedRecords, savedAppearanceProfile] = await Promise.all([
         pdfDocumentDesignService.list(),
         pdfDocumentDesignService.listFolders(),
         pdfDocumentDesignService.getCompanyProfile().catch(() => null),
         pdfDocumentDesignService.listCuratedTemplates().catch(() => []),
+        pdfDocumentDesignService.getAppearanceProfile(),
       ]);
       if (cancelled) return;
       const normalizedAppearanceProfile = savedAppearanceProfile && typeof savedAppearanceProfile === 'object' ? savedAppearanceProfile : {};
@@ -512,9 +501,11 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         setAppearanceOverridesExplicit(false);
       }
     };
-    void load().catch(() => {}).finally(() => { if (!cancelled) setIsLoading(false); });
+    void load().catch((error: unknown) => {
+      if (!cancelled) toast.error(error instanceof Error ? error.message : 'No se pudo cargar la configuración de PDF.');
+    }).finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, [canEditCompanyProfile, companyName, documentTargets, documentViewStorageKey, hasActiveBranchScope, loadDesign, logo, managerScope, resetDraftForScope, tenantId]);
+  }, [companyName, documentTargets, documentViewStorageKey, hasActiveBranchScope, loadDesign, logo, managerScope, pdfDocumentDesignService, resetDraftForScope, tenantId]);
   useEffect(() => {
     if (settings.paletteMode !== 'corporate' || !corporateColor || activeId !== 'draft') return;
     const timer = setTimeout(() => { setSettings(prev => ({ ...prev, primaryColor: corporateColor })); }, 0);
@@ -555,12 +546,12 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     return createCuratedPreviewData(previewDocument, companyProfile, effectiveSettings.footerText, canvasLogo);
   }, [previewDocument, companyProfile, effectiveSettings.footerText, canvasLogo]);
   const attachedCuratedSelection = activeDesign?.settings?.curatedTemplateSelection as PdfCuratedTemplateSelection | undefined;
-  const designCuratedSelection = activeId !== 'draft' && appearanceScope === 'document'
-    && activeDesign?.documentTypes?.some(type => normalizePdfTemplateKey(type) === normalizePdfTemplateKey(previewDocument))
+  const designCuratedSelection = activeDesign?.documentTypes?.some(type => normalizePdfTemplateKey(type) === normalizePdfTemplateKey(previewDocument))
     && attachedCuratedSelection?.templateId && attachedCuratedSelection?.revisionId
     ? attachedCuratedSelection
     : undefined;
-  const scopedCuratedSelection = designCuratedSelection || appearanceProfile.curatedTemplates?.[appearanceScope]?.[previewDocument];
+  const scopedCuratedSelection = (appearanceScope === 'document' ? designCuratedSelection : undefined)
+    || appearanceProfile.curatedTemplates?.[appearanceScope]?.[previewDocument];
   const scopedCuratedTemplate = scopedCuratedSelection
     ? curatedTemplates.find(template => template.id === scopedCuratedSelection.templateId) || null
     : null;
@@ -573,45 +564,36 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
   const activeCuratedSelection = activeCuratedSelectionScope
     ? designCuratedSelection || appearanceProfile.curatedTemplates?.[activeCuratedSelectionScope]?.[previewDocument] || null
     : null;
-  const activeCuratedTemplate = activeCuratedSelection
-    ? curatedTemplates.find(template => template.id === activeCuratedSelection.templateId) || null
-    : null;
-  const activeCuratedRevision = activeCuratedTemplate?.revisions.find(revision => revision.id === activeCuratedSelection?.revisionId) || null;
   const activeCuratedSelectionTemplateId = activeCuratedSelection?.templateId || '';
   const activeCuratedSelectionRevisionId = activeCuratedSelection?.revisionId || '';
-  const activeCuratedTemplateId = activeCuratedTemplate?.id || '';
-  const activeCuratedRevisionId = activeCuratedRevision?.id || '';
+  const activeCuratedRevision = curatedTemplates.find(template => template.id === activeCuratedSelectionTemplateId)
+    ?.revisions.find(revision => revision.id === activeCuratedSelectionRevisionId);
   const activeCuratedOverrides = activeCuratedSelection?.overrides;
   const getCuratedPreviewOverrides = useCallback((
     templateOverrides: PdfCuratedTemplateSelection['overrides'],
     targetKey: string,
-    scope: PdfCuratedTemplateScope,
   ) => resolveCuratedTemplateAppearanceOverrides(
     templateOverrides,
     appearanceProfile,
-    scope === 'document' && normalizePdfTemplateKey(targetKey) === normalizePdfTemplateKey(previewDocument)
+    normalizePdfTemplateKey(targetKey) === normalizePdfTemplateKey(previewDocument)
       ? appearanceOverrides
       : {},
   ), [appearanceOverrides, appearanceProfile, previewDocument]);
   useEffect(() => {
-    setCuratedOverridesDraft(scopedCuratedSelection?.overrides ? { ...scopedCuratedSelection.overrides } : {});
-  }, [previewDocument, appearanceScope, scopedCuratedSelection?.templateId, scopedCuratedSelection?.revisionId]);
-  useEffect(() => {
     let cancelled = false;
     setPreviewedCuratedSelection(null);
+    setIsPreviewRendering(true);
     const timer = window.setTimeout(() => {
-      setIsPreviewRendering(true);
       setPreviewError('');
       setPreviewTitle('');
       const renderPreview = async () => {
-        if (activeCuratedSelectionTemplateId && CURATED_TARGET_SET.has(previewDocument)) {
-          if (!activeCuratedTemplateId || !activeCuratedRevisionId || !activeCuratedSelectionScope) throw new Error(`No se pudo cargar la revisión de plantilla seleccionada en ${pdfSharedScopePhrase}.`);
+        if (activeCuratedSelectionTemplateId && activeCuratedSelectionRevisionId && activeCuratedSelectionScope && CURATED_TARGET_SET.has(previewDocument)) {
           const data = await toCuratedPreviewData(previewData as Record<string, any>);
-          return pdfDocumentDesignService.previewCuratedTemplate(activeCuratedTemplateId, {
-            revisionId: activeCuratedRevisionId,
+          return pdfDocumentDesignService.previewCuratedTemplate(activeCuratedSelectionTemplateId, {
+            revisionId: activeCuratedSelectionRevisionId,
             targetKey: previewDocument,
             scope: activeCuratedSelectionScope,
-            overrides: getCuratedPreviewOverrides(activeCuratedSelectionScope === appearanceScope ? curatedOverridesDraft : activeCuratedOverrides, previewDocument, activeCuratedSelectionScope),
+            overrides: getCuratedPreviewOverrides(activeCuratedOverrides, previewDocument),
             data,
             format: curatedFormatForTarget(previewDocument, effectiveSettings.paperSize),
           });
@@ -632,15 +614,6 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
         previewObjectUrlRef.current = nextUrl;
         setPreviewUrl(nextUrl);
-        if (activeCuratedSelectionTemplateId && activeCuratedSelectionRevisionId && activeCuratedSelectionScope) {
-          setPreviewedCuratedSelection({
-            templateId: activeCuratedSelectionTemplateId,
-            revisionId: activeCuratedSelectionRevisionId,
-            targetKey: previewDocument,
-            scope: appearanceScope,
-            overrides: activeCuratedSelectionScope === appearanceScope ? curatedOverridesDraft : activeCuratedOverrides || {},
-          });
-        }
       }).catch((error: unknown) => {
         if (!cancelled) setPreviewError(error instanceof Error ? error.message : 'No se pudo generar la vista previa.');
       }).finally(() => {
@@ -651,7 +624,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [templateDefinition, effectiveSettings, previewDocument, previewData, activeCuratedSelectionTemplateId, activeCuratedSelectionRevisionId, activeCuratedOverrides, activeCuratedSelectionScope, activeCuratedTemplateId, activeCuratedRevisionId, appearanceScope, curatedOverridesDraft, getCuratedPreviewOverrides, pdfSharedScopePhrase]);
+  }, [templateDefinition, effectiveSettings, previewDocument, previewData, activeCuratedSelectionTemplateId, activeCuratedSelectionRevisionId, activeCuratedOverrides, activeCuratedSelectionScope, appearanceScope, getCuratedPreviewOverrides, pdfDocumentDesignService]);
   useEffect(() => () => {
     if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current);
   }, []);
@@ -663,10 +636,13 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
   const canSaveCurrentCuratedPreview = Boolean(previewedCuratedSelection
     && previewedCuratedSelection.targetKey === previewDocument
     && previewedCuratedSelection.scope === appearanceScope);
-  const savePreviewDisabled = !hasActiveBranchScope || isPreviewRendering || curatedBusy
+  const savePreviewDisabled = !hasActiveBranchScope || isLoading || isPreviewRendering || curatedBusy || activatingDesignId !== null
     || (isPdfTemplateFixed(selectedTarget)
       ? !canManageCuratedForTarget || !canSaveCurrentCuratedPreview
       : appearanceScope === 'branch' ? !canEditCompanyProfile : !canModifyActive);
+  const savePreviewLabel = appearanceScope === 'branch'
+    ? previewedCuratedSelection?.scope === 'branch' ? 'Aplicar a todos los compatibles' : 'Guardar estos cambios'
+    : isPdfTemplateFixed(selectedTarget) ? 'Aplicar plantilla' : canEdit ? 'Guardar y aplicar' : 'Guardar diseño';
   const footerAppearanceValues = appearanceScope === 'branch'
     ? appearancePanelValues
     : resolvedEditorAppearance.effective;
@@ -850,7 +826,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         revisionId: revision.id,
         targetKey,
         scope,
-        overrides: getCuratedPreviewOverrides(overrides, targetKey, scope),
+        overrides: getCuratedPreviewOverrides(overrides, targetKey),
         data,
         format: curatedFormatForTarget(targetKey, effectiveSettings.paperSize),
       });
@@ -894,12 +870,11 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       appearanceProfileRef.current = savedProfile;
       savedAppearanceProfileRef.current = savedProfile;
       setAppearanceProfile(savedProfile);
-      setCuratedOverridesDraft(overrides || {});
+      setPreviewedCuratedSelection(null);
       clearPdfDesignCache();
       toast.success(scope === 'branch'
         ? `«${template.name}» quedó aplicada a ${targetKeys.length} ${targetKeys.length === 1 ? 'documento compatible' : 'documentos compatibles'} de ${pdfSharedScopePhrase}.`
         : `«${template.name}» quedó seleccionada para este PDF.`);
-      if (targetKeys.includes(previewDocument)) await renderCuratedRevisionPreview(template, publishedRevision, scope, overrides, previewDocument);
       return true;
     } catch (error: any) {
       toast.error(error?.message || 'No se pudo activar la plantilla preparada.');
@@ -1011,21 +986,23 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     setCuratedBusy(true);
     try {
       if (appearanceScope === 'document' && activeDesign?.settings?.curatedTemplateSelection) {
+        const savedSettings = { ...activeDesign.settings };
+        delete savedSettings.curatedTemplateSelection;
+        const updated = await pdfDocumentDesignService.update(activeDesign.id, { ...activeDesign, settings: savedSettings });
         setSettings(previous => {
           const next = { ...previous };
           delete next.curatedTemplateSelection;
           return next;
         });
-        setDesigns(previous => previous.map(record => record.id === activeDesign.id
-          ? { ...record, settings: Object.fromEntries(Object.entries(record.settings || {}).filter(([key]) => key !== 'curatedTemplateSelection')) }
-          : record));
+        setDesigns(previous => previous.map(record => record.id === updated.id ? updated : record));
+      } else {
+        await pdfDocumentDesignService.clearCuratedSelection(appearanceScope, previewDocument);
+        const savedProfile = await pdfDocumentDesignService.getAppearanceProfile();
+        appearanceProfileRef.current = savedProfile;
+        savedAppearanceProfileRef.current = savedProfile;
+        setAppearanceProfile(savedProfile);
       }
-      await pdfDocumentDesignService.clearCuratedSelection(appearanceScope, previewDocument);
-      const savedProfile = await pdfDocumentDesignService.getAppearanceProfile();
-      appearanceProfileRef.current = savedProfile;
-      savedAppearanceProfileRef.current = savedProfile;
-      setAppearanceProfile(savedProfile);
-      setCuratedOverridesDraft({});
+      setPreviewedCuratedSelection(null);
       clearPdfDesignCache();
       toast.success('Se restableció la plantilla anterior para este alcance.');
     } catch (error: any) {
@@ -1056,14 +1033,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         version: revision.version,
         overrides: overrides || {},
       };
-      const saved = await saveDesign({
-        curatedTemplateSelection: selection,
-        successMessage: `Diseño guardado con «${template.name}»; actívalo cuando quieras usarlo en las exportaciones.`,
-      });
-      if (saved) {
-        setSettings(previous => ({ ...previous, curatedTemplateSelection: selection }));
-        setPreviewedCuratedSelection({ templateId: template.id, revisionId: revision.id, targetKey: previewDocument, scope: 'document', overrides: overrides || {} });
-      }
+      await saveDesign({ curatedTemplateSelection: selection });
     } catch (error: any) {
       toast.error(error?.message || 'No se pudo guardar la plantilla dentro del diseño.');
     } finally {
@@ -1071,11 +1041,22 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     }
   };
 
+  const applySavedDesign = async (id: string, target: PdfDocumentType) => {
+    const activated = await pdfDocumentDesignService.activate(id);
+    setDesigns(previous => previous.map(item => {
+      if (item.id === activated.id) return activated;
+      return item.documentTypes?.some(type => normalizePdfTemplateKey(type) === target)
+        ? { ...item, isActive: false }
+        : item;
+    }));
+    clearPdfDesignCache(target);
+    return activated;
+  };
+
   const saveDesign = async (options: {
     appearanceOverrides?: Partial<PdfAppearanceOverrides>;
     appearanceOverridesExplicit?: boolean;
     curatedTemplateSelection?: PdfCuratedTemplateSelection | null;
-    successMessage?: string;
   } = {}): Promise<boolean> => {
     if (!canEditPdfTemplate(previewDocument)) {
       toast.error(isPdfTemplateFixed(previewDocument)
@@ -1091,13 +1072,12 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       const sourceType: PdfDocumentDesignRecord['sourceType'] = sourceMetadata?.sourceType === 'UPLOADED_PDF' || sourceMetadata?.sourceType === 'UPLOADED_HTML' || sourceMetadata?.sourceType === 'AI_ANALYZED' ? sourceMetadata.sourceType : 'SYSTEM';
       const savedDocumentType = normalizePdfTemplateKey(assignedDocuments[0] || previewDocument);
       const persistedSettings = applyStandardPdfLayoutSettings(savedDocumentType, { ...settings } as Record<string, unknown>);
-      if (options.curatedTemplateSelection !== undefined) {
-        if (options.curatedTemplateSelection) persistedSettings.curatedTemplateSelection = options.curatedTemplateSelection;
-        else delete persistedSettings.curatedTemplateSelection;
-      }
+      const savedSelection = options.curatedTemplateSelection === undefined ? designCuratedSelection : options.curatedTemplateSelection;
+      if (savedSelection) persistedSettings.curatedTemplateSelection = savedSelection;
+      else delete persistedSettings.curatedTemplateSelection;
       const persistedAppearanceOverrides = options.appearanceOverrides ?? appearanceOverrides;
       const persistAppearanceOverrides = options.appearanceOverridesExplicit ?? appearanceOverridesExplicit;
-      if (persistAppearanceOverrides) persistedSettings.appearanceOverrides = persistedAppearanceOverrides;
+      if (persistAppearanceOverrides || Object.keys(persistedAppearanceOverrides).length) persistedSettings.appearanceOverrides = persistedAppearanceOverrides;
       else delete persistedSettings.appearanceOverrides;
       delete persistedSettings.logoUrl;
       if ((typeof persistedSettings.templateLogoUri === 'string' && persistedSettings.templateLogoUri.trim())
@@ -1112,7 +1092,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         ...templateDefinition,
         metadata: {
           ...(templateDefinition.metadata || {}),
-      ...(isSalesPdfLayoutTarget(savedDocumentType) ? { preset: 'sales-custom', salesLayoutVersion: salesPdfLayoutVersionForTarget(savedDocumentType) } : {}),
+          ...(isSalesPdfLayoutTarget(savedDocumentType) ? { preset: 'sales-custom', salesLayoutVersion: salesPdfLayoutVersionForTarget(savedDocumentType) } : {}),
           ...(isPurchasePdfLayoutTarget(savedDocumentType) ? { preset: 'purchase-custom', purchaseLayoutVersion: PURCHASE_PDF_LAYOUT_VERSION } : {}),
         },
       };
@@ -1127,7 +1107,16 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
       setDesigns(previous => createAsNew ? [savedForState, ...previous] : previous.map(item => item.id === saved.id ? savedForState : item));
       setActiveId(saved.id); setTemplateDefinition(savedDefinition); setName(saved.name);
       if (options.curatedTemplateSelection !== undefined) setSettings(previous => ({ ...previous, curatedTemplateSelection: options.curatedTemplateSelection || undefined }));
-      toast.success(options.successMessage || (saved.name !== name.trim() ? `Diseño guardado como «${saved.name}»` : 'Diseño PDF guardado'));
+      setPreviewedCuratedSelection(null);
+      if (!saved.isActive && canEdit) {
+        try {
+          await applySavedDesign(saved.id, savedDocumentType);
+        } catch (error: any) {
+          toast.error(`El diseño se guardó, pero no pudo aplicarse. ${error?.message || 'Usa Aplicar en Mis diseños para reintentar.'}`);
+          return false;
+        }
+      }
+      toast.success(saved.isActive || canEdit ? `«${saved.name}» quedó aplicado a ${documentLabel(savedDocumentType)}.` : 'Diseño PDF guardado como borrador');
       return true;
     } catch (error: any) { toast.error(error?.message || 'No se pudo guardar el diseño'); return false; } finally { setIsSaving(false); }
   };
@@ -1160,17 +1149,13 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     else void saveDesign();
   };
   const activateDesign = async (record: PdfDocumentDesignRecord) => {
-    if (!hasActiveBranchScope || !canEdit || record.isActive || activatingDesignId) return;
+    if (!hasActiveBranchScope || !canEdit || record.isActive || activatingDesignId || isSaving) return;
     const target = normalizePdfTemplateKey(record.documentTypes?.[0] || 'ventas.estimate');
     if (!canEditPdfTemplate(target)) return;
     setActivatingDesignId(record.id);
     try {
-      const activated = await pdfDocumentDesignService.activate(record.id);
-      setDesigns(previous => previous.map(item => normalizePdfTemplateKey(item.documentTypes?.[0] || '') === target
-        ? { ...item, isActive: item.id === activated.id, updatedAt: activated.updatedAt || item.updatedAt }
-        : item));
+      const activated = await applySavedDesign(record.id, target);
       loadDesign(activated);
-      clearPdfDesignCache(target);
       setActiveMobilePanel('preview');
       toast.success(`«${record.name}» quedó aplicado a ${documentLabel(target)}.`);
     } catch (error: any) {
@@ -1199,7 +1184,6 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         return next;
       });
       setPreviewedCuratedSelection(null);
-      setCuratedOverridesDraft({});
       clearPdfDesignCache(target.key);
       loadDesign(result.defaultDesign);
       toast.success(`Se aplicó el predeterminado del ERP a ${target.label}. Los diseños guardados siguen disponibles.`);
@@ -1216,17 +1200,24 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     if (!canEditPdfTemplate(target)) return;
     const nextSettings = applyStandardPdfLayoutSettings(nextDocumentType, { ...DEFAULT_SETTINGS, companyName, primaryColor: corporateColor || DEFAULT_SETTINGS.primaryColor });
     const nextDefinition = createEditorDefaultDefinition(nextDocumentType, nextSettings, logo);
-    setActiveId('draft'); setSelectedFolderId(null); setPreviewedCuratedSelection(null); setCuratedOverridesDraft({}); setName(`Nuevo diseño · ${target.label}`); setDescription(`Datos y asignación para ${target.label}; editable para ${pdfSharedScopePhrase}.`); setAssignedDocuments([nextDocumentType]); setDocumentType(nextDocumentType); setSelectedModule(target.module); setSourceMetadata(null); setTemplateFields(createTemplateFields(companyName)); setTemplateDefinition(nextDefinition); setAppearanceOverrides({}); setAppearanceOverridesExplicit(false); setSettings(nextSettings);
+    setActiveId('draft'); setSelectedFolderId(null); setPreviewedCuratedSelection(null); setName(`Nuevo diseño · ${target.label}`); setDescription(`Datos y asignación para ${target.label}; editable para ${pdfSharedScopePhrase}.`); setAssignedDocuments([nextDocumentType]); setDocumentType(nextDocumentType); setSelectedModule(target.module); setSourceMetadata(null); setTemplateFields(createTemplateFields(companyName)); setTemplateDefinition(nextDefinition); setAppearanceOverrides({}); setAppearanceOverridesExplicit(false); setSettings(nextSettings);
   };
   const deleteDesignRecord = (record: PdfDocumentDesignRecord) => { if (canDelete) setDeleteTarget({ kind: 'design', record }); };
   const updateTemplateField = (id: string, changes: Partial<PdfTemplateField>) => { if (canModifyActive) setTemplateFields(fields => fields.map(field => field.id === id ? { ...field, ...changes } : field)); };
   const moduleTargets = useMemo(() => documentTargets.filter(target => target.module === selectedModule), [documentTargets, selectedModule]);
   const selectTarget = (targetKey: string) => {
     const target = getPdfTemplateTarget(targetKey);
+    const saved = reservedDocumentDesign(target.key)
+      || designs.find(record => normalizePdfTemplateKey(record.documentTypes?.[0]) === target.key);
+    if (saved) {
+      loadDesign(saved);
+      return;
+    }
     const isSameTarget = normalizePdfTemplateKey(previewDocument) === target.key;
     const nextSettings: PdfSettings = {
       ...DEFAULT_SETTINGS,
       ...settings,
+      curatedTemplateSelection: undefined,
       headerLayout: DEFAULT_SETTINGS.headerLayout,
       footerLayout: DEFAULT_SETTINGS.footerLayout,
       tableLayout: DEFAULT_SETTINGS.tableLayout,
@@ -1247,7 +1238,6 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     setActiveId('draft');
     setSelectedFolderId(null);
     setPreviewedCuratedSelection(null);
-    setCuratedOverridesDraft({});
     setSelectedModule(target.module);
     setDocumentType(target.key);
     setAssignedDocuments([target.key]);
@@ -1326,8 +1316,8 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
           </summary>
           <CardContent className="space-y-3 pt-0">
             <Field label="Nombre del diseño"><Input value={name} onChange={event => setName(event.target.value)} disabled={!canModifyActive} placeholder="Ej. Cotización comercial" /></Field>
-            <Field label="Módulo"><select aria-label="Módulo del documento" value={selectedModule} onChange={event => { const moduleId = event.target.value as typeof selectedModule; const first = documentTargets.find(target => target.module === moduleId && !isPdfTemplateFixed(target)); if (!first) return; const reservedBy = reservedDocumentDesign(first.key); if (reservedBy && activeId !== 'draft') { loadDesign(reservedBy); return; } selectTarget(first.key); }} disabled={!canModifyActive && !(isPdfTemplateFixed(previewDocument) && canEditCompanyProfile)} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"><option value="">Selecciona un módulo</option>{documentModules.map(module => <option key={module.id} value={module.id}>{module.label}</option>)}</select></Field>
-            <Field label="Vista / acción PDF"><select aria-label="Vista o acción del documento" value={previewDocument} onChange={event => { const selectedType = event.target.value; const reservedBy = reservedDocumentDesign(selectedType); if (reservedBy && activeId !== 'draft') { loadDesign(reservedBy); toast.info(`Se abrió el diseño «${reservedBy.name}» para esta vista.`); return; } selectTarget(selectedType); }} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm">{moduleTargets.map(item => { const reservedBy = reservedDocumentDesign(item.key); return <option key={item.key} value={item.key}>{item.label}{reservedBy ? ` · tiene activo «${reservedBy.name}»` : ''}</option>; })}</select></Field>
+            <Field label="Módulo"><select aria-label="Módulo del documento" value={selectedModule} onChange={event => { const moduleId = event.target.value as typeof selectedModule; const first = documentTargets.find(target => target.module === moduleId && !isPdfTemplateFixed(target)); if (!first) return; selectTarget(first.key); }} disabled={!canModifyActive && !(isPdfTemplateFixed(previewDocument) && canEditCompanyProfile)} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm"><option value="">Selecciona un módulo</option>{documentModules.map(module => <option key={module.id} value={module.id}>{module.label}</option>)}</select></Field>
+            <Field label="Vista / acción PDF"><select aria-label="Vista o acción del documento" value={previewDocument} onChange={event => { selectTarget(event.target.value); }} className="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm">{moduleTargets.map(item => { const reservedBy = reservedDocumentDesign(item.key); return <option key={item.key} value={item.key}>{item.label}{reservedBy ? ` · tiene activo «${reservedBy.name}»` : ''}</option>; })}</select></Field>
             <Field label="Carpeta"><div className="flex gap-2"><select aria-label="Carpeta del diseño" value={selectedFolderId || ''} onChange={event => setSelectedFolderId(event.target.value || null)} disabled={!canModifyActive} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"><option value="">Sin carpeta</option>{folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select><Button type="button" variant="outline" size="icon" title="Nueva carpeta" className="size-9 shrink-0 cursor-pointer" onClick={openNewFolder} disabled={!canModifyActive}><FolderPlus className="size-4" /></Button></div></Field>
             <Field label="Descripción"><Textarea value={description} onChange={event => setDescription(event.target.value)} disabled={!canModifyActive} placeholder="Describe cuándo debe utilizarse" rows={2} /></Field>
             <div className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground"><span className="font-semibold text-primary">{selectedTarget.moduleLabel} · {selectedTarget.label}</span><br />{selectedTargetEditable ? `Este diseño se guarda para esta vista y ${managerScope ? 'grupo empresarial' : 'sucursal'}.` : isPdfTemplateFixed(selectedTarget) ? 'Formato físico fijo; admite plantillas adaptadas a sus medidas.' : 'Este destino usa el formato predeterminado del ERP.'}</div>
@@ -1437,7 +1427,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
                         {!supportsTarget && supportedTargets.length > 0 && <label className="block space-y-1 text-[9px] text-muted-foreground"><span>Documento para la muestra</span><select aria-label={`Documento de muestra para ${template.name}, versión ${revision.version}`} value={selectedPreviewTarget} onChange={event => setCuratedPreviewTargets(previous => ({ ...previous, [revision.id]: event.target.value }))} className="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-[10px] text-foreground">{supportedTargets.map(target => <option key={target} value={target}>{getPdfTemplateTarget(target).label}</option>)}</select></label>}
                         {supportsTarget && !declaredTargets.includes(previewDocument) && <p className="text-[9px] leading-relaxed text-muted-foreground">El PDF seleccionado no está declarado en el ZIP. NovaHub adapta su estructura al diseño de «{getPdfTemplateTarget(previewDocument).moduleLabel}» con el adaptador disponible.</p>}
                         {!supportsTarget && <p className="text-[9px] leading-relaxed text-muted-foreground">El PDF actual no se encuentra entre los destinos declarados o adaptables. La muestra usa uno de los PDF que NovaHub detectó para esta plantilla.</p>}
-                        <div className="flex justify-end border-t border-border/40 pt-2"><Button type="button" size="sm" variant="outline" className="h-7 cursor-pointer px-2 text-[10px]" onClick={() => void renderCuratedRevisionPreview(template, revision, appearanceScope, isScopedActive ? curatedOverridesDraft : {}, selectedPreviewTarget)} disabled={!selectedPreviewTarget || curatedBusy}><Eye className="mr-1 size-3" />{previewed ? 'Actualizar vista previa' : 'Previsualizar'}</Button></div>
+                        <div className="flex justify-end border-t border-border/40 pt-2"><Button type="button" size="sm" variant="outline" className="h-7 cursor-pointer px-2 text-[10px]" onClick={() => void renderCuratedRevisionPreview(template, revision, appearanceScope, isScopedActive ? scopedCuratedSelection?.overrides : {}, selectedPreviewTarget)} disabled={!selectedPreviewTarget || curatedBusy}><Eye className="mr-1 size-3" />{previewed ? 'Actualizar vista previa' : 'Previsualizar'}</Button></div>
                       </div>;
                     })}
                   </div>
@@ -1468,7 +1458,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
         <Card className={cn('flex min-w-0 flex-col overflow-hidden', isPreviewExpanded ? 'min-h-[640px] xl:min-h-[min(90vh,1400px)]' : 'min-h-[580px] xl:min-h-[min(82vh,1100px)]')}>
           <CardHeader className="shrink-0 border-b border-border/50 py-3"><div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><CardTitle className="flex min-w-0 items-center gap-2 truncate text-sm"><FileText className="size-4 shrink-0 text-primary" /><span className="truncate">Diseño PDF · {selectedTarget.label}</span></CardTitle><CardDescription className="truncate text-xs">{name || 'Diseño sin nombre'} · {selectedTarget.moduleLabel} · {hasActiveBranchScope ? activeBranchLabel : 'Selecciona una sucursal para guardar'}</CardDescription></div><div className="flex shrink-0 items-center gap-1.5"><Badge variant={activeId !== 'draft' && activeDesign?.isActive ? 'default' : 'outline'} className="text-[10px]">{activeId === 'draft' ? 'Borrador' : activeDesign?.isActive ? 'Aplicado a exportaciones' : 'Guardado · inactivo'}</Badge><Badge variant="outline" className="text-[10px]">{settings.paperSize} · {settings.orientation === 'portrait' ? 'Vertical' : 'Horizontal'}</Badge></div></div></CardHeader>
           <CardContent className="relative flex min-h-0 flex-1 flex-col p-2">
-            <PdfLivePreview sourceUrl={previewUrl} title={previewTitle || selectedTarget.label} isGenerating={isPreviewRendering} error={previewError} isExpanded={isPreviewExpanded} onToggleExpanded={() => { setActiveMobilePanel('preview'); setIsPreviewExpanded(value => !value); }} onHelp={() => setShowTutorial(true)} onRestoreDefault={restoreCurrentTargetDefault} restoreDefaultDisabled={!hasActiveBranchScope || !canEdit || !selectedTargetEditable} isRestoringDefault={isRestoringDefault} onSave={savePreviewedDesign} saveLabel={appearanceScope === 'branch' ? previewedCuratedSelection?.scope === 'branch' ? 'Aplicar a todos los compatibles' : 'Guardar estos cambios' : 'Guardar diseño'} saveDisabled={savePreviewDisabled} isSaving={isSavingAppearance || isSavingFooterProfile || isSaving || curatedBusy} />
+            <PdfLivePreview sourceUrl={previewUrl} title={previewTitle || selectedTarget.label} isGenerating={isPreviewRendering} error={previewError} isExpanded={isPreviewExpanded} onToggleExpanded={() => { setActiveMobilePanel('preview'); setIsPreviewExpanded(value => !value); }} onHelp={() => setShowTutorial(true)} onRestoreDefault={restoreCurrentTargetDefault} restoreDefaultDisabled={!hasActiveBranchScope || !canEdit || !selectedTargetEditable} isRestoringDefault={isRestoringDefault} onSave={savePreviewedDesign} saveLabel={savePreviewLabel} saveDisabled={savePreviewDisabled} isSaving={isSavingAppearance || isSavingFooterProfile || isSaving || curatedBusy} />
           </CardContent>
         </Card>
       </main>
@@ -1518,7 +1508,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
             {footerAppearanceValues.pageNumberFormat === 'custom' && <Field label="Formato personalizado"><Input value={String(footerAppearanceValues.pageNumberCustom ?? '')} onChange={event => updateAppearance('pageNumberCustom', event.target.value)} disabled={!canEditFooter} placeholder="Página {page} de {pages}" /></Field>}
             {appearanceScope === 'branch'
               ? <div className="space-y-2 border-t border-border/50 pt-3"><Button type="button" className="w-full gap-2" onClick={() => setGlobalSaveKind('footer')} disabled={!canEditCompanyProfile || isSavingFooterProfile || isSavingAppearance}><PanelBottom className="size-4" />Guardar datos globales del pie de página</Button><p className="text-[10px] leading-relaxed text-muted-foreground">Se aplicará a los PDF de {pdfSharedScopePhrase} que hereden esta configuración, después de confirmar.</p></div>
-              : <p className="border-t border-border/50 pt-3 text-[10px] leading-relaxed text-muted-foreground">Los cambios de este pie se guardan únicamente en el PDF con “Guardar diseño”.</p>}
+              : <p className="border-t border-border/50 pt-3 text-[10px] leading-relaxed text-muted-foreground">Guarda el diseño para conservar estos cambios en el pie de este PDF.</p>}
           </CardContent>
         </details>
 
