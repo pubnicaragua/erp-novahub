@@ -112,7 +112,7 @@ function CustomerGeneralBalancePaymentForm({ target, open, onOpenChange, onPaid 
               <p className="mt-1 text-xl font-black text-primary">Saldo pendiente {formatCurrencyAmount(balanceInBaseCurrency, baseCurrency)}</p>
               {openingCurrency !== baseCurrency && <p className="mt-1 text-xs text-muted-foreground">Saldo original: {formatCurrencyAmount(Number(target.balance || 0), openingCurrency)}</p>}
             </div>
-            <Badge variant="outline">Saldo importado</Badge>
+            <Badge variant="outline">Saldo general</Badge>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

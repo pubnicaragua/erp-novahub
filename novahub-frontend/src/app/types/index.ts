@@ -167,6 +167,9 @@ export interface Customer {
   balanceFavor?: number;
   openingBalanceDue?: number;
   openingBalanceFavor?: number;
+  customerBalanceAdjustmentDue?: number;
+  /** Deuda general pendiente (saldo inicial más cargos importados). */
+  generalBalanceDue?: number;
   balanceDueOriginalCurrencyBreakdown?: Array<{ currency: string; amount: number; count?: number }>;
   balanceFavorOriginalCurrencyBreakdown?: Array<{ currency: string; amount: number; count?: number }>;
   availableCredit?: number;

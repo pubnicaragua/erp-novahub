@@ -28,6 +28,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Checkbox } from '../ui/checkbox';
 import { CustomerDetailDrawer } from './CustomerDetailDrawer';
+import { CustomerBalanceImportDialog } from './CustomerBalanceImportDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { CustomerImportPreview, type CustomerImportResult, type CustomerImportRow } from './CustomerImportPreview';
 import { GuidedTour, type GuidedTourStep } from '../ui/GuidedTour';
@@ -220,6 +221,8 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
   } | null>(null);
   const [forceSalesDeleteLoading, setForceSalesDeleteLoading] = useState(false);
   const [pendingBulkDeactivateIds, setPendingBulkDeactivateIds] = useState<(string | number)[]>([]);
+  const [balanceImportOpen, setBalanceImportOpen] = useState(false);
+  const [balanceImportCustomerIds, setBalanceImportCustomerIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importMode, setImportMode] = useState<CustomerImportMode>('CUSTOMERS');
   const isHistoricalImport = importMode !== 'CUSTOMERS';
@@ -1641,6 +1644,15 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                 <Upload className="size-4" /> Importar
               </Button>
             )}
+            {canPerform('SALES_CLIENTS', 'import') && (
+              <Button
+                variant="outline"
+                onClick={() => { setBalanceImportCustomerIds([]); setBalanceImportOpen(true); }}
+                className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"
+              >
+                <CreditCard className="size-4" /> Importar saldos
+              </Button>
+            )}
             {canPerform('SALES_CLIENTS', 'create') && (
               <Button 
                 onClick={() => { setNewCustomer(emptyCustomerDraft(displayCurrency, defaultCountryCode, countryNameForForm(defaultCountryCode, countries))); setCreateOpen(true); }}
@@ -1673,7 +1685,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               onRowUpdate={handleUpdate}
               onRowClick={(row) => setSelectedCustomerDetail(row)}
               showRowEditAction={false}
-              showSelection={canPerform('SALES_CLIENTS', 'deactivate')}
+              showSelection={canPerform('SALES_CLIENTS', 'deactivate') || canPerform('SALES_CLIENTS', 'export')}
               isLoading={loading}
               pagination={pagination}
               showClearSelection={false}
@@ -1687,16 +1699,24 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                    <SalesActionTooltip label="Abrir ficha del cliente"><Button type="button" variant="ghost" size="icon" aria-label={`Ver detalle del cliente ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" onClick={() => setSelectedCustomerDetail(row)}><Eye className="size-4" /></Button></SalesActionTooltip>
                 </div>
               )}
-              bulkActions={canPerform('SALES_CLIENTS', 'deactivate') ? (selectedIds) => (
-                <Button
+              bulkActions={(selectedIds) => <>
+                {canPerform('SALES_CLIENTS', 'export') && <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-[10px] font-black uppercase tracking-wider text-primary hover:bg-primary/10"
+                  onClick={() => { setBalanceImportCustomerIds(selectedIds.map(String)); setBalanceImportOpen(true); }}
+                >
+                  <Download className="mr-2 size-3" /> Preparar Excel de saldos
+                </Button>}
+                {canPerform('SALES_CLIENTS', 'deactivate') && <Button
                   variant="outline"
                   size="sm"
                   className="h-8 text-[10px] font-black uppercase tracking-wider text-primary hover:bg-primary/10"
                   onClick={() => setPendingBulkDeactivateIds(selectedIds)}
                 >
                   <Ban className="mr-2 size-3" /> Desactivar clientes
-                </Button>
-              ) : undefined}
+                </Button>}
+              </>}
             />
           </CardContent>
         </Card>
@@ -1797,6 +1817,16 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
           {canPerform('SALES_CLIENTS', 'edit') && <Button type="button" variant="outline" className="h-8 rounded-xl text-xs" onClick={() => { setSelectedCustomerDetail(null); openEditCustomer(selectedCustomerDetail); }}><Pencil className="mr-1.5 size-3.5" />Editar</Button>}
           {canPerform('SALES_CLIENTS', 'deactivate') && <Button type="button" variant="outline" className="h-8 rounded-xl text-xs" onClick={() => { setSelectedCustomerDetail(null); setPendingStatusChange(selectedCustomerDetail); }}><Ban className="mr-1.5 size-3.5" />{String(selectedCustomerDetail.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'Activar' : 'Inactivar'}</Button>}
         </> : undefined}
+      />
+
+      <CustomerBalanceImportDialog
+        key={`${balanceImportOpen}:${balanceImportCustomerIds.join('|')}`}
+        open={balanceImportOpen}
+        onOpenChange={setBalanceImportOpen}
+        customerIds={balanceImportCustomerIds}
+        canPrepare={canPerform('SALES_CLIENTS', 'export')}
+        canImport={canPerform('SALES_CLIENTS', 'import')}
+        onCompleted={() => { void onRefresh(); }}
       />
 
       <Dialog open={columnConfigOpen} onOpenChange={setColumnConfigOpen}>

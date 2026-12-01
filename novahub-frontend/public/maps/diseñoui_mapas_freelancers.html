@@ -3054,12 +3054,12 @@ function customerDebtHtml(business,{forRoute=false}={}){
       : '';
     return `<div class="debt-contract"><div class="debt-contract-copy"><b>${esc(item.label)} ${esc(item.number || '')}</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span><span class="${overdue > 0.01 ? 'debt-overdue' : ''}">${esc(detail)}</span></div>${button}</div>`;
   }).join('')}</div>` : '';
-  const openingBalances = (debt.openingBalances || []).filter(item => Number(item.balance || 0) > 0.01);
-  const openingDebt = openingBalances.length ? `<div class="debt-contracts"><div class="meta"><b>Saldo inicial pendiente</b></div>${openingBalances.map(item => {
+  const openingBalances = (debt.generalBalances?.length ? debt.generalBalances : debt.openingBalances || []).filter(item => Number(item.balance || 0) > 0.01);
+  const openingDebt = openingBalances.length ? `<div class="debt-contracts"><div class="meta"><b>Saldo general pendiente</b></div>${openingBalances.map(item => {
     const button = CAN_PAY_CUSTOMER_GENERAL_BALANCE
       ? `<button type="button" class="visit-action" data-customer-general-balance-pay="${esc(state.remoteId || '')}" data-currency="${esc(item.currency)}">Registrar abono</button>`
       : '';
-    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Saldo importado</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span></div>${button}</div>`;
+    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Saldo general</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span></div>${button}</div>`;
   }).join('')}</div>` : '';
   return wrap(`${rows}${openingDebt}${facts}${contracts}`);
 }

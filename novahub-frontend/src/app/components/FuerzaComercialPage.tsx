@@ -399,11 +399,13 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
           linked: boolean;
           customer?: { id: string; name?: string };
           openingBalances?: Array<{ currency: string; balance: number | string; exchangeRate: number | string }>;
+          generalBalances?: Array<{ currency: string; balance: number | string; exchangeRate?: number | string }>;
         }>(`/force-sales/prospects/${encodeURIComponent(prospectId)}/customer-summary`).then((summary) => {
           if (!summary?.linked || !summary.customer?.id) throw new Error('El punto ya no está vinculado a un cliente de Ventas.');
-          const openingBalance = (summary.openingBalances || []).find((item) => String(item.currency || '').toUpperCase() === requestedCurrency && Number(item.balance || 0) > 0.01)
-            || (summary.openingBalances || []).find((item) => Number(item.balance || 0) > 0.01);
-          if (!openingBalance) throw new Error('El cliente no tiene saldo inicial pendiente para abonar.');
+          const balancesToPay = summary.generalBalances?.length ? summary.generalBalances : summary.openingBalances || [];
+          const openingBalance = balancesToPay.find((item) => String(item.currency || '').toUpperCase() === requestedCurrency && Number(item.balance || 0) > 0.01)
+            || balancesToPay.find((item) => Number(item.balance || 0) > 0.01);
+          if (!openingBalance) throw new Error('El cliente no tiene saldo general pendiente para abonar.');
           setGeneralBalancePaymentTarget({
             prospectId,
             customerId: summary.customer!.id,

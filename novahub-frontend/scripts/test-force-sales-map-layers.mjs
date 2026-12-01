@@ -183,7 +183,7 @@ assert.match(html, /function updateMapLayerVisibility\(\)[\s\S]*presenceMarkers\
 assert.match(html, /layerVisibleBusinesses=businesses\.filter[\s\S]*updatePipelineKpis\(layerVisibleBusinesses\)/, 'El listado y los contadores reflejan las capas comerciales activas');
 assert.match(html, /if\(!closingInfoWindowForRefresh&&focusedQuickPointBusinessId\)/, 'Cerrar la ficha de una notificación termina el foco temporal y restaura las capas');
 
-const customerDebtSource = html.match(/function customerDebtHtml\(business\)\{[\s\S]*?\n\}/)?.[0];
+const customerDebtSource = html.match(/function customerDebtHtml\([^)]*\)\{[\s\S]*?\n\}/)?.[0];
 assert.ok(customerDebtSource, 'La ficha de deuda del cliente debe poder renderizarse sin iniciar el mapa');
 const renderCustomerDebt = (canPay) => vm.runInNewContext(`${customerDebtSource};customerDebtHtml({id:'point-1'})`, {
   ACTIVE_MODE: 'visits',
@@ -202,8 +202,8 @@ const renderCustomerDebt = (canPay) => vm.runInNewContext(`${customerDebtSource}
   debtDate: () => '—',
 });
 const generalBalanceDebt = renderCustomerDebt(true);
-assert.match(generalBalanceDebt, /Saldo inicial pendiente/, 'La ficha del punto muestra el saldo inicial importado');
-assert.match(generalBalanceDebt, /data-customer-general-balance-pay/, 'El saldo inicial pendiente ofrece el acceso al registro de abono');
+assert.match(generalBalanceDebt, /Saldo general pendiente/, 'La ficha del punto muestra el saldo general pendiente');
+assert.match(generalBalanceDebt, /data-customer-general-balance-pay/, 'El saldo general pendiente ofrece el acceso al registro de abono');
 assert.doesNotMatch(renderCustomerDebt(false), /data-customer-general-balance-pay/, 'El registro de abonos generales se oculta cuando falta permiso de pagos');
 const generalBalanceClickSource = html.match(/document\.addEventListener\('click', event => \{\s*const button = event\.target\?\.closest\?\.\('\[data-customer-general-balance-pay\]'\);[\s\S]*?\n\}\);/)?.[0];
 assert.ok(generalBalanceClickSource, 'El acceso al abono debe enviar la solicitud del punto al shell del ERP');

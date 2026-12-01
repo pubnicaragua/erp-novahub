@@ -162,6 +162,25 @@ export interface CustomerMovementPage {
   total: number;
 }
 
+export interface CustomerBalanceImportBatch {
+  batchId: string;
+  currency: string;
+  customers: Array<{ id: string; code: string; name: string; taxId?: string | null }>;
+  excluded: Array<{ id: string; code: string; name: string; reason: string; balanceDue: number; balanceFavor: number }>;
+}
+
+export interface CustomerBalanceImportResult {
+  batchId: string;
+  totalRows: number;
+  imported: number;
+  omitted: number;
+  rejected: number;
+  currency: string;
+  adjustments: Array<{ id: string }>;
+  errors: Array<{ row: number; code: string; reason: string; message: string }>;
+  warnings: Array<{ row: number; code: string; reason: string; message: string }>;
+}
+
 export interface CustomerHistoricalSummary {
   id: string;
   activityType: string;
@@ -203,12 +222,12 @@ export const customersService = {
   getFormOptions: () => api.get<{ defaultCountryCode: string; countries: Array<{ code: string; name: string; phoneCode: string; taxIdLabel: string; rucLabel: string; strictIdentifiers: boolean; phoneNationalDigits?: number }> }>('/sales/customers/formats'),
   getAll: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<Customer>>('/sales/customers', { params: filters as any, signal }),
   getSummary: (filters?: ApiFilters, signal?: AbortSignal) => api.get<CustomerKpiSummary>('/sales/customers/summary', { params: filters as any, signal }),
-  getLookup: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<Pick<Customer, 'id' | 'code' | 'name' | 'companyName' | 'status' | 'phone' | 'contactPhone' | 'openingBalanceDue' | 'openingBalanceFavor'>>>('/sales/customers/lookup', { params: filters as any, signal }),
+  getLookup: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<Pick<Customer, 'id' | 'code' | 'name' | 'companyName' | 'status' | 'phone' | 'contactPhone' | 'openingBalanceDue' | 'openingBalanceFavor' | 'customerBalanceAdjustmentDue' | 'generalBalanceDue'>>>('/sales/customers/lookup', { params: filters as any, signal }),
   /**
    * Todos los clientes del lookup, recorriendo las páginas. El lookup entrega como máximo 200 por
    * página ordenados por nombre; usar solo la primera dejaba fuera a los demás clientes del selector.
    */
-  getAllLookup: (filters?: ApiFilters, signal?: AbortSignal) => fetchAllReportPages<Pick<Customer, 'id' | 'code' | 'name' | 'companyName' | 'status' | 'phone' | 'contactPhone' | 'openingBalanceDue' | 'openingBalanceFavor'>>(
+  getAllLookup: (filters?: ApiFilters, signal?: AbortSignal) => fetchAllReportPages<Pick<Customer, 'id' | 'code' | 'name' | 'companyName' | 'status' | 'phone' | 'contactPhone' | 'openingBalanceDue' | 'openingBalanceFavor' | 'customerBalanceAdjustmentDue' | 'generalBalanceDue'>>(
     (page) => customersService.getLookup(page, signal),
     { ...filters, pageSize: 200 },
     signal,
@@ -232,6 +251,11 @@ export const customersService = {
   getCustomerLoans: (customerId: string) => api.get<any[]>(`/sales/customers/${customerId}/loans`),
   getCustomerLoansPage: (customerId: string, filters: { limit?: number; cursor?: string }, signal?: AbortSignal) =>
     api.get<CustomerLoanPage>(`/sales/customers/${customerId}/loans`, { params: filters, signal }),
+  prepareBalanceImportBatch: (customerIds: string[]) =>
+    api.post<CustomerBalanceImportBatch>('/sales/customers/balance-import-batches', { customerIds }),
+  importBalanceAdjustments: (batchId: string, data: { sourceFileName?: string; rows: Array<{ code: string; amount?: string | number | null }> }) =>
+    api.post<CustomerBalanceImportResult>(`/sales/customers/balance-import-batches/${encodeURIComponent(batchId)}/import`, data),
+  getBalanceAdjustment: (id: string, signal?: AbortSignal) => api.get<any>(`/sales/customers/balance-adjustments/${encodeURIComponent(id)}`, { signal }),
   getLoanMoraTypes: () => api.get<any[]>('/sales/customer-loans/mora-types'),
   createLoanMoraType: (data: { name: string; description: string }) => api.post<any>('/sales/customer-loans/mora-types', data),
   updateLoanMoraType: (id: string, data: { name?: string; description?: string; isActive?: boolean }) => api.patch<any>(`/sales/customer-loans/mora-types/${id}`, data),

@@ -305,7 +305,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   );
   const rawPaymentTotalBase = getPaymentTotalBase(paymentLines, getPaymentLineBase);
   const paymentCustomer = customers.find((customer) => customer.id === localDoc?.customerId);
-  const paymentOpeningBalanceDue = Math.max(0, Number(paymentCustomer?.openingBalanceDue || 0));
+  const paymentOpeningBalanceDue = Math.max(0, Number(paymentCustomer?.generalBalanceDue ?? paymentCustomer?.openingBalanceDue ?? 0));
   const isGeneralBalancePayment = String(localDoc?.balanceApplicationType || '').toUpperCase() === 'GENERAL_BALANCE';
   const paymentGeneralBalanceExceeded = isGeneralBalancePayment && rawPaymentTotalBase > paymentOpeningBalanceDue + 0.01;
   const paymentGeneralBalanceRemainingBase = Math.max(0, paymentOpeningBalanceDue - rawPaymentTotalBase);
@@ -593,8 +593,8 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       ), 0);
     if (customerFavorAppliedBase > paymentCustomerFavorBase + 0.01) { toast.error(`El saldo a favor disponible es de ${formatConvertedAmount(paymentCustomerFavorBase, baseCurrency)}`); return; }
     if (customerFavorAppliedBase > 0.01 && !localDoc.invoiceId && !localDoc.creditNoteId) { toast.error('Selecciona una factura o crédito pendiente para aplicar el saldo a favor'); return; }
-    if (isGeneralBalancePayment && paymentOpeningBalanceDue <= 0.01) { toast.error('El cliente no tiene un saldo inicial pendiente para abonar.'); return; }
-    if (paymentGeneralBalanceExceeded) { toast.error(`El abono supera el saldo inicial pendiente de ${formatConvertedAmount(paymentOpeningBalanceDue, baseCurrency)}.`); return; }
+    if (isGeneralBalancePayment && paymentOpeningBalanceDue <= 0.01) { toast.error('El cliente no tiene saldo general pendiente para abonar.'); return; }
+    if (paymentGeneralBalanceExceeded) { toast.error(`El abono supera el saldo general pendiente de ${formatConvertedAmount(paymentOpeningBalanceDue, baseCurrency)}.`); return; }
     if (isGeneralBalancePayment && submittedLines.some((line) => line.method === 'CUSTOMER_BALANCE')) { toast.error('El saldo a favor no puede utilizarse como medio de pago de un abono general.'); return; }
     if (submittedLines.some((line) => requiresPaymentReference(line.method) && !line.reference)) { toast.error('La referencia es obligatoria para tarjeta, transferencia o cheque'); return; }
     if (salesAccountingRequired && submittedLines.some((line) => requiresManualPaymentAccount(line.method) && !line.accountId)) { toast.error('Selecciona la cuenta contable que recibirá cada pago'); return; }
@@ -996,7 +996,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                   }))}
                     value={localDoc.creditNoteId} onChange={(val) => setPaymentDocument('creditNote', val)} placeholder="Selecciona un crédito" /></div>}
                 {isGeneralBalancePayment && <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.05] p-3 sm:col-span-2">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">Saldo inicial pendiente</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">Saldo general pendiente</p>
                   <p className="mt-1 text-sm font-black tabular-nums text-foreground">{formatConvertedAmount(paymentOpeningBalanceDue, baseCurrency)}</p>
                   <p className="mt-1 text-[10px] text-muted-foreground">Este abono se aplicará al saldo general importado y no a una factura ni a un crédito.</p>
                   {paymentGeneralBalanceExceeded && <p className="mt-2 text-[10px] font-bold text-rose-600 dark:text-rose-400">El importe supera el saldo general disponible.</p>}

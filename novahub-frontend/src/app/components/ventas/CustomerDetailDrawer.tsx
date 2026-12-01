@@ -108,7 +108,7 @@ interface CustomerDetailDrawerProps {
 }
 
 type TabKey = 'general' | 'movimientos' | 'resumen-historico' | 'historial';
-type MovementFilter = 'ALL' | 'Factura' | 'Orden de venta' | 'Cotización' | 'Nota de crédito' | 'Crédito' | 'Pago recibido' | 'Factura recurrente';
+type MovementFilter = 'ALL' | 'Factura' | 'Orden de venta' | 'Cotización' | 'Nota de crédito' | 'Crédito' | 'Pago recibido' | 'Factura recurrente' | 'Saldo importado';
 type HistoryExportScope = 'ALL' | 'FILTERED';
 type HistoryExportCurrency = 'NIO' | 'USD';
 
@@ -279,7 +279,12 @@ export function CustomerDetailDrawer({
         default: return Promise.reject(new Error('Tipo de movimiento no reconocido.'));
       }
     },
-    { enabled: Boolean(customerId && selectedDocumentId && selectedDocumentKind), staleTime: 30_000 },
+    { enabled: Boolean(customerId && selectedDocumentId && selectedDocumentKind && selectedDocumentKind !== 'Saldo importado'), staleTime: 30_000 },
+  );
+  const selectedAdjustmentQuery = useTenantQuery(
+    ['sales', 'customer-balance-adjustment', customerId || 'none', scopeKey, selectedMovement?.id || 'none'],
+    (signal) => customersService.getBalanceAdjustment(selectedMovement!.id, signal),
+    { enabled: Boolean(customerId && selectedMovement?.kind === 'Saldo importado'), staleTime: 30_000 },
   );
 
   useEffect(() => {
@@ -844,6 +849,7 @@ export function CustomerDetailDrawer({
                             <SelectItem value="Crédito">Créditos</SelectItem>
                             <SelectItem value="Pago recibido">Pagos recibidos</SelectItem>
                             <SelectItem value="Factura recurrente">Facturas recurrentes</SelectItem>
+                            <SelectItem value="Saldo importado">Saldos importados</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -901,7 +907,11 @@ export function CustomerDetailDrawer({
                             <div className="flex min-w-0 items-start gap-2 pl-2 text-right"><div className="min-w-0"><p className="whitespace-nowrap text-[10px] font-bold text-muted-foreground">{transaction.date ? formatCivilDateTime(transaction.date, transaction.createdAt) : '—'}</p><p className={`text-[10px] font-black text-foreground ${transaction.amount !== undefined ? 'whitespace-nowrap' : 'whitespace-normal break-words [overflow-wrap:anywhere]'}`}>{transaction.amount !== undefined ? formatConvertedAmount(transaction.amount, transaction.currency || 'NIO', transaction.exchangeRate) : getTransactionStatus(transaction.status)}</p></div><ChevronRight className={`mt-0.5 size-4 shrink-0 text-primary transition-transform ${selectedInvoiceId === transaction.id || selectedMovement?.id === transaction.id ? 'rotate-90' : ''}`} /></div>
                           </button>
                           {selectedInvoiceId === transaction.id && (selectedDocumentQuery.isFetching ? <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Cargando factura…</div> : selectedDocumentQuery.isError ? <div className="flex items-center justify-between gap-3 p-4 text-xs text-destructive"><span>No se pudo cargar la factura.</span><Button type="button" variant="outline" size="sm" onClick={() => selectedDocumentQuery.refetch()}>Reintentar</Button></div> : selectedInvoice ? <InvoiceInlineDetail invoice={selectedInvoice} onClose={() => setSelectedInvoiceId(null)} formatAmount={formatConvertedAmount} tenantName={user?.tenantName || 'Empresa'} tenantLogo={themeConfig?.logo} /> : null)}
-                          {selectedMovement?.id === transaction.id && (selectedDocumentQuery.isFetching ? <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Cargando documento…</div> : selectedDocumentQuery.isError ? <div className="flex items-center justify-between gap-3 p-4 text-xs text-destructive"><span>No se pudo cargar el documento.</span><Button type="button" variant="outline" size="sm" onClick={() => selectedDocumentQuery.refetch()}>Reintentar</Button></div> : <MovementInlineDetail transaction={selectedMovementDetail!} onClose={() => setSelectedMovement(null)} formatAmount={formatConvertedAmount} tenantName={user?.tenantName || 'Empresa'} tenantLogo={themeConfig?.logo} />)}
+                          {selectedMovement?.id === transaction.id && transaction.kind === 'Saldo importado' ? (
+                            selectedAdjustmentQuery.isFetching ? <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Cargando cargo importado…</div>
+                              : selectedAdjustmentQuery.isError ? <div className="flex items-center justify-between gap-3 p-4 text-xs text-destructive"><span>No se pudo cargar el detalle del saldo.</span><Button type="button" variant="outline" size="sm" onClick={() => selectedAdjustmentQuery.refetch()}>Reintentar</Button></div>
+                                : selectedAdjustmentQuery.data ? <ImportedBalanceInlineDetail adjustment={selectedAdjustmentQuery.data} onClose={() => setSelectedMovement(null)} formatAmount={formatConvertedAmount} /> : null
+                          ) : selectedMovement?.id === transaction.id ? (selectedDocumentQuery.isFetching ? <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Cargando documento…</div> : selectedDocumentQuery.isError ? <div className="flex items-center justify-between gap-3 p-4 text-xs text-destructive"><span>No se pudo cargar el documento.</span><Button type="button" variant="outline" size="sm" onClick={() => selectedDocumentQuery.refetch()}>Reintentar</Button></div> : <MovementInlineDetail transaction={selectedMovementDetail!} onClose={() => setSelectedMovement(null)} formatAmount={formatConvertedAmount} tenantName={user?.tenantName || 'Empresa'} tenantLogo={themeConfig?.logo} />) : null}
                         </Fragment>
                       ))}
                     </div>
@@ -1255,6 +1265,44 @@ function EstimateInlineDetail({ estimate, onClose, formatAmount, tenantName, ten
         <p className="text-sm font-black">Total: <span className="text-primary">{formatAmount(Number(estimate.total || 0), estimate.currency, estimate.exchangeRate)}</span></p>
       </div>
       {estimate.notes && <p className="mt-4 rounded-xl border border-border/40 bg-muted/20 p-3 text-xs text-muted-foreground"><span className="font-bold text-foreground">Notas:</span> {estimate.notes}</p>}
+    </Card>
+  );
+}
+
+function ImportedBalanceInlineDetail({ adjustment, onClose, formatAmount }: {
+  adjustment: any;
+  onClose: () => void;
+  formatAmount: (amount: number, currency?: any, exchangeRate?: number) => string;
+}) {
+  const amount = Number(adjustment?.amount || 0);
+  const applied = Number(adjustment?.appliedAmount || 0);
+  const remaining = Math.max(0, amount - applied);
+  const allocations = Array.isArray(adjustment?.paymentAllocations) ? adjustment.paymentAllocations : [];
+  return (
+    <Card className="min-w-0 rounded-2xl border-primary/20 bg-primary/[0.03] p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3 border-b border-border/40 pb-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-black uppercase tracking-tight">Cargo de saldo importado</h3><Badge variant="outline">{adjustment?.status || 'Activo'}</Badge></div>
+          <p className="mt-1 break-words text-xs text-muted-foreground">{adjustment?.customer?.code || ''} · {adjustment?.customer?.name || 'Cliente'}</p>
+        </div>
+        <Button type="button" variant="ghost" size="icon" title="Cerrar detalle" aria-label="Cerrar detalle del saldo" className="size-8 shrink-0 rounded-lg text-muted-foreground" onClick={onClose}><X className="size-4" /></Button>
+      </div>
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-border/50 bg-background/60 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Importado</p><p className="mt-1 text-sm font-black tabular-nums">{formatAmount(amount, adjustment?.currency || 'NIO')}</p></div>
+        <div className="rounded-xl border border-border/50 bg-background/60 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Abonado</p><p className="mt-1 text-sm font-black tabular-nums">{formatAmount(applied, adjustment?.currency || 'NIO')}</p></div>
+        <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Pendiente</p><p className="mt-1 text-sm font-black tabular-nums text-primary">{formatAmount(remaining, adjustment?.currency || 'NIO')}</p></div>
+      </div>
+      <div className="mt-4 space-y-1 text-xs text-muted-foreground">
+        <p>Fecha: <b className="text-foreground">{adjustment?.effectiveAt ? formatCivilDateTime(adjustment.effectiveAt, null) : '—'}</b></p>
+        <p>Archivo: <b className="break-all text-foreground">{adjustment?.batch?.sourceFileName || 'Importación manual'}</b></p>
+      </div>
+      {allocations.length > 0 && <div className="mt-4 space-y-2">
+        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Aplicaciones de pago</p>
+        {allocations.map((allocation: any) => <div key={allocation.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/50 p-2.5 text-xs">
+          <span className="min-w-0 break-words text-muted-foreground">{allocation.payment?.number || 'Pago'} · {allocation.reversedAt ? 'Revertido' : allocation.payment?.date ? formatCivilDateTime(allocation.payment.date, null) : 'Registrado'}</span>
+          <b className="shrink-0 tabular-nums text-foreground">{formatAmount(Number(allocation.amount || 0), adjustment?.currency || 'NIO')}</b>
+        </div>)}
+      </div>}
     </Card>
   );
 }
