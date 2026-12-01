@@ -15,7 +15,7 @@ import { formatDateOnly } from '../../utils/dateFormat';
 import { normalizeSearchText } from '../../utils/searchText';
 
 export const FUEL_LEDGER_FEATURE = 'INVENTORY_FUEL_LEDGER';
-const KIND_LABELS: Record<string, string> = { COMPRA: 'Compra', COSTO_DE_VENTA: 'Venta', AUTOCONSUMO: 'Autoconsumo' };
+const KIND_LABELS: Record<string, string> = { SALDO_INICIAL: 'Saldo inicial', COMPRA: 'Compra', COSTO_DE_VENTA: 'Venta', AUTOCONSUMO: 'Autoconsumo' };
 const PAGE_SIZE = 100;
 
 const gallons = (value: number) => Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
