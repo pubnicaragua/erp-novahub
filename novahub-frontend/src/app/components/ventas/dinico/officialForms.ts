@@ -16,6 +16,8 @@ export interface FormSettings {
   pageHeightMm?: number;
   /** En una hoja de dos formularios: 0 imprime en el de arriba y 1 en el de abajo. */
   slot?: 0 | 1;
+  /** No fija el tamaño ni la orientación del papel: los elige la persona en la ventana de impresión del navegador. */
+  freePaper?: boolean;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;
@@ -206,7 +208,7 @@ export function buildPrintDocument(pages: string[], settings: FormSettings, titl
   const pageH = quarter ? settings.widthMm : fullH;
   const turnCss = turn === 90 ? `transform: translateX(${fullH}mm) rotate(90deg); transform-origin: top left;` : turn === 270 ? `transform: translateY(${settings.widthMm}mm) rotate(270deg); transform-origin: top left;` : turn === 180 ? 'transform: rotate(180deg); transform-origin: 50% 50%;' : '';
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-@page { size: ${pageW}mm ${pageH}mm; margin: 0; }
+@page { ${settings.freePaper ? '' : `size: ${pageW}mm ${pageH}mm; `}margin: 0; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { background: #fff; color: #111; font-family: Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { position: relative; width: ${pageW}mm; height: ${pageH}mm; overflow: hidden; break-after: page; }

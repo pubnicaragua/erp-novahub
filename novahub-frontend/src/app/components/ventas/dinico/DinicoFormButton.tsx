@@ -126,8 +126,8 @@ export function DinicoFormButton(props: Props) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-semibold">Hoja que espera la impresora
-              <NativeSelect value={settings.pageHeightMm ? 'SHEET' : 'FORM'} onChange={(event) => set({ pageHeightMm: event.target.value === 'SHEET' ? 279 : undefined })} className="mt-1 h-9">
-                <option value="FORM">Solo el formulario</option><option value="SHEET">Hoja continua de 11 pulgadas</option>
+              <NativeSelect value={settings.freePaper ? 'FREE' : settings.pageHeightMm ? 'SHEET' : 'FORM'} onChange={(event) => set({ freePaper: event.target.value === 'FREE', pageHeightMm: event.target.value === 'SHEET' ? 279 : undefined })} className="mt-1 h-9">
+                <option value="FORM">Solo el formulario</option><option value="SHEET">Hoja continua de 11 pulgadas</option><option value="FREE">La elijo en la ventana de impresión</option>
               </NativeSelect>
             </label>
             <label className="block text-xs font-semibold">Formulario en la hoja
