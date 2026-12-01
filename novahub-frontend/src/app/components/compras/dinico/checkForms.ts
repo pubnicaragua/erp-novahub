@@ -108,5 +108,33 @@ export function buildCheckPages(data: CheckFormData, full: boolean, bankLogo: st
   return [fixed + body];
 }
 
-export const CHECK_DEFAULTS = { widthMm: 241, heightMm: 152 };
+/** Cheque preimpreso en media carta vertical (5.5 × 8.5 pulgadas = 140 × 216 mm): cheque arriba, concepto en medio y cuadro de cuentas abajo. Posiciones tomadas de la foto del formulario Banpro impreso por el otro sistema. */
+export const CHECK_PORTRAIT = { width: 140, height: 216 };
+const PORTRAIT_ROWS = 18;
+export function buildCheckPortrait(data: CheckFormData): string[] {
+  const date = splitDate(data.date);
+  const [words1, words2] = splitWords(amountInWords(data.amount, data.currency), 58);
+  const rows = data.lines.slice(0, PORTRAIT_ROWS);
+  const totalDebit = data.lines.reduce((sum, row) => sum + row.debit, 0);
+  const totalCredit = data.lines.reduce((sum, row) => sum + row.credit, 0);
+  const size = conceptFontSize(data.concept, 105, 13, 6);
+  return [
+    value({ x: 78, y: 15, w: 18, size: 7 }, data.place)
+    + value({ x: 97, y: 15, w: 8, size: 8, align: 'center' }, date.day) + value({ x: 106, y: 15, w: 8, size: 8, align: 'center' }, date.month) + value({ x: 115, y: 15, w: 12, size: 8, align: 'center' }, date.year)
+    + value({ x: 18, y: 20.6, w: 100, size: 9 }, data.payee)
+    + value({ x: 18, y: 26.5, w: 100, size: 7.5 }, words1) + value({ x: 18, y: 30.5, w: 100, size: 7.5 }, words2)
+    + at({ x: 92, y: 28, w: 28, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(data.amount)))
+    + at({ x: 3, y: 60, w: 105, h: 13, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
+    + rows.map((row, i) => {
+      const y = 83 + i * 3.6;
+      return value({ x: 6, y, w: 25, size: 6.5 }, row.code)
+        + at({ x: 32, y, w: 62, size: 6.5 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 98, y, w: 24, size: 6.5, align: 'right' }, row.debit ? formatNumber(row.debit) : '')
+        + value({ x: 118, y, w: 21, size: 6.5, align: 'right' }, row.credit ? formatNumber(row.credit) : '');
+    }).join('')
+    + at({ x: 98, y: 155, w: 24, size: 6.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
+    + at({ x: 118, y: 155, w: 21, size: 6.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
+  ];
+}
+export const CHECK_DEFAULTS = { widthMm: 241, heightMm: 152, rotate180: false, rotation: 0 as const, pageHeightMm: undefined };
 export { MONTHS, shortDate, symbol };

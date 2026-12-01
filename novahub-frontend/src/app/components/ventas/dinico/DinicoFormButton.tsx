@@ -17,7 +17,7 @@ export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
 
 type Props = { className?: string } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData } | { kind: 'note'; data: NoteFormData });
 
-const storageKey = (kind: string) => `nh-dinico-form:${kind}`;
+const storageKey = (kind: string) => `nh-dinico-form3:${kind}`;
 function readSettings(kind: string): FormSettings {
   try { return { ...DEFAULT_FORM_SETTINGS, ...JSON.parse(localStorage.getItem(storageKey(kind)) || '{}') }; } catch { return DEFAULT_FORM_SETTINGS; }
 }
@@ -52,12 +52,13 @@ export function printHtml(html: string) {
 export function PrintPreview({ html, settings }: { html: string; settings: FormSettings }) {
   const turn = settings.rotation ?? (settings.rotate180 ? 180 : 0);
   const quarter = turn === 90 || turn === 270;
-  const pageW = (quarter ? settings.heightMm : settings.widthMm) * 3.7795;
-  const pageH = (quarter ? settings.widthMm : settings.heightMm) * 3.7795;
+  const fullH = settings.pageHeightMm && settings.pageHeightMm > settings.heightMm ? settings.pageHeightMm : settings.heightMm;
+  const pageW = (quarter ? fullH : settings.widthMm) * 3.7795;
+  const pageH = (quarter ? settings.widthMm : fullH) * 3.7795;
   const scale = Math.min(1, 440 / pageW);
   return (
     <div className="rounded-xl border bg-muted/40 p-2">
-      <p className="mb-2 text-xs text-muted-foreground">Así saldrá la hoja ({quarter ? settings.heightMm : settings.widthMm} × {quarter ? settings.widthMm : settings.heightMm} mm). El texto que se vea derecho aquí sale derecho en el papel, si la impresora toma la hoja con ese mismo sentido.</p>
+      <p className="mb-2 text-xs text-muted-foreground">Así saldrá la hoja ({Math.round(pageW / 3.7795)} × {Math.round(pageH / 3.7795)} mm). El texto que se vea derecho aquí sale derecho en el papel, si la impresora toma la hoja con ese mismo sentido.</p>
       <div style={{ width: pageW * scale, height: pageH * scale }} className="mx-auto overflow-hidden bg-white shadow">
         <iframe title="Vista previa de impresión" srcDoc={html} sandbox="" style={{ width: pageW, height: pageH, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left', pointerEvents: 'none' }} />
       </div>

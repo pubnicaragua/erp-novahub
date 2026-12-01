@@ -13,13 +13,13 @@ import type { PaymentMade } from '../../../types';
 import dinicoLogo from '../../ventas/dinico/dinico-logo.png';
 import { DINICO_FORMS_FEATURE, PrintPreview, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
 import { DEFAULT_FORM_SETTINGS, buildPrintDocument, buildTestSheet, type FormSettings } from '../../ventas/dinico/officialForms';
-import { buildCheckPages, bankKeyOf, CHECK_DEFAULTS, type CheckFormData } from './checkForms';
+import { buildCheckPages, buildCheckPortrait, bankKeyOf, CHECK_DEFAULTS, CHECK_PORTRAIT, type CheckFormData } from './checkForms';
 import bacLogo from './logo-bac.png';
 import lafiseLogo from './logo-lafise.png';
 import banproLogo from './logo-banpro.png';
 
 const BANK_LOGOS = { BAC: bacLogo, LAFISE: lafiseLogo, BANPRO: banproLogo, OTRO: '' };
-const STORAGE_KEY = 'nh-dinico-form:check';
+const STORAGE_KEY = 'nh-dinico-form3:check';
 const accountingLinesOf = (journals: any[]): CheckFormData['lines'] => journals.flatMap((journal) => (journal.lines || []).map((row: any) => ({
   code: String(row.account?.code || ''), description: String(row.account?.name || row.description || ''), debit: Number(row.debit) || 0, credit: Number(row.credit) || 0,
 })));
@@ -74,12 +74,18 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
         concept: concept.trim() || payment.notes || (payment.supplierInvoice?.number ? `Pago de factura ${payment.supplierInvoice.number}` : ''),
         lines: entry.length ? entry : [{ code: '', description: `Cuentas por pagar · ${payment.supplier?.name || ''}`, debit: amount, credit: 0 }, { code: '', description: `${bank.bankName} ${bank.accountNumber}`, debit: 0, credit: amount }],
       };
+      if (!full) return buildPrintDocument(buildCheckPortrait(data), { ...settings, widthMm: CHECK_PORTRAIT.width, heightMm: CHECK_PORTRAIT.height, pageHeightMm: undefined }, `Cheque ${data.number}`, CHECK_PORTRAIT);
       const dinico = full ? await asDataUrl(dinicoLogo) : '';
       const logo = full && BANK_LOGOS[key] ? await asDataUrl(BANK_LOGOS[key]) : '';
       return buildPrintDocument(buildCheckPages(data, full, logo, dinico), settings, `Cheque ${data.number}`, { width: 241, height: 152 });
     }
   };
-  const printTest = () => printHtml(buildPrintDocument([buildTestSheet(settings.widthMm, settings.heightMm)], settings, 'Hoja de prueba', { width: settings.widthMm, height: settings.heightMm }));
+  const printTest = () => {
+    const portrait = settings.mode !== 'FULL';
+    const w = portrait ? CHECK_PORTRAIT.width : settings.widthMm;
+    const h = portrait ? CHECK_PORTRAIT.height : settings.heightMm;
+    printHtml(buildPrintDocument([buildTestSheet(w, h)], { ...settings, widthMm: w, heightMm: h, pageHeightMm: undefined }, 'Hoja de prueba', { width: w, height: h }));
+  };
   const showPreview = async () => {
     try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
   };
@@ -135,7 +141,7 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
               <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
             </NativeSelect>
           </label>
-          {preview && <PrintPreview html={preview} settings={{ ...settings, widthMm: settings.widthMm, heightMm: settings.heightMm }} />}
+          {preview && <PrintPreview html={preview} settings={settings.mode === 'FULL' ? settings : { ...settings, widthMm: CHECK_PORTRAIT.width, heightMm: CHECK_PORTRAIT.height, pageHeightMm: undefined }} />}
           <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" variant="outline" onClick={printTest}>Hoja de prueba</Button><Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
         </DialogContent>
       </Dialog>

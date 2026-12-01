@@ -26,7 +26,7 @@ export interface FormSettings {
 export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o US$ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
 
 export const DEFAULT_FORM_SETTINGS: FormSettings = {
-  mode: 'DATA_ONLY', widthMm: 241, heightMm: 140, offsetXMm: 0, offsetYMm: 0, rotate180: true, bankAccounts: '', promissoryNote: DEFAULT_PROMISSORY_NOTE,
+  mode: 'DATA_ONLY', widthMm: 216, heightMm: 140, offsetXMm: 0, offsetYMm: 0, rotate180: false, bankAccounts: '', promissoryNote: DEFAULT_PROMISSORY_NOTE,
 };
 
 export interface InvoiceFormData {
