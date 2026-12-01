@@ -1,3 +1,5 @@
+import { DinicoFormButton } from './dinico/DinicoFormButton';
+import { invoiceFormData } from './dinico/formData';
 import { PendingTripCostsPanel } from '../flota/PendingTripCostsPanel';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -3516,6 +3518,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         formatDate={formatDateSafe}
         formatDateTime={formatDateTimeSafe}
         extraActions={detailInvoice ? <>
+          {canPerform('SALES_INVOICES', 'export') && String(detailInvoice.status).toUpperCase() !== 'DRAFT' && <DinicoFormButton kind="invoice" data={invoiceFormData(detailInvoice, detailInvoice.customCustomerName || detailInvoice.customer?.name || customers.find((customer) => customer.id === detailInvoice.customerId)?.name || '')} />}
           <WhatsAppActionButton
             phone={resolveCustomerPhone(detailInvoice.customerId, detailInvoice.customer, customers, detailInvoice.customCustomerPhone)}
             documentLabel="factura"

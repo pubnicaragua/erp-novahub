@@ -1,0 +1,200 @@
+// Factura y recibo oficial de caja de DINICO, sobre papel de formulario continuo (no es tamaño Carta).
+// Todo se posiciona en milímetros. En modo «solo datos» se imprime únicamente lo variable sobre el formulario ya impreso.
+import { amountInWords } from './amountInWords';
+
+export interface FormSettings {
+  mode: 'DATA_ONLY' | 'FULL';
+  widthMm: number;
+  heightMm: number;
+  offsetXMm: number;
+  offsetYMm: number;
+  /** Textos del pie que solo se imprimen en el formato completo. */
+  bankAccounts: string;
+  promissoryNote: string;
+}
+
+export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o US$ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
+
+export const DEFAULT_FORM_SETTINGS: FormSettings = {
+  mode: 'DATA_ONLY', widthMm: 241, heightMm: 140, offsetXMm: 0, offsetYMm: 0, bankAccounts: '', promissoryNote: DEFAULT_PROMISSORY_NOTE,
+};
+
+export interface InvoiceFormData {
+  number: string;
+  customer: string;
+  issueDate: string;
+  paymentDate: string;
+  isCredit: boolean;
+  currency: string;
+  lines: Array<{ quantity: number; description: string; subtotal: number }>;
+  subtotal: number;
+  tax: number;
+  total: number;
+}
+
+export interface ReceiptFormData {
+  number: string;
+  customer: string;
+  /** AAAA-MM-DD */
+  date: string;
+  amount: number;
+  currency: string;
+  exchangeRate: number | null;
+  concept: string;
+  method: string;
+  bankName: string;
+  reference: string;
+}
+
+const COMPANY = {
+  ruc: 'RUC: J0310000297304',
+  slogan: 'Energía en movimiento',
+  address: ['Dirección: Carretera nueva a León km. 9,', 'entrada a Motastepe 300 mts. al sur.', 'Teléfono: (505) 7654-7548'],
+  legalName: 'Distribuidora Nicaragüense de Combustibles S.A.',
+};
+const MAX_INVOICE_LINES = 7;
+/** El diseño se dibuja sobre este lienzo y se ajusta al tamaño de papel elegido. */
+const CANVAS = { width: 241, height: 140 };
+
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+export const formatNumber = (value: number) => (Number(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const symbol = (currency: string) => (String(currency).toUpperCase() === 'USD' ? 'US$' : 'C$');
+
+export function splitDate(value: string) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? { day: match[3], month: match[2], year: match[1] } : { day: '', month: '', year: '' };
+}
+const shortDate = (value: string) => { const d = splitDate(value); return d.day ? `${d.day}/${d.month}/${d.year}` : ''; };
+
+type Box = { x: number; y: number; w?: number; h?: number; size?: number; align?: 'left' | 'center' | 'right'; bold?: boolean; wrap?: boolean };
+const at = (box: Box, html: string, extra = '') => `<div style="left:${box.x}mm;top:${box.y}mm;${box.w ? `width:${box.w}mm;` : ''}${box.h ? `height:${box.h}mm;` : ''}font-size:${box.size ?? 9}pt;text-align:${box.align ?? 'left'};${box.bold ? 'font-weight:700;' : ''}${box.wrap ? 'white-space:normal;' : ''}${extra}">${html}</div>`;
+/** Dato variable. */
+const value = (box: Box, text: unknown) => at(box, escapeHtml(text));
+/** Texto, líneas y cajas fijas del formulario. */
+const label = (box: Box, text: string) => at(box, escapeHtml(text));
+const rect = (x: number, y: number, w: number, h: number, radius = 2) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;border:0.25mm solid #222;border-radius:${radius}mm"></div>`;
+const line = (x: number, y: number, w: number) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
+const column = (x: number, y: number, h: number) => `<div style="left:${x}mm;top:${y}mm;height:${h}mm;border-left:0.25mm solid #222"></div>`;
+
+function header(logo: string, subtitle: string) {
+  return `<img src="${logo}" alt="DINICO" style="left:15mm;top:6mm;width:62mm">`
+    + label({ x: 15, y: 22, w: 62, size: 11, align: 'center' }, COMPANY.slogan)
+    + label({ x: 82, y: 6, w: 88, size: 11.5, bold: true, align: 'center' }, subtitle)
+    + COMPANY.address.map((text, i) => label({ x: 82, y: 12 + i * 4.2, w: 88, size: 8.5, align: 'center' }, text)).join('');
+}
+const watermark = (logo: string) => `<img src="${logo}" alt="" style="left:70mm;top:62mm;width:100mm;opacity:0.1">`;
+
+export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings: FormSettings, logo: string): string[] {
+  const pages: InvoiceFormData['lines'][] = [];
+  for (let i = 0; i < Math.max(1, data.lines.length); i += MAX_INVOICE_LINES) pages.push(data.lines.slice(i, i + MAX_INVOICE_LINES));
+  const nio = String(data.currency).toUpperCase() !== 'USD';
+  return pages.map((lines, index) => {
+    const last = index === pages.length - 1;
+    let fixed = '';
+    if (full) {
+      const note = settings.promissoryNote.replace('{NIO}', nio && last ? formatNumber(data.total) : '__________').replace('{USD}', !nio && last ? formatNumber(data.total) : '__________');
+      fixed = watermark(logo) + header(logo, 'Venta de Combustibles y Lubricantes')
+        + label({ x: 176, y: 6, w: 52, size: 13, bold: true, align: 'center' }, 'FACTURA A')
+        + label({ x: 82, y: 25, w: 88, size: 10, bold: true, align: 'center' }, 'Serie A')
+        + label({ x: 178, y: 12, size: 10, bold: true }, 'No.')
+        + label({ x: 190, y: 20.5, size: 9 }, 'Contado') + rect(208, 19, 18, 6, 1)
+        + label({ x: 190, y: 28.5, size: 9 }, 'Crédito') + rect(208, 27, 18, 6, 1)
+        + label({ x: 15, y: 29, size: 10 }, COMPANY.ruc)
+        + label({ x: 15, y: 36, size: 9.5 }, 'Cliente:') + line(30, 40, 196)
+        + label({ x: 15, y: 42.5, size: 9.5 }, 'Fecha de Emisión:') + line(46, 46.5, 70)
+        + label({ x: 128, y: 42.5, size: 9.5 }, 'Fecha de pago:') + line(155, 46.5, 71)
+        + rect(15, 49, 211, 43) + line(15, 55, 211) + column(40, 49, 43) + column(188, 49, 43)
+        + label({ x: 15, y: 50, w: 25, size: 9, bold: true, align: 'center' }, 'CANT.')
+        + label({ x: 40, y: 50, w: 148, size: 9, bold: true, align: 'center' }, 'DESCRIPCIÓN')
+        + label({ x: 188, y: 50, w: 38, size: 9, bold: true, align: 'center' }, 'SUB-TOTAL')
+        + rect(15, 93.5, 211, 11)
+        + label({ x: 15, y: 94.2, w: 211, size: 8, bold: true, align: 'center' }, `Emitir Ck a nombre de ${COMPANY.legalName}`)
+        + at({ x: 17, y: 98, w: 207, size: 6.5, align: 'center', wrap: true }, escapeHtml(settings.bankAccounts ? `Cuentas Bancarias: ${settings.bankAccounts}` : ''))
+        + rect(160, 106, 66, 21) + line(160, 113, 66) + line(160, 120, 66) + column(188, 106, 21)
+        + label({ x: 162, y: 107.8, size: 9, bold: true }, 'SUB-TOTAL') + label({ x: 162, y: 114.8, size: 9, bold: true }, 'I.V.A.') + label({ x: 162, y: 121.8, size: 9, bold: true }, 'TOTAL')
+        + at({ x: 15, y: 106, w: 142, size: 6.6, wrap: true }, escapeHtml(note), 'line-height:1.25;text-align:justify;')
+        + line(30, 134, 55) + label({ x: 30, y: 135, w: 55, size: 8.5, align: 'center' }, 'Recibí Conforme')
+        + line(130, 134, 55) + label({ x: 130, y: 135, w: 55, size: 8.5, align: 'center' }, 'Entregué Conforme');
+    }
+    const rows = lines.map((row, i) => {
+      const y = 57 + i * 5;
+      return value({ x: 15, y, w: 23, align: 'right' }, formatNumber(row.quantity))
+        + at({ x: 43, y, w: 143 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 188, y, w: 36, align: 'right' }, formatNumber(row.subtotal));
+    }).join('');
+    const totals = last
+      ? value({ x: 188, y: 107.8, w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`)
+        + value({ x: 188, y: 114.8, w: 36, align: 'right' }, formatNumber(data.tax))
+        + at({ x: 188, y: 121.8, w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`))
+      : value({ x: 188, y: 121.8, w: 36, align: 'right' }, 'Continúa…');
+    return fixed
+      + (full ? at({ x: 188, y: 12, w: 40, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
+      + at({ x: 208, y: data.isCredit ? 27.6 : 19.6, w: 18, size: 11, bold: true, align: 'center' }, 'X')
+      + value({ x: 31, y: 35.8, w: 193, size: 10 }, data.customer)
+      + value({ x: 48, y: 42.3, w: 66 }, shortDate(data.issueDate))
+      + value({ x: 157, y: 42.3, w: 66 }, shortDate(data.paymentDate))
+      + rows + totals;
+  });
+}
+
+const METHOD_BOXES = [
+  { key: 'CASH', text: 'Efectivo', x: 18 },
+  { key: 'TRANSFER', text: 'Transferencia', x: 70 },
+  { key: 'CHECK', text: 'CK N°', x: 142 },
+  { key: 'CARD', text: 'Tarjeta', x: 196 },
+];
+export function methodGroup(method: string) {
+  const code = String(method || '').toUpperCase();
+  if (/CHECK|CHEQUE/.test(code)) return 'CHECK';
+  if (/CARD|TARJETA|POS/.test(code)) return 'CARD';
+  if (/TRANSFER|DEPOSIT|BANK/.test(code)) return 'TRANSFER';
+  return /CASH|EFECTIVO/.test(code) ? 'CASH' : '';
+}
+
+export function buildReceiptPages(data: ReceiptFormData, full: boolean, _settings: FormSettings, logo: string): string[] {
+  const date = splitDate(data.date);
+  const group = methodGroup(data.method);
+  const dollars = String(data.currency).toUpperCase() === 'USD';
+  let fixed = '';
+  if (full) {
+    fixed = watermark(logo) + header(logo, 'Venta de Combustibles')
+      + label({ x: 174, y: 6, w: 54, size: 11, bold: true, align: 'center' }, 'RECIBO OFICIAL DE CAJA')
+      + label({ x: 178, y: 13, size: 9.5, bold: true }, 'SERIE A')
+      + label({ x: 15, y: 29, size: 10 }, COMPANY.ruc)
+      + rect(15, 35, 72, 14, 1) + line(15, 40.5, 72) + column(39, 35, 14) + column(63, 35, 14)
+      + label({ x: 15, y: 36, w: 24, size: 9, bold: true, align: 'center' }, 'DÍA') + label({ x: 39, y: 36, w: 24, size: 9, bold: true, align: 'center' }, 'MES') + label({ x: 63, y: 36, w: 24, size: 9, bold: true, align: 'center' }, 'AÑO')
+      + label({ x: 160, y: 29, size: 10, bold: true }, 'U$') + rect(170, 27, 56, 9)
+      + label({ x: 160, y: 41, size: 10, bold: true }, 'C$') + rect(170, 39, 56, 9)
+      + rect(15, 52, 211, 38, 3)
+      + label({ x: 19, y: 56, size: 10.5 }, 'Recibí de:') + label({ x: 19, y: 66, size: 10.5 }, 'La suma de:') + label({ x: 19, y: 76, size: 10.5 }, 'En concepto de:')
+      + METHOD_BOXES.map((box) => rect(box.x, 94, 4.2, 4.2, 0.4) + label({ x: box.x + 6, y: 94, size: 10 }, box.text)).join('')
+      + label({ x: 19, y: 105, size: 10.5 }, 'Banco') + label({ x: 19, y: 115, size: 10.5 }, 'Número') + label({ x: 112, y: 108, size: 10.5, bold: true }, 'TC')
+      + rect(132, 103, 94, 29, 3) + line(132, 118, 94) + column(179, 103, 29)
+      + label({ x: 132, y: 126, w: 47, size: 9.5, align: 'center' }, 'Entregué conforme') + label({ x: 179, y: 126, w: 47, size: 9.5, align: 'center' }, 'Recibí conforme');
+  }
+  return [fixed
+    + (full ? at({ x: 197, y: 13, w: 31, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
+    + value({ x: 15, y: 42.5, w: 24, align: 'center', size: 11 }, date.day) + value({ x: 39, y: 42.5, w: 24, align: 'center', size: 11 }, date.month) + value({ x: 63, y: 42.5, w: 24, align: 'center', size: 11 }, date.year)
+    + value({ x: 172, y: dollars ? 29 : 41, w: 52, align: 'right', size: 12 }, formatNumber(data.amount))
+    + value({ x: 48, y: 56, w: 174, size: 10.5 }, data.customer)
+    + value({ x: 48, y: 66, w: 174, size: 10 }, amountInWords(data.amount, data.currency))
+    + at({ x: 50, y: 76, w: 172, h: 12, size: 10, wrap: true }, escapeHtml(data.concept), 'overflow:hidden;')
+    + METHOD_BOXES.filter((box) => box.key === group).map((box) => at({ x: box.x, y: 93.8, w: 4.2, size: 11, bold: true, align: 'center' }, 'X')).join('')
+    + value({ x: 38, y: 105, w: 68, size: 10 }, data.bankName)
+    + value({ x: 38, y: 115, w: 68, size: 10 }, data.reference)
+    + value({ x: 112, y: 114, w: 18, size: 10 }, data.exchangeRate ? data.exchangeRate.toFixed(4) : '')];
+}
+
+export function buildPrintDocument(pages: string[], settings: FormSettings, title: string): string {
+  const scaleX = settings.widthMm / CANVAS.width;
+  const scaleY = settings.heightMm / CANVAS.height;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+@page { size: ${settings.widthMm}mm ${settings.heightMm}mm; margin: 0; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { background: #fff; color: #111; font-family: Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { position: relative; width: ${settings.widthMm}mm; height: ${settings.heightMm}mm; overflow: hidden; break-after: page; }
+.page:last-child { break-after: auto; }
+.sheet { position: absolute; left: ${settings.offsetXMm}mm; top: ${settings.offsetYMm}mm; width: ${CANVAS.width}mm; height: ${CANVAS.height}mm; transform: scale(${scaleX}, ${scaleY}); transform-origin: top left; }
+.sheet > * { position: absolute; white-space: nowrap; line-height: 1.15; }
+</style></head><body>${pages.map((page) => `<section class="page"><div class="sheet">${page}</div></section>`).join('')}</body></html>`;
+}
