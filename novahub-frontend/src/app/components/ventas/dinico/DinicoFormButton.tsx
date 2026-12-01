@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { Input } from '../../ui/input';
+import { Checkbox } from '../../ui/checkbox';
 import { Textarea } from '../../ui/textarea';
 import { NativeSelect } from '../../organizacion/OrgBits';
 import { toast } from '@/app/services/toast';
@@ -98,6 +99,10 @@ export function DinicoFormButton(props: Props) {
             {number('offsetXMm', 'Mover a la derecha (mm)')}
             {number('offsetYMm', 'Mover hacia abajo (mm)')}
           </div>
+          <label className="flex items-start gap-2 text-xs font-semibold">
+            <Checkbox checked={settings.rotate180} onCheckedChange={(checked) => set({ rotate180: checked === true })} className="mt-0.5" />
+            <span>Girar 180° <span className="block font-normal text-muted-foreground">Déjalo marcado si el formulario sale al revés. Desmárcalo si tu impresora ya lo imprime derecho.</span></span>
+          </label>
           {settings.mode === 'FULL' && props.kind === 'invoice' && (
             <>
               <label className="block text-xs font-semibold">Cuentas bancarias del pie

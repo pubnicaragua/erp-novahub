@@ -8,6 +8,8 @@ export interface FormSettings {
   heightMm: number;
   offsetXMm: number;
   offsetYMm: number;
+  /** El formulario continuo se alimenta en vertical y el controlador de la impresora lo toma de cabeza: se gira 180° el contenido. */
+  rotate180: boolean;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;
@@ -16,7 +18,7 @@ export interface FormSettings {
 export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o US$ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
 
 export const DEFAULT_FORM_SETTINGS: FormSettings = {
-  mode: 'DATA_ONLY', widthMm: 241, heightMm: 140, offsetXMm: 0, offsetYMm: 0, bankAccounts: '', promissoryNote: DEFAULT_PROMISSORY_NOTE,
+  mode: 'DATA_ONLY', widthMm: 241, heightMm: 140, offsetXMm: 0, offsetYMm: 0, rotate180: true, bankAccounts: '', promissoryNote: DEFAULT_PROMISSORY_NOTE,
 };
 
 export interface InvoiceFormData {
@@ -195,7 +197,7 @@ export function buildPrintDocument(pages: string[], settings: FormSettings, titl
 @page { size: ${settings.widthMm}mm ${settings.heightMm}mm; margin: 0; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { background: #fff; color: #111; font-family: Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page { position: relative; width: ${settings.widthMm}mm; height: ${settings.heightMm}mm; overflow: hidden; break-after: page; }
+.page { position: relative; width: ${settings.widthMm}mm; height: ${settings.heightMm}mm; overflow: hidden; break-after: page;${settings.rotate180 ? ' transform: rotate(180deg); transform-origin: 50% 50%;' : ''} }
 .page:last-child { break-after: auto; }
 .sheet { position: absolute; left: ${settings.offsetXMm}mm; top: ${settings.offsetYMm}mm; width: ${CANVAS.width}mm; height: ${CANVAS.height}mm; transform: scale(${scaleX}, ${scaleY}); transform-origin: top left; }
 .sheet > * { position: absolute; white-space: nowrap; line-height: 1.15; }
