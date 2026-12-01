@@ -79,26 +79,27 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
         return;
       }
 
-      const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Saldo pendiente (${prepared.currency})`, 'Lote de importación'];
+      const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Saldo pendiente (${prepared.currency})`];
       const sheet = XLSX.utils.aoa_to_sheet([
         headers,
-        ...prepared.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '', prepared.batchId]),
+        ...prepared.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '']),
       ]);
-      sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 25 }, { wch: 40 }];
-      sheet['!autofilter'] = { ref: `A1:E${prepared.customers.length + 1}` };
+      sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 25 }];
+      sheet['!autofilter'] = { ref: `A1:D${prepared.customers.length + 1}` };
       const guide = XLSX.utils.aoa_to_sheet([
         ['GUÍA DE CARGA DE SALDOS DE CLIENTES'],
         ['La plantilla incluye clientes cuya deuda y saldo a favor estaban en cero al prepararla.'],
         ['Escribe un importe positivo en “Saldo pendiente”. Deja la celda vacía para no cargar saldo a ese cliente.'],
         ['El saldo importado se registra como un cargo auditable en la moneda base de la empresa.'],
-        ['No cambies las columnas Código cliente ni Lote de importación; se usan para validar la plantilla.'],
+        ['No cambies el Código cliente; se usa para validar que el importe corresponda a la persona correcta.'],
         ['Si cambió el saldo del cliente antes de importar, el sistema rechazará esa fila y no duplicará el cargo.'],
-        ['Lote de importación', prepared.batchId],
       ]);
-      guide['!cols'] = [{ wch: 112 }, { wch: 40 }];
+      guide['!cols'] = [{ wch: 112 }];
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, sheet, 'Saldos');
       XLSX.utils.book_append_sheet(workbook, guide, 'Guía de llenado');
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Lote interno'], [prepared.batchId]]), '_Sistema');
+      XLSX.utils.book_set_sheet_visibility(workbook, '_Sistema', 2);
       const date = new Date().toISOString().slice(0, 10);
       XLSX.writeFile(workbook, `plantilla_saldos_clientes_${date}.xlsx`, { compression: true });
       toast.success(`Plantilla preparada con ${prepared.customers.length} clientes elegibles.`);
@@ -117,31 +118,35 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
     setFileBatchId('');
     setResult(null);
     try {
-      const parsedWorkbook = await parseSpreadsheetInWorker(file, 'Saldos', false, setReadProgress);
+      const parsedWorkbook = await parseSpreadsheetInWorker(file, 'Saldos', true, setReadProgress);
       if (normalizeHeader(parsedWorkbook.sheetName) !== 'saldos') throw new Error('El archivo debe contener la hoja “Saldos” de la plantilla generada por el sistema.');
-      const matrix = parsedWorkbook.rows;
+      const sheets = parsedWorkbook.sheets || {};
+      const matrix = sheets[parsedWorkbook.sheetName || 'Saldos'] || parsedWorkbook.rows;
       const headers = (matrix[0] || []).map(normalizeHeader);
       const codeIndex = headers.indexOf('codigo cliente');
       const amountIndex = headers.findIndex((header) => header.startsWith('saldo pendiente'));
       const batchIndex = headers.indexOf('lote de importacion');
-      if (codeIndex < 0 || amountIndex < 0 || batchIndex < 0) {
-        throw new Error('No se reconocieron las columnas requeridas. Usa la plantilla de saldos descargada desde Clientes.');
+      if (codeIndex < 0 || amountIndex < 0) {
+        throw new Error('No se reconocieron las columnas Código cliente y Saldo pendiente. Usa la plantilla de saldos descargada desde Clientes.');
       }
       const entries = matrix.slice(1).map((cells, index) => ({
         code: String(cells?.[codeIndex] ?? '').trim(),
         amount: parseAmount(cells?.[amountIndex]),
-        batchId: String(cells?.[batchIndex] ?? '').trim(),
+        batchId: batchIndex >= 0 ? String(cells?.[batchIndex] ?? '').trim() : '',
         row: index + 2,
       })).filter((entry) => entry.code || entry.amount !== null || entry.batchId);
       if (!entries.length) throw new Error('La hoja Saldos no contiene filas de clientes.');
       if (entries.some((entry) => !entry.code)) throw new Error('Hay filas con saldo sin código de cliente. Revisa la plantilla.');
       const uniqueBatchIds = [...new Set(entries.map((entry) => entry.batchId).filter(Boolean))];
-      if (entries.some((entry) => !entry.batchId) || uniqueBatchIds.length !== 1) {
-        throw new Error('La plantilla debe conservar el mismo Lote de importación en todas las filas.');
+      if (batchIndex >= 0 && (entries.some((entry) => !entry.batchId) || uniqueBatchIds.length !== 1)) {
+        throw new Error('El identificador interno de la plantilla no coincide en las filas. Descarga una nueva plantilla.');
       }
       const repeatedCode = entries.find((entry, index) => entries.findIndex((candidate) => candidate.code.toLocaleUpperCase('es-NI') === entry.code.toLocaleUpperCase('es-NI')) !== index);
       if (repeatedCode) throw new Error(`El código ${repeatedCode.code} aparece más de una vez; usa el archivo original con sus filas únicas.`);
-      const detectedBatchId = uniqueBatchIds[0];
+      const systemSheetName = Object.keys(sheets).find((name) => normalizeHeader(name) === 'sistema');
+      const embeddedBatchId = String(sheets[systemSheetName || '']?.[1]?.[0] ?? '').trim();
+      const detectedBatchId = embeddedBatchId || uniqueBatchIds[0] || batch?.batchId || '';
+      if (!detectedBatchId) throw new Error('No se encontró el identificador interno de la plantilla. Descarga una nueva plantilla desde Clientes.');
       if (batch && detectedBatchId !== batch.batchId) {
         throw new Error('El archivo pertenece a otra plantilla. Prepara una nueva o carga el archivo correspondiente.');
       }
@@ -214,13 +219,13 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
             <label className="block text-sm font-bold text-foreground" htmlFor="customer-balance-import-file">Archivo Excel completado</label>
             <Input id="customer-balance-import-file" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" disabled={readLoading || importLoading || Boolean(result)} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void readFile(file); event.currentTarget.value = ''; }} />
             {readLoading && <div className="space-y-1.5"><p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Leyendo hoja Saldos… {readProgress}%</p><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${readProgress}%` }} /></div></div>}
-            {fileName && !readLoading && <p className="text-xs text-muted-foreground">{fileName} · {rows.length} filas · lote verificado</p>}
+            {fileName && !readLoading && <p className="text-xs text-muted-foreground">{fileName} · {rows.length} filas · plantilla verificada</p>}
             {rows.length > 0 && <>
               <div className="flex flex-wrap gap-2 text-[11px]">
                 <Badge variant="outline">{validAmountCount} con saldo</Badge>
                 <Badge variant="outline">{emptyAmountCount} vacías</Badge>
                 {invalidAmountCount > 0 && <Badge variant="destructive">{invalidAmountCount} inválidas</Badge>}
-                {outOfBatchRows.length > 0 && <Badge variant="destructive">{outOfBatchRows.length} fuera del lote</Badge>}
+                {outOfBatchRows.length > 0 && <Badge variant="destructive">{outOfBatchRows.length} fuera de la selección</Badge>}
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">Revisa los importes antes de confirmar. Las filas vacías se omiten; el saldo debe ser positivo y cada cliente se vuelve a validar al guardar.</p>
               <div className="max-h-64 overflow-auto rounded-xl border border-border/60">
@@ -248,7 +253,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
             <p className="font-bold text-foreground">Resultado: {result.imported} importados · {result.omitted} vacíos · {result.rejected} rechazados</p>
             {result.errors.slice(0, 8).map((error, index) => <p key={`${error.row}-${error.code}-${index}`} className="text-destructive">Fila {error.row} · {error.code}: {error.message}</p>)}
             {result.errors.length > 8 && <p className="text-muted-foreground">Hay {result.errors.length - 8} rechazos adicionales.</p>}
-            {result.rejected > 0 && <p className="leading-relaxed text-muted-foreground">Este lote ya se procesó. Los rechazos no generaron cargos; prepara otra plantilla cuando los clientes vuelvan a ser elegibles. Los cargos aceptados no se duplican.</p>}
+            {result.rejected > 0 && <p className="leading-relaxed text-muted-foreground">Esta plantilla ya se procesó. Los rechazos no generaron cargos; prepara otra plantilla cuando los clientes vuelvan a ser elegibles. Los cargos aceptados no se duplican.</p>}
           </section>}
         </div>
         <DialogFooter className="flex-wrap gap-2">
