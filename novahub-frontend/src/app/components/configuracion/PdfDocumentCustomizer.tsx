@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import JSZip from 'jszip';
 import JsBarcode from 'jsbarcode';
 import * as pdfjs from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
-  Building2, Check, ChevronDown, Download, Eye, FileText, Folder, FolderPlus, ImagePlus, LayoutTemplate, Loader2,
+  Building2, Check, ChevronDown, Eye, FileText, Folder, FolderPlus, ImagePlus, LayoutTemplate, Loader2,
   PanelBottom, Pencil, Plus, Trash2, Upload
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
@@ -212,15 +211,6 @@ function groupCuratedTargetsByModule(targetKeys: string[]) {
   }
   return [...groups.entries()];
 }
-
-const PREPARED_PDF_PACKAGES = [
-  { id: 'blue-waves', name: 'Ondas azules', description: 'Curvas azules arriba y abajo.', primary: '#164b91', secondary: '#347cb4' },
-  { id: 'dental-curve', name: 'Curva clínica', description: 'Cabecera azul curva para servicios.', primary: '#1d4d91', secondary: '#327ab8' },
-  { id: 'lavender-editorial', name: 'Editorial lavanda', description: 'Fondo cálido con marcos lavanda.', primary: '#8587c5', secondary: '#b8b9df' },
-  { id: 'indigo-sides', name: 'Bordes índigo', description: 'Acentos redondeados en los laterales.', primary: '#29336f', secondary: '#aeb4df' },
-  { id: 'teal-clinic', name: 'Clínica turquesa', description: 'Cabecera ondulada y tabla turquesa.', primary: '#2e70a2', secondary: '#b8e0d8' },
-  { id: 'green-ribbons', name: 'Cintas verdes', description: 'Bandas laterales translúcidas.', primary: '#2e658f', secondary: '#c5e2dc' },
-] as const;
 
 async function toCuratedPreviewData(data: Record<string, any>) {
   const imageData = async (value: unknown) => {
@@ -975,42 +965,6 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
     }
   };
 
-  const installPreparedPackage = async (packageId: string) => {
-    if (!hasActiveBranchScope || !canImport) return;
-    setCuratedBusy(true);
-    try {
-      const zip = new JSZip();
-      let packageManifest: { name?: string; description?: string } = {};
-      const paths = [
-        ['manifest.json', `/pdf-template-packages/${packageId}/manifest.json`],
-        ['template.html', '/pdf-template-packages/common/template.html'],
-        ['styles.css', `/pdf-template-packages/${packageId}/styles.css`],
-      ] as const;
-      await Promise.all(paths.map(async ([fileName, url]) => {
-        const response = await fetch(url, { cache: 'no-store' });
-        if (!response.ok) throw new Error('No se pudo cargar uno de los recursos de la plantilla preparada.');
-        const content = await response.arrayBuffer();
-        zip.file(fileName, content);
-        if (fileName === 'manifest.json') packageManifest = JSON.parse(new TextDecoder().decode(content));
-      }));
-      if (managerScope) {
-        const managerTarget = previewDocument;
-        const managerManifest = packageManifest as Record<string, any>;
-        if (Array.isArray(managerManifest.layouts)) throw new Error('Este paquete preparado usa composiciones versionadas y no puede adaptarse a Manager como ZIP plano.');
-        managerManifest.documentTypes = [managerTarget];
-        zip.file('manifest.json', JSON.stringify(managerManifest));
-      }
-      const archive = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-      const existingTemplate = curatedTemplates.find(item => item.name.trim().toLocaleLowerCase() === String(packageManifest.name || '').trim().toLocaleLowerCase()
-        && (item.description || '') === (packageManifest.description || ''));
-      await installCuratedPackage(new File([archive], `${packageId}.zip`, { type: 'application/zip' }), existingTemplate?.id);
-    } catch (error: any) {
-      toast.error(error?.message || 'No se pudo preparar el paquete de ejemplo.');
-    } finally {
-      setCuratedBusy(false);
-    }
-  };
-
   const clearCuratedTemplateSelection = async () => {
     if (!hasActiveBranchScope || (appearanceScope === 'branch' ? !canEditCompanyProfile : !canManageCuratedForTarget)) return;
     setCuratedBusy(true);
@@ -1414,27 +1368,17 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
           <CardContent className="pt-0">
             <section className="mt-4 space-y-3 border-t border-border/50 pt-4" aria-labelledby="pdf-curated-templates-heading">
               <div className="space-y-2">
-                <div className="min-w-0"><h3 id="pdf-curated-templates-heading" className="text-xs font-semibold">Paquetes de diseño</h3><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Instala un ZIP y revisa su muestra. NovaHub detecta otros PDF editables que puede adaptar entre módulos. En “Todos los PDF {managerScope ? 'del grupo empresarial' : 'de esta sucursal'}” se aplica a los destinos declarados o adaptables; las asignaciones propias conservan prioridad.</p></div>
+                <div className="min-w-0"><h3 id="pdf-curated-templates-heading" className="text-xs font-semibold">Paquetes importados</h3><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Importa un ZIP para agregarlo a la biblioteca de {managerScope ? 'este grupo empresarial' : 'esta sucursal'}. NovaHub detecta los PDF editables compatibles; las asignaciones propias conservan prioridad.</p></div>
                 <input ref={curatedPackageInputRef} type="file" accept=".zip,application/zip" className="hidden" onChange={event => { const file = event.target.files?.[0]; const templateId = curatedImportTargetIdRef.current; curatedImportTargetIdRef.current = undefined; if (file) void installCuratedPackage(file, templateId); event.currentTarget.value = ''; }} />
                 <Button type="button" size="sm" variant="outline" className="h-8 w-full cursor-pointer justify-center gap-1.5 px-2 text-[10px]" onClick={() => curatedPackageInputRef.current?.click()} disabled={!hasActiveBranchScope || !canImport || curatedBusy}><Upload className="size-3.5" />Instalar ZIP</Button>
               </div>
               {appearanceScope === 'branch' && appearanceProfile.curatedTemplates?.document?.[previewDocument] && <p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-muted-foreground">Este PDF tiene una selección propia; prevalece sobre la selección de {pdfSharedScope}.</p>}
               {!CURATED_TARGET_SET.has(previewDocument) && <p className="rounded-md border border-dashed border-border/60 px-2 py-2 text-[10px] leading-relaxed text-muted-foreground">Las plantillas de alta fidelidad se pueden adaptar a salidas PDF editables. Los tickets y etiquetas reciben el estilo seleccionado sin cambiar sus medidas físicas.</p>}
               <div className="space-y-2">
-                <p className="text-[10px] text-muted-foreground">{CURATED_TARGET_SET.has(previewDocument)
-                  ? 'Opciones preparadas para instalar; revisa la vista previa antes de publicar.'
-                  : 'El PDF actual no usa el adaptador de plantillas. Puedes instalar el ZIP y revisar los destinos compatibles antes de aplicarlo.'}</p>
-                {PREPARED_PDF_PACKAGES.map(item => <div key={item.id} className="space-y-2 rounded-lg border border-border/50 p-3 text-left">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span aria-hidden="true" className="mt-0.5 h-9 w-10 shrink-0 rounded-md border border-border/40" style={{ background: `linear-gradient(150deg, ${item.primary} 0 40%, ${item.secondary} 41% 62%, white 63%)` }} />
-                    <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">{item.name}</span><span className="mt-0.5 block text-[10px] leading-relaxed text-muted-foreground">{item.description}</span></span>
-                  </div>
-                  <div className="flex justify-end border-t border-border/40 pt-2"><Button type="button" size="sm" variant="outline" className="h-7 cursor-pointer px-2 text-[10px]" onClick={() => void installPreparedPackage(item.id)} disabled={!hasActiveBranchScope || !canImport || curatedBusy}><Download className="mr-1 size-3" />Preparar</Button></div>
-                </div>)}
-              </div>
-              {curatedTemplates.length > 0 && <div className="space-y-2">
                 <p className="text-[10px] font-medium text-muted-foreground">Biblioteca privada · {managerScope ? companyName || 'grupo empresarial' : branchName || 'sucursal activa'}</p>
-                {curatedTemplates.map(template => {
+                {isLoading
+                  ? <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border/50 p-4 text-[10px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />Cargando paquetes importados…</div>
+                  : curatedTemplates.length > 0 ? curatedTemplates.map(template => {
                   const latestRevision = template.revisions[0];
                   const thumbnail = latestRevision ? curatedThumbnails[latestRevision.id] : undefined;
                   return <details key={template.id} className="group rounded-lg border border-border/50 bg-background/50">
@@ -1474,8 +1418,13 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
                       </div>;
                     })}
                   </div>
-                </details>})}
-              </div>}
+                </details>})
+                  : <div className="rounded-lg border border-dashed border-border/50 px-3 py-5 text-center">
+                    <FileText aria-hidden="true" className="mx-auto size-5 text-muted-foreground/60" />
+                    <p className="mt-2 text-[11px] font-medium">Aún no hay paquetes importados.</p>
+                    <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Importa un ZIP para que aparezca aquí con su mini vista previa.</p>
+                  </div>}
+              </div>
               {scopedCuratedSelection && scopedCuratedTemplate && scopedCuratedRevision && <div className="flex items-start justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5">
                 <span className="min-w-0"><span className="block text-[10px] font-semibold">{scopedCuratedTemplate.name}</span><span className="mt-0.5 block text-[9px] text-muted-foreground">v{scopedCuratedRevision.version} · {appearanceScope === 'document' ? 'Guardada en el diseño abierto' : `Guardada para ${pdfSharedScopePhrase}`}</span></span>
                 <Button type="button" variant="ghost" size="sm" className="h-6 shrink-0 cursor-pointer px-1.5 text-[9px]" onClick={() => void clearCuratedTemplateSelection()} disabled={curatedBusy || (appearanceScope === 'branch' ? !canEditCompanyProfile : !canManageCuratedForTarget)}>Quitar</Button>
