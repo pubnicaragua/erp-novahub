@@ -247,7 +247,7 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger }: Plan
   });
   const loading = accountsQuery.isLoading || accountsQuery.isFetching;
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [selectedAccount, setSelectedAccount] = useState<AccountNode | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   // Cuentas elegidas con la casilla para exportar sus saldos a Excel.

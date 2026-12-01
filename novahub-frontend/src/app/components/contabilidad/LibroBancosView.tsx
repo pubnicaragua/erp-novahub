@@ -1,3 +1,4 @@
+import { useCurrency } from '../../contexts/CurrencyContext';
 import { Fragment, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -88,6 +89,8 @@ const formatAmount = (value: any, currency?: string) => {
 };
 
 export function LibroBancosView({ onGoToSection }: { onGoToSection?: (sectionId: string) => void }) {
+  // Los movimientos y saldos del libro vienen del Libro Mayor, que se lleva en la moneda base.
+  const { baseCurrency } = useCurrency();
   const { user, canPerform } = useAuth();
   const timeZone = user?.clientTenant?.timeZone || 'America/Managua';
   const today = todayIso(timeZone);
@@ -300,21 +303,21 @@ export function LibroBancosView({ onGoToSection }: { onGoToSection?: (sectionId:
                     {book.bank.bankName} · {book.bank.accountNumber}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
-                    {book.accountCode} {book.accountName} · {ACCOUNT_TYPE_LABELS[book.bank.accountType] || book.bank.accountType || 'Cuenta'} · {book.bank.currency || 'NIO'}
+                    {book.accountCode} {book.accountName} · {ACCOUNT_TYPE_LABELS[book.bank.accountType] || book.bank.accountType || 'Cuenta'} · {book.bank.currency || 'NIO'}{book.bank.currency && book.bank.currency !== baseCurrency ? ` · montos en ${baseCurrency}` : ''}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest px-3 py-1 bg-muted/10">
-                    Saldo inicial: {formatAmount(book.saldoInicial, book.bank.currency)}
+                    Saldo inicial: {formatAmount(book.saldoInicial, baseCurrency)}
                   </Badge>
                   <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest px-3 py-1 bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
-                    Ingresos: {formatAmount(book.totalIngresos, book.bank.currency)}
+                    Ingresos: {formatAmount(book.totalIngresos, baseCurrency)}
                   </Badge>
                   <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest px-3 py-1 bg-rose-500/10 text-rose-600 border-rose-500/20">
-                    Cheques/egresos: {formatAmount(book.totalEgresos, book.bank.currency)}
+                    Cheques/egresos: {formatAmount(book.totalEgresos, baseCurrency)}
                   </Badge>
                   <Badge className="text-[9px] font-black uppercase tracking-widest px-3 py-1 bg-primary/10 text-primary border-primary/20">
-                    Saldo final: {formatAmount(book.saldoFinal, book.bank.currency)}
+                    Saldo final: {formatAmount(book.saldoFinal, baseCurrency)}
                   </Badge>
                 </div>
               </div>
@@ -354,14 +357,14 @@ export function LibroBancosView({ onGoToSection }: { onGoToSection?: (sectionId:
                               <span className="text-xs font-black">{date.toLocaleDateString('es', { day: '2-digit', month: 'short' })}</span>
                               <p className="text-[9px] text-muted-foreground/70">{date.toLocaleDateString('es', { weekday: 'short' })}</p>
                             </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums">{formatAmount(row.saldoInicial, book.bank.currency)}</TableCell>
+                            <TableCell className="py-2.5 text-right text-xs tabular-nums">{formatAmount(row.saldoInicial, baseCurrency)}</TableCell>
                             <TableCell className={cn('py-2.5 text-right text-xs font-bold tabular-nums', row.ingresos > 0 && 'text-emerald-600')}>
-                              {row.ingresos > 0 ? formatAmount(row.ingresos, book.bank.currency) : '—'}
+                              {row.ingresos > 0 ? formatAmount(row.ingresos, baseCurrency) : '—'}
                             </TableCell>
                             <TableCell className={cn('py-2.5 text-right text-xs font-bold tabular-nums', row.egresos > 0 && 'text-rose-600')}>
-                              {row.egresos > 0 ? formatAmount(row.egresos, book.bank.currency) : '—'}
+                              {row.egresos > 0 ? formatAmount(row.egresos, baseCurrency) : '—'}
                             </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs font-black tabular-nums text-primary">{formatAmount(row.saldoFinal, book.bank.currency)}</TableCell>
+                            <TableCell className="py-2.5 text-right text-xs font-black tabular-nums text-primary">{formatAmount(row.saldoFinal, baseCurrency)}</TableCell>
                             <TableCell className="py-2.5 text-right text-xs tabular-nums">{row.count || '—'}</TableCell>
                           </TableRow>
                           {expanded && (
@@ -400,10 +403,10 @@ export function LibroBancosView({ onGoToSection }: { onGoToSection?: (sectionId:
                                             </Badge>
                                           </TableCell>
                                           <TableCell className="text-right text-[11px] font-bold tabular-nums text-emerald-600">
-                                            {m.debit > 0 ? formatAmount(m.debit, book.bank.currency) : '—'}
+                                            {m.debit > 0 ? formatAmount(m.debit, baseCurrency) : '—'}
                                           </TableCell>
                                           <TableCell className="text-right text-[11px] font-bold tabular-nums text-rose-600">
-                                            {m.credit > 0 ? formatAmount(m.credit, book.bank.currency) : '—'}
+                                            {m.credit > 0 ? formatAmount(m.credit, baseCurrency) : '—'}
                                           </TableCell>
                                         </TableRow>
                                       ))}
@@ -418,10 +421,10 @@ export function LibroBancosView({ onGoToSection }: { onGoToSection?: (sectionId:
                     })}
                     <TableRow className="border-t-2 border-border/60 bg-muted/30">
                       <TableCell colSpan={2} className="text-[10px] font-black uppercase tracking-widest text-foreground">Totales del período</TableCell>
-                      <TableCell className="text-right text-xs font-black tabular-nums">{formatAmount(book.saldoInicial, book.bank.currency)}</TableCell>
-                      <TableCell className="text-right text-xs font-black tabular-nums text-emerald-600">{formatAmount(book.totalIngresos, book.bank.currency)}</TableCell>
-                      <TableCell className="text-right text-xs font-black tabular-nums text-rose-600">{formatAmount(book.totalEgresos, book.bank.currency)}</TableCell>
-                      <TableCell className="text-right text-xs font-black tabular-nums text-primary">{formatAmount(book.saldoFinal, book.bank.currency)}</TableCell>
+                      <TableCell className="text-right text-xs font-black tabular-nums">{formatAmount(book.saldoInicial, baseCurrency)}</TableCell>
+                      <TableCell className="text-right text-xs font-black tabular-nums text-emerald-600">{formatAmount(book.totalIngresos, baseCurrency)}</TableCell>
+                      <TableCell className="text-right text-xs font-black tabular-nums text-rose-600">{formatAmount(book.totalEgresos, baseCurrency)}</TableCell>
+                      <TableCell className="text-right text-xs font-black tabular-nums text-primary">{formatAmount(book.saldoFinal, baseCurrency)}</TableCell>
                       <TableCell className="text-right text-xs font-black tabular-nums">{book.totalMovs}</TableCell>
                     </TableRow>
                   </TableBody>
