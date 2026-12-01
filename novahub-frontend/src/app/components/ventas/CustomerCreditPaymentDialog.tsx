@@ -47,9 +47,8 @@ function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaid }:
   const paymentExchangeRate = currency === baseCurrency ? 1 : Number(globalRate || target?.exchangeRate || 1);
   const balance = Math.max(0, Number(target?.balance ?? target?.invoice?.balance ?? Number(target?.total || 0) - Number(target?.amountPaid || 0)));
   const installmentBalance = Number(target?.nextInstallment?.remainingAmount || 0);
-  const initialAmount = target?.planEnabled && installmentBalance > 0 ? Math.min(balance, installmentBalance) : balance;
   const [method, setMethod] = useState<'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'>('CASH');
-  const [amount, setAmount] = useState(initialAmount.toFixed(2));
+  const [amount, setAmount] = useState('0');
   const [reference, setReference] = useState(String(target?.number || target?.invoice?.number || ''));
   const [bankAccountId, setBankAccountId] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -98,7 +97,7 @@ function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaid }:
         {(accountingRequired || financeEnabled) && isBankMethod && <BankAccountSelect currency={currency} allowUnlinked={!accountingRequired && financeEnabled} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco de destino (opcional)'} />}
         {hasReference && <div className="space-y-1.5"><Label htmlFor="visit-payment-reference" required>Referencia</Label><Input id="visit-payment-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Transferencia, voucher o cheque" /></div>}
       </div>}
-      <DialogFooter><Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button><Button type="button" onClick={() => void submit()} disabled={saving || !target || (accountingRequired && isBankMethod && !bankAccountId) || (hasReference && !reference.trim())}>{saving ? 'Registrando…' : 'Abonar'}</Button></DialogFooter>
+      <DialogFooter><Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button><Button type="button" onClick={() => void submit()} disabled={saving || !target || !Number.isFinite(Number(amount)) || Number(amount) <= 0 || Number(amount) > balance + 0.01 || (accountingRequired && isBankMethod && !bankAccountId) || (hasReference && !reference.trim())}>{saving ? 'Registrando…' : 'Abonar'}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

@@ -45,7 +45,7 @@ function CustomerGeneralBalancePaymentForm({ target, open, onOpenChange, onPaid 
     ? toBaseAmount(Number(target.balance || 0), openingCurrency, Number(target.exchangeRate || globalRate || 1))
     : 0;
   const [method, setMethod] = useState<'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'>('CASH');
-  const [amount, setAmount] = useState(() => balanceInBaseCurrency.toFixed(2));
+  const [amount, setAmount] = useState('0');
   const [reference, setReference] = useState('');
   const [bankAccountId, setBankAccountId] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
