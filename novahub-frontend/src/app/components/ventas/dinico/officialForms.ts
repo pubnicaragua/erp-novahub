@@ -26,7 +26,8 @@ export interface InvoiceFormData {
   paymentDate: string;
   isCredit: boolean;
   currency: string;
-  lines: Array<{ quantity: number; description: string; subtotal: number }>;
+  /** `unit` es la abreviatura que se imprime junto a la cantidad (p. ej. «Glns»); `unitPrice` el precio de venta de la lista. */
+  lines: Array<{ quantity: number; unit?: string; description: string; unitPrice: number; subtotal: number }>;
   subtotal: number;
   tax: number;
   total: number;
@@ -103,9 +104,10 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
         + label({ x: 15, y: 36, size: 9.5 }, 'Cliente:') + line(30, 40, 196)
         + label({ x: 15, y: 42.5, size: 9.5 }, 'Fecha de Emisión:') + line(46, 46.5, 70)
         + label({ x: 128, y: 42.5, size: 9.5 }, 'Fecha de pago:') + line(155, 46.5, 71)
-        + rect(15, 49, 211, 43) + line(15, 55, 211) + column(40, 49, 43) + column(188, 49, 43)
-        + label({ x: 15, y: 50, w: 25, size: 9, bold: true, align: 'center' }, 'CANT.')
-        + label({ x: 40, y: 50, w: 148, size: 9, bold: true, align: 'center' }, 'DESCRIPCIÓN')
+        + rect(15, 49, 211, 43) + line(15, 55, 211) + column(43, 49, 43) + column(153, 49, 43) + column(188, 49, 43)
+        + label({ x: 15, y: 50, w: 28, size: 9, bold: true, align: 'center' }, 'CANT.')
+        + label({ x: 43, y: 50, w: 110, size: 9, bold: true, align: 'center' }, 'DESCRIPCIÓN')
+        + label({ x: 153, y: 50, w: 35, size: 9, bold: true, align: 'center' }, 'PRECIO')
         + label({ x: 188, y: 50, w: 38, size: 9, bold: true, align: 'center' }, 'SUB-TOTAL')
         + rect(15, 93.5, 211, 11)
         + label({ x: 15, y: 94.2, w: 211, size: 8, bold: true, align: 'center' }, `Emitir Ck a nombre de ${COMPANY.legalName}`)
@@ -118,8 +120,9 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
     }
     const rows = lines.map((row, i) => {
       const y = 57 + i * 5;
-      return value({ x: 15, y, w: 23, align: 'right' }, formatNumber(row.quantity))
-        + at({ x: 43, y, w: 143 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+      return value({ x: 15, y, w: 26, align: 'right', size: 8.5 }, `${formatNumber(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`)
+        + at({ x: 45, y, w: 106 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 153, y, w: 33, align: 'right' }, row.unitPrice ? formatNumber(row.unitPrice) : '')
         + value({ x: 188, y, w: 36, align: 'right' }, formatNumber(row.subtotal));
     }).join('');
     const totals = last
