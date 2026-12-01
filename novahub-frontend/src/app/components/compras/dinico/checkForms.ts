@@ -136,5 +136,49 @@ export function buildCheckPortrait(data: CheckFormData): string[] {
     + at({ x: 118, y: 155, w: 21, size: 6.5, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
   ];
 }
+/** Diseño completo del cheque en media carta vertical: cheque, concepto, cuadro de cuentas, firmas, preparado/revisado/aprobado y datos de quien recibe. No sirve para cobrar (falta la línea magnética del banco). */
+export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, dinicoLogo: string): string[] {
+  const { tint, ink } = BANK_STYLES[data.bank.key];
+  const box = (x: number, y: number, w: number, h: number, radius = 0) => panel(x, y, w, h, 'transparent', ink, radius);
+  const hline = (x: number, y: number, w: number) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;border-top:0.25mm solid ${ink}"></div>`;
+  const vline = (x: number, y: number, h: number) => `<div style="left:${x}mm;top:${y}mm;height:${h}mm;border-left:0.25mm solid ${ink}"></div>`;
+  const small = (x: number, y: number, w: number, text: string, extra: Partial<Box> = {}) => tinted({ x, y, w, size: 4.2, align: 'center', ...extra }, text, ink);
+  const logoImg = (src: string, x: number, y: number, w: number) => (src ? `<img src="${src}" alt="" style="left:${x}mm;top:${y}mm;width:${w}mm">` : '');
+  const design = [
+    // Cheque
+    panel(1, 1.5, 138, 46, tint, ink, 3),
+    logoImg(dinicoLogo, 4, 3, 24), small(4, 11.2, 24, 'Energía en movimiento', { size: 3.6 }),
+    label({ x: 34, y: 8.5, w: 40, size: 8, bold: true, align: 'center' }, 'DINICO, S. A.'),
+    tinted({ x: 84, y: 5.2, size: 5.5, bold: true }, 'CHEQUE No.', ink), tinted({ x: 100, y: 4.8, w: 30, size: 8, bold: true }, data.number, '#b42318'),
+    tinted({ x: 66, y: 11, size: 4.5, bold: true }, 'LUGAR Y FECHA', ink), hline(66, 18.3, 62),
+    small(97, 18.9, 8, 'DIA'), small(106, 18.9, 8, 'MES'), small(115, 18.9, 12, 'AÑO'),
+    tinted({ x: 6, y: 21, size: 4.2, bold: true }, 'PAGUESE A', ink), tinted({ x: 6, y: 23.2, size: 4.2, bold: true }, 'LA ORDEN DE:', ink), hline(22, 24.6, 106),
+    tinted({ x: 6, y: 28, size: 4.2, bold: true }, 'LA SUMA DE:', ink), hline(22, 30.3, 74), hline(22, 34.3, 74),
+    tinted({ x: 90, y: 27.2, size: 6, bold: true }, 'C$', ink), box(98, 26.2, 28, 6.4, 1.2), small(98, 33, 28, 'CÓRDOBAS'),
+    logoImg(bankLogo, 6, 34, 14), bankLogo ? '' : tinted({ x: 6, y: 36, size: 7, bold: true }, data.bank.name, ink),
+    tinted({ x: 6, y: 41.5, size: 3.6 }, `CUENTA No. ${data.bank.account}`, '#333'),
+    hline(28, 42, 40), hline(74, 42, 40), small(28, 42.6, 40, 'FIRMA AUTORIZADA'), small(74, 42.6, 40, 'FIRMA AUTORIZADA'),
+    // Concepto
+    panel(1, 50, 138, 28, tint, ink, 3),
+    tinted({ x: 4, y: 51, size: 4.8, bold: true }, 'CONCEPTO DE PAGO', ink), tinted({ x: 105, y: 54.5, w: 30, size: 8, bold: true, align: 'right' }, data.number, '#b42318'),
+    logoImg(bankLogo, 4, 71, 14),
+    // Cuadro de cuentas
+    box(1, 78, 139, 82), hline(1, 82, 139), vline(31, 78, 82), vline(96, 78, 82), vline(123, 78, 82),
+    small(1, 79.4, 30, 'CÓDIGO', { bold: true }), small(31, 79.4, 65, 'DESCRIPCIÓN', { bold: true }), small(96, 79.4, 27, 'DEBE', { bold: true }), small(123, 79.4, 17, 'HABER', { bold: true }),
+    logoImg(dinicoLogo, 30, 108, 82).replace('style="', 'style="opacity:0.16;'),
+    hline(1, 153, 139), tinted({ x: 60, y: 155.4, w: 34, size: 5, bold: true, align: 'right' }, 'TOTAL', ink),
+    // Firmas y recibido
+    box(1, 162, 46, 9), box(47, 162, 46, 9), box(93, 162, 47, 9),
+    small(1, 168, 46, 'FIRMA AUTORIZADA'), small(47, 168, 46, 'FIRMA AUTORIZADA'), small(93, 168, 47, 'FIRMA AUTORIZADA'),
+    box(1, 172, 46, 9), box(47, 172, 46, 9), box(93, 172, 47, 9),
+    small(1, 178, 46, 'PREPARADO'), small(47, 178, 46, 'REVISADO'), small(93, 178, 47, 'APROBADO'),
+    label({ x: 1, y: 184, w: 139, size: 6, bold: true, align: 'center' }, 'DATOS DE LA PERSONA QUE RECIBE EL CHEQUE'),
+    box(1, 189, 50, 11), box(51, 189, 44, 11), box(95, 189, 27, 11), box(122, 189, 18, 11),
+    small(1, 197, 50, 'NOMBRE'), small(51, 197, 44, 'IDENTIFICACIÓN'), small(95, 197, 27, 'RECIBÍ CONFORME'), small(122, 197, 18, 'FECHA'),
+  ].join('');
+  const [data1] = buildCheckPortrait(data);
+  return [design + data1];
+}
+
 export const CHECK_DEFAULTS = { widthMm: 241, heightMm: 152, rotate180: false, rotation: 0 as const, pageHeightMm: undefined };
 export { MONTHS, shortDate, symbol };
