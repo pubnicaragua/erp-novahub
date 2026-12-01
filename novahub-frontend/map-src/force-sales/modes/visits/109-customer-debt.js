@@ -42,9 +42,11 @@ function debtMoney(amount, currency){
   return `${symbol}${Number(amount || 0).toLocaleString('es-NI', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
 }
 function debtDate(value){
-  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('es-NI', {day:'2-digit', month:'short', year:'numeric'});
+  const raw = String(value || '').trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : new Date(raw);
+  if(Number.isNaN(date.getTime()))return '—';
+  return date.toLocaleDateString('es-NI', {day:'2-digit', month:'short', year:'numeric', timeZone:match?'UTC':'America/Managua'});
 }
 function customerDebtHtml(business,{forRoute=false}={}){
   if((ACTIVE_MODE !== 'visits'&&!forRoute) || !CAN_VIEW_CUSTOMER_SUMMARY)return '';
@@ -124,10 +126,13 @@ window.addEventListener('message', event => {
   pointExtras.delete(prospectId);
   const business = businesses.find(item => String(stateOf(item).remoteId || '') === prospectId);
   if (business) {
-    const nextStop=routeBusinesses?.[routeNextPendingIndex?.()]||null;
+    const route=activeRemoteRoute?.()||null;
+    const nextStop=routeBusinesses?.[routeNextPendingIndex?.(route)]||null;
     const isRouteStop=String(stateOf(nextStop||{}).remoteId||'')===prospectId;
     ensurePointExtras(business,{forRoute:isRouteStop});
-    if(isRouteStop&&typeof renderRouteActionFeedback==='function')renderRouteActionFeedback();
+    if(isRouteStop&&event.data.paymentCompleted===true&&String(route?.status||'').toUpperCase()==='IN_PROGRESS'&&typeof completeCurrentRouteStop==='function'){
+      void completeCurrentRouteStop();
+    }else if(isRouteStop&&typeof renderRouteActionFeedback==='function')renderRouteActionFeedback();
   }
 });
 function visitHistoryHtml(business){

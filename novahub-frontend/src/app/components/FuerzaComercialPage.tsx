@@ -656,7 +656,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
           const prospectId = paymentProspectId;
           setCustomerPaymentTarget(null);
           setPaymentProspectId(null);
-          if (prospectId) sendToMap('force-sales-customer-summary-refresh', { prospectId });
+          if (prospectId) sendToMap('force-sales-customer-summary-refresh', { prospectId, paymentCompleted: true });
         }}
       />
       <CustomerGeneralBalancePaymentDialog
@@ -666,7 +666,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
         onPaid={() => {
           const prospectId = generalBalancePaymentTarget?.prospectId;
           setGeneralBalancePaymentTarget(null);
-          if (prospectId) sendToMap('force-sales-customer-summary-refresh', { prospectId });
+          if (prospectId) sendToMap('force-sales-customer-summary-refresh', { prospectId, paymentCompleted: true });
         }}
       />
       <input
