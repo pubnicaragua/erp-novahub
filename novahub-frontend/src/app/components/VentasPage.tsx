@@ -488,7 +488,10 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     facturas: filterByBranch(data.facturas),
     recurrentes: filterByBranch(data.recurrentes),
     pagos: filterByBranch(data.pagos),
-    devoluciones: filterByBranch(data.devoluciones),
+    // El API de devoluciones ya aplica branchId y el alcance de almacenes.
+    // Evita filtrarlas otra vez con el catálogo local, que puede no reflejar
+    // todos los almacenes asociados y dejar la tabla vacía aunque los KPI sí cuenten registros.
+    devoluciones: data.devoluciones,
     notasCredito: filterByBranch(data.notasCredito),
     documentosCredito: filterByBranch(data.documentosCredito),
     productos: data.productos,
