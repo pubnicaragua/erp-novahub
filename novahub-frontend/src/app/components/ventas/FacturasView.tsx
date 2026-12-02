@@ -2826,7 +2826,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     El límite de crédito se valida únicamente al registrar un pago parcial o emitir una venta a crédito.
                   </p>
                 </div>
-                <div className="order-7">
+                <div className="order-9">
                   <p className="text-[10px] text-muted-foreground mb-1">Bodega de salida</p>
                   <Select
                     value={localDoc?.warehouseId || ''}

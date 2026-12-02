@@ -1,9 +1,10 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { GripVertical, Eye, Clock, AlertTriangle, Pencil, Users, PauseCircle, PlayCircle } from 'lucide-react';
+import { GripVertical, Eye, Clock, AlertTriangle, Pencil, Users, PauseCircle, PlayCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import type { Task } from '../../types';
 import { format } from 'date-fns';
 import { TaskTraceLine } from './TaskTraceLine';
@@ -19,9 +20,6 @@ export interface TaskKanbanColumn {
   bgBadge: string;
 }
 
-/** Tarjetas que se pintan al principio de cada columna; el resto se pide con «Ver más». */
-const KANBAN_COLUMN_LIMIT = 15;
-
 const KANBAN_COLUMNS: TaskKanbanColumn[] = [
   { id: 'col_pending', label: 'Pendiente', status: 'PENDING', color: '#3b82f6', bgBadge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
   { id: 'col_in_progress', label: 'En Progreso', status: 'IN_PROGRESS', color: '#3b82f6', bgBadge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
@@ -33,6 +31,8 @@ const KANBAN_COLUMNS: TaskKanbanColumn[] = [
 
 /** Solo aparece si hay tareas canceladas: antes caían en «Pendiente» y parecían abiertas. */
 const CANCELLED_COLUMN: TaskKanbanColumn = { id: 'col_cancelled', label: 'Cancelada', status: 'CANCELLED', color: '#94a3b8', bgBadge: 'bg-muted text-muted-foreground' };
+const DEFAULT_TASKS_PER_STATUS_PAGE = 50;
+const TASKS_PER_STATUS_OPTIONS = [25, 50, 100, 150] as const;
 
 interface TareasKanbanProps {
   data: Task[];
@@ -74,7 +74,8 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
 }) => {
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
-  const [expandedColumns, setExpandedColumns] = useState<Set<string>>(() => new Set());
+  const [pageByStatus, setPageByStatus] = useState<Record<string, number>>({});
+  const [pageSizeByStatus, setPageSizeByStatus] = useState<Record<string, number | 'all'>>({});
 
   const handleDragStart = useCallback((e: React.DragEvent, taskId: string) => {
     e.dataTransfer.setData('text/plain', taskId);
@@ -198,8 +199,12 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
     )}>
       {columns.map((col) => {
         const tasks = columnTasks[col.status] || [];
-        const visibleTasks = expandedColumns.has(col.status) ? tasks : tasks.slice(0, KANBAN_COLUMN_LIMIT);
-        const hiddenCount = tasks.length - visibleTasks.length;
+        const pageSize = pageSizeByStatus[col.status] ?? DEFAULT_TASKS_PER_STATUS_PAGE;
+        const effectivePageSize = pageSize === 'all' ? Math.max(tasks.length, 1) : pageSize;
+        const totalPages = Math.max(1, Math.ceil(tasks.length / effectivePageSize));
+        const currentPage = Math.min(pageByStatus[col.status] || 1, totalPages);
+        const pageStart = (currentPage - 1) * effectivePageSize;
+        const visibleTasks = tasks.slice(pageStart, pageStart + effectivePageSize);
         const isDragOver = dragOverColId === col.id;
 
         return (
@@ -409,18 +414,42 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
                   </motion.div>
                 );
               })}
-              {hiddenCount > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-full rounded-xl text-xs font-bold"
-                  data-testid={`activities-kanban-more-${col.status}`}
-                  onClick={() => setExpandedColumns((current) => new Set(current).add(col.status))}
+            </div>
+            <div className="mt-2 flex shrink-0 flex-col gap-1.5 border-t border-border/40 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-[10px] text-muted-foreground" aria-live="polite">
+                  {tasks.length === 0 ? '0 de 0' : `${pageStart + 1}–${Math.min(pageStart + effectivePageSize, tasks.length)} de ${tasks.length}`}
+                </span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(value) => {
+                    const nextPageSize = value === 'all' ? 'all' : Number(value);
+                    setPageSizeByStatus((current) => ({ ...current, [col.status]: nextPageSize }));
+                    setPageByStatus((current) => ({ ...current, [col.status]: 1 }));
+                  }}
                 >
-                  Ver las {hiddenCount} restantes
-                </Button>
-              )}
+                  <SelectTrigger className="h-7 w-[108px] shrink-0 rounded-lg px-2 text-[10px]" aria-label={`Tareas por página en ${col.label}`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TASKS_PER_STATUS_OPTIONS.map((option) => (
+                      <SelectItem key={option} value={String(option)} className="min-h-8 text-xs">{option} por página</SelectItem>
+                    ))}
+                    <SelectItem value="all" className="min-h-8 text-xs">Mostrar todas</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {totalPages > 1 && <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-muted-foreground">Página {currentPage} de {totalPages}</span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Página anterior de ${col.label}`} onClick={() => setPageByStatus((current) => ({ ...current, [col.status]: currentPage - 1 }))} disabled={currentPage <= 1}>
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Página siguiente de ${col.label}`} onClick={() => setPageByStatus((current) => ({ ...current, [col.status]: currentPage + 1 }))} disabled={currentPage >= totalPages}>
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </div>
+              </div>}
             </div>
           </div>
         );

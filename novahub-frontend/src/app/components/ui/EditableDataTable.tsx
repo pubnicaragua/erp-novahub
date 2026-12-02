@@ -1,4 +1,5 @@
-import { cloneElement, isValidElement, useState, useEffect, useRef, useCallback, type ComponentProps } from 'react';
+import { cloneElement, isValidElement, useState, useEffect, useRef, useCallback, useSyncExternalStore, type ComponentProps } from 'react';
+import { createPortal } from 'react-dom';
 import {
   TableViewportContext,
   Table,
@@ -175,6 +176,23 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const isCompactTableViewport = useCardsOnlyBelowTableBreakpoint();
   const tableRootRef = useRef<HTMLDivElement>(null);
   const [isCompactTableContainer, setIsCompactTableContainer] = useState(false);
+  const shouldPortalColumns = Boolean(preferenceKey?.startsWith('sales.') && showColumnVisibility && columns.length > 1);
+  const subscribeToSalesToolbar = useCallback((onStoreChange: () => void) => {
+    if (!shouldPortalColumns || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return () => undefined;
+    const salesRoot = tableRootRef.current?.closest('.sales-module');
+    const observer = new MutationObserver(onStoreChange);
+    observer.observe(salesRoot || document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [shouldPortalColumns]);
+  const getSalesToolbarSnapshot = useCallback(() => {
+    if (!shouldPortalColumns) return null;
+    const salesRoot = tableRootRef.current?.closest('.sales-module');
+    const actionsRoot = salesRoot?.querySelector<HTMLElement>('[data-tour="sales-list-actions"]');
+    return actionsRoot?.matches('.erp-list-toolbar')
+      ? actionsRoot
+      : actionsRoot?.querySelector<HTMLElement>('.erp-list-toolbar') || null;
+  }, [shouldPortalColumns]);
+  const salesToolbarTarget = useSyncExternalStore(subscribeToSalesToolbar, getSalesToolbarSnapshot, () => null);
   useEffect(() => {
     const element = tableRootRef.current;
     if (!element || typeof ResizeObserver === 'undefined') return;
@@ -231,6 +249,42 @@ export function EditableDataTable<T extends { [key: string]: any }>({
     else if (key !== primaryColumnKey && visible.size > 1) visible.delete(key);
     void savedView.save({ visibleColumnKeys: [...visible] });
   };
+  const columnVisibilityMenu = showColumnVisibility && columns.length > 1 && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" size="sm" data-toolbar-role="columns" className="h-9 gap-2 rounded-lg" aria-label="Elegir columnas visibles">
+          <Settings2 className="size-4" /> Columnas
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[min(70vh,32rem)] w-64">
+        <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {columns.map((column, index) => {
+          const key = String(column.key);
+          const checked = displayColumns.some((visibleColumn) => String(visibleColumn.key) === key);
+          return (
+            <DropdownMenuCheckboxItem
+              key={key}
+              checked={checked}
+              disabled={index === 0 || (!checked && displayColumns.length === 1) || savedView.isLoading || savedView.loadError}
+              onCheckedChange={(nextChecked) => setVisibleColumn(key, nextChecked)}
+            >
+              {column.header}
+            </DropdownMenuCheckboxItem>
+          );
+        })}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={savedView.isLoading || savedView.loadError}
+          onSelect={(event) => event.preventDefault()}
+          onClick={() => void savedView.save({ visibleColumnKeys: columns.map((column) => String(column.key)) })}
+          className="justify-center font-semibold text-primary"
+        >
+          Restablecer por defecto
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   useEffect(() => {
     if (preserveSelectionAcrossPages) return;
@@ -637,7 +691,8 @@ export function EditableDataTable<T extends { [key: string]: any }>({
       )}
     >
     <div ref={tableRootRef} className="sales-data-table w-full min-w-0 max-w-full space-y-4" data-tour="sales-data-table" onPaste={handlePaste}>
-      {(preferenceKey && (showViewLayoutControl || (showColumnVisibility && columns.length > 1))) && (
+      {salesToolbarTarget && columnVisibilityMenu && createPortal(columnVisibilityMenu, salesToolbarTarget)}
+      {(preferenceKey && (showViewLayoutControl || (showColumnVisibility && columns.length > 1 && !salesToolbarTarget))) && (
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {showViewLayoutControl && (
             <ViewLayoutSelect
@@ -652,42 +707,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
               preferenceKey={preferenceKey}
             />
           )}
-          {showColumnVisibility && columns.length > 1 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="h-9 gap-2 rounded-lg" aria-label="Elegir columnas visibles">
-                  <Settings2 className="size-4" /> Columnas
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-[min(70vh,32rem)] w-64">
-                <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {columns.map((column, index) => {
-                  const key = String(column.key);
-                  const checked = displayColumns.some((visibleColumn) => String(visibleColumn.key) === key);
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={key}
-                      checked={checked}
-                      disabled={index === 0 || (!checked && displayColumns.length === 1) || savedView.isLoading || savedView.loadError}
-                      onCheckedChange={(nextChecked) => setVisibleColumn(key, nextChecked)}
-                    >
-                      {column.header}
-                    </DropdownMenuCheckboxItem>
-                  );
-                })}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={savedView.isLoading || savedView.loadError}
-                  onSelect={(event) => event.preventDefault()}
-                  onClick={() => void savedView.save({ visibleColumnKeys: columns.map((column) => String(column.key)) })}
-                  className="justify-center font-semibold text-primary"
-                >
-                  Restablecer por defecto
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {showColumnVisibility && columns.length > 1 && !salesToolbarTarget && columnVisibilityMenu}
           {savedView.loadError && (
             <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Reintentar cargar preferencias" title="Reintentar cargar preferencias" onClick={() => void savedView.retry()}>
               <Loader2 className="size-4" />

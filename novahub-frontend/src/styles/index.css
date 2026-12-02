@@ -3971,3 +3971,87 @@ main.module-notificaciones:has([data-message-scroll-layout="contained"]) {
     line-height: 1.35rem !important;
   }
 }
+
+/* Ventas usa el ancho real de cada vista para decidir cuántas tarjetas caben.
+   Así los resúmenes pueden pasar de cuatro a tres, dos o una columna sin dejar
+   KPIs estrechos que rompan montos largos en varias líneas. */
+.sales-module [data-tour="sales-list-kpis"] .grid:has(> [data-kpi-card]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)) !important;
+  gap: clamp(0.5rem, 1vw, 1rem) !important;
+}
+
+.sales-module [data-sales-kpi] {
+  container: sales-kpi / inline-size;
+}
+
+.sales-module [data-kpi-value] {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container sales-kpi (max-width: 17rem) {
+  .sales-module [data-kpi-value] {
+    font-size: clamp(0.75rem, 8cqi, 1.125rem) !important;
+    line-height: 1.2 !important;
+  }
+
+  .sales-module [data-sales-kpi] [data-kpi-icon] {
+    padding: 0.4rem;
+  }
+
+  .sales-module [data-sales-kpi] [data-kpi-icon] svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+/* En listas de Ventas, los filtros se reparten en las filas disponibles y el
+   botón de columnas comparte esta misma barra cuando la tabla lo permite. */
+@media (min-width: 640px) {
+  .sales-module .erp-list-toolbar {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+
+  .sales-module .erp-list-toolbar > .relative:has(> input),
+  .sales-module .erp-list-toolbar > label:has(> input),
+  .sales-module .erp-list-toolbar > input {
+    flex: 1 1 15rem;
+    width: auto;
+    min-width: min(100%, 13rem);
+    max-width: 22rem;
+  }
+
+  .sales-module .erp-list-toolbar > .relative:has(> input) > input {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  .sales-module .erp-list-toolbar > [data-toolbar-role="filters"] {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sales-module .erp-list-toolbar > [data-slot="select-trigger"],
+  .sales-module .erp-list-toolbar > select {
+    flex: 0 1 10rem;
+    width: min(10rem, 100%);
+  }
+
+  .sales-module .erp-list-toolbar > [data-toolbar-role="columns"] {
+    flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1279px) {
+  .sales-module [data-tour="sales-list-actions"] {
+    justify-content: flex-start;
+  }
+
+  .sales-module .sales-data-table > div:first-child {
+    justify-content: flex-start;
+  }
+}

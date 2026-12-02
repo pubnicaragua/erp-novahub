@@ -42,6 +42,7 @@ export function SalesKpiCard({ title, value, icon: Icon = Activity, onClick, act
       aria-pressed={interactive ? active : undefined}
       title={hint}
       data-kpi-card=""
+      data-sales-kpi=""
       onClick={onClick}
       onKeyDown={handleKeyDown}
       className={cn(
@@ -56,9 +57,9 @@ export function SalesKpiCard({ title, value, icon: Icon = Activity, onClick, act
           <div className="shrink-0 rounded-[10px] bg-[var(--accent)] p-2.5 text-[var(--accent-foreground)]" data-kpi-icon="">
             <Icon className="size-[18px]" strokeWidth={2.4} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="break-words text-[13px] font-semibold italic leading-tight text-muted-foreground" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</p>
-            <div className={cn('break-words text-xl font-extrabold tracking-tight tabular-nums', tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-warning' : 'text-accent')}>{value}</div>
+            <div data-kpi-value="" className={cn('min-w-0 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums', tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-warning' : 'text-accent')}>{value}</div>
             {sub && <p className="text-[11px] font-medium text-muted-foreground">{sub}</p>}
           </div>
         </div>
