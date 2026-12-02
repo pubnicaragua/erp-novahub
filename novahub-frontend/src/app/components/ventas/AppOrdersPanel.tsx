@@ -6,14 +6,16 @@ import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { GoogleMap } from '../ui/GoogleMap';
+import { AppOrderRouteMap } from './AppOrderRouteMap';
 
 interface Stage { id: string; name: string; position: number; color: string; kind: string; driverCanSet: boolean; active: boolean }
 interface AppOrder {
   id: string; number?: string; externalReference: string; total: number; currency?: string;
   customer?: { name: string } | null;
   stage?: { id: string; name: string; color: string; kind: string };
-  paymentStatus: string; advanceAmount: number | null;
+  paymentStatus: string; advanceAmount: number | null; paymentSource: 'MANUAL' | 'INVOICE';
+  invoices: Array<{ id: string; number: string }>;
+  evidence: Array<{ id: string; kind: string; receivedBy: string | null; uploadedBy: string }>;
   delivery: { address: string | null };
   driver: { name: string; lat: number | null; lng: number | null; locationAt: string | null } | null;
   totalMinutes: number;
@@ -24,9 +26,22 @@ interface AppClient { id: string; name: string; clientId: string; active: boolea
 interface Secret { clientId: string; clientSecret: string }
 
 const PAYMENTS: Record<string, string> = { PENDING: 'Sin pagar', PAID: 'Pagado', CREDIT: 'A crédito', ADVANCE: 'Con anticipo' };
+const EVIDENCE: Record<string, string> = { PHOTO: 'Foto', SIGNATURE: 'Firma', DOCUMENT: 'Documento' };
 const field = 'h-9 rounded-lg border border-border bg-background px-2 text-sm';
 const duration = (minutes: number) => (minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`);
 const message = (error: unknown) => (error instanceof Error ? error.message : 'No se pudo completar la acción.');
+
+/** La ventana se abre antes de pedir el enlace para que el navegador no la bloquee. */
+async function openFile(path: string) {
+  const tab = window.open('', '_blank');
+  try {
+    const { url } = await api.get<{ url: string }>(path);
+    if (tab) { tab.opener = null; tab.location.href = url; } else window.location.assign(url);
+  } catch (error) {
+    tab?.close();
+    toast.error(message(error));
+  }
+}
 
 export function AppOrdersButton() {
   const enabled = useEnabledTenantFeatures().has('SALES_APP_ORDER_TRACKING');
@@ -39,7 +54,7 @@ export function AppOrdersButton() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>Pedidos de la app</DialogTitle>
-            <DialogDescription>Estado, pago, tiempos y ubicación del conductor. La marca de pago es de seguimiento: no registra el cobro en contabilidad.</DialogDescription>
+            <DialogDescription>Estado, pago, tiempos y ubicación del conductor. El cobro se registra en la factura; aquí la marca manual es solo seguimiento.</DialogDescription>
           </DialogHeader>
           {open && <AppOrdersBoard />}
         </DialogContent>
@@ -94,7 +109,9 @@ function AppOrdersBoard() {
                 <select aria-label="Estado del pedido" className={field} value={order.stage?.id ?? ''} onChange={(event) => void run(() => api.patch(`/app-orders/${order.id}/stage`, { stageId: event.target.value }))}>
                   {board.stages.filter((stage) => stage.active || stage.id === order.stage?.id).map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
                 </select>
-                <PaymentControl order={order} onSave={(body) => run(() => api.patch(`/app-orders/${order.id}/payment`, body))} />
+                {order.paymentSource === 'INVOICE' && order.paymentStatus !== 'PENDING' && order.paymentStatus !== 'CREDIT'
+                  ? <span className="text-xs font-bold">{PAYMENTS[order.paymentStatus]}{order.advanceAmount ? ` ${order.advanceAmount.toLocaleString('es-NI')}` : ''} (según factura)</span>
+                  : <PaymentControl order={order} onSave={(body) => run(() => api.patch(`/app-orders/${order.id}/payment`, body))} />}
               </div>
               {selected === order.id && (
                 <div className="grid gap-3 md:grid-cols-2">
@@ -103,11 +120,16 @@ function AppOrdersBoard() {
                       <li key={index}><strong>{event.stageName}</strong> · {new Date(event.at).toLocaleString('es-NI')} · {duration(event.minutes)} · {event.by}</li>
                     ))}
                     {order.delivery.address && <li className="pt-2 text-muted-foreground">Entrega: {order.delivery.address}</li>}
+                    <li className="flex flex-wrap gap-2 pt-2">
+                      {order.evidence.map((item) => (
+                        <Button key={item.id} size="sm" variant="outline" onClick={() => void openFile(`/app-orders/${order.id}/evidence/${item.id}`)}>
+                          {EVIDENCE[item.kind] ?? item.kind}{item.receivedBy ? `: ${item.receivedBy}` : ''}
+                        </Button>
+                      ))}
+                      {order.invoices.length > 0 && <Button size="sm" variant="outline" onClick={() => void openFile(`/app-orders/${order.id}/invoice-pdf`)}>Factura PDF</Button>}
+                    </li>
                   </ol>
-                  <GoogleMap
-                    query={order.driver?.lat != null && order.driver.lng != null ? `${order.driver.lat},${order.driver.lng}` : ''}
-                    label={order.driver ? `Conductor: ${order.driver.name}` : 'El conductor aún no comparte ubicación'}
-                  />
+                  <AppOrderRouteMap orderId={order.id} label={order.driver ? `Conductor: ${order.driver.name}` : 'Recorrido'} />
                 </div>
               )}
             </div>
