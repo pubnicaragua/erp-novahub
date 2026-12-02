@@ -428,24 +428,24 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
                     setPageByStatus((current) => ({ ...current, [col.status]: 1 }));
                   }}
                 >
-                  <SelectTrigger className="h-7 w-[108px] shrink-0 rounded-lg px-2 text-[10px]" aria-label={`Tareas por página en ${col.label}`}>
+                  <SelectTrigger className="h-8 w-[76px] shrink-0 rounded-lg px-2 text-[10px] tabular-nums" aria-label={`Tareas por página en ${col.label}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {TASKS_PER_STATUS_OPTIONS.map((option) => (
-                      <SelectItem key={option} value={String(option)} className="min-h-8 text-xs">{option} por página</SelectItem>
+                      <SelectItem key={option} value={String(option)} className="min-h-8 text-xs tabular-nums">{option}</SelectItem>
                     ))}
-                    <SelectItem value="all" className="min-h-8 text-xs">Mostrar todas</SelectItem>
+                    <SelectItem value="all" className="min-h-8 text-xs">Todas</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              {totalPages > 1 && <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-medium text-muted-foreground">Página {currentPage} de {totalPages}</span>
+              {totalPages > 1 && <div className="flex items-center justify-between gap-2 border-t border-border/30 pt-1">
+                <span className="text-[10px] font-medium tabular-nums text-muted-foreground" aria-live="polite">Página {currentPage} de {totalPages}</span>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Página anterior de ${col.label}`} onClick={() => setPageByStatus((current) => ({ ...current, [col.status]: currentPage - 1 }))} disabled={currentPage <= 1}>
+                  <Button type="button" variant="outline" size="icon" className="size-7 rounded-lg" aria-label={`Página anterior de ${col.label}`} onClick={() => setPageByStatus((current) => ({ ...current, [col.status]: currentPage - 1 }))} disabled={currentPage <= 1}>
                     <ChevronLeft className="size-4" />
                   </Button>
-                  <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Página siguiente de ${col.label}`} onClick={() => setPageByStatus((current) => ({ ...current, [col.status]: currentPage + 1 }))} disabled={currentPage >= totalPages}>
+                  <Button type="button" variant="outline" size="icon" className="size-7 rounded-lg" aria-label={`Página siguiente de ${col.label}`} onClick={() => setPageByStatus((current) => ({ ...current, [col.status]: currentPage + 1 }))} disabled={currentPage >= totalPages}>
                     <ChevronRight className="size-4" />
                   </Button>
                 </div>
