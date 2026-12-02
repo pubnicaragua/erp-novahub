@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, Download, FileText, Filter, ListTree, RefreshCw, Rows3, Search, UsersRound, ListTodo, RotateCcw, Scale } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, Download, FileText, Filter, ListTree, RefreshCw, Rows3, Search, UsersRound, ListTodo, RotateCcw, Scale, Clock3 } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -13,6 +13,7 @@ import { SalesKpiCard } from '../ventas/SalesKpiCard';
 import { cn } from '../ui/utils';
 import { ActivityViewHeader } from './ActivityViewHeader';
 import { ScoringRulesDialog } from './ScoringRulesDialog';
+import { ReportesPorHora } from './ReportesPorHora';
 import { ReportEntry, REPORT_KIND_LABEL } from './ReportEntry';
 import { resolvePeriod, type PeriodPreset } from './reportPeriod';
 import { activityReportsService } from '../../services/actividades.service';
@@ -24,7 +25,7 @@ import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import type { ActivityReportFeedItem } from '../../types';
 
 type StatusFilter = 'ALL' | 'INCOMPLETE' | 'WITH_FILES';
-type Grouping = 'TASK' | 'TIME';
+type Grouping = 'HOUR' | 'TASK' | 'TIME';
 
 const TASK_STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pendiente', IN_PROGRESS: 'En progreso', WAITING_APPROVAL: 'Por aprobar', COMPLETED: 'Completada', CANCELLED: 'Cancelada',
@@ -55,7 +56,8 @@ export function ReportesActividadesView() {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [grouping, setGrouping] = useState<Grouping>('TASK');
+  // Se abre en «Por hora»: el día de hoy en bloques de una hora desde la entrada.
+  const [grouping, setGrouping] = useState<Grouping>('HOUR');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [showFilters, setShowFilters] = useState(true);
 
@@ -79,8 +81,9 @@ export function ReportesActividadesView() {
   const reportsQuery = useTenantQuery(
     ['activities', 'reports-center', filters],
     (signal) => activityReportsService.list({ ...filters, limit: 500 }, signal),
+    { enabled: grouping !== 'HOUR' },
   );
-  const feed = reportsQuery.data?.items ?? [];
+  const feed = useMemo(() => reportsQuery.data?.items ?? [], [reportsQuery.data]);
   const summary = reportsQuery.data?.summary;
   const loading = reportsQuery.isLoading || reportsQuery.isFetching;
 
@@ -152,8 +155,8 @@ export function ReportesActividadesView() {
       />
 
       <div className="space-y-2" data-tour="reportes-tutorial-data" aria-busy={loading}>
-        <KpiSummaryNotice loading={loading && !summary} error={reportsQuery.isError} />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {grouping !== 'HOUR' && <KpiSummaryNotice loading={loading && !summary} error={reportsQuery.isError} />}
+        <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5', grouping === 'HOUR' && 'hidden')}>
           <SalesKpiCard title="Reportes" value={summary ? summary.total : '—'} icon={ClipboardCheck} kind="filter" active={statusFilter === 'ALL'} onClick={() => setStatusFilter('ALL')} sub={periodLabel} />
           <SalesKpiCard title="Con documentos" value={summary ? summary.withFiles : '—'} icon={FileText} kind="filter" active={statusFilter === 'WITH_FILES'} onClick={() => setStatusFilter((current) => (current === 'WITH_FILES' ? 'ALL' : 'WITH_FILES'))} />
           <SalesKpiCard title="Incompletos" value={summary ? summary.incomplete : '—'} icon={AlertTriangle} tone={summary && summary.incomplete > 0 ? 'bad' : 'default'} kind="filter" active={statusFilter === 'INCOMPLETE'} onClick={() => setStatusFilter((current) => (current === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE'))} sub="Por complementar" />
@@ -164,7 +167,7 @@ export function ReportesActividadesView() {
 
       <div className="space-y-3">
         <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-3" data-tour="reportes-tutorial-actions">
-          <div className="relative">
+          <div className={cn('relative', grouping === 'HOUR' && 'hidden')}>
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
             <Input
               data-testid="activities-reports-search"
@@ -174,11 +177,12 @@ export function ReportesActividadesView() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <Button type="button" variant="outline" data-toolbar-role="filters" onClick={() => setShowFilters((value) => !value)} className="h-10 gap-2 rounded-xl px-3 text-xs font-bold">
+          <Button type="button" variant="outline" data-toolbar-role="filters" onClick={() => setShowFilters((value) => !value)} className={cn('h-10 gap-2 rounded-xl px-3 text-xs font-bold', grouping === 'HOUR' && 'hidden')}>
             <Filter className="size-3.5 text-primary" /> Filtros
             {activeFilters > 0 && <Badge variant="secondary" className="px-1.5 py-0 text-[9px] font-black">{activeFilters}</Badge>}
           </Button>
           <div className="inline-flex rounded-xl border border-border/50 bg-background/50 p-0.5" data-toolbar-role="layout" role="group" aria-label="Agrupar reportes">
+            <Button type="button" size="sm" variant={grouping === 'HOUR' ? 'default' : 'ghost'} className="h-8 gap-1.5 rounded-lg px-3 text-xs" aria-pressed={grouping === 'HOUR'} onClick={() => setGrouping('HOUR')} data-testid="activities-reports-group-hour"><Clock3 className="size-3.5" /> Por hora</Button>
             <Button type="button" size="sm" variant={grouping === 'TASK' ? 'default' : 'ghost'} className="h-8 gap-1.5 rounded-lg px-3 text-xs" aria-pressed={grouping === 'TASK'} onClick={() => setGrouping('TASK')}><ListTree className="size-3.5" /> Por tarea</Button>
             <Button type="button" size="sm" variant={grouping === 'TIME' ? 'default' : 'ghost'} className="h-8 gap-1.5 rounded-lg px-3 text-xs" aria-pressed={grouping === 'TIME'} onClick={() => setGrouping('TIME')}><Rows3 className="size-3.5" /> Cronológico</Button>
           </div>
@@ -189,13 +193,13 @@ export function ReportesActividadesView() {
             </Button>
           )}
           {canExport && (
-            <Button type="button" data-toolbar-role="primary" onClick={exportExcel} className="h-10 shrink-0 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest">
+            <Button type="button" data-toolbar-role="primary" onClick={exportExcel} className={cn('h-10 shrink-0 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest', grouping === 'HOUR' && 'hidden')}>
               <Download className="size-4" /> Exportar Excel
             </Button>
           )}
         </div>
 
-        {showFilters && (
+        {showFilters && grouping !== 'HOUR' && (
           <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-border/50 bg-muted/30 p-4 sm:grid-cols-2 lg:grid-cols-12">
             <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-3">
               <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Persona</label>
@@ -241,7 +245,9 @@ export function ReportesActividadesView() {
         )}
       </div>
 
-      {reportsQuery.isError ? (
+      {grouping === 'HOUR' ? (
+        <ReportesPorHora users={users.map((person: { id: unknown; name?: unknown; email?: unknown }) => ({ id: String(person.id), name: String(person.name || person.email || 'Usuario') }))} />
+      ) : reportsQuery.isError ? (
         <Card className="rounded-2xl border-destructive/30 p-6 text-sm text-destructive" role="alert">No se pudieron cargar los reportes. Intenta de nuevo con el botón Actualizar.</Card>
       ) : loading && feed.length === 0 ? (
         <Card className="rounded-2xl p-6 text-sm text-muted-foreground" role="status">Cargando reportes…</Card>
@@ -287,7 +293,7 @@ export function ReportesActividadesView() {
           })}
         </div>
       )}
-      {reportsQuery.data?.truncated && (
+      {grouping !== 'HOUR' && reportsQuery.data?.truncated && (
         <p className="text-xs text-muted-foreground" role="status">Se muestran los 500 reportes más recientes. Acota por persona o fecha para ver los demás.</p>
       )}
       <ScoringRulesDialog open={showScoringRules} onOpenChange={setShowScoringRules} />

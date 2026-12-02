@@ -2,24 +2,18 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipb
 import { useQueryClient } from '@tanstack/react-query';
 import { EditableDataTable } from '../ui/EditableDataTable';
 import { Task } from '../../types';
-import type { ActivityCategory, ActivityCustomField } from '../../types';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import {
   Plus,
-  Search,
   CheckCircle2,
   Clock,
   AlertTriangle,
   ListTodo,
   Paperclip,
   Eye,
-  CalendarClock,
-  Flag,
-  UsersRound,
-  AlignLeft,
   Send,
   XCircle,
   Undo2,
@@ -41,7 +35,7 @@ import {
   Layers,
   List as ListIcon,
 } from 'lucide-react';
-import { activityCategoriesService, activityFavoritesService, tasksService } from '../../services/actividades.service';
+import { activityFavoritesService, tasksService } from '../../services/actividades.service';
 import { usersService } from '../../services/users.service';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '@/app/services/toast';
@@ -59,6 +53,8 @@ import { TareasKanban } from './TareasKanban';
 import { TareasCardsView } from './TareasCardsView';
 import { TareasCategoriasView } from './TareasCategoriasView';
 import { CategoryGroupedSections } from './CategoryGroupedSections';
+import { NewTaskDialog, MAX_TASK_EVIDENCE_FILES, type NewTaskDialogHandle } from './NewTaskDialog';
+import { TaskSearchBox } from './TaskSearchBox';
 import { TaskEditDialog, type TaskEditPatch } from './TaskEditDialog';
 import { canEditTaskContent, localDayKey, sortOverdueFirst, truncateText } from './taskTrace';
 import { NO_CATEGORY_KEY } from './taskCategoryStats';
@@ -79,15 +75,10 @@ import { CategoryManagerDialog } from './CategoryManagerDialog';
 import { useActivityCategories } from './useActivityCategories';
 import { SlaBadge } from './SlaBadge';
 import { ReassignTaskModal } from './ReassignTaskModal';
-import {
-  CUSTOM_FIELD_PRESETS,
-  MAX_CUSTOM_FIELD_LENGTH,
-  MAX_CUSTOM_FIELDS,
-  toCustomFieldsRecord,
-} from './actividades.constants';
+
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { DateField } from '../ui/DateField';
-import { DateTimePickerField } from '../ui/DateTimePickerField';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { SalesKpiCard } from '../ventas/SalesKpiCard';
 import { ActivityViewHeader } from './ActivityViewHeader';
@@ -112,9 +103,8 @@ interface TareasViewProps {
   onClearNotificationTarget?: (id: string) => void;
 }
 
-/** Valor centinela del selector de categoría del formulario (Radix no admite ''). */
-const CATEGORY_NONE = 'NONE';
-const MAX_TASK_EVIDENCE_FILES = 10;
+/** Tareas que se pintan al principio de cada grupo; el resto se pide con «Mostrar más». */
+const TASKS_PER_PAGE = 25;
 const TASK_EVIDENCE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
 
 /** Subconjunto de `Task` que necesitan los filtros de identidad, responsable y estado. */
@@ -197,6 +187,8 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  /** Cuántas tareas se pintan por grupo: pintar cientos de filas de golpe vuelve lenta cada acción. */
+  const [rowLimitsState, setRowLimitsState] = useState<{ signature: string; limits: Record<string, number> }>({ signature: '', limits: {} });
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => {
     try {
       const raw = window.localStorage.getItem('activities-task-groups-collapsed');
@@ -210,16 +202,10 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
   const [dateTo, setDateTo] = useState<string>('');
   const [mineOnly, setMineOnly] = useState<boolean>(false);
   const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
-  /** Subtareas escritas al crear la tarea: una por línea. */
-  const [newSubtasksText, setNewSubtasksText] = useState('');
-  const [newTaskFiles, setNewTaskFiles] = useState<File[]>([]);
   const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
-  const [isCreateCategoryOpen, setIsCreateCategoryOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
   const [showFilterPanel, setShowFilterPanel] = useState<boolean>(false);
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const newTaskDialog = useRef<NewTaskDialogHandle>(null);
   const [isCompleteOpen, setIsCompleteOpen] = useState(false);
   const [isApprovalOpen, setIsApprovalOpen] = useState(false);
   const [isRejectOpen, setIsRejectOpen] = useState(false);
@@ -228,20 +214,8 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [detailTask, setDetailTask] = useState<any>(null);
 
-  const [isCreating, setIsCreating] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
-
-  // Add Task form state
-  const [newTask, setNewTask] = useState({
-    title: '',
-    description: '',
-    dueDate: '',
-    priority: 'MEDIUM',
-    categoryId: CATEGORY_NONE,
-    customFields: {} as Record<string, string>,
-    assignedTo: [] as string[],
-  });
 
   // Complete & Approval Task form state
   const [evidenceUrl, setEvidenceUrl] = useState('');
@@ -322,8 +296,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
 
   /** Abre «Nueva tarea» con la categoría ya elegida (botón + de cada categoría). */
   const openCreateInCategory = (categoryKey: string | null) => {
-    setNewTask((prev) => ({ ...prev, categoryId: categoryKey ?? CATEGORY_NONE }));
-    setIsAddOpen(true);
+    newTaskDialog.current?.open(categoryKey);
   };
 
   useEffect(() => {
@@ -351,7 +324,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
     ['activities', 'task-users'],
     (signal) => usersService.getLookup(undefined, signal),
     {
-      enabled: isAddOpen || true,
+      enabled: true,
     }
   );
   const employees = asList(usersQuery.data);
@@ -437,50 +410,6 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
   const handleReassigned = () => {
     setReassignTask(null);
     refreshTasks();
-  };
-
-  const setCustomFieldValue = (key: string, value: string) => {
-    setNewTask((prev) => {
-      const next = { ...prev.customFields };
-      const trimmed = value.trim();
-      if (trimmed) next[key] = value;
-      else delete next[key];
-      return { ...prev, customFields: next };
-    });
-  };
-
-  const resetNewTaskForm = () => {
-    setNewTask({
-      title: '',
-      description: '',
-      dueDate: '',
-      priority: 'MEDIUM',
-      categoryId: CATEGORY_NONE,
-      customFields: {},
-      assignedTo: [],
-    });
-    setNewSubtasksText('');
-    setNewTaskFiles([]);
-  };
-
-  const handleCreateCategory = async () => {
-    const name = newCategoryName.trim();
-    if (!name || !canCreateTaskCategory) return;
-
-    try {
-      setIsCreatingCategory(true);
-      const created = await activityCategoriesService.create({ name });
-      await invalidateTenantQueries(queryClient);
-      await categoriesApi.refetch();
-      setNewTask((current) => ({ ...current, categoryId: created.key }));
-      setNewCategoryName('');
-      setIsCreateCategoryOpen(false);
-      toast.success('Categoría creada y asignada a la tarea');
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || error?.message || 'No se pudo crear la categoría');
-    } finally {
-      setIsCreatingCategory(false);
-    }
   };
 
   const resetFilters = () => {
@@ -577,13 +506,6 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
   };
 
   /** Serializa los campos personalizados del formulario al objeto plano de §7. */
-  const buildCustomFieldsPayload = (values: Record<string, string>): Record<string, string> =>
-    toCustomFieldsRecord(
-      CUSTOM_FIELD_PRESETS
-        .map((preset) => ({ key: preset.key, value: String(values[preset.key] ?? '') }))
-        .filter((field) => Boolean(field.value.trim())) as ActivityCustomField[]
-    );
-
   const appendApprovalEvidenceFiles = (incoming: File[]) => {
     if (incoming.length === 0) return;
     const available = Math.max(0, MAX_TASK_EVIDENCE_FILES - evidenceFiles.length);
@@ -591,14 +513,6 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
     if (accepted.length > 0) setEvidenceFiles((current) => [...current, ...accepted].slice(0, MAX_TASK_EVIDENCE_FILES));
     if (accepted.length < incoming.length) toast.error('Puedes adjuntar hasta 10 archivos por envío.');
     if (accepted.length > 0) toast.success(accepted.length === 1 ? 'Archivo agregado a la evidencia.' : `${accepted.length} archivos agregados a la evidencia.`);
-  };
-
-  const appendNewTaskFiles = (incoming: File[]) => {
-    if (incoming.length === 0) return;
-    const available = Math.max(0, MAX_TASK_EVIDENCE_FILES - newTaskFiles.length);
-    const accepted = incoming.slice(0, available);
-    if (accepted.length > 0) setNewTaskFiles((current) => [...current, ...accepted].slice(0, MAX_TASK_EVIDENCE_FILES));
-    if (accepted.length < incoming.length) toast.error('Puedes adjuntar hasta 10 archivos a la tarea.');
   };
 
   const handleApprovalPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
@@ -628,56 +542,6 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
       toast.error('Solo se aceptan capturas PNG, JPEG, WebP, GIF o AVIF.');
     }
     appendApprovalEvidenceFiles(supportedImages);
-  };
-
-  const handleCreateTask = async () => {
-    if (!newTask.title.trim()) {
-      toast.error('El título es requerido');
-      return;
-    }
-    const uploadedTaskFiles: Array<{ url: string; name: string; size: number; type: string }> = [];
-    let createdTask = false;
-    try {
-      setIsCreating(true);
-      const uploadFolder = `task-creation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      for (const file of newTaskFiles) {
-        const uploaded = await storageService.uploadFile('task-evidence', file, { folder: uploadFolder });
-        uploadedTaskFiles.push({ url: uploaded.uri, name: file.name, size: file.size, type: file.type });
-      }
-      const created = await tasksService.create({
-        title: newTask.title.trim(),
-        description: newTask.description,
-        dueDate: newTask.dueDate ? new Date(newTask.dueDate).toISOString() : new Date().toISOString(),
-        priority: newTask.priority as any,
-        assignedTo: newTask.assignedTo as any,
-        categoryId: (newTask.categoryId === CATEGORY_NONE ? null : newTask.categoryId) as ActivityCategory | null,
-        customFields: buildCustomFieldsPayload(newTask.customFields),
-        files: uploadedTaskFiles,
-      });
-      createdTask = true;
-      // Título + subpuntos: cada línea del campo «Subtareas» queda como una subtarea de la tarea recién creada.
-      const subtaskTitles = newSubtasksText.split(String.fromCharCode(10)).map((line) => line.trim().replace(/^[-*• ]+/, '').trim()).filter(Boolean).slice(0, 30);
-      let failedSubtasks = 0;
-      for (const title of subtaskTitles) {
-        try {
-          await tasksService.addSubtask(String((created as any)?.id), { title: title.slice(0, 200) });
-        } catch {
-          failedSubtasks += 1;
-        }
-      }
-      if (failedSubtasks > 0) toast.warning(`La tarea se creó, pero ${failedSubtasks} ${failedSubtasks === 1 ? 'subtarea no se pudo guardar' : 'subtareas no se pudieron guardar'}. Agrégalas desde el detalle.`);
-      toast.success('Tarea creada exitosamente');
-      setIsAddOpen(false);
-      resetNewTaskForm();
-      onRefresh();
-    } catch (e: any) {
-      if (!createdTask && uploadedTaskFiles.length > 0) {
-        await Promise.allSettled(uploadedTaskFiles.map((file) => storageService.deleteFile(file.url)));
-      }
-      toast.error(e?.response?.data?.message || e?.message || 'Error al crear tarea');
-    } finally {
-      setIsCreating(false);
-    }
   };
 
   /** Sube los archivos elegidos (y el enlace, si lo hay) y los devuelve en el formato que reciben completar y enviar a aprobación. */
@@ -772,16 +636,6 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
     } finally {
       setActionLoading(false);
     }
-  };
-
-  const toggleAssignee = (empId: string) => {
-    setNewTask((prev) => {
-      const isAssigned = prev.assignedTo.includes(empId);
-      return {
-        ...prev,
-        assignedTo: isAssigned ? prev.assignedTo.filter((id) => id !== empId) : [...prev.assignedTo, empId],
-      };
-    });
   };
 
   const columns = [
@@ -927,7 +781,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
     const matchesStatus = !includeStatusFilter ||
       (['PENDING', 'IN_PROGRESS'].includes(statusFilter)
         ? getTaskDisplayStatus(t) === statusFilter
-        : matchesStatusFilter(t as never, statusFilter, Date.now()));
+        : matchesStatusFilter(t as never, statusFilter, currentTime));
 
     // Priority filter
     const matchesPriority = priorityFilter === 'ALL' || (t.priority || '').toUpperCase() === priorityFilter;
@@ -981,8 +835,39 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
     setCollapsedGroups(next);
     try { window.localStorage.setItem('activities-task-groups-collapsed', JSON.stringify([...next])); } catch { /* sin almacenamiento */ }
   };
-  const renderGrouped = (render: (rows: Task[]) => ReactNode): ReactNode => {
-    if (!groupByCategory) return render(filtered as Task[]);
+  const filtersSignature = [statusFilter, priorityFilter, assignedFilter, categoryFilter, dateFrom, dateTo, searchTerm, mineOnly, favoritesOnly, viewLayout].join('|');
+  // Al cambiar un filtro se vuelve a las primeras tareas; no hace falta un efecto: el límite guardado solo vale con los mismos filtros.
+  const rowLimits = rowLimitsState.signature === filtersSignature ? rowLimitsState.limits : {};
+  const setRowLimit = (key: string, value: number) => setRowLimitsState((current) => ({
+    signature: filtersSignature,
+    limits: { ...(current.signature === filtersSignature ? current.limits : {}), [key]: value },
+  }));
+  /** Pinta las primeras tareas del grupo y deja un botón para ver el resto. */
+  const renderWindow = (key: string, rows: Task[], render: (rows: Task[]) => ReactNode): ReactNode => {
+    const limit = rowLimits[key] ?? TASKS_PER_PAGE;
+    const shown = rows.slice(0, limit);
+    const hidden = rows.length - shown.length;
+    return (
+      <>
+        {render(shown)}
+        {hidden > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/40 px-4 py-3" data-testid={`activities-show-more-${key}`}>
+            <span className="text-xs text-muted-foreground">Se muestran {shown.length} de {rows.length}</span>
+            <Button type="button" variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold" onClick={() => setRowLimit(key, limit + TASKS_PER_PAGE)}>
+              Mostrar {Math.min(TASKS_PER_PAGE, hidden)} más
+            </Button>
+            {hidden > TASKS_PER_PAGE && (
+              <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-xs font-bold" onClick={() => setRowLimit(key, rows.length)}>
+                Mostrar las {rows.length}
+              </Button>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
+  const renderGrouped = (render: (rows: Task[]) => ReactNode, windowed = true): ReactNode => {
+    if (!groupByCategory) return windowed ? renderWindow('all', filtered as Task[], render) : render(filtered as Task[]);
     return (
       <CategoryGroupedSections
         groups={categoryGroups}
@@ -994,7 +879,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
         }}
         onToggleAll={(collapseAll) => updateCollapsedGroups(collapseAll ? new Set(categoryGroups.map((group) => group.key)) : new Set())}
       >
-        {(group) => render(group.tasks)}
+        {(group) => (windowed ? renderWindow(group.key, group.tasks, render) : render(group.tasks))}
       </CategoryGroupedSections>
     );
   };
@@ -1027,7 +912,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
   );
   const kpiTasks = filteredWithoutStatus.filter((t) => String(t.status || '').toUpperCase() !== 'CANCELLED');
   const averageProgress = kpiTasks.length ? Math.round(kpiTasks.reduce((sum, t) => sum + getTaskProgress(t).percent, 0) / kpiTasks.length) : 0;
-  const overdueCount = filteredWithoutStatus.filter((t) => matchesStatusFilter(t as never, 'OVERDUE', Date.now())).length;
+  const overdueCount = filteredWithoutStatus.filter((t) => matchesStatusFilter(t as never, 'OVERDUE', currentTime)).length;
   const kpis = [
     { id: 'ALL', title: 'Total Tareas', value: filteredWithoutStatus.length, icon: ListTodo },
     { id: 'PENDING', title: 'Pendientes', value: filteredWithoutStatus.filter((t) => getTaskDisplayStatus(t) === 'PENDING').length, icon: Clock },
@@ -1087,16 +972,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
 
       <div ref={filtersContainerRef} className="min-w-0 space-y-3">
         <div className="erp-list-toolbar activities-task-toolbar flex min-w-0 flex-wrap items-center gap-3" data-tour="tareas-tutorial-actions" data-layout-mode={filterUsesCompactGrid && viewLayout === 'table' ? 'cards' : viewLayout}>
-          <div className="relative min-w-0 flex-1 basis-[16rem]">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-            <Input
-              data-testid="activities-task-search"
-              placeholder="Buscar por título..."
-              className="h-10 w-full rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+          <TaskSearchBox value={searchTerm} onCommit={setSearchTerm} />
           <Button
             type="button"
             variant="outline"
@@ -1235,7 +1111,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
               data-toolbar-role="primary"
               data-testid="activities-new-task"
               variant="default"
-              onClick={() => setIsAddOpen(true)}
+              onClick={() => newTaskDialog.current?.open()}
               className="shrink-0 rounded-xl px-4 h-10 gap-2 font-black uppercase text-[10px] tracking-widest"
             >
               <Plus className="size-4" /> Nueva Tarea
@@ -1352,7 +1228,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
       <Card className="min-w-0 overflow-hidden rounded-3xl border-border/50 bg-card/80 shadow-sm">
         {viewLayout === 'kanban' ? (
           categoryFilter === 'ALL' && kanbanGroupByCategory
-            ? renderGrouped((rows) => renderKanban(rows, groupByCategory))
+            ? renderGrouped((rows) => renderKanban(rows, groupByCategory), false)
             : renderKanban(filtered as Task[], false)
         ) : viewLayout === 'categories' ? (
           <TareasCategoriasView
@@ -1772,298 +1648,14 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
         }}
       />
 
-      {/* Dialog: Create Task */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto rounded-3xl border-border/60 bg-background/95 p-0 shadow-2xl sm:max-w-2xl">
-          <DialogHeader className="border-b border-border/50 bg-gradient-to-br from-primary/10 via-background to-background px-6 py-5 sm:px-8">
-            <div className="flex items-start gap-3 pr-6">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <ListTodo className="size-5" />
-              </div>
-              <div>
-                <DialogTitle className="font-black tracking-tight sm:text-lg">Crear nueva tarea</DialogTitle>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Define el objetivo, la prioridad y quién dará seguimiento.
-                </p>
-              </div>
-            </div>
-          </DialogHeader>
-          <div className="grid gap-5 px-6 py-6 sm:px-8">
-            <div className="space-y-2">
-              <Label htmlFor="activities-task-title" required className="flex items-center gap-1 text-xs font-bold text-foreground">
-                Título de la tarea <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                autoFocus
-                id="activities-task-title"
-                data-testid="activities-task-title"
-                placeholder="Ej. Revisar inventario"
-                required
-                value={newTask.title}
-                onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
-                className="h-11 rounded-xl bg-background"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <AlignLeft className="size-3.5 text-primary" />
-                Descripción <span className="font-normal text-muted-foreground">(opcional)</span>
-              </Label>
-              <Textarea
-                data-testid="activities-task-description"
-                placeholder="Agrega contexto, entregables o instrucciones..."
-                value={newTask.description}
-                onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
-                className="min-h-28 resize-y rounded-xl bg-background"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-xs font-bold text-foreground" htmlFor="activities-task-subtasks">
-                <ListTodo className="size-3.5 text-primary" />
-                Subtareas <span className="font-normal text-muted-foreground">(opcional, una por línea)</span>
-              </Label>
-              <Textarea
-                id="activities-task-subtasks"
-                data-testid="activities-task-subtasks"
-                placeholder={['No cuadra el saldo de la cuenta', 'Falta cargar el cierre del mes'].join(String.fromCharCode(10))}
-                value={newSubtasksText}
-                onChange={(e) => setNewSubtasksText(e.target.value)}
-                className="min-h-20 resize-y rounded-xl bg-background"
-              />
-              <p className="text-[11px] text-muted-foreground">Cada línea se guarda como un punto de la tarea y suma al avance.</p>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label className="flex items-center gap-2 text-xs font-bold text-foreground">
-                  <CalendarClock className="size-3.5 text-primary" />
-                  Vencimiento
-                </Label>
-                <DateTimePickerField
-                  value={newTask.dueDate}
-                  onChange={(val) => setNewTask({ ...newTask, dueDate: val })}
-                  placeholder="Seleccionar fecha y hora"
-                  className="w-full"
-                />
-                <p className="text-[11px] text-muted-foreground">Si lo dejas vacío, se registra ahora.</p>
-              </div>
-              <div className="space-y-2">
-                <Label className="flex items-center gap-2 text-xs font-bold text-foreground">
-                  <Flag className="size-3.5 text-primary" />
-                  Prioridad
-                </Label>
-                <Select value={newTask.priority} onValueChange={(val) => setNewTask({ ...newTask, priority: val })}>
-                  <SelectTrigger data-testid="activities-task-priority" className="h-11 w-full text-sm rounded-xl">
-                    <SelectValue placeholder="Selecciona prioridad" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="LOW">Baja</SelectItem>
-                    <SelectItem value="MEDIUM">Media</SelectItem>
-                    <SelectItem value="HIGH">Alta</SelectItem>
-                    <SelectItem value="URGENT">Urgente</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="min-w-0 space-y-2">
-                <Label className="flex items-center gap-2 text-xs font-bold text-foreground">
-                  <Tag className="size-3.5 text-primary" />
-                  Categoría / Departamento
-                </Label>
-                <div className="flex min-w-0 items-center gap-2">
-                  <Select value={newTask.categoryId} onValueChange={(val) => setNewTask({ ...newTask, categoryId: val })}>
-                    <SelectTrigger
-                      data-testid="activities-task-category"
-                      className="h-11 w-full min-w-0 flex-1 text-sm rounded-xl"
-                    >
-                      <SelectValue placeholder="Selecciona categoría" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={CATEGORY_NONE}>Sin categoría</SelectItem>
-                      {categoriesApi.active.map((category) => (
-                        <SelectItem key={category.key} value={category.key}>
-                          {category.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {canCreateTaskCategory && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="size-10 shrink-0 rounded-xl"
-                      title="Crear categoría"
-                      aria-label="Crear categoría"
-                      data-testid="activities-task-category-create"
-                      onClick={() => { setNewCategoryName(''); setIsCreateCategoryOpen(true); }}
-                    >
-                      <Plus className="size-4" />
-                    </Button>
-                  )}
-                </div>
-                <p className="text-[11px] text-muted-foreground">Agrupa la tarea para filtrar y reportar.</p>
-              </div>
-              <div className="min-w-0 space-y-2">
-                <Label className="flex items-center gap-2 text-xs font-bold text-foreground">
-                  <ListTodo className="size-3.5 text-primary" />
-                  Campos personalizados <span className="font-normal text-muted-foreground">(opcional)</span>
-                </Label>
-                <div className="grid min-w-0 gap-2 rounded-xl border border-input bg-muted/[0.12] p-3">
-                  {CUSTOM_FIELD_PRESETS.slice(0, MAX_CUSTOM_FIELDS).map((preset) => (
-                    <div key={preset.key} className="min-w-0 space-y-1">
-                      <Label className="text-[10px] font-bold text-muted-foreground" htmlFor={`custom-${preset.key}`}>
-                        {preset.label}
-                      </Label>
-                      <Input
-                        id={`custom-${preset.key}`}
-                        data-testid={`activities-task-custom-${preset.key}`}
-                        placeholder={preset.placeholder}
-                        maxLength={MAX_CUSTOM_FIELD_LENGTH}
-                        value={newTask.customFields[preset.key] || ''}
-                        onChange={(e) => setCustomFieldValue(preset.key, e.target.value)}
-                        className="h-9 min-w-0 rounded-lg bg-background text-xs"
-                      />
-                    </div>
-                  ))}
-                  <p className="text-[10px] text-muted-foreground">
-                    Hasta {MAX_CUSTOM_FIELDS} campos, {MAX_CUSTOM_FIELD_LENGTH} caracteres por clave y valor.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <UsersRound className="size-3.5 text-primary" />
-                Asignar responsables <span className="font-normal text-muted-foreground">(opcional)</span>
-              </Label>
-              <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-input bg-muted/[0.12] p-2">
-                {usersQuery.isLoading ? (
-                  <p className="text-xs text-muted-foreground">Cargando usuarios disponibles...</p>
-                ) : usersQuery.isError ? (
-                  <p className="text-xs text-destructive">No se pudieron cargar los usuarios disponibles.</p>
-                ) : (
-                  employees.length === 0 && (
-                    <p className="text-xs text-muted-foreground">No hay usuarios disponibles</p>
-                  )
-                )}
-                {employees.map((emp) => (
-                  <label
-                    key={emp.id}
-                    htmlFor={`emp-${emp.id}`}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-background',
-                      newTask.assignedTo.includes(emp.id) && 'bg-primary/10'
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      id={`emp-${emp.id}`}
-                      checked={newTask.assignedTo.includes(emp.id)}
-                      onChange={() => toggleAssignee(emp.id)}
-                      className="size-4 rounded border-input accent-primary"
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{emp.name}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{emp.email}</span>
-                    </span>
-                    {newTask.assignedTo.includes(emp.id) && (
-                      <CheckCircle2 className="ml-auto size-4 shrink-0 text-primary" />
-                    )}
-                  </label>
-                ))}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Selecciona uno o varios usuarios para dar seguimiento.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="activities-task-files" className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <Paperclip className="size-3.5 text-primary" />
-                Archivos adjuntos <span className="font-normal text-muted-foreground">(opcional)</span>
-              </Label>
-              <Input
-                id="activities-task-files"
-                data-testid="activities-task-files"
-                type="file"
-                multiple
-                disabled={isCreating}
-                onChange={(event) => {
-                  appendNewTaskFiles(Array.from(event.currentTarget.files || []));
-                  event.currentTarget.value = '';
-                }}
-                className="h-10 rounded-xl bg-background text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2 file:py-1 file:text-xs file:font-bold file:text-primary"
-              />
-              <p className="text-[10px] text-muted-foreground">Puedes adjuntar hasta {MAX_TASK_EVIDENCE_FILES} archivos. Se mostrarán en el detalle de la tarea.</p>
-              {newTaskFiles.length > 0 && (
-                <div aria-live="polite" className="space-y-1.5 rounded-xl border border-border/50 bg-muted/[0.12] p-2.5">
-                  <p className="text-[10px] font-semibold text-muted-foreground">{newTaskFiles.length} de {MAX_TASK_EVIDENCE_FILES} archivos seleccionados</p>
-                  <ul className="space-y-1">
-                    {newTaskFiles.map((file, index) => (
-                      <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="flex min-w-0 items-center gap-2 rounded-lg bg-background/70 px-2 py-1.5">
-                        <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 break-words text-[11px] font-medium [overflow-wrap:anywhere]" title={file.name}>{file.name}</span>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</span>
-                        <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={`Quitar ${file.name}`} disabled={isCreating} onClick={() => setNewTaskFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}>
-                          <XCircle className="size-4" />
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-          <DialogFooter className="border-t border-border/50 bg-muted/[0.12] px-6 py-4 sm:px-8">
-            <Button variant="outline" className="rounded-xl" onClick={() => setIsAddOpen(false)} disabled={isCreating}>
-              Cancelar
-            </Button>
-            <Button
-              data-testid="activities-task-submit"
-              onClick={handleCreateTask}
-              disabled={isCreating || !newTask.title.trim()}
-              className="rounded-xl px-5"
-            >
-              {isCreating ? 'Creando…' : <><Plus className="mr-2 size-4" />Crear tarea</>}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-        <Dialog open={isCreateCategoryOpen} onOpenChange={(open) => { if (!isCreatingCategory) setIsCreateCategoryOpen(open); }}>
-          <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-border/60 bg-background p-0 shadow-2xl">
-            <DialogHeader className="px-6 pt-6 text-left">
-              <DialogTitle className="flex items-center gap-2 font-black tracking-tight">
-                <Tag className="size-5 text-primary" /> Nueva categoría
-              </DialogTitle>
-              <p className="text-sm text-muted-foreground">Crea una categoría y selecciónala para esta tarea.</p>
-            </DialogHeader>
-            <div className="px-6 pb-2 pt-3">
-              <Label htmlFor="new-activity-category-name" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Nombre de la categoría
-              </Label>
-              <Input
-                id="new-activity-category-name"
-                data-testid="activities-task-category-name"
-                value={newCategoryName}
-                onChange={(event) => setNewCategoryName(event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void handleCreateCategory(); } }}
-                maxLength={60}
-                autoFocus
-                placeholder="Ej. Marketing, Atención a clientes..."
-                className="mt-2 h-10 rounded-xl"
-              />
-            </div>
-            <DialogFooter className="px-6 pb-6 pt-3">
-              <Button type="button" variant="outline" onClick={() => setIsCreateCategoryOpen(false)} disabled={isCreatingCategory}>
-                Cancelar
-              </Button>
-              <Button type="button" onClick={() => void handleCreateCategory()} disabled={isCreatingCategory || !newCategoryName.trim()}>
-                {isCreatingCategory ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Plus className="mr-2 size-4" />}
-                {isCreatingCategory ? 'Creando…' : 'Crear categoría'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </Dialog>
+      <NewTaskDialog
+        ref={newTaskDialog}
+        employees={employees}
+        usersQuery={usersQuery}
+        categoriesApi={categoriesApi}
+        canCreateTaskCategory={canCreateTaskCategory}
+        onCreated={onRefresh}
+      />
 
       {/* Dialog: Complete Task (Direct closure) */}
       <Dialog open={isCompleteOpen} onOpenChange={setIsCompleteOpen}>

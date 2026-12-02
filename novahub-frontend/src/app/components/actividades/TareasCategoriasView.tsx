@@ -29,6 +29,8 @@ const STATUS_LABEL: Record<string, { label: string; className: string }> = {
 const PRIORITY_LABEL: Record<string, string> = { LOW: 'Baja', MEDIUM: 'Media', HIGH: 'Alta', URGENT: 'Urgente' };
 
 const ALL_KEY = '__all__';
+/** Tareas que se pintan al principio de cada categoría; el resto se pide con «Ver más». */
+const GROUP_LIMIT = 24;
 
 const openHint = (count: number): string | undefined => (count > 0 ? `${count} ${count === 1 ? 'abierta' : 'abiertas'}` : undefined);
 
@@ -170,6 +172,7 @@ export function TareasCategoriasView({
   const [layout, setLayout] = useState<'gallery' | 'list'>('gallery');
   const [showTeam, setShowTeam] = useState(true);
   const [showFreePeople, setShowFreePeople] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const clock = useMemo(() => now ?? new Date(), [now]);
 
   const stats = useMemo(() => countByCategory(tasks as never[], clock), [tasks, clock]);
@@ -361,8 +364,9 @@ export function TareasCategoriasView({
                   {group.tasks.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-border/50 px-4 py-3 text-xs text-muted-foreground">Aún no hay tareas en esta categoría.</p>
                   ) : (
+                    <>
                     <ul className={cn(layout === 'gallery' ? 'grid gap-3 sm:grid-cols-2 2xl:grid-cols-3' : 'space-y-2')}>
-                      {group.tasks.map((task) => (
+                      {(expandedGroups.has(group.key) ? group.tasks : group.tasks.slice(0, GROUP_LIMIT)).map((task) => (
                         <TaskCard
                           key={String(task.id)}
                           task={task}
@@ -375,6 +379,15 @@ export function TareasCategoriasView({
                         />
                       ))}
                     </ul>
+                    {group.tasks.length > GROUP_LIMIT && !expandedGroups.has(group.key) && (
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1" data-testid={`activities-category-more-${group.key}`}>
+                        <span className="text-xs text-muted-foreground">Se muestran {GROUP_LIMIT} de {group.tasks.length}</span>
+                        <Button type="button" variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold" onClick={() => setExpandedGroups((current) => new Set(current).add(group.key))}>
+                          Ver las {group.tasks.length - GROUP_LIMIT} restantes
+                        </Button>
+                      </div>
+                    )}
+                    </>
                   )}
                 </div>
               );

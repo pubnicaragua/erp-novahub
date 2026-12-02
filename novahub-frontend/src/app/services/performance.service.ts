@@ -149,6 +149,48 @@ export interface DayTimeline {
   totals: DayTotals;
 }
 
+// ───────────── Día en bloques de una hora desde la entrada ─────────────
+export type BlockEventKind =
+  | 'STARTED' | 'SUBMITTED' | 'COMPLETED' | 'RETURNED' | 'PAUSED' | 'RESUMED'
+  | 'REPORT' | 'COMMENT' | 'SUBTASK' | 'CHECKIN' | 'CHECKIN_MISSED'
+  | 'OPPORTUNITY' | 'VISIT' | 'MESSAGE' | 'INVOICE';
+
+export interface DayBlockEvent {
+  id: string;
+  kind: BlockEventKind;
+  at: string;
+  activityId: string | null;
+  title: string;
+  detail?: string | null;
+}
+
+export interface DayHourBlock {
+  /** `BEFORE` reúne lo hecho antes de marcar la entrada. */
+  kind: 'BEFORE' | 'WORK';
+  index: number;
+  from: string;
+  to: string;
+  events: DayBlockEvent[];
+  tasks: Array<{ activityId: string; title: string; minutes: number }>;
+  taskMinutes: number;
+  wallMinutes: number;
+  parallelMinutes: number;
+  breakMinutes: number;
+  current: boolean;
+  hasActivity: boolean;
+}
+
+export interface DayBlocks {
+  user: { id: string; name: string };
+  timeZone: string;
+  date: string;
+  marks: { registered: boolean; checkIn: string | null; breakStartAt: string | null; breakEndAt: string | null; checkOut: string | null };
+  anchor: string | null;
+  anchorSource: 'CHECK_IN' | 'FIRST_ACTIVITY' | 'NONE';
+  blocks: DayHourBlock[];
+  totals: { wallMinutes: number; taskMinutes: number; parallelMinutes: number; breakMinutes: number; events: number; activeBlocks: number; tasks: number };
+}
+
 export interface RangeTimeline {
   user: { id: string; name: string };
   timeZone: string;
@@ -285,6 +327,7 @@ export const performanceService = {
   askNow: (data: { userIds: string[]; responseMinutes?: number }) => api.post<{ asked: number }>('/performance/checkins/ask', data),
   // Línea de tiempo
   getDayTimeline: (params: { userId?: string; date?: string }, signal?: AbortSignal) => api.get<DayTimeline>('/performance/timeline/day', { params, signal }),
+  getDayBlocks: (params: { userId?: string; date?: string }, signal?: AbortSignal) => api.get<DayBlocks>('/performance/timeline/blocks', { params, signal }),
   getRangeTimeline: (params: { userId?: string; from: string; to: string }, signal?: AbortSignal) => api.get<RangeTimeline>('/performance/timeline/range', { params, signal }),
   getTeamHourly: (params: { date?: string }, signal?: AbortSignal) => api.get<TeamHourly>('/performance/timeline/team', { params, signal }),
   // Metas y bonos

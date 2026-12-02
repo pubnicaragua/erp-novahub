@@ -60,6 +60,7 @@ import { Label } from './ui/label';
 import { usersService } from '../services/users.service';
 import { Lock } from 'lucide-react';
 import { TrialCountdownBanner } from './auth/TrialCountdownBanner';
+import { JornadaButton } from './seguimiento/JornadaWidget';
 import { getPasswordError } from '../utils/accountValidation';
 import { PasswordRequirements } from './PasswordRequirements';
 import { useImpersonation } from '../contexts/ImpersonationContext';
@@ -871,6 +872,8 @@ export function Topbar({ onMenuClick, onNavigate, isCollapsed, onToggleCollapse 
         >
           {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
         </Button>
+
+        <JornadaButton />
 
         {canOpenMessages && (
           <Popover open={messagesOpen} onOpenChange={setMessagesOpen}>

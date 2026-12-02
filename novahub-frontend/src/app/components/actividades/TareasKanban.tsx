@@ -19,6 +19,9 @@ export interface TaskKanbanColumn {
   bgBadge: string;
 }
 
+/** Tarjetas que se pintan al principio de cada columna; el resto se pide con «Ver más». */
+const KANBAN_COLUMN_LIMIT = 15;
+
 const KANBAN_COLUMNS: TaskKanbanColumn[] = [
   { id: 'col_pending', label: 'Pendiente', status: 'PENDING', color: '#3b82f6', bgBadge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
   { id: 'col_in_progress', label: 'En Progreso', status: 'IN_PROGRESS', color: '#3b82f6', bgBadge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
@@ -71,6 +74,7 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
 }) => {
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [dragOverColId, setDragOverColId] = useState<string | null>(null);
+  const [expandedColumns, setExpandedColumns] = useState<Set<string>>(() => new Set());
 
   const handleDragStart = useCallback((e: React.DragEvent, taskId: string) => {
     e.dataTransfer.setData('text/plain', taskId);
@@ -194,6 +198,8 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
     )}>
       {columns.map((col) => {
         const tasks = columnTasks[col.status] || [];
+        const visibleTasks = expandedColumns.has(col.status) ? tasks : tasks.slice(0, KANBAN_COLUMN_LIMIT);
+        const hiddenCount = tasks.length - visibleTasks.length;
         const isDragOver = dragOverColId === col.id;
 
         return (
@@ -237,7 +243,7 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
                   Sin tareas en esta etapa
                 </div>
               )}
-              {tasks.map((task) => {
+              {visibleTasks.map((task) => {
                 const isDragging = draggedTaskId === String(task.id);
                 const subtasks = task.subtasks || [];
                 const completedSubtasks = subtasks.filter((s: any) => s.isCompleted).length;
@@ -403,6 +409,18 @@ export const TareasKanban: React.FC<TareasKanbanProps> = ({
                   </motion.div>
                 );
               })}
+              {hiddenCount > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 w-full rounded-xl text-xs font-bold"
+                  data-testid={`activities-kanban-more-${col.status}`}
+                  onClick={() => setExpandedColumns((current) => new Set(current).add(col.status))}
+                >
+                  Ver las {hiddenCount} restantes
+                </Button>
+              )}
             </div>
           </div>
         );

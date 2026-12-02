@@ -16,20 +16,20 @@ const FIELDS: Array<{ key: keyof ActivityScoringConfig; label: string }> = [
 
 /** Cuánto vale cada entrega según sus rebotes. Lo usa la puntuación de desempeño; solo lo cambia un administrador. */
 export function ScoringRulesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState<Record<string, string> | null>(null);
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Los valores son los guardados más lo que la persona fue escribiendo.
+  const values = { ...(loaded ?? {}), ...edits };
+  const loading = open && loaded === null && !failed;
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    setLoading(true);
-    setFailed(false);
     tasksService.getScoringConfig()
-      .then((config) => { if (alive) setValues(Object.fromEntries(FIELDS.map((f) => [f.key, String(config?.[f.key] ?? '')]))); })
-      .catch(() => { if (alive) setFailed(true); })
-      .finally(() => { if (alive) setLoading(false); });
+      .then((config) => { if (alive) { setLoaded(Object.fromEntries(FIELDS.map((f) => [f.key, String(config?.[f.key] ?? '')]))); setEdits({}); setFailed(false); } })
+      .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [open]);
 
@@ -67,7 +67,7 @@ export function ScoringRulesDialog({ open, onOpenChange }: { open: boolean; onOp
             <div key={field.key} className="flex items-center justify-between gap-3">
               <Label htmlFor={`scoring-${field.key}`} className="text-sm font-semibold text-foreground">{field.label}</Label>
               <div className="flex items-center gap-1.5">
-                <Input id={`scoring-${field.key}`} data-testid={`activities-scoring-${field.key}`} type="number" min={0} max={100} step={1} inputMode="numeric" value={values[field.key] ?? ''} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-20 rounded-xl text-right text-sm" />
+                <Input id={`scoring-${field.key}`} data-testid={`activities-scoring-${field.key}`} type="number" min={0} max={100} step={1} inputMode="numeric" value={values[field.key] ?? ''} onChange={(event) => setEdits((current) => ({ ...current, [field.key]: event.target.value }))} className="h-10 w-20 rounded-xl text-right text-sm" />
                 <span className="text-sm text-muted-foreground">%</span>
               </div>
             </div>

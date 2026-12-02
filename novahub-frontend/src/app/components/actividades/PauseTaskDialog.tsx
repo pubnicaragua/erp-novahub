@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2, PauseCircle } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -33,11 +33,14 @@ export function PauseTaskDialog({ task, openTasks, saving, onClose, onConfirm }:
   const [note, setNote] = useState('');
   const [displacedBy, setDisplacedBy] = useState(NONE);
 
-  useEffect(() => {
+  // Al pasar a otra tarea el formulario empieza vacío; se hace en el mismo pintado, sin un efecto.
+  const [formTaskId, setFormTaskId] = useState<string | undefined>(task?.id);
+  if (formTaskId !== task?.id) {
+    setFormTaskId(task?.id);
     setReason('');
     setNote('');
     setDisplacedBy(NONE);
-  }, [task?.id]);
+  }
 
   if (!task) return null;
   const option = PAUSE_REASON_OPTIONS.find((item) => item.value === reason);
