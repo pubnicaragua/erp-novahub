@@ -52,6 +52,7 @@ import { getSingleSalesVariant } from '../../utils/sales-stock';
 import { SalesVariantSelect } from './SalesVariantSelect';
 import { SalesProductPicker, type SalesCatalogItem } from './SalesProductPicker';
 import { SalesCustomerActionButton } from './SalesCustomerActionButton';
+import { AppOrdersButton } from './AppOrdersPanel';
 import { clearSalesEditorDraft, getSalesEditorDraftKey, readSalesEditorDraft, writeSalesEditorDraft } from '../../services/sales-draft-storage';
 import { getSalesOrderOriginBadge } from '../../utils/document-origin-badges';
 import { getLoggedInSellerEmployeeId } from '../../utils/salesSeller';
@@ -1583,6 +1584,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
       <div className="flex flex-col gap-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2">
           <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
+            <AppOrdersButton />
             <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
             <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as OrderStatusFilter)}>
               <SelectTrigger className="h-10 w-full rounded-xl border-border/50 bg-background/50 text-[10px] font-black uppercase tracking-widest sm:w-44"><SelectValue placeholder="Estado" /></SelectTrigger>
