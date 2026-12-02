@@ -135,6 +135,8 @@ export interface CustomerHistoricalSummary {
   importedAt: string;
 }
 
+export type CustomerBalanceStatus = 'ACTIVE' | 'OVERDUE' | 'MATURED';
+
 export interface Customer {
   id: string;
   tenantId: string;
@@ -168,6 +170,7 @@ export interface Customer {
   openingBalanceDue?: number;
   openingBalanceFavor?: number;
   customerBalanceAdjustmentDue?: number;
+  customerBalanceStatus?: CustomerBalanceStatus | null;
   /** Deuda general pendiente (saldo inicial más cargos importados). */
   generalBalanceDue?: number;
   balanceDueOriginalCurrencyBreakdown?: Array<{ currency: string; amount: number; count?: number }>;

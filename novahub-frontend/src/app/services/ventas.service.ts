@@ -253,7 +253,7 @@ export const customersService = {
     api.get<CustomerLoanPage>(`/sales/customers/${customerId}/loans`, { params: filters, signal }),
   prepareBalanceImportBatch: (customerIds: string[]) =>
     api.post<CustomerBalanceImportBatch>('/sales/customers/balance-import-batches', { customerIds }),
-  importBalanceAdjustments: (batchId: string, data: { sourceFileName?: string; rows: Array<{ code: string; amount?: string | number | null }> }) =>
+  importBalanceAdjustments: (batchId: string, data: { sourceFileName?: string; rows: Array<{ code: string; amount?: string | number | null; status?: string | null }> }) =>
     api.post<CustomerBalanceImportResult>(`/sales/customers/balance-import-batches/${encodeURIComponent(batchId)}/import`, data),
   getBalanceAdjustment: (id: string, signal?: AbortSignal) => api.get<any>(`/sales/customers/balance-adjustments/${encodeURIComponent(id)}`, { signal }),
   getLoanMoraTypes: () => api.get<any[]>('/sales/customer-loans/mora-types'),

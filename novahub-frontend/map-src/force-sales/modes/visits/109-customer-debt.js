@@ -58,6 +58,10 @@ function customerDebtHtml(business,{forRoute=false}={}){
   if(extras.debtError)return wrap('<div class="meta" role="alert">No se pudo consultar el saldo del cliente. Reintenta al reabrir el punto.</div>');
   const debt = extras.debt;
   if(!debt || !debt.linked)return '';
+  const statusLabels = {ACTIVE:'Pendiente activo', OVERDUE:'Pendiente atrasado', MATURED:'Pendiente vencido'};
+  const statusTone = debt.customerBalanceStatus === 'MATURED' ? 'debt-status-matured' : debt.customerBalanceStatus === 'OVERDUE' ? 'debt-status-overdue' : 'debt-status-active';
+  const accountStatus = statusLabels[debt.customerBalanceStatus] || '';
+  const accountStatusHtml = accountStatus ? `<div class="debt-account-status"><span>Estado del pendiente</span><b class="debt-status ${statusTone}">${esc(accountStatus)}</b></div>` : '';
   const rows = (debt.byCurrency || []).length
     ? debt.byCurrency.map(row => `<div class="debt-grid" data-currency="${esc(row.currency)}">
         <div class="debt-cell"><span>Debe</span><b>${esc(debtMoney(row.owed, row.currency))}</b></div>
@@ -84,16 +88,20 @@ function customerDebtHtml(business,{forRoute=false}={}){
     const button = CAN_PAY_CUSTOMER_CONTRACTS
       ? `<button type="button" class="visit-action" data-customer-debt-pay="${esc(item.id)}" data-kind="${item.kind}" data-prospect-id="${esc(state.remoteId || '')}" data-customer-name="${esc(debt.customer?.name || '')}">${item.kind === 'CUSTOMER_LOAN' ? 'Registrar abono' : 'Registrar pago'}</button>`
       : '';
-    return `<div class="debt-contract"><div class="debt-contract-copy"><b>${esc(item.label)} ${esc(item.number || '')}</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span><span class="${overdue > 0.01 ? 'debt-overdue' : ''}">${esc(detail)}</span></div>${button}</div>`;
+    const itemStatus = statusLabels[item.balanceStatus] || '';
+    const itemStatusTone = item.balanceStatus === 'MATURED' ? 'debt-status-matured' : item.balanceStatus === 'OVERDUE' ? 'debt-status-overdue' : 'debt-status-active';
+    return `<div class="debt-contract"><div class="debt-contract-copy"><b>${esc(item.label)} ${esc(item.number || '')}</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span>${itemStatus ? `<span class="debt-status ${itemStatusTone}">${esc(itemStatus)}</span>` : ''}<span class="${overdue > 0.01 ? 'debt-overdue' : ''}">${esc(detail)}</span></div>${button}</div>`;
   }).join('')}</div>` : '';
   const openingBalances = (debt.generalBalances?.length ? debt.generalBalances : debt.openingBalances || []).filter(item => Number(item.balance || 0) > 0.01);
   const openingDebt = openingBalances.length ? `<div class="debt-contracts"><div class="meta"><b>Saldo general pendiente</b></div>${openingBalances.map(item => {
     const button = CAN_PAY_CUSTOMER_GENERAL_BALANCE
       ? `<button type="button" class="visit-action" data-customer-general-balance-pay="${esc(state.remoteId || '')}" data-currency="${esc(item.currency)}">Registrar abono</button>`
       : '';
-    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Saldo general</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span></div>${button}</div>`;
+    const generalStatus = statusLabels[item.balanceStatus] || '';
+    const generalStatusTone = item.balanceStatus === 'MATURED' ? 'debt-status-matured' : item.balanceStatus === 'OVERDUE' ? 'debt-status-overdue' : 'debt-status-active';
+    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Pendiente general</b><span>Importe: ${esc(debtMoney(item.balance, item.currency))}</span>${generalStatus ? `<span class="debt-status ${generalStatusTone}">${esc(generalStatus)}</span>` : ''}</div>${button}</div>`;
   }).join('')}</div>` : '';
-  return wrap(`${rows}${openingDebt}${facts}${contracts}`);
+  return wrap(`${accountStatusHtml}${rows}${openingDebt}${facts}${contracts}`);
 }
 document.addEventListener('click', event => {
   const button = event.target?.closest?.('[data-customer-general-balance-pay]');

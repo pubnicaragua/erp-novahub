@@ -1421,13 +1421,24 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       render: (_val, row) => {
         const debt = getCustomerDebtAmount(row);
         const favor = getCustomerFavorAmount(row);
-        if (debt <= 0.005 && favor <= 0.005) {
+        const balanceStatusLabel = row.customerBalanceStatus === 'MATURED'
+          ? 'Pendiente vencido'
+          : row.customerBalanceStatus === 'OVERDUE'
+            ? 'Pendiente atrasado'
+            : row.customerBalanceStatus === 'ACTIVE' ? 'Pendiente activo' : '';
+        const balanceStatusClass = row.customerBalanceStatus === 'MATURED'
+          ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+          : row.customerBalanceStatus === 'OVERDUE'
+            ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+            : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        if (debt <= 0.005 && favor <= 0.005 && !balanceStatusLabel) {
           return <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Saldo al día</span>;
         }
         return (
           <div className="min-w-[11rem] space-y-1 leading-tight">
             {debt > 0.005 && <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Pendiente</span><span className="text-[12px] font-black tabular-nums text-rose-600 dark:text-rose-400">{renderCustomerAmount(row.balanceDueOriginalCurrencyBreakdown, debt)}</span></div>}
             {favor > 0.005 && <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">A favor</span><span className="text-[12px] font-black tabular-nums text-emerald-600 dark:text-emerald-400">{renderCustomerAmount(row.balanceFavorOriginalCurrencyBreakdown, favor)}</span></div>}
+            {balanceStatusLabel && <Badge variant="outline" className={`text-[10px] font-bold ${balanceStatusClass}`}>{balanceStatusLabel}</Badge>}
           </div>
         );
       },

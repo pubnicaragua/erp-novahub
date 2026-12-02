@@ -681,6 +681,11 @@ body.theme-dark .business-detail-content .evidence-preview{border-color:var(--no
 .customer-debt .debt-contract{display:flex;min-width:0;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border:1px solid #dbe8e2;border-radius:9px;padding:8px}
 .customer-debt .debt-contract-copy{display:grid;min-width:0;gap:3px;font-size:10px;overflow-wrap:anywhere}
 .customer-debt .debt-contract .visit-action{flex:0 0 auto;white-space:nowrap}
+.customer-debt .debt-account-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 7px;font-size:10px;color:var(--nova-ui-muted-foreground,#6c7c77)}
+.customer-debt .debt-status{display:inline-flex;width:max-content;max-width:100%;padding:2px 7px;border:1px solid transparent;border-radius:999px;font-size:10px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.customer-debt .debt-status-active{border-color:#1681534d;background:#16815314;color:#168153}
+.customer-debt .debt-status-overdue{border-color:#b7791f55;background:#b7791f14;color:#986515}
+.customer-debt .debt-status-matured{border-color:#b423184d;background:#b4231814;color:#b42318}
 .route-stop-debt .customer-debt{margin:0;padding:9px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:10px;background:var(--nova-ui-card,#fff);color:var(--nova-ui-foreground,#123f35)}
 .route-stop-debt .customer-debt .quick-heading{margin:0 0 6px;font-size:11px}
 .route-stop-debt .customer-debt .debt-contract-copy{font-size:11px}
@@ -3082,6 +3087,10 @@ function customerDebtHtml(business,{forRoute=false}={}){
   if(extras.debtError)return wrap('<div class="meta" role="alert">No se pudo consultar el saldo del cliente. Reintenta al reabrir el punto.</div>');
   const debt = extras.debt;
   if(!debt || !debt.linked)return '';
+  const statusLabels = {ACTIVE:'Pendiente activo', OVERDUE:'Pendiente atrasado', MATURED:'Pendiente vencido'};
+  const statusTone = debt.customerBalanceStatus === 'MATURED' ? 'debt-status-matured' : debt.customerBalanceStatus === 'OVERDUE' ? 'debt-status-overdue' : 'debt-status-active';
+  const accountStatus = statusLabels[debt.customerBalanceStatus] || '';
+  const accountStatusHtml = accountStatus ? `<div class="debt-account-status"><span>Estado del pendiente</span><b class="debt-status ${statusTone}">${esc(accountStatus)}</b></div>` : '';
   const rows = (debt.byCurrency || []).length
     ? debt.byCurrency.map(row => `<div class="debt-grid" data-currency="${esc(row.currency)}">
         <div class="debt-cell"><span>Debe</span><b>${esc(debtMoney(row.owed, row.currency))}</b></div>
@@ -3108,16 +3117,20 @@ function customerDebtHtml(business,{forRoute=false}={}){
     const button = CAN_PAY_CUSTOMER_CONTRACTS
       ? `<button type="button" class="visit-action" data-customer-debt-pay="${esc(item.id)}" data-kind="${item.kind}" data-prospect-id="${esc(state.remoteId || '')}" data-customer-name="${esc(debt.customer?.name || '')}">${item.kind === 'CUSTOMER_LOAN' ? 'Registrar abono' : 'Registrar pago'}</button>`
       : '';
-    return `<div class="debt-contract"><div class="debt-contract-copy"><b>${esc(item.label)} ${esc(item.number || '')}</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span><span class="${overdue > 0.01 ? 'debt-overdue' : ''}">${esc(detail)}</span></div>${button}</div>`;
+    const itemStatus = statusLabels[item.balanceStatus] || '';
+    const itemStatusTone = item.balanceStatus === 'MATURED' ? 'debt-status-matured' : item.balanceStatus === 'OVERDUE' ? 'debt-status-overdue' : 'debt-status-active';
+    return `<div class="debt-contract"><div class="debt-contract-copy"><b>${esc(item.label)} ${esc(item.number || '')}</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span>${itemStatus ? `<span class="debt-status ${itemStatusTone}">${esc(itemStatus)}</span>` : ''}<span class="${overdue > 0.01 ? 'debt-overdue' : ''}">${esc(detail)}</span></div>${button}</div>`;
   }).join('')}</div>` : '';
   const openingBalances = (debt.generalBalances?.length ? debt.generalBalances : debt.openingBalances || []).filter(item => Number(item.balance || 0) > 0.01);
   const openingDebt = openingBalances.length ? `<div class="debt-contracts"><div class="meta"><b>Saldo general pendiente</b></div>${openingBalances.map(item => {
     const button = CAN_PAY_CUSTOMER_GENERAL_BALANCE
       ? `<button type="button" class="visit-action" data-customer-general-balance-pay="${esc(state.remoteId || '')}" data-currency="${esc(item.currency)}">Registrar abono</button>`
       : '';
-    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Saldo general</b><span>Saldo: ${esc(debtMoney(item.balance, item.currency))}</span></div>${button}</div>`;
+    const generalStatus = statusLabels[item.balanceStatus] || '';
+    const generalStatusTone = item.balanceStatus === 'MATURED' ? 'debt-status-matured' : item.balanceStatus === 'OVERDUE' ? 'debt-status-overdue' : 'debt-status-active';
+    return `<div class="debt-contract"><div class="debt-contract-copy"><b>Pendiente general</b><span>Importe: ${esc(debtMoney(item.balance, item.currency))}</span>${generalStatus ? `<span class="debt-status ${generalStatusTone}">${esc(generalStatus)}</span>` : ''}</div>${button}</div>`;
   }).join('')}</div>` : '';
-  return wrap(`${rows}${openingDebt}${facts}${contracts}`);
+  return wrap(`${accountStatusHtml}${rows}${openingDebt}${facts}${contracts}`);
 }
 document.addEventListener('click', event => {
   const button = event.target?.closest?.('[data-customer-general-balance-pay]');

@@ -10,7 +10,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 
-type ImportRow = { code: string; amount: string | number | null; row: number };
+type ImportRow = { code: string; amount: string | number | null; status: string; row: number };
 
 interface CustomerBalanceImportDialogProps {
   open: boolean;
@@ -23,6 +23,12 @@ interface CustomerBalanceImportDialogProps {
 
 const normalizeHeader = (value: unknown) => String(value || '').trim().toLocaleLowerCase('es-NI')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+
+const normalizeBalanceStatus = (value: unknown) => {
+  const normalized = String(value || '').trim().toLocaleLowerCase('es-NI')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  return ['pendiente activo', 'pendiente atrasado', 'pendiente vencido'].includes(normalized) ? normalized : '';
+};
 
 const exclusionReasonLabel = (reason: string) => {
   const labels: Record<string, string> = {
@@ -68,6 +74,8 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
   const validAmountCount = rows.filter(({ amount }) => amount !== null && String(amount).trim() !== '' && Number.isFinite(Number(amount)) && Number(amount) > 0).length;
   const emptyAmountCount = rows.filter(({ amount }) => amount === null || String(amount).trim() === '').length;
   const invalidAmountCount = rows.length - validAmountCount - emptyAmountCount;
+  const invalidStatusCount = rows.filter(({ amount, status }) => amount !== null && String(amount).trim() !== ''
+    && Number.isFinite(Number(amount)) && Number(amount) > 0 && !normalizeBalanceStatus(status)).length;
   const outOfBatchRows = batch
     ? rows.filter(({ code }) => !batch.customers.some((customer) => customer.code.toLocaleUpperCase('es-NI') === code.toLocaleUpperCase('es-NI')))
     : [];
@@ -93,18 +101,20 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
 
   const downloadTemplate = () => {
     if (!batch?.customers.length) return;
-    const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Saldo pendiente (${batch.currency})`];
+    const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Pendiente (${batch.currency})`, 'Estado del pendiente'];
     const sheet = XLSX.utils.aoa_to_sheet([
       headers,
-      ...batch.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '']),
+      ...batch.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '', '']),
     ]);
-    sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 25 }];
-    sheet['!autofilter'] = { ref: `A1:D${batch.customers.length + 1}` };
+    sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 22 }, { wch: 25 }];
+    sheet['!autofilter'] = { ref: `A1:E${batch.customers.length + 1}` };
     const guide = XLSX.utils.aoa_to_sheet([
       ['GUÍA DE CARGA DE SALDOS DE CLIENTES'],
       ['La plantilla incluye clientes cuya deuda y saldo a favor estaban en cero al prepararla.'],
-      ['Escribe un importe positivo en “Saldo pendiente”. Deja la celda vacía para no cargar saldo a ese cliente.'],
-      ['El saldo importado se registra como un cargo auditable en la moneda base de la empresa.'],
+      ['Escribe un importe positivo en “Pendiente” y el estado completo en “Estado del pendiente”. Deja ambas celdas vacías para omitir ese cliente.'],
+      ['Estados permitidos: “Pendiente activo”, “Pendiente atrasado” y “Pendiente vencido”. Escribe las palabras completas; no uses iniciales.'],
+      ['Para saldos importados defines el estado en esta plantilla. En créditos y préstamos el estado se calcula con las cuotas y la fecha de culminación.'],
+      ['El importe se registra como un cargo auditable en la moneda base de la empresa.'],
       ['No cambies el Código cliente; se usa para validar que el importe corresponda a la persona correcta.'],
       ['Si cambió el saldo del cliente antes de importar, el sistema rechazará esa fila y no duplicará el cargo.'],
     ]);
@@ -133,14 +143,16 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
       const matrix = sheets[parsedWorkbook.sheetName || 'Saldos'] || parsedWorkbook.rows;
       const headers = (matrix[0] || []).map(normalizeHeader);
       const codeIndex = headers.indexOf('codigo cliente');
-      const amountIndex = headers.findIndex((header) => header.startsWith('saldo pendiente'));
+      const amountIndex = headers.findIndex((header) => header.startsWith('pendiente (') || header === 'pendiente' || header.startsWith('saldo pendiente'));
+      const statusIndex = headers.indexOf('estado del pendiente');
       const batchIndex = headers.indexOf('lote de importacion');
       if (codeIndex < 0 || amountIndex < 0) {
-        throw new Error('No se reconocieron las columnas Código cliente y Saldo pendiente. Usa la plantilla de saldos descargada desde Clientes.');
+        throw new Error('No se reconocieron las columnas Código cliente y Pendiente. Usa la plantilla de saldos descargada desde Clientes.');
       }
       const entries = matrix.slice(1).map((cells, index) => ({
         code: String(cells?.[codeIndex] ?? '').trim(),
         amount: parseAmount(cells?.[amountIndex]),
+        status: statusIndex >= 0 ? String(cells?.[statusIndex] ?? '').trim() : '',
         batchId: batchIndex >= 0 ? String(cells?.[batchIndex] ?? '').trim() : '',
         row: index + 2,
       })).filter((entry) => entry.code || entry.amount !== null || entry.batchId);
@@ -161,7 +173,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
       }
       setFileName(file.name);
       setFileBatchId(detectedBatchId);
-      setRows(entries.map(({ code, amount, row }) => ({ code, amount, row })));
+      setRows(entries.map(({ code, amount, status, row }) => ({ code, amount, status, row })));
     } catch (error: unknown) {
       toast.error(getApiErrorMessage(error, 'No se pudo leer la plantilla de saldos.'));
     } finally {
@@ -170,12 +182,12 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
   };
 
   const importFile = async () => {
-    if (!canImport || !fileBatchId || !validAmountCount || invalidAmountCount || outOfBatchRows.length) return;
+    if (!canImport || !fileBatchId || !validAmountCount || invalidAmountCount || invalidStatusCount || outOfBatchRows.length) return;
     setImportLoading(true);
     try {
       const imported = await customersService.importBalanceAdjustments(fileBatchId, {
         sourceFileName: fileName,
-        rows: rows.map(({ code, amount }) => ({ code, amount })),
+        rows: rows.map(({ code, amount, status }) => ({ code, amount, status })),
       });
       setResult(imported);
       onCompleted(imported);
@@ -251,22 +263,25 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
                 <Badge variant="outline">{validAmountCount} con saldo</Badge>
                 <Badge variant="outline">{emptyAmountCount} vacías</Badge>
                 {invalidAmountCount > 0 && <Badge variant="destructive">{invalidAmountCount} inválidas</Badge>}
+                {invalidStatusCount > 0 && <Badge variant="destructive">{invalidStatusCount} con estado inválido</Badge>}
                 {outOfBatchRows.length > 0 && <Badge variant="destructive">{outOfBatchRows.length} fuera de la selección</Badge>}
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">Revisa los importes antes de confirmar. Las filas vacías se omiten; el saldo debe ser positivo y cada cliente se vuelve a validar al guardar.</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">Cada importe positivo requiere uno de los estados completos: Pendiente activo, Pendiente atrasado o Pendiente vencido. Las filas sin importe se omiten; cada cliente se vuelve a validar al guardar.</p>
               <div className="max-h-64 overflow-auto rounded-xl border border-border/60">
-                <table className="w-full min-w-[460px] text-left text-xs">
-                  <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="p-2.5">Fila</th><th className="p-2.5">Código</th><th className="p-2.5">Saldo ({batch?.currency || 'moneda base'})</th><th className="p-2.5">Revisión</th></tr></thead>
+                <table className="w-full min-w-[620px] text-left text-xs">
+                  <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="p-2.5">Fila</th><th className="p-2.5">Código</th><th className="p-2.5">Pendiente ({batch?.currency || 'moneda base'})</th><th className="p-2.5">Estado completo</th><th className="p-2.5">Revisión</th></tr></thead>
                   <tbody className="divide-y divide-border/50">
                     {rows.map((row, index) => {
                       const blank = row.amount === null || String(row.amount).trim() === '';
                       const invalid = !blank && (!Number.isFinite(Number(row.amount)) || Number(row.amount) <= 0);
+                      const invalidStatus = !blank && !invalid && !normalizeBalanceStatus(row.status);
                       const outside = outOfBatchRows.some((entry) => entry.row === row.row);
-                      return <tr key={`${row.row}-${row.code}`} className={outside || invalid ? 'bg-destructive/[0.035]' : ''}>
+                      return <tr key={`${row.row}-${row.code}`} className={outside || invalid || invalidStatus ? 'bg-destructive/[0.035]' : ''}>
                         <td className="p-2.5 tabular-nums text-muted-foreground">{row.row}</td>
                         <td className="p-2.5 font-mono font-semibold">{row.code}</td>
-                        <td className="p-1.5"><Input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label={`Saldo pendiente para ${row.code}`} value={row.amount ?? ''} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, amount: event.target.value } : entry))} className="h-8 min-w-28 text-right tabular-nums" disabled={importLoading || Boolean(result)} /></td>
-                        <td className={`p-2.5 ${outside || invalid ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{outside ? 'Cliente fuera del lote' : invalid ? 'Ingresa un importe positivo o deja vacío' : blank ? 'Se omitirá' : 'Listo para importar'}</td>
+                        <td className="p-1.5"><Input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label={`Pendiente para ${row.code}`} value={row.amount ?? ''} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, amount: event.target.value } : entry))} className="h-8 min-w-28 text-right tabular-nums" disabled={importLoading || Boolean(result)} /></td>
+                        <td className="p-1.5"><Input type="text" aria-label={`Estado del pendiente para ${row.code}`} placeholder="Pendiente activo" value={row.status} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, status: event.target.value } : entry))} className={`h-8 min-w-40 ${invalidStatus ? 'border-destructive focus-visible:ring-destructive' : ''}`} disabled={importLoading || Boolean(result)} /></td>
+                        <td className={`p-2.5 ${outside || invalid || invalidStatus ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{outside ? 'Cliente fuera del lote' : invalid ? 'Ingresa un importe positivo o deja vacío' : blank ? 'Se omitirá' : invalidStatus ? 'Escribe Pendiente activo, Pendiente atrasado o Pendiente vencido' : 'Listo para importar'}</td>
                       </tr>;
                     })}
                   </tbody>
@@ -284,7 +299,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
         </div>
         <DialogFooter className="flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={reviewLoading || readLoading || importLoading}>Cerrar</Button>
-          {canImport && <Button type="button" onClick={() => void importFile()} disabled={importLoading || readLoading || Boolean(result) || !rows.length || !validAmountCount || invalidAmountCount > 0 || outOfBatchRows.length > 0 || !fileBatchId} className="gap-2">
+          {canImport && <Button type="button" onClick={() => void importFile()} disabled={importLoading || readLoading || Boolean(result) || !rows.length || !validAmountCount || invalidAmountCount > 0 || invalidStatusCount > 0 || outOfBatchRows.length > 0 || !fileBatchId} className="gap-2">
             {importLoading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
             {importLoading ? 'Importando…' : 'Importar saldos'}
           </Button>}
