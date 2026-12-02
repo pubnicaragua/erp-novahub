@@ -10,7 +10,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 
-type ImportRow = { code: string; amount: string | number | null; status: string; row: number };
+type ImportRow = { code: string; name: string; amount: string | number | null; status: string; row: number };
 
 interface CustomerBalanceImportDialogProps {
   open: boolean;
@@ -27,7 +27,27 @@ const normalizeHeader = (value: unknown) => String(value || '').trim().toLocaleL
 const normalizeBalanceStatus = (value: unknown) => {
   const normalized = String(value || '').trim().toLocaleLowerCase('es-NI')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-  return ['pendiente activo', 'pendiente atrasado', 'pendiente vencido'].includes(normalized) ? normalized : '';
+  const labels: Record<string, string> = {
+    'pendiente activo': 'Pendiente activo',
+    'pendiente atrasado': 'Pendiente atrasado',
+    'pendiente vencido': 'Pendiente vencido',
+  };
+  return labels[normalized] || '';
+};
+
+const findImportColumns = (matrix: any[][]) => {
+  for (let headerRow = 0; headerRow < Math.min(matrix.length, 20); headerRow += 1) {
+    const headers = (matrix[headerRow] || []).map(normalizeHeader);
+    const codeIndex = headers.findIndex((header) => ['codigo cliente', 'codigo del cliente', 'codigo de cliente', 'codigo', 'cod cliente'].includes(header));
+    const nameIndex = headers.findIndex((header) => header.startsWith('nombre') || header === 'cliente');
+    const balanceIndex = headers.findIndex((header) => header.startsWith('saldo') || header.startsWith('pendiente'));
+    const amountIndex = balanceIndex >= 0 ? balanceIndex : headers.findIndex((header) => header.startsWith('monto') || header.startsWith('importe'));
+    const statusIndex = headers.findIndex((header) => header.startsWith('estado'));
+    if (codeIndex >= 0 && nameIndex >= 0 && amountIndex >= 0 && statusIndex >= 0) {
+      return { headerRow, codeIndex, nameIndex, amountIndex, statusIndex };
+    }
+  }
+  return null;
 };
 
 const exclusionReasonLabel = (reason: string) => {
@@ -65,7 +85,6 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
   const [batch, setBatch] = useState<CustomerBalanceImportBatch | null>(null);
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<ImportRow[]>([]);
-  const [fileBatchId, setFileBatchId] = useState('');
   const [reviewLoading, setReviewLoading] = useState(false);
   const [readLoading, setReadLoading] = useState(false);
   const [readProgress, setReadProgress] = useState(0);
@@ -76,10 +95,6 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
   const invalidAmountCount = rows.length - validAmountCount - emptyAmountCount;
   const invalidStatusCount = rows.filter(({ amount, status }) => amount !== null && String(amount).trim() !== ''
     && Number.isFinite(Number(amount)) && Number(amount) > 0 && !normalizeBalanceStatus(status)).length;
-  const outOfBatchRows = batch
-    ? rows.filter(({ code }) => !batch.customers.some((customer) => customer.code.toLocaleUpperCase('es-NI') === code.toLocaleUpperCase('es-NI')))
-    : [];
-
   const reviewSelection = async () => {
     if (!canPrepare) return;
     if (!customerIds.length) return void toast.error('Selecciona al menos un cliente de la tabla.');
@@ -89,7 +104,6 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
       setBatch(prepared);
       setRows([]);
       setFileName('');
-      setFileBatchId('');
       setResult(null);
       toast.success(`Revisión lista: ${prepared.customers.length} elegibles · ${prepared.excluded.length} excluidos.`);
     } catch (error: unknown) {
@@ -101,29 +115,25 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
 
   const downloadTemplate = () => {
     if (!batch?.customers.length) return;
-    const headers = ['Código cliente', 'Nombre del cliente', 'Identificación', `Pendiente (${batch.currency})`, 'Estado del pendiente'];
+    const headers = ['Código del cliente', 'Nombre del cliente', `Saldo pendiente (${batch.currency})`, 'Estado del saldo'];
     const sheet = XLSX.utils.aoa_to_sheet([
       headers,
-      ...batch.customers.map((customer) => [customer.code, customer.name, customer.taxId || '', '', '']),
+      ...batch.customers.map((customer) => [customer.code, customer.name, '', '']),
     ]);
-    sheet['!cols'] = [{ wch: 20 }, { wch: 38 }, { wch: 22 }, { wch: 22 }, { wch: 25 }];
-    sheet['!autofilter'] = { ref: `A1:E${batch.customers.length + 1}` };
+    sheet['!cols'] = [{ wch: 24 }, { wch: 38 }, { wch: 24 }, { wch: 25 }];
+    sheet['!autofilter'] = { ref: `A1:D${batch.customers.length + 1}` };
     const guide = XLSX.utils.aoa_to_sheet([
       ['GUÍA DE CARGA DE SALDOS DE CLIENTES'],
-      ['La plantilla incluye clientes cuya deuda y saldo a favor estaban en cero al prepararla.'],
-      ['Escribe un importe positivo en “Pendiente” y el estado completo en “Estado del pendiente”. Deja ambas celdas vacías para omitir ese cliente.'],
-      ['Estados permitidos: “Pendiente activo”, “Pendiente atrasado” y “Pendiente vencido”. Escribe las palabras completas; no uses iniciales.'],
-      ['Para saldos importados defines el estado en esta plantilla. En créditos y préstamos el estado se calcula con las cuotas y la fecha de culminación.'],
-      ['El importe se registra como un cargo auditable en la moneda base de la empresa.'],
-      ['No cambies el Código cliente; se usa para validar que el importe corresponda a la persona correcta.'],
-      ['Si cambió el saldo del cliente antes de importar, el sistema rechazará esa fila y no duplicará el cargo.'],
+      ['Puedes importar cualquier archivo Excel que tenga las columnas Código del cliente, Nombre del cliente, Saldo y Estado. No necesita un identificador interno ni una hoja específica.'],
+      ['El Código del cliente vincula el saldo con el cliente registrado. El nombre sirve para revisar que la fila sea correcta.'],
+      ['Escribe un saldo positivo en la moneda base de la empresa y el estado completo: “Pendiente activo”, “Pendiente atrasado” o “Pendiente vencido”.'],
+      ['Deja el saldo vacío para omitir esa fila. Las filas con saldo se validan de nuevo al importar.'],
+      ['Si el cliente no existe en esta sucursal o ya no es elegible, el sistema devolverá un error indicando la fila y el motivo.'],
     ]);
     guide['!cols'] = [{ wch: 112 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Saldos');
     XLSX.utils.book_append_sheet(workbook, guide, 'Guía de llenado');
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Lote interno'], [batch.batchId]]), '_Sistema');
-    XLSX.utils.book_set_sheet_visibility(workbook, '_Sistema', 2);
     const date = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(workbook, `plantilla_saldos_clientes_${date}.xlsx`, { compression: true });
     toast.success(`Excel generado con ${batch.customers.length} clientes elegibles.`);
@@ -134,67 +144,46 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
     setReadProgress(3);
     setRows([]);
     setFileName('');
-    setFileBatchId('');
     setResult(null);
     try {
-      const parsedWorkbook = await parseSpreadsheetInWorker(file, 'Saldos', true, setReadProgress);
-      if (normalizeHeader(parsedWorkbook.sheetName) !== 'saldos') throw new Error('El archivo debe contener la hoja “Saldos” de la plantilla generada por el sistema.');
-      const sheets = parsedWorkbook.sheets || {};
-      const matrix = sheets[parsedWorkbook.sheetName || 'Saldos'] || parsedWorkbook.rows;
-      const headers = (matrix[0] || []).map(normalizeHeader);
-      const codeIndex = headers.indexOf('codigo cliente');
-      const amountIndex = headers.findIndex((header) => header.startsWith('pendiente (') || header === 'pendiente' || header.startsWith('saldo pendiente'));
-      const statusIndex = headers.indexOf('estado del pendiente');
-      const batchIndex = headers.indexOf('lote de importacion');
-      if (codeIndex < 0 || amountIndex < 0) {
-        throw new Error('No se reconocieron las columnas Código cliente y Pendiente. Usa la plantilla de saldos descargada desde Clientes.');
+      const parsedWorkbook = await parseSpreadsheetInWorker(file, undefined, true, setReadProgress);
+      const sheets = parsedWorkbook.sheets || (parsedWorkbook.sheetName ? { [parsedWorkbook.sheetName]: parsedWorkbook.rows } : {});
+      const source = Object.entries(sheets).map(([sheetName, matrix]) => ({ sheetName, matrix, columns: findImportColumns(matrix) })).find((entry) => entry.columns);
+      if (!source?.columns) {
+        throw new Error('El Excel debe incluir estas columnas en una misma hoja: Código del cliente, Nombre, Saldo y Estado.');
       }
-      const entries = matrix.slice(1).map((cells, index) => ({
+      const { headerRow, codeIndex, nameIndex, amountIndex, statusIndex } = source.columns;
+      const entries = source.matrix.slice(headerRow + 1).map((cells, index) => ({
         code: String(cells?.[codeIndex] ?? '').trim(),
+        name: String(cells?.[nameIndex] ?? '').trim(),
         amount: parseAmount(cells?.[amountIndex]),
         status: statusIndex >= 0 ? String(cells?.[statusIndex] ?? '').trim() : '',
-        batchId: batchIndex >= 0 ? String(cells?.[batchIndex] ?? '').trim() : '',
-        row: index + 2,
-      })).filter((entry) => entry.code || entry.amount !== null || entry.batchId);
-      if (!entries.length) throw new Error('La hoja Saldos no contiene filas de clientes.');
-      if (entries.some((entry) => !entry.code)) throw new Error('Hay filas con saldo sin código de cliente. Revisa la plantilla.');
-      const uniqueBatchIds = [...new Set(entries.map((entry) => entry.batchId).filter(Boolean))];
-      if (batchIndex >= 0 && (entries.some((entry) => !entry.batchId) || uniqueBatchIds.length !== 1)) {
-        throw new Error('El identificador interno de la plantilla no coincide en las filas. Descarga una nueva plantilla.');
-      }
-      const repeatedCode = entries.find((entry, index) => entries.findIndex((candidate) => candidate.code.toLocaleUpperCase('es-NI') === entry.code.toLocaleUpperCase('es-NI')) !== index);
-      if (repeatedCode) throw new Error(`El código ${repeatedCode.code} aparece más de una vez; usa el archivo original con sus filas únicas.`);
-      const systemSheetName = Object.keys(sheets).find((name) => normalizeHeader(name) === 'sistema');
-      const embeddedBatchId = String(sheets[systemSheetName || '']?.[1]?.[0] ?? '').trim();
-      const detectedBatchId = embeddedBatchId || uniqueBatchIds[0] || batch?.batchId || '';
-      if (!detectedBatchId) throw new Error('No se encontró el identificador interno de la plantilla. Descarga una nueva plantilla desde Clientes.');
-      if (batch && detectedBatchId !== batch.batchId) {
-        throw new Error('El archivo pertenece a otra plantilla. Prepara una nueva o carga el archivo correspondiente.');
-      }
+        row: headerRow + index + 2,
+      })).filter((entry) => entry.code || entry.name || entry.amount !== null || entry.status);
+      if (!entries.length) throw new Error(`La hoja “${source.sheetName}” no contiene filas de clientes.`);
       setFileName(file.name);
-      setFileBatchId(detectedBatchId);
-      setRows(entries.map(({ code, amount, status, row }) => ({ code, amount, status, row })));
+      setRows(entries);
     } catch (error: unknown) {
-      toast.error(getApiErrorMessage(error, 'No se pudo leer la plantilla de saldos.'));
+      toast.error(getApiErrorMessage(error, 'No se pudo leer el archivo de saldos.'));
     } finally {
       setReadLoading(false);
     }
   };
 
   const importFile = async () => {
-    if (!canImport || !fileBatchId || !validAmountCount || invalidAmountCount || invalidStatusCount || outOfBatchRows.length) return;
+    if (!canImport || !validAmountCount || invalidAmountCount || invalidStatusCount) return;
     setImportLoading(true);
     try {
-      const imported = await customersService.importBalanceAdjustments(fileBatchId, {
+      const imported = await customersService.importBalanceAdjustmentsFromFile({
         sourceFileName: fileName,
-        rows: rows.map(({ code, amount, status }) => ({ code, amount, status })),
+        rows: rows.map(({ code, name, amount, status, row }) => ({ code, name, amount, status, sourceRow: row })),
       });
       setResult(imported);
       onCompleted(imported);
       if (imported.imported) toast.success(`Se cargaron ${imported.imported} saldos en ${imported.currency}.`);
       else toast.error('No se cargó ningún saldo. Revisa las filas omitidas y rechazadas.');
     } catch (error: unknown) {
-      toast.error(getApiErrorMessage(error, 'No se pudo importar la plantilla de saldos.'));
+      toast.error(getApiErrorMessage(error, 'No se pudo importar el archivo de saldos.'));
     } finally {
       setImportLoading(false);
     }
@@ -205,7 +194,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
       <DialogContent className="max-h-[92dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="size-5 text-primary" /> Importar saldos de clientes</DialogTitle>
-          <DialogDescription>Primero revisa qué clientes son elegibles y cuáles se excluirán. Después podrás generar la plantilla para los elegibles.</DialogDescription>
+          <DialogDescription>Puedes importar cualquier Excel que incluya Código del cliente, Nombre, Saldo y Estado. La revisión de clientes y la plantilla descargable son opcionales.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <section className="rounded-xl border border-primary/20 bg-primary/[0.035] p-4 text-sm">
@@ -254,34 +243,34 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
           </section>}
 
           {canImport && <section className="space-y-2 rounded-xl border border-border/60 p-4">
-            <label className="block text-sm font-bold text-foreground" htmlFor="customer-balance-import-file">Archivo Excel completado</label>
+            <label className="block text-sm font-bold text-foreground" htmlFor="customer-balance-import-file">Archivo Excel</label>
             <Input id="customer-balance-import-file" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" disabled={readLoading || importLoading || Boolean(result)} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void readFile(file); event.currentTarget.value = ''; }} />
-            {readLoading && <div className="space-y-1.5"><p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Leyendo hoja Saldos… {readProgress}%</p><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${readProgress}%` }} /></div></div>}
-            {fileName && !readLoading && <p className="text-xs text-muted-foreground">{fileName} · {rows.length} filas · plantilla verificada</p>}
+            {readLoading && <div className="space-y-1.5"><p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Revisando las columnas del archivo… {readProgress}%</p><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${readProgress}%` }} /></div></div>}
+            {fileName && !readLoading && <p className="text-xs text-muted-foreground">{fileName} · {rows.length} filas · columnas reconocidas</p>}
             {rows.length > 0 && <>
               <div className="flex flex-wrap gap-2 text-[11px]">
                 <Badge variant="outline">{validAmountCount} con saldo</Badge>
                 <Badge variant="outline">{emptyAmountCount} vacías</Badge>
                 {invalidAmountCount > 0 && <Badge variant="destructive">{invalidAmountCount} inválidas</Badge>}
                 {invalidStatusCount > 0 && <Badge variant="destructive">{invalidStatusCount} con estado inválido</Badge>}
-                {outOfBatchRows.length > 0 && <Badge variant="destructive">{outOfBatchRows.length} fuera de la selección</Badge>}
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">Cada importe positivo requiere uno de los estados completos: Pendiente activo, Pendiente atrasado o Pendiente vencido. Las filas sin importe se omiten; cada cliente se vuelve a validar al guardar.</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">El código vincula al cliente registrado; el nombre ayuda a revisar la fila. Cada saldo positivo requiere un estado completo: Pendiente activo, Pendiente atrasado o Pendiente vencido. Las filas sin saldo se omiten y las no elegibles mostrarán el motivo del rechazo.</p>
               <div className="max-h-64 overflow-auto rounded-xl border border-border/60">
-                <table className="w-full min-w-[620px] text-left text-xs">
-                  <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="p-2.5">Fila</th><th className="p-2.5">Código</th><th className="p-2.5">Pendiente ({batch?.currency || 'moneda base'})</th><th className="p-2.5">Estado completo</th><th className="p-2.5">Revisión</th></tr></thead>
+                <table className="w-full min-w-[820px] text-left text-xs">
+                  <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="p-2.5">Fila</th><th className="p-2.5">Código del cliente</th><th className="p-2.5">Nombre</th><th className="p-2.5">Saldo ({batch?.currency || 'moneda base'})</th><th className="p-2.5">Estado del saldo</th><th className="p-2.5">Revisión local</th></tr></thead>
                   <tbody className="divide-y divide-border/50">
                     {rows.map((row, index) => {
                       const blank = row.amount === null || String(row.amount).trim() === '';
                       const invalid = !blank && (!Number.isFinite(Number(row.amount)) || Number(row.amount) <= 0);
                       const invalidStatus = !blank && !invalid && !normalizeBalanceStatus(row.status);
-                      const outside = outOfBatchRows.some((entry) => entry.row === row.row);
-                      return <tr key={`${row.row}-${row.code}`} className={outside || invalid || invalidStatus ? 'bg-destructive/[0.035]' : ''}>
+                      const missingIdentity = !blank && (!row.code.trim() || !row.name.trim());
+                      return <tr key={`${row.row}-${row.code}`} className={missingIdentity || invalid || invalidStatus ? 'bg-destructive/[0.035]' : ''}>
                         <td className="p-2.5 tabular-nums text-muted-foreground">{row.row}</td>
-                        <td className="p-2.5 font-mono font-semibold">{row.code}</td>
-                        <td className="p-1.5"><Input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label={`Pendiente para ${row.code}`} value={row.amount ?? ''} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, amount: event.target.value } : entry))} className="h-8 min-w-28 text-right tabular-nums" disabled={importLoading || Boolean(result)} /></td>
-                        <td className="p-1.5"><Input type="text" aria-label={`Estado del pendiente para ${row.code}`} placeholder="Pendiente activo" value={row.status} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, status: event.target.value } : entry))} className={`h-8 min-w-40 ${invalidStatus ? 'border-destructive focus-visible:ring-destructive' : ''}`} disabled={importLoading || Boolean(result)} /></td>
-                        <td className={`p-2.5 ${outside || invalid || invalidStatus ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{outside ? 'Cliente fuera del lote' : invalid ? 'Ingresa un importe positivo o deja vacío' : blank ? 'Se omitirá' : invalidStatus ? 'Escribe Pendiente activo, Pendiente atrasado o Pendiente vencido' : 'Listo para importar'}</td>
+                        <td className="p-1.5"><Input type="text" aria-label={`Código del cliente en fila ${row.row}`} value={row.code} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, code: event.target.value } : entry))} className="h-8 min-w-32 font-mono" disabled={importLoading || Boolean(result)} /></td>
+                        <td className="p-1.5"><Input type="text" aria-label={`Nombre del cliente en fila ${row.row}`} value={row.name} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, name: event.target.value } : entry))} className="h-8 min-w-44" disabled={importLoading || Boolean(result)} /></td>
+                        <td className="p-1.5"><Input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label={`Saldo para ${row.code}`} value={row.amount ?? ''} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, amount: event.target.value } : entry))} className="h-8 min-w-28 text-right tabular-nums" disabled={importLoading || Boolean(result)} /></td>
+                        <td className="p-1.5"><Input type="text" aria-label={`Estado del saldo para ${row.code}`} placeholder="Pendiente activo" value={row.status} onChange={(event) => setRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, status: event.target.value } : entry))} className={`h-8 min-w-40 ${invalidStatus ? 'border-destructive focus-visible:ring-destructive' : ''}`} disabled={importLoading || Boolean(result)} /></td>
+                        <td className={`p-2.5 ${missingIdentity || invalid || invalidStatus ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{blank ? 'Se omitirá' : !row.code.trim() ? 'Falta el código del cliente' : !row.name.trim() ? 'Falta el nombre del cliente' : invalid ? 'Ingresa un saldo positivo o deja vacío' : invalidStatus ? 'Escribe Pendiente activo, Pendiente atrasado o Pendiente vencido' : 'Se validará al importar'}</td>
                       </tr>;
                     })}
                   </tbody>
@@ -294,12 +283,12 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
             <p className="font-bold text-foreground">Resultado: {result.imported} importados · {result.omitted} vacíos · {result.rejected} rechazados</p>
             {result.errors.slice(0, 8).map((error, index) => <p key={`${error.row}-${error.code}-${index}`} className="text-destructive">Fila {error.row} · {error.code}: {error.message}</p>)}
             {result.errors.length > 8 && <p className="text-muted-foreground">Hay {result.errors.length - 8} rechazos adicionales.</p>}
-            {result.rejected > 0 && <p className="leading-relaxed text-muted-foreground">Esta plantilla ya se procesó. Los rechazos no generaron cargos; prepara otra plantilla cuando los clientes vuelvan a ser elegibles. Los cargos aceptados no se duplican.</p>}
+            {result.rejected > 0 && <p className="leading-relaxed text-muted-foreground">Las filas rechazadas no generaron cargos. El mismo archivo no volverá a crear los cargos que ya se aceptaron.</p>}
           </section>}
         </div>
         <DialogFooter className="flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={reviewLoading || readLoading || importLoading}>Cerrar</Button>
-          {canImport && <Button type="button" onClick={() => void importFile()} disabled={importLoading || readLoading || Boolean(result) || !rows.length || !validAmountCount || invalidAmountCount > 0 || invalidStatusCount > 0 || outOfBatchRows.length > 0 || !fileBatchId} className="gap-2">
+          {canImport && <Button type="button" onClick={() => void importFile()} disabled={importLoading || readLoading || Boolean(result) || !rows.length || !validAmountCount || invalidAmountCount > 0 || invalidStatusCount > 0} className="gap-2">
             {importLoading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
             {importLoading ? 'Importando…' : 'Importar saldos'}
           </Button>}

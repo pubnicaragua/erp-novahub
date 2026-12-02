@@ -24,6 +24,7 @@ export type PortfolioCustomer = {
     phone?: string | null;
     status?: string;
     balance?: number | string;
+    customerBalanceStatus?: 'ACTIVE' | 'OVERDUE' | 'MATURED' | null;
   };
 };
 

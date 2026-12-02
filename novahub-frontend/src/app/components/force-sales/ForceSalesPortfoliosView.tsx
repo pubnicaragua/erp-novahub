@@ -15,6 +15,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 
 const normalizeHeader = (value: unknown) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const customerBalanceStatusLabel = (status?: string | null) => status === 'ACTIVE'
+  ? 'Pendiente activo'
+  : status === 'OVERDUE'
+    ? 'Pendiente atrasado'
+    : status === 'MATURED' ? 'Pendiente vencido' : '';
+const customerBalanceStatusClass = (status?: string | null) => status === 'MATURED'
+  ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+  : status === 'OVERDUE'
+    ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 function errorMessage(error: unknown, fallback: string) {
   if (error && typeof error === 'object') {
     const value = error as { response?: { data?: { message?: unknown } }; message?: unknown };
@@ -674,6 +684,7 @@ export function ForceSalesPortfoliosView({
                           <div className="min-w-0 flex-1">
                             <h3 className="break-words text-sm font-bold leading-snug text-foreground">{record.customer.name}</h3>
                             <p className="mt-1 break-words text-[11px] text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)} · moneda base` : ''}</p>
+                            {customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Estado del saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}
                           </div>
                         </div>
 
@@ -706,7 +717,7 @@ export function ForceSalesPortfoliosView({
                   </TableHeader>
                   <TableBody>
                     {customerRows.map((record) => <TableRow key={record.row.assignmentId}>
-                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)}` : ''}</p></TableCell>
+                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Estado del saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
                       <TableCell className="max-w-[250px] whitespace-normal text-xs text-muted-foreground">{record.address}</TableCell>
                       <TableCell><Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'}>{record.statusLabel}</Badge></TableCell>
                       <TableCell className="text-right"><div className="flex min-w-0 flex-wrap justify-end gap-2">{renderCustomerActions(record)}</div></TableCell>
