@@ -545,6 +545,17 @@ export function ForceSalesPortfoliosView({
     } finally { setAddingCustomerId(null); }
   };
 
+  const togglePortfolioCustomerSearch = (portfolioId: string) => {
+    const shouldClose = addingToPortfolioId === portfolioId;
+    setAddingToPortfolioId(shouldClose ? null : portfolioId);
+    if (!shouldClose) {
+      setExpandedPortfolio(portfolioId);
+      setCandidateSearch('');
+      setCustomerCandidates([]);
+      setCandidateError('');
+    }
+  };
+
   const loadUnlinkedProspects = async () => {
     setUnlinkedProspectsLoading(true);
     setUnlinkedProspectsError('');
@@ -724,6 +735,16 @@ export function ForceSalesPortfoliosView({
                 </div>
                 <div className="flex shrink-0 items-center gap-2"><ChevronDown className={`size-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></div>
               </button>
+              {portfolio.status === 'ACTIVE' && canManage && canTransfer && <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-9 shrink-0"
+                aria-label={addingToPortfolioId === portfolio.id ? `Cerrar búsqueda de clientes de ${portfolio.name}` : `Agregar cliente a ${portfolio.name}`}
+                aria-expanded={addingToPortfolioId === portfolio.id}
+                title="Agregar cliente"
+                onClick={() => togglePortfolioCustomerSearch(portfolio.id)}
+              ><Plus className="size-5" /></Button>}
               {canManage && <DropdownMenu>
                 <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={`Acciones de la cartera ${portfolio.name}`}><MoreHorizontal className="size-5" /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -756,15 +777,7 @@ export function ForceSalesPortfoliosView({
                     <Route className="mr-2 size-4" />Armar ruta
                   </Button>}
                 </div>}
-                {portfolio.status === 'ACTIVE' && canManage && canTransfer && <section className="mb-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-label={`Agregar cliente a ${portfolio.name}`}>
-                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0"><p className="font-bold text-foreground">Clientes de la sucursal</p><p className="mt-0.5 text-xs text-muted-foreground">Busca clientes activos, revisa su cartera actual y agrégalos o confirma su traslado.</p></div>
-                    <Button type="button" size="sm" variant="outline" className="shrink-0" aria-expanded={addingToPortfolioId === portfolio.id} onClick={() => {
-                      setAddingToPortfolioId((current) => current === portfolio.id ? null : portfolio.id);
-                      setCandidateSearch(''); setCustomerCandidates([]); setCandidateError('');
-                    }}><Plus className="mr-1.5 size-4" />{addingToPortfolioId === portfolio.id ? 'Cerrar búsqueda' : 'Agregar cliente'}</Button>
-                  </div>
-                  {addingToPortfolioId === portfolio.id && <div className="mt-3 space-y-3">
+                {portfolio.status === 'ACTIVE' && canManage && canTransfer && addingToPortfolioId === portfolio.id && <section className="mb-4 space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-label={`Buscar clientes para ${portfolio.name}`}>
                     <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={candidateSearch} onChange={(event) => setCandidateSearch(event.target.value)} className="h-10 pl-10" placeholder="Buscar por nombre, código, RUC o cédula…" aria-label={`Buscar clientes para ${portfolio.name}`} /></label>
                     {candidateError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{candidateError}</p>}
                     {candidateLoading && <p className="p-3 text-center text-sm text-muted-foreground">Buscando clientes…</p>}
@@ -788,7 +801,6 @@ export function ForceSalesPortfoliosView({
                     </ul>}
                     {!candidateLoading && !customerCandidates.length && !candidateError && <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">No hay clientes activos que coincidan con la búsqueda.</p>}
                     {customerCandidates.length < candidateTotal && <div className="flex justify-center"><Button type="button" size="sm" variant="ghost" onClick={() => void loadMoreCustomerCandidates()} disabled={candidateLoadingMore}>{candidateLoadingMore ? 'Cargando…' : `Cargar más (${customerCandidates.length} de ${candidateTotal})`}</Button></div>}
-                  </div>}
                 </section>}
                 {!visibleCustomers.length ? <p className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground">No hay clientes que coincidan en esta cartera.</p> : <>
                   <section className="space-y-3 xl:hidden" aria-label={`Clientes de la cartera ${portfolio.name}`}>
@@ -799,7 +811,7 @@ export function ForceSalesPortfoliosView({
                           <div className="min-w-0 flex-1">
                             <h3 className="break-words text-sm font-bold leading-snug text-foreground">{record.customer.name}</h3>
                             <p className="mt-1 break-words text-[11px] text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)} · moneda base` : ''}</p>
-                            {customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Estado del saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}
+                            {customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}
                           </div>
                         </div>
 
@@ -832,7 +844,7 @@ export function ForceSalesPortfoliosView({
                   </TableHeader>
                   <TableBody>
                     {customerRows.map((record) => <TableRow key={record.row.assignmentId}>
-                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Estado del saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
+                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
                       <TableCell className="max-w-[250px] whitespace-normal text-xs text-muted-foreground">{record.address}</TableCell>
                       <TableCell><Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'}>{record.statusLabel}</Badge></TableCell>
                       <TableCell className="text-right"><div className="flex min-w-0 flex-wrap justify-end gap-2">{renderCustomerActions(record)}</div></TableCell>
