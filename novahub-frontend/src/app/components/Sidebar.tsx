@@ -94,6 +94,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { useTenantQuery } from '../hooks/useTenantQuery';
+import { useHrPaymentRequestIntegrationPolicy } from '../hooks/useHrPaymentRequestIntegrationPolicy';
 import { businessLeadsService } from '../services/business-leads.service';
 import { customerLoansService } from '../services/ventas.service';
 import { HIDDEN_DEFERRED_SALES_VIEW_IDS, SIDEBAR_SUBMENU_MODULE_REQUIREMENTS, SIDEBAR_SUBMENU_PERMISSION_MODULES } from '../utils/sidebarPermissions';
@@ -674,6 +675,8 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
   const { hasAccess, canPerform, user } = useAuth();
   const managerCanAdminBranch = Boolean(user?.managerMode && user.managerCanAdminBranch);
   const { themeConfig } = useTheme();
+  const hrPaymentRequestPolicy = useHrPaymentRequestIntegrationPolicy();
+  const usesInternalHrPaymentWorkflow = hrPaymentRequestPolicy.data?.workflow === 'HR_INTERNAL';
   // «Leads y red» es una función por empresa: el acceso del sidebar la respeta.
   const leadCapabilities = useTenantQuery(['sales', 'business-leads-capabilities'], (signal) => businessLeadsService.getCapabilities(signal), { staleTime: 5 * 60_000, retry: 0, enabled: canPerform('SALES_LEADS', 'view') });
   const leadsEnabled = Boolean(leadCapabilities.data?.enabled);
@@ -920,7 +923,11 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
         : subItem.id === 'prestamos' ? customerLoansEnabled
           : true
     );
+    const hrPaymentWorkflowEnabled = parentId !== 'rh'
+      || subItem.id !== 'solicitudes-pago-interno'
+      || usesInternalHrPaymentWorkflow;
     return tenantFeatureEnabled
+      && hrPaymentWorkflowEnabled
       && !subItem.hidden
       && !HIDDEN_DEFERRED_SALES_VIEW_IDS.has(subItem.id)
       && isSubmenuVisibleForCurrentRole(parentId, subItem.id)

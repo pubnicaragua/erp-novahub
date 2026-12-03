@@ -22,6 +22,7 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import { hrService } from '../services/hr.service';
+import { useHrPaymentRequestIntegrationPolicy } from '../hooks/useHrPaymentRequestIntegrationPolicy';
 import { useAuth } from '../contexts/AuthContext';
 import { DashboardHRView } from './hr/DashboardHRView';
 import { EmpleadosView } from './hr/EmpleadosView';
@@ -85,9 +86,46 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
   const { user, canPerform } = useAuth();
   const canReadHr = canPerform('HR', 'view');
   const queryClient = useQueryClient();
+  const hrPaymentRequestPolicy = useHrPaymentRequestIntegrationPolicy();
+  const usesInternalHrPaymentWorkflow = hrPaymentRequestPolicy.data?.workflow === 'HR_INTERNAL';
+
+  const hrTabs = useMemo(() => [
+    { id: 'dashboard', submodule: 'dashboard-hr', label: 'Dashboard', icon: BarChart3, module: 'HR_DASHBOARD' },
+    { id: 'empleados', submodule: 'empleados', label: 'Empleados', icon: Users, module: 'HR_EMPLOYEES' },
+    { id: 'departamentos', submodule: 'departamentos', label: 'Departamentos', icon: Building2, module: 'HR_EMPLOYEES' },
+    { id: 'nominas', submodule: 'nominas', label: 'Nóminas', icon: DollarSign, module: 'HR_PAYROLL' },
+    { id: 'comisiones', submodule: 'comisiones', label: 'Comisiones', icon: BadgePercent, module: 'HR_PAYROLL' },
+    { id: 'asistencia', submodule: 'asistencia', label: 'Asistencia', icon: UserCheck, module: 'HR_ATTENDANCE' },
+    { id: 'ausencias', submodule: 'ausencias', label: 'Vacaciones', icon: Calendar, module: 'HR_LEAVES' },
+    { id: 'ausencias-config', submodule: 'ausencias-config', label: 'Tipos Ausencia', icon: Calendar, module: 'HR_LEAVES' },
+    { id: 'evaluaciones', submodule: 'evaluaciones', label: 'Desempeño', icon: Award, module: 'HR_PERFORMANCE' },
+    { id: 'kpi', submodule: 'kpi', label: 'KPI', icon: BarChart3, module: 'HR_PERFORMANCE' },
+    { id: 'seguimiento', submodule: 'seguimiento', label: 'Seguimiento', icon: Calendar, module: 'HR_PERFORMANCE' },
+    { id: 'metas-bonos', submodule: 'metas-bonos', label: 'Metas y bonos', icon: Award, module: 'HR_PERFORMANCE' },
+    { id: 'capacitaciones', submodule: 'capacitaciones', label: 'Formación', icon: GraduationCap, module: 'HR_TRAINING' },
+    { id: 'beneficios', submodule: 'beneficios', label: 'Beneficios', icon: HandHeart, module: 'HR_BENEFITS' },
+    { id: 'config-nomina', submodule: 'config-nomina', label: 'Config', icon: Settings2, module: 'HR_PAYROLL_CONFIG' },
+    { id: 'solicitudes-pago-interno', submodule: 'solicitudes-pago-interno', label: 'Solicitudes de pago', icon: ClipboardCheck, module: 'HR_PAYROLL' },
+  ], []);
+  const visibleHrTabs = useMemo(() => hrTabs.filter((tab) => {
+    const isPaymentRequestsTab = tab.id === 'solicitudes-pago-interno';
+    const hasRequired = isPaymentRequestsTab
+      ? user?.enabledModules?.some((module) => ['HR_PAYROLL', 'HR_TRAINING', 'HR_BENEFITS'].includes(module))
+      : user?.enabledModules?.includes(tab.module);
+    const hasFallback = user?.enabledModules?.includes('HR');
+    const isCommissionsTab = tab.id === 'comisiones';
+    const hasCommissionSubscription = !user?.enabledModules || user.enabledModules.some((module) => ['HR', 'HR_PAYROLL', 'HR_COMMISSIONS'].includes(module));
+    const hasSubscriptionAccess = isCommissionsTab ? hasCommissionSubscription : (!user?.enabledModules || hasRequired || hasFallback);
+    const hasPermission = isPaymentRequestsTab
+      ? canPerform('HR_PAYROLL', 'view') || canPerform('HR_TRAINING', 'view') || canPerform('HR_BENEFITS', 'view')
+      : isCommissionsTab
+        ? canPerform('HR_COMMISSIONS', 'view') || canPerform('HR_COMMISSIONS_CONFIG', 'view')
+        : canPerform(tab.module, 'view');
+    return hasSubscriptionAccess && hasPermission && (!isPaymentRequestsTab || usesInternalHrPaymentWorkflow);
+  }), [canPerform, hrTabs, usesInternalHrPaymentWorkflow, user]);
   
   // Map sidebar submodule IDs to tab values
-  const subModuleToTab: Record<string, string> = {
+  const subModuleToTab = useMemo<Record<string, string>>(() => ({
     'dashboard-hr': 'dashboard',
     'empleados': 'empleados',
     'departamentos': 'departamentos',
@@ -104,20 +142,25 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
     'capacitaciones': 'capacitaciones',
     'beneficios': 'beneficios',
     'solicitudes-pago-interno': 'solicitudes-pago-interno',
-  };
+  }), []);
   
   const [activeTab, setActiveTab] = useState(() => 
     activeSubModule ? (subModuleToTab[activeSubModule] || 'dashboard') : 'dashboard'
   );
+  const requestedActiveTab = activeSubModule ? subModuleToTab[activeSubModule] : undefined;
+  const requestedTabIsVisible = visibleHrTabs.some((tab) => tab.id === requestedActiveTab);
+  const resolvedActiveTab = requestedTabIsVisible
+    ? requestedActiveTab!
+    : visibleHrTabs.some((tab) => tab.id === activeTab)
+      ? activeTab
+      : visibleHrTabs[0]?.id || 'dashboard';
   
   // Sync tab when activeSubModule changes from sidebar
   useEffect(() => {
-    if (activeSubModule && subModuleToTab[activeSubModule]) {
-      if (activeTab !== subModuleToTab[activeSubModule]) {
-        setActiveTab(subModuleToTab[activeSubModule]);
-      }
-    }
-  }, [activeSubModule, activeTab]);
+    if (!activeSubModule || !requestedActiveTab || requestedTabIsVisible || hrPaymentRequestPolicy.isLoading) return;
+    const fallbackTab = visibleHrTabs[0];
+    if (fallbackTab && activeSubModule !== fallbackTab.submodule) onSubModuleChange?.(fallbackTab.submodule);
+  }, [activeSubModule, activeTab, hrPaymentRequestPolicy.isLoading, onSubModuleChange, requestedActiveTab, requestedTabIsVisible, subModuleToTab, visibleHrTabs]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value);
@@ -130,10 +173,10 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
   };
 
   const hrQuery = useQuery<Record<string, any>, Error>({
-    queryKey: ['hr', activeTab],
+    queryKey: ['hr', resolvedActiveTab],
     queryFn: async ({ signal }): Promise<Record<string, any>> => {
       const reportFilters = { pageSize: 5000, report: true };
-      switch (activeTab) {
+      switch (resolvedActiveTab) {
         case 'dashboard': {
           const [stats, departments] = await Promise.all([
             hrService.getDashboardStats(signal),
@@ -213,7 +256,7 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
           return {};
       }
     },
-    enabled: canReadHr && !SELF_LOADING_TABS.includes(activeTab),
+    enabled: canReadHr && !SELF_LOADING_TABS.includes(resolvedActiveTab),
     staleTime: 30_000,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,
@@ -235,14 +278,14 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
   }), [hrQuery.data]);
   // Solo se bloquea la pantalla en la primera carga. Si se bloqueara también al refrescar,
   // los formularios abiertos (p. ej. un empleado a medio llenar) se desmontarían y perderían sus datos.
-  const loading = !SELF_LOADING_TABS.includes(activeTab) && hrQuery.isLoading;
+  const loading = !SELF_LOADING_TABS.includes(resolvedActiveTab) && hrQuery.isLoading;
   const queryError = hrQuery.error as any;
   const errorMessage = queryError?.response?.data?.message || queryError?.message || 'No se pudieron cargar los datos de Recursos Humanos.';
   const dashboardStartedAt = useRef<number | null>(null);
   const dashboardLoadSpan = useRef<ReturnType<typeof Sentry.startInactiveSpan> | null>(null);
 
   useEffect(() => {
-    if (activeTab !== 'dashboard') return undefined;
+    if (resolvedActiveTab !== 'dashboard') return undefined;
     dashboardStartedAt.current = performance.now();
     dashboardLoadSpan.current = Sentry.startInactiveSpan({ op: 'ui.load', name: 'HR dashboard usable' });
     return () => {
@@ -250,10 +293,10 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
       dashboardLoadSpan.current?.end();
       dashboardLoadSpan.current = null;
     };
-  }, [activeTab]);
+  }, [resolvedActiveTab]);
 
   useEffect(() => {
-    if (activeTab !== 'dashboard' || dashboardStartedAt.current === null) return;
+    if (resolvedActiveTab !== 'dashboard' || dashboardStartedAt.current === null) return;
     if (loading || (!hrQuery.isSuccess && !hrQuery.isError)) return;
     if (hrQuery.isSuccess) {
       performance.measure('novahub.hr.dashboard-ready', {
@@ -264,9 +307,9 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
     dashboardLoadSpan.current?.end();
     dashboardLoadSpan.current = null;
     dashboardStartedAt.current = null;
-  }, [activeTab, loading, hrQuery.isSuccess, hrQuery.isError, hrQuery.dataUpdatedAt]);
+  }, [resolvedActiveTab, loading, hrQuery.isSuccess, hrQuery.isError, hrQuery.dataUpdatedAt]);
 
-  const activeExportTarget = HR_EXPORT_TARGETS[activeTab];
+  const activeExportTarget = HR_EXPORT_TARGETS[resolvedActiveTab];
   const canExportActiveHr = Boolean(activeExportTarget && canPerform(activeExportTarget.permission, 'export'));
 
   const loadHrExportData = async (tab: string) => {
@@ -425,9 +468,9 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
     if (!activeExportTarget || !canExportActiveHr) return;
     const toastId = toast.loading(`Preparando ${format === 'pdf' ? 'PDF' : 'Excel'} de ${activeExportTarget.label}…`);
     try {
-      const payload = await loadHrExportData(activeTab);
-      const exportData = buildHrExport(activeTab, payload);
-      const fileStem = `reporte_rrhh_${activeTab}`;
+      const payload = await loadHrExportData(resolvedActiveTab);
+      const exportData = buildHrExport(resolvedActiveTab, payload);
+      const fileStem = `reporte_rrhh_${resolvedActiveTab}`;
       if (format === 'xlsx') {
         createReportWorkbook({ fileName: buildDatedDownloadFileName([fileStem], 'xlsx'), sheets: [{ name: activeExportTarget.label, rows: exportData.rows }], filters: { Vista: activeExportTarget.label, Alcance: 'Todos los registros autorizados' } });
       } else {
@@ -439,7 +482,7 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
           tenantLogo: user?.sessionBranding?.logo || null,
           sections: exportData.sections,
           format: paperFormat,
-          kpis: activeTab === 'dashboard' ? Object.entries(stats).slice(0, 6).map(([label, value]) => ({ label, value: String(value ?? '—'), detail: 'Resumen del período' })) : undefined,
+          kpis: resolvedActiveTab === 'dashboard' ? Object.entries(stats).slice(0, 6).map(([label, value]) => ({ label, value: String(value ?? '—'), detail: 'Resumen del período' })) : undefined,
           fileName: buildDatedDownloadFileName([fileStem], 'pdf'),
         });
       }
@@ -449,49 +492,13 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
     }
   };
   const refreshData = (detail?: NotificationDomainRefreshDetail) => {
-    const navigation = detail?.navigation || { module: 'rh', subModule: activeTab };
+    const navigation = detail?.navigation || { module: 'rh', subModule: resolvedActiveTab };
     const tenantKey = String(user?.clientTenantId || '');
     const queryKeys = getNotificationDomainQueryKeys(navigation, tenantKey);
     queryKeys.forEach((queryKey) => {
       void queryClient.invalidateQueries({ queryKey, refetchType: 'active' });
     });
   };
-
-  const hrTabs = [
-    { id: 'dashboard', submodule: 'dashboard-hr', label: 'Dashboard', icon: BarChart3, module: 'HR_DASHBOARD' },
-    { id: 'empleados', submodule: 'empleados', label: 'Empleados', icon: Users, module: 'HR_EMPLOYEES' },
-    { id: 'departamentos', submodule: 'departamentos', label: 'Departamentos', icon: Building2, module: 'HR_EMPLOYEES' },
-    { id: 'nominas', submodule: 'nominas', label: 'Nóminas', icon: DollarSign, module: 'HR_PAYROLL' },
-    { id: 'comisiones', submodule: 'comisiones', label: 'Comisiones', icon: BadgePercent, module: 'HR_PAYROLL' },
-    { id: 'asistencia', submodule: 'asistencia', label: 'Asistencia', icon: UserCheck, module: 'HR_ATTENDANCE' },
-    { id: 'ausencias', submodule: 'ausencias', label: 'Vacaciones', icon: Calendar, module: 'HR_LEAVES' },
-    { id: 'ausencias-config', submodule: 'ausencias-config', label: 'Tipos Ausencia', icon: Calendar, module: 'HR_LEAVES' },
-    { id: 'evaluaciones', submodule: 'evaluaciones', label: 'Desempeño', icon: Award, module: 'HR_PERFORMANCE' },
-    { id: 'kpi', submodule: 'kpi', label: 'KPI', icon: BarChart3, module: 'HR_PERFORMANCE' },
-    { id: 'seguimiento', submodule: 'seguimiento', label: 'Seguimiento', icon: Calendar, module: 'HR_PERFORMANCE' },
-    { id: 'metas-bonos', submodule: 'metas-bonos', label: 'Metas y bonos', icon: Award, module: 'HR_PERFORMANCE' },
-    { id: 'capacitaciones', submodule: 'capacitaciones', label: 'Formación', icon: GraduationCap, module: 'HR_TRAINING' },
-    { id: 'beneficios', submodule: 'beneficios', label: 'Beneficios', icon: HandHeart, module: 'HR_BENEFITS' },
-    { id: 'config-nomina', submodule: 'config-nomina', label: 'Config', icon: Settings2, module: 'HR_PAYROLL_CONFIG' },
-    { id: 'solicitudes-pago-interno', submodule: 'solicitudes-pago-interno', label: 'Solicitudes de pago', icon: ClipboardCheck, module: 'HR_PAYROLL' },
-  ];
-  const visibleHrTabs = hrTabs.filter((tab) => {
-    const isPaymentRequestsTab = tab.id === 'solicitudes-pago-interno';
-    const hasRequired = isPaymentRequestsTab
-      ? user?.enabledModules?.some((module) => ['HR_PAYROLL', 'HR_TRAINING', 'HR_BENEFITS'].includes(module))
-      : user?.enabledModules?.includes(tab.module);
-    const hasFallback = user?.enabledModules?.includes('HR');
-    const isCommissionsTab = tab.id === 'comisiones';
-    const hasCommissionSubscription = !user?.enabledModules || user.enabledModules.some((module) => ['HR', 'HR_PAYROLL', 'HR_COMMISSIONS'].includes(module));
-    const hasSubscriptionAccess = isCommissionsTab ? hasCommissionSubscription : (!user?.enabledModules || hasRequired || hasFallback);
-    const hasPermission = isPaymentRequestsTab
-      ? canPerform('HR_PAYROLL', 'view') || canPerform('HR_TRAINING', 'view') || canPerform('HR_BENEFITS', 'view')
-      : isCommissionsTab
-      ? canPerform('HR_COMMISSIONS', 'view') || canPerform('HR_COMMISSIONS_CONFIG', 'view')
-      : canPerform(tab.module, 'view');
-    return hasSubscriptionAccess && hasPermission;
-  });
-
 
   return (
     <div className="hr-module mx-auto w-full max-w-[1700px] min-w-0 space-y-6 overflow-x-hidden p-4 pb-20 sm:p-6 md:px-10 md:pb-20 md:pt-4">
@@ -500,7 +507,7 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
 
       {/* Navegación principal compartida con el resto de módulos */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="nh-module-title" data-tour="hr-page-title">{visibleHrTabs.find((tab) => tab.id === activeTab)?.label || 'Recursos humanos'}</h2>
+        <h2 className="nh-module-title" data-tour="hr-page-title">{visibleHrTabs.find((tab) => tab.id === resolvedActiveTab)?.label || 'Recursos humanos'}</h2>
         {canExportActiveHr && (
             <ExportMenu
               onPdf={(paperFormat) => void exportHr('pdf', paperFormat)}
@@ -512,11 +519,11 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
           )}
       </div>
 
-      <Tabs value={activeTab} className="w-full" onValueChange={handleTabChange}>
+      <Tabs value={resolvedActiveTab} className="w-full" onValueChange={handleTabChange}>
         <div className="mb-4 flex min-w-0 items-center gap-2">
           <ModuleSubnavigation
             items={visibleHrTabs.map((tab) => ({ id: tab.id, label: tab.label, icon: <tab.icon className="size-4" /> }))}
-            value={activeTab}
+            value={resolvedActiveTab}
             onValueChange={handleTabChange}
             isSidebarCollapsed={isSidebarCollapsed}
             ariaLabel="Navegación de Recursos Humanos"
@@ -652,7 +659,7 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
               </TabsContent>
 
               <TabsContent value="solicitudes-pago-interno" className="m-0">
-                <SolicitudesPagoRRHHView workflow="HR_INTERNAL" />
+                {usesInternalHrPaymentWorkflow && <SolicitudesPagoRRHHView workflow="HR_INTERNAL" />}
               </TabsContent>
 
               <TabsContent value="comisiones" className="m-0">
