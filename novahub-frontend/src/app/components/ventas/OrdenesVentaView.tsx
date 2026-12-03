@@ -52,7 +52,7 @@ import { getSingleSalesVariant } from '../../utils/sales-stock';
 import { SalesVariantSelect } from './SalesVariantSelect';
 import { SalesProductPicker, type SalesCatalogItem } from './SalesProductPicker';
 import { SalesCustomerActionButton } from './SalesCustomerActionButton';
-import { AppOrdersButton } from './AppOrdersPanel';
+import { AppOrdersButton, AppOrderTrackingBlock } from './AppOrdersPanel';
 import { clearSalesEditorDraft, getSalesEditorDraftKey, readSalesEditorDraft, writeSalesEditorDraft } from '../../services/sales-draft-storage';
 import { getSalesOrderOriginBadge } from '../../utils/document-origin-badges';
 import { getLoggedInSellerEmployeeId } from '../../utils/salesSeller';
@@ -1106,6 +1106,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
           {(
             <TripCostBlock mode="REMISION" onDraftChange={handlePendingTrip} sourceType="ORDER" sourceId={String(localDoc?.id || '').startsWith('local-') ? null : String(localDoc?.id)} revenue={toBaseAmount(Number(localDoc?.subtotal ?? localDoc?.total ?? 0), localDoc?.currency, Number(localDoc?.exchangeRate || 0) || undefined)} quantity={Number(localDoc?.items?.[0]?.quantity) || undefined} currency={baseCurrency} />
           )}
+          <AppOrderTrackingBlock orderId={String(localDoc?.id || '').startsWith('local-') || !localDoc?.id ? null : String(localDoc.id)} />
           <Card className="rounded-2xl border-border/50" data-tour="sales-form-summary">
             <CardContent className="p-6 space-y-3">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Resumen Financiero</p>

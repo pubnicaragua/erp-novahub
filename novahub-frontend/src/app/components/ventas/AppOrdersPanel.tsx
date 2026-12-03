@@ -16,17 +16,25 @@ interface AppOrder {
   paymentStatus: string; advanceAmount: number | null; paymentSource: 'MANUAL' | 'INVOICE';
   invoices: Array<{ id: string; number: string }>;
   evidence: Array<{ id: string; kind: string; receivedBy: string | null; uploadedBy: string }>;
-  delivery: { address: string | null };
+  delivery: { address: string | null; date: string | null; windowFrom: string | null; windowTo: string | null };
+  paymentMethod: string | null;
+  assignments: Array<{
+    driver: { name: string; phone: string | null } | null;
+    vehicle: { code: string | null; plate: string | null; name: string | null } | null;
+    origin: string | null; destination: string | null; remisionNumber: string | null;
+  }>;
   driver: { name: string; lat: number | null; lng: number | null; locationAt: string | null } | null;
   totalMinutes: number;
-  timeline: Array<{ stageName: string; at: string; minutes: number; by: string }>;
+  timeline: Array<{ stageName: string; at: string; minutes: number; by: string; note: string | null; reason: string | null }>;
 }
 interface Board { stages: Stage[]; orders: AppOrder[]; canConfigure: boolean }
-interface AppClient { id: string; name: string; clientId: string; active: boolean; lastUsedAt: string | null }
+interface AppClient { id: string; name: string; clientId: string; active: boolean; lastUsedAt: string | null; webhookUrl: string | null }
 interface Secret { clientId: string; clientSecret: string }
 
 const PAYMENTS: Record<string, string> = { PENDING: 'Sin pagar', PAID: 'Pagado', CREDIT: 'A crédito', ADVANCE: 'Con anticipo' };
 const EVIDENCE: Record<string, string> = { PHOTO: 'Foto', SIGNATURE: 'Firma', DOCUMENT: 'Documento' };
+const METHODS: Record<string, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia', CHECK: 'Cheque', CREDIT: 'Crédito' };
+const REASONS: Record<string, string> = { CUSTOMER_ABSENT: 'Cliente ausente', WRONG_ADDRESS: 'Dirección incorrecta', REJECTED: 'El cliente rechazó', OTHER: 'Otro motivo' };
 const field = 'h-9 rounded-lg border border-border bg-background px-2 text-sm';
 const duration = (minutes: number) => (minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`);
 const message = (error: unknown) => (error instanceof Error ? error.message : 'No se pudo completar la acción.');
@@ -41,6 +49,83 @@ async function openFile(path: string) {
     tab?.close();
     toast.error(message(error));
   }
+}
+
+function OrderTimeline({ order }: { order: AppOrder }) {
+  return (
+    <>
+      {order.timeline.map((event, index) => (
+        <li key={index}>
+          <strong>{event.stageName}</strong> · {new Date(event.at).toLocaleString('es-NI')} · {duration(event.minutes)} · {event.by}
+          {(event.reason || event.note) && <span className="block text-muted-foreground">{[event.reason && (REASONS[event.reason] ?? event.reason), event.note].filter(Boolean).join(': ')}</span>}
+        </li>
+      ))}
+    </>
+  );
+}
+
+function DispatchInfo({ order }: { order: AppOrder }) {
+  const { date, windowFrom, windowTo, address } = order.delivery;
+  const when = [
+    date && new Date(date).toLocaleDateString('es-NI', { timeZone: 'UTC' }),
+    windowFrom && `desde ${windowFrom}`,
+    windowTo && `hasta ${windowTo}`,
+  ].filter(Boolean).join(' ');
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      {address && <p>Entrega: {address}</p>}
+      {when && <p>Pidió recibir: {when}</p>}
+      {order.paymentMethod && <p>Forma de pago elegida: {METHODS[order.paymentMethod] ?? order.paymentMethod}</p>}
+      {order.assignments.map((item, index) => (
+        <p key={index}>
+          Reparto: {[
+            item.remisionNumber && `remisión ${item.remisionNumber}`,
+            item.driver && [item.driver.name, item.driver.phone].filter(Boolean).join(' '),
+            item.vehicle && (item.vehicle.plate || item.vehicle.code || item.vehicle.name),
+            [item.origin, item.destination].filter(Boolean).join(' → '),
+          ].filter(Boolean).join(' · ') || 'sin datos en la remisión'}
+        </p>
+      ))}
+      {!order.assignments.length && <p>Sin conductor: llene la remisión en la orden de venta.</p>}
+    </div>
+  );
+}
+
+/** Seguimiento dentro de la orden de venta; no aparece si el pedido no llegó desde la app. */
+export function AppOrderTrackingBlock({ orderId }: { orderId: string | null }) {
+  const enabled = useEnabledTenantFeatures().has('SALES_APP_ORDER_TRACKING');
+  const [data, setData] = useState<{ order: AppOrder | null; stages: Stage[] } | null>(null);
+  const [note, setNote] = useState('');
+  const load = useCallback(async () => {
+    if (!enabled || !orderId) return;
+    setData(await api.get<{ order: AppOrder | null; stages: Stage[] }>(`/app-orders/order/${orderId}`));
+  }, [enabled, orderId]);
+  useEffect(() => { setData(null); setNote(''); void load().catch(() => undefined); }, [load]);
+
+  const order = data?.order;
+  if (!data || !order || order.id !== orderId) return null;
+  const change = async (stageId: string) => {
+    try {
+      await api.patch(`/app-orders/${order.id}/stage`, { stageId, note: note.trim() || undefined });
+      setNote('');
+      await load();
+    } catch (error) { toast.error(message(error)); }
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-border/50 bg-card p-6">
+      <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Seguimiento del pedido de la app</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="size-3 rounded-full" style={{ backgroundColor: order.stage?.color }} />
+        <Input aria-label="Nota del cambio de estado" className="h-9 min-w-[10rem] flex-1" placeholder="Nota (opcional, antes de cambiar)" value={note} onChange={(event) => setNote(event.target.value)} />
+        <select aria-label="Estado del pedido" className={field} value={order.stage?.id ?? ''} onChange={(event) => void change(event.target.value)}>
+          {data.stages.filter((stage) => stage.active || stage.id === order.stage?.id).map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+        </select>
+      </div>
+      <DispatchInfo order={order} />
+      <ol className="space-y-1 text-xs"><OrderTimeline order={order} /></ol>
+    </div>
+  );
 }
 
 export function AppOrdersButton() {
@@ -116,10 +201,8 @@ function AppOrdersBoard() {
               {selected === order.id && (
                 <div className="grid gap-3 md:grid-cols-2">
                   <ol className="space-y-1 text-xs">
-                    {order.timeline.map((event, index) => (
-                      <li key={index}><strong>{event.stageName}</strong> · {new Date(event.at).toLocaleString('es-NI')} · {duration(event.minutes)} · {event.by}</li>
-                    ))}
-                    {order.delivery.address && <li className="pt-2 text-muted-foreground">Entrega: {order.delivery.address}</li>}
+                    <OrderTimeline order={order} />
+                    <li className="pt-2"><DispatchInfo order={order} /></li>
                     <li className="flex flex-wrap gap-2 pt-2">
                       {order.evidence.map((item) => (
                         <Button key={item.id} size="sm" variant="outline" onClick={() => void openFile(`/app-orders/${order.id}/evidence/${item.id}`)}>
@@ -186,7 +269,7 @@ function StagesEditor({ stages, nextPosition, run }: { stages: Stage[]; nextPosi
           <Input aria-label="Nombre del estado" className="h-9 min-w-[12rem] flex-1" defaultValue={stage.name} onBlur={(event) => { const value = event.target.value.trim(); if (value.length >= 2 && value !== stage.name) void save(stage, { name: value }); }} />
           <input aria-label="Color" type="color" className="h-9 w-10" defaultValue={stage.color} onBlur={(event) => { if (event.target.value !== stage.color) void save(stage, { color: event.target.value }); }} />
           <select aria-label="Tipo" className={field} value={stage.kind} onChange={(event) => void save(stage, { kind: event.target.value })}>
-            <option value="OPEN">En curso</option><option value="DELIVERED">Entrega</option><option value="CANCELLED">Cancelación</option>
+            <option value="OPEN">En curso</option><option value="DELIVERED">Entrega</option><option value="CANCELLED">Cancelación</option><option value="INCIDENT">Incidencia</option>
           </select>
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={stage.driverCanSet} onChange={(event) => void save(stage, { driverCanSet: event.target.checked })} />Lo marca el conductor</label>
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={stage.active} onChange={(event) => void save(stage, { active: event.target.checked })} />Activo</label>
@@ -229,12 +312,36 @@ function AppsEditor() {
           <span className="min-w-0 flex-1"><strong>{app.name}</strong> · {app.active ? 'Activa' : 'Pausada'}<span className="block break-all text-xs text-muted-foreground">{app.clientId} · {app.lastUsedAt ? `último uso ${new Date(app.lastUsedAt).toLocaleString('es-NI')}` : 'sin uso todavía'}</span></span>
           <Button size="sm" variant="outline" onClick={() => { if (window.confirm('La clave secreta actual dejará de servir. ¿Generar una nueva?')) void run(() => api.post(`/app-orders/clients/${app.id}/rotate`, {}), true); }}>Cambiar clave</Button>
           <Button size="sm" variant="outline" onClick={() => void run(() => api.patch(`/app-orders/clients/${app.id}`, { active: !app.active }))}>{app.active ? 'Pausar' : 'Reactivar'}</Button>
+          <WebhookEditor app={app} onSaved={load} />
         </div>
       ))}
       <div className="flex gap-2">
         <Input className="h-9" placeholder="Nombre de la app (ej. App DINICO)" value={name} onChange={(event) => setName(event.target.value)} />
         <Button size="sm" disabled={name.trim().length < 2} onClick={() => void run(() => api.post('/app-orders/clients', { name: name.trim() }), true).then(() => setName(''))}>Crear credencial</Button>
       </div>
+    </div>
+  );
+}
+
+/** Dirección del servidor de la app que recibe cada cambio de estado, para que mande las notificaciones. */
+function WebhookEditor({ app, onSaved }: { app: AppClient; onSaved: () => Promise<unknown> }) {
+  const [url, setUrl] = useState(app.webhookUrl ?? '');
+  const [secret, setSecret] = useState<string | null>(null);
+  const save = async () => {
+    try {
+      const result = await api.patch<{ webhookSecret: string | null }>(`/app-orders/clients/${app.id}/webhook`, { url: url.trim() });
+      setSecret(result.webhookSecret);
+      toast.success(url.trim() ? 'Avisos activados.' : 'Avisos desactivados.');
+      await onSaved();
+    } catch (error) { toast.error(message(error)); }
+  };
+  return (
+    <div className="w-full space-y-1">
+      <div className="flex gap-2">
+        <Input aria-label="Dirección para avisos" className="h-9" placeholder="https:// dirección del servidor de la app para avisos" value={url} onChange={(event) => setUrl(event.target.value)} />
+        <Button size="sm" variant="outline" disabled={!url.trim() && !app.webhookUrl} onClick={() => void save()}>Guardar avisos</Button>
+      </div>
+      {secret && <p className="break-all text-xs">Secreto de firma (va en el servidor de la app): <code>{secret}</code></p>}
     </div>
   );
 }
