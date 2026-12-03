@@ -548,12 +548,10 @@ export function ForceSalesPortfoliosView({
   const togglePortfolioCustomerSearch = (portfolioId: string) => {
     const shouldClose = addingToPortfolioId === portfolioId;
     setAddingToPortfolioId(shouldClose ? null : portfolioId);
-    if (!shouldClose) {
-      setExpandedPortfolio(portfolioId);
-      setCandidateSearch('');
-      setCustomerCandidates([]);
-      setCandidateError('');
-    }
+    if (!shouldClose) setExpandedPortfolio(portfolioId);
+    setCandidateSearch('');
+    setCustomerCandidates([]);
+    setCandidateError('');
   };
 
   const loadUnlinkedProspects = async () => {
@@ -777,23 +775,31 @@ export function ForceSalesPortfoliosView({
                     <Route className="mr-2 size-4" />Armar ruta
                   </Button>}
                 </div>}
-                {portfolio.status === 'ACTIVE' && canManage && canTransfer && addingToPortfolioId === portfolio.id && <section className="mb-4 space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-label={`Buscar clientes para ${portfolio.name}`}>
-                    <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={candidateSearch} onChange={(event) => setCandidateSearch(event.target.value)} className="h-10 pl-10" placeholder="Buscar por nombre, código, RUC o cédula…" aria-label={`Buscar clientes para ${portfolio.name}`} /></label>
+                {portfolio.status === 'ACTIVE' && canManage && canTransfer && addingToPortfolioId === portfolio.id && <section className="mb-4 min-w-0 max-w-full space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-label={`Buscar clientes para ${portfolio.name}`}>
+                  <div className="flex min-w-0 max-w-full items-center gap-2">
+                    <label className="relative block min-w-0 flex-1">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input value={candidateSearch} onChange={(event) => setCandidateSearch(event.target.value)} className="h-10 max-w-full pl-10" placeholder="Buscar por nombre, código, RUC o cédula…" aria-label={`Buscar clientes para ${portfolio.name}`} />
+                    </label>
+                    <Button type="button" size="icon" variant="ghost" className="size-10 shrink-0" aria-label={`Cerrar búsqueda de clientes de ${portfolio.name}`} title="Cerrar búsqueda" onClick={() => togglePortfolioCustomerSearch(portfolio.id)}>
+                      <X className="size-4" />
+                    </Button>
+                  </div>
                     {candidateError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{candidateError}</p>}
                     {candidateLoading && <p className="p-3 text-center text-sm text-muted-foreground">Buscando clientes…</p>}
-                    {!candidateLoading && customerCandidates.length > 0 && <ul className="max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1">
+                    {!candidateLoading && customerCandidates.length > 0 && <ul className="max-h-72 max-w-full space-y-2 overflow-x-hidden overflow-y-auto overscroll-contain pr-1">
                       {customerCandidates.map((candidate) => {
                         const assigned = candidate.assignedPortfolio;
                         const current = candidate.assignmentState === 'CURRENT';
                         const elsewhere = candidate.assignmentState === 'OTHER_ACTIVE_PORTFOLIO';
                         const routeId = portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(String(portfolioRoute.status).toUpperCase()) ? portfolioRoute.id : null;
-                        return <li key={candidate.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0"><p className="break-words text-sm font-bold text-foreground">{candidate.name}</p><p className="text-xs text-muted-foreground">{candidate.code || 'Sin código'}{candidate.address ? ` · ${candidate.address}` : ''}{candidate.city ? ` · ${candidate.city}` : ''}</p>
+                        return <li key={candidate.id} className="flex min-w-0 max-w-full flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold text-foreground [overflow-wrap:anywhere]">{candidate.name}</p><p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{candidate.code || 'Sin código'}{candidate.address ? ` · ${candidate.address}` : ''}{candidate.city ? ` · ${candidate.city}` : ''}</p>
                             {current ? <Badge variant="secondary" className="mt-1">Ya pertenece a esta cartera</Badge>
                               : elsewhere ? <Badge variant="outline" className="mt-1 max-w-full whitespace-normal">En “{assigned?.name || 'otra cartera'}”{assigned?.assignedTo?.name ? ` · ${assigned.assignedTo.name}` : ''}</Badge>
                                 : <Badge variant="outline" className="mt-1">Sin cartera activa</Badge>}
                           </div>
-                          <Button type="button" size="sm" variant={elsewhere ? 'outline' : 'default'} className="shrink-0" disabled={current || addingCustomerId === candidate.id} onClick={() => void addOrMovePortfolioCandidate(portfolio, candidate, routeId)}>
+                          <Button type="button" size="sm" variant={elsewhere ? 'outline' : 'default'} className="w-full max-w-full shrink-0 sm:w-auto" disabled={current || addingCustomerId === candidate.id} onClick={() => void addOrMovePortfolioCandidate(portfolio, candidate, routeId)}>
                             {addingCustomerId === candidate.id ? 'Guardando…' : current ? 'Agregado' : elsewhere ? 'Mover a esta cartera' : 'Agregar'}
                           </Button>
                         </li>;
