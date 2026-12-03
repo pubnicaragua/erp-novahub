@@ -151,6 +151,7 @@ function describeRequest(path: string, method: RequestOptions['method']) {
   if (route.startsWith('/caja/registers/') && action === 'PUT') return 'guardar la caja';
   if (route === '/auth/login') return 'iniciar sesión';
   if (route === '/auth/switch-context') return 'restaurar el contexto de trabajo';
+  if (route === '/logistics/billing/confirm') return 'emitir la factura logística';
 
   const requestModule = [
     ['/hotel', 'Hotel'], ['/caja', 'Caja'], ['/sucursales', 'Sucursales'],

@@ -27,6 +27,7 @@ import {
   logisticsService,
   type BillingAvailableResult,
   type BillingAlertsResult,
+  type BillingConfirmInput,
   type BillingPreviewResult,
   type BillingConfirmResult,
   type BillingReversalPreview,
@@ -43,6 +44,19 @@ import { firstReadable } from '../../utils/displayText';
 
 const formatDate = (value?: string | Date) => (value ? format(new Date(value), 'dd/MM/yyyy', { locale: es }) : '');
 const today = () => format(new Date(), 'yyyy-MM-dd');
+
+function billingPreviewKey(input: BillingConfirmInput, visiblePackageIds: string[]) {
+  return JSON.stringify({
+    customerId: input.customerId || '',
+    customerName: input.customerName?.trim() || '',
+    date: input.date,
+    dueDate: input.dueDate || '',
+    packageIds: [...input.packageIds].sort(),
+    rates: Object.fromEntries(Object.entries(input.rates || {}).sort(([a], [b]) => a.localeCompare(b))),
+    replacesInvoiceId: input.replacesInvoiceId || '',
+    visiblePackageIds: [...visiblePackageIds].sort(),
+  });
+}
 
 type SubView = 'available' | 'delivery' | 'traceability';
 
@@ -71,6 +85,8 @@ export function Billing() {
   const [date, setDate] = useState(today());
   const [dueDate, setDueDate] = useState('');
   const [preview, setPreview] = useState<BillingPreviewResult | null>(null);
+  const [preparedBillingInput, setPreparedBillingInput] = useState<BillingConfirmInput | null>(null);
+  const [preparedBillingKey, setPreparedBillingKey] = useState<string | null>(null);
   const [lastCustomerId, setLastCustomerId] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -92,6 +108,12 @@ export function Billing() {
   const [reversalResult, setReversalResult] = useState<BillingCancelResult | null>(null);
   const [replacementCtx, setReplacementCtx] = useState<{ invoiceId: string; customerName: string; packageIds: string[]; rates: Record<string, number> } | null>(null);
   const [creditNoteBusy, setCreditNoteBusy] = useState(false);
+
+  const clearPreparedPreview = useCallback(() => {
+    setPreview(null);
+    setPreparedBillingInput(null);
+    setPreparedBillingKey(null);
+  }, []);
 
   const load = useCallback(async (silent = false) => {
     if (!canReadBilling) return;
@@ -153,12 +175,13 @@ export function Billing() {
   }, [canReadBilling, loadDeliverable, sub]);
 
   const toggle = useCallback((id: string) => {
+    clearPreparedPreview();
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
-  }, []);
+  }, [clearPreparedPreview]);
 
   const toggleDeliver = useCallback((id: string) => {
     setDeliverSel((prev) => {
@@ -170,41 +193,69 @@ export function Billing() {
 
   const selectedPackages = useMemo(() => data?.items.filter((p) => selected.has(p.id)) ?? [], [data, selected]);
   const selectedWeight = useMemo(() => selectedPackages.reduce((s, p) => s + p.billableWeight, 0), [selectedPackages]);
+  const billingInput = useMemo<BillingConfirmInput>(() => {
+    const packageIds = [...selected].sort();
+    const selectedRates = Object.fromEntries(packageIds
+      .filter((id) => rates[id] !== undefined)
+      .map((id) => [id, rates[id]]));
+    return {
+      ...(customerId ? { customerId } : {}),
+      ...(customerName ? { customerName } : {}),
+      date,
+      ...(dueDate ? { dueDate } : {}),
+      packageIds,
+      ...(Object.keys(selectedRates).length ? { rates: selectedRates } : {}),
+      ...(replacementCtx?.invoiceId ? { replacesInvoiceId: replacementCtx.invoiceId } : {}),
+    };
+  }, [customerId, customerName, date, dueDate, selected, rates, replacementCtx]);
+  const currentBillingPreviewKey = billingPreviewKey(billingInput, selectedPackages.map((pkg) => pkg.id));
+  const isBillingPreviewCurrent = Boolean(
+    preview
+    && preparedBillingInput
+    && preparedBillingKey === currentBillingPreviewKey
+    && selectedPackages.length === billingInput.packageIds.length
+    && preview.lines.length === billingInput.packageIds.length,
+  );
   const selectedAmount = useMemo(
     () => selectedPackages.reduce((s, p) => s + Number(rates[p.id] ?? (defaultRate || 0)) * p.billableWeight, 0),
     [selectedPackages, rates, defaultRate],
   );
 
   const applyDefaultRate = useCallback(() => {
+    clearPreparedPreview();
     const r = Number(defaultRate) || 0;
     setRates((prev) => {
       const next = { ...prev };
       for (const p of selectedPackages) next[p.id] = r;
       return next;
     });
-  }, [defaultRate, selectedPackages]);
+  }, [clearPreparedPreview, defaultRate, selectedPackages]);
 
   const runPreview = useCallback(async () => {
     if (!canReadBilling) return;
     if (selected.size === 0) { toast.error('Selecciona al menos un paquete'); return; }
+    if (selectedPackages.length !== selected.size) {
+      setSelected(new Set());
+      clearPreparedPreview();
+      toast.error('La selección cambió de página o filtro. Selecciona nuevamente los paquetes visibles.');
+      return;
+    }
     setBusy(true);
+    clearPreparedPreview();
+    const request = billingInput;
+    const requestKey = billingPreviewKey(request, selectedPackages.map((pkg) => pkg.id));
     try {
-      const p = await logisticsService.billingPreview({
-        customerId: customerId || undefined,
-        customerName: customerName || undefined,
-        date,
-        dueDate: dueDate || undefined,
-        packageIds: [...selected],
-        rates,
-      });
+      const p = await logisticsService.billingPreview(request);
       setPreview(p);
+      setPreparedBillingInput(request);
+      setPreparedBillingKey(requestKey);
       setLastCustomerId(p.customer?.id || '');
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'No se pudo preparar la factura'));
     } finally {
       setBusy(false);
     }
-  }, [canReadBilling, selected, customerId, customerName, date, dueDate, rates]);
+  }, [canReadBilling, selected, selectedPackages, clearPreparedPreview, billingInput]);
 
   const sendWhatsApp = useCallback(async () => {
     if (!canSendInvoice) return;
@@ -228,41 +279,48 @@ export function Billing() {
   }, [canSendInvoice, result, lastCustomerId]);
 
   const confirm = useCallback(async () => {
-    if (!canBillPackages || !preview) return;
+    if (!canBillPackages || !preview || !preparedBillingInput) return;
+    if (!isBillingPreviewCurrent) {
+      clearPreparedPreview();
+      toast.error('La factura cambió desde la vista previa. Prepara nuevamente antes de emitirla.');
+      return;
+    }
     setConfirming(true);
     const actionToken = beginNotificationAction();
     try {
       const res = await logisticsService.billingConfirm({
+        ...preparedBillingInput,
         customerId: preview.customer.id,
         customerName: preview.customer.name,
-        date,
-        dueDate: dueDate || undefined,
         packageIds: preview.lines.map((l) => l.packageId),
-        rates,
-        replacesInvoiceId: replacementCtx?.invoiceId,
       });
       setResult(res);
+      clearPreparedPreview();
+      setSelected(new Set());
       setReplacementCtx(null);
       toast.success(`Factura ${res.invoice.number} emitida por ${res.billedPackages} paquete(s)`);
       void load();
     } catch (error) {
+      clearPreparedPreview();
+      setSelected(new Set());
+      void load(true);
       toast.error(getApiErrorMessage(error, 'No se pudo confirmar la factura'));
     } finally {
       completeNotificationAction(actionToken);
       setConfirming(false);
     }
-  }, [canBillPackages, preview, date, dueDate, rates, replacementCtx, load]);
+  }, [canBillPackages, preview, preparedBillingInput, isBillingPreviewCurrent, clearPreparedPreview, load]);
 
   const reset = useCallback(() => {
     setResult(null);
-    setPreview(null);
+    clearPreparedPreview();
     setSelected(new Set());
     setRates({});
     setCustomerId('');
     setCustomerName('');
     setDate(today());
     setDueDate('');
-  }, []);
+  }, [clearPreparedPreview]);
 
   const deliver = useCallback(async () => {
     if (!canDeliverPackages) return;
@@ -338,6 +396,7 @@ export function Billing() {
       const pkgIds = replacement.packages.map((p) => p.id);
       const preRates = Object.fromEntries(replacement.packages.map((p) => [p.id, p.rate]));
       setReplacementCtx({ invoiceId: replacement.originalInvoice.id, customerName: replacement.customer?.name || '', packageIds: pkgIds, rates: preRates });
+      clearPreparedPreview();
       setSelected(new Set(pkgIds));
       setRates(preRates);
       setCustomerName(replacement.customer?.name || '');
@@ -349,7 +408,7 @@ export function Billing() {
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'No se pudo preparar la refacturación'));
     }
-  }, [canBillPackages, reversalResult]);
+  }, [canBillPackages, reversalResult, clearPreparedPreview]);
 
   const runCreditNote = useCallback(async () => {
     if (!canIssueCreditNote || !reversalPreview) return;
@@ -375,12 +434,13 @@ export function Billing() {
   })), [customers]);
   const handleCustomerChange = useCallback((id: string) => {
     const customer = customers.find((item) => item.id === id);
+    clearPreparedPreview();
     setCustomerId(id);
     setCustomerName(customer?.name || '');
     setSearch(customer?.name || '');
     setPage(1);
     setSelected(new Set());
-  }, [customers]);
+  }, [clearPreparedPreview, customers]);
 
   const exportBilling = async (format: 'pdf' | 'xlsx', paperFormat: PdfDownloadFormat = 'letter') => {
     if (!canPerform('TRACKING_BILLING', 'export')) return;
@@ -446,9 +506,9 @@ export function Billing() {
             <div className="flex flex-wrap items-end gap-3">
               <div className="relative min-w-56 flex-1">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input placeholder="Buscar por cliente, tracking, bodega…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="rounded-xl pl-9" />
+                <Input placeholder="Buscar por cliente, tracking, bodega…" value={search} onChange={(e) => { clearPreparedPreview(); setSelected(new Set()); setSearch(e.target.value); setPage(1); }} className="rounded-xl pl-9" />
               </div>
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold">
+              <select value={pageSize} onChange={(e) => { clearPreparedPreview(); setSelected(new Set()); setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold">
                 {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} por página</option>)}
               </select>
               <Badge variant="outline" className="rounded-lg text-[11px]">
@@ -497,7 +557,7 @@ export function Billing() {
                       <Input
                         type="number" min={0} step="0.01"
                         value={rates[p.id] ?? (p.salePrice ?? 0)}
-                        onChange={(e) => setRates((prev) => ({ ...prev, [p.id]: Number(e.target.value) }))}
+                        onChange={(e) => { clearPreparedPreview(); setRates((prev) => ({ ...prev, [p.id]: Number(e.target.value) })); }}
                         className="h-8 w-24 rounded-lg text-right text-xs" currencyPrecision />
                     </TableCell>
                   </TableRow>
@@ -510,8 +570,8 @@ export function Billing() {
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">Página {data.page} de {Math.max(1, Math.ceil(data.total / data.pageSize))}</span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="rounded-lg" disabled={data.page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</Button>
-                <Button variant="outline" size="sm" className="rounded-lg" disabled={data.page * data.pageSize >= data.total} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
+                <Button variant="outline" size="sm" className="rounded-lg" disabled={data.page <= 1} onClick={() => { clearPreparedPreview(); setSelected(new Set()); setPage((p) => p - 1); }}>Anterior</Button>
+                <Button variant="outline" size="sm" className="rounded-lg" disabled={data.page * data.pageSize >= data.total} onClick={() => { clearPreparedPreview(); setSelected(new Set()); setPage((p) => p + 1); }}>Siguiente</Button>
               </div>
             </div>
           )}
@@ -524,6 +584,7 @@ export function Billing() {
               <div>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente / agencia</label>
                 <Combobox value={customerId || customerName} onChange={(value) => {
+                  clearPreparedPreview();
                   const customer = customers.find((item) => item.id === value);
                   if (customer) handleCustomerChange(value);
                   else { setCustomerId(''); setCustomerName(value); setSearch(value); setPage(1); setSelected(new Set()); }
@@ -532,16 +593,16 @@ export function Billing() {
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha</label>
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl text-xs" />
+                <Input type="date" value={date} onChange={(e) => { clearPreparedPreview(); setDate(e.target.value); }} className="rounded-xl text-xs" />
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vence</label>
-                <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="rounded-xl text-xs" />
+                <Input type="date" value={dueDate} onChange={(e) => { clearPreparedPreview(); setDueDate(e.target.value); }} className="rounded-xl text-xs" />
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tarifa por libra</label>
                 <div className="flex gap-1">
-                  <Input type="number" min={0} step="0.01" value={defaultRate} onChange={(e) => setDefaultRate(e.target.value)} className="rounded-xl text-xs" currencyPrecision />
+                  <Input type="number" min={0} step="0.01" value={defaultRate} onChange={(e) => { clearPreparedPreview(); setDefaultRate(e.target.value); }} className="rounded-xl text-xs" currencyPrecision />
                   <Button variant="outline" size="sm" className="rounded-lg text-xs" onClick={applyDefaultRate} disabled={selectedPackages.length === 0}>Aplicar</Button>
                 </div>
               </div>
@@ -550,11 +611,11 @@ export function Billing() {
               {canReadBilling && <Button className="rounded-xl text-xs" onClick={runPreview} disabled={busy || selected.size === 0}>
                 <FileText className="size-4" /> {busy ? 'Preparando…' : 'Preparar factura'}
               </Button>}
-              <Button variant="outline" className="rounded-xl text-xs" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>Limpiar selección</Button>
+              <Button variant="outline" className="rounded-xl text-xs" onClick={() => { clearPreparedPreview(); setSelected(new Set()); }} disabled={selected.size === 0}>Limpiar selección</Button>
             </div>
           </Card>
 
-          {preview && (
+          {isBillingPreviewCurrent && preview && (
             <Card className="rounded-2xl border-primary/30 bg-primary/5 p-4 shadow-sm" data-tour="log-billing-preview">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-primary"><CheckCircle2 className="size-4" /> Resumen de factura</h3>
@@ -574,7 +635,7 @@ export function Billing() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {canBillPackages && <Button className="rounded-xl text-xs" onClick={confirm} disabled={confirming} data-tour="log-billing-confirm">
+                {canBillPackages && <Button className="rounded-xl text-xs" onClick={confirm} disabled={confirming || !isBillingPreviewCurrent} data-tour="log-billing-confirm">
                   {confirming ? 'Confirmando…' : `Emitir factura (${preview.packageCount})`}
                 </Button>}
                 <Button variant="outline" className="rounded-xl text-xs" onClick={reset}>Nueva factura</Button>
