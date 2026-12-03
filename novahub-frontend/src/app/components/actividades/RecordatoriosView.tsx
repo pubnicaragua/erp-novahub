@@ -22,6 +22,24 @@ import { asList, useTenantQuery } from '../../hooks/useTenantQuery';
 import { ActivityDetailSheet } from './ActivityDetailSheet';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 
+type ReminderRepeatUnit = NonNullable<Reminder['repeatUnit']>;
+
+const reminderRepeatUnits = {
+  MINUTES: ['minuto', 'minutos'],
+  HOURS: ['hora', 'horas'],
+  DAYS: ['día', 'días'],
+  WEEKS: ['semana', 'semanas'],
+  MONTHS: ['mes', 'meses'],
+} as const;
+
+function reminderRepeatLabel(reminder: Reminder) {
+  const interval = reminder.repeatInterval;
+  const unit = reminder.repeatUnit;
+  if (!interval || !unit || !reminderRepeatUnits[unit]) return null;
+  const unitLabel = reminderRepeatUnits[unit][interval === 1 ? 0 : 1];
+  return `Cada ${interval === 1 ? '' : `${interval} `}${unitLabel}`;
+}
+
 interface RecordatoriosViewProps {
   data: Reminder[];
   loading: boolean;
@@ -63,6 +81,9 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
     description: '',
     reminderDate: '',
     advanceMinutes: '0',
+    repeatFrequency: 'NONE',
+    repeatInterval: '1',
+    repeatUnit: 'DAYS' as ReminderRepeatUnit,
     scope: 'PERSONAL',
     selectedUsers: [] as string[],
     selectedDept: ''
@@ -76,7 +97,12 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
   ];
 
   const columns = [
-    { key: 'title', header: 'Recordatorio', width: '30%', editable: canPerform('ACTIVITIES_REMINDERS', 'edit') },
+    { key: 'title', header: 'Recordatorio', width: '30%', editable: canPerform('ACTIVITIES_REMINDERS', 'edit'), render: (value: unknown, row: Reminder) => (
+      <div className="min-w-0 space-y-1">
+        <p className="break-words">{String(value || '—')}</p>
+        {reminderRepeatLabel(row) && <span className="inline-flex max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">{reminderRepeatLabel(row)}</span>}
+      </div>
+    ) },
     { key: 'description', header: 'Mensaje', width: '35%', editable: canPerform('ACTIVITIES_REMINDERS', 'edit') },
     { key: 'reminderDate', header: 'Fecha Aviso', width: '150px', editable: canPerform('ACTIVITIES_REMINDERS', 'edit'), type: 'datetime-local' as const, render: (val: any) => val ? format(new Date(val), 'dd/MM/yyyy HH:mm') : '-' },
     {
@@ -108,6 +134,10 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
         toast.error('El título es requerido');
         return;
       }
+      if (!formData.reminderDate) {
+        toast.error('La fecha y hora son requeridas');
+        return;
+      }
 
       let targetId = '';
       if (formData.scope === 'PERSONAL') {
@@ -126,17 +156,32 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
         finalReminderDate = new Date(finalReminderDate.getTime() - advance * 60000);
       }
 
+      const presetUnit: ReminderRepeatUnit | null = formData.repeatFrequency === 'DAILY' ? 'DAYS'
+        : formData.repeatFrequency === 'WEEKLY' ? 'WEEKS'
+          : formData.repeatFrequency === 'MONTHLY' ? 'MONTHS' : null;
+      const customInterval = Number(formData.repeatInterval);
+      if (formData.repeatFrequency === 'CUSTOM' && (!Number.isInteger(customInterval) || customInterval < 1 || customInterval > 365)) {
+        toast.error('El intervalo debe estar entre 1 y 365');
+        return;
+      }
+      const repeatInterval = formData.repeatFrequency === 'NONE' ? null
+        : formData.repeatFrequency === 'CUSTOM' ? customInterval : 1;
+      const repeatUnit: ReminderRepeatUnit | null = formData.repeatFrequency === 'CUSTOM' ? formData.repeatUnit : presetUnit;
+
       await remindersService.create({
         title: formData.title.trim(),
         description: formData.description,
         reminderDate: finalReminderDate.toISOString(),
+        repeatInterval,
+        repeatUnit,
+        repeatTimeZone: repeatUnit ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : null,
         status: 'PENDING',
         scope: formData.scope,
         targetId
       });
       toast.success('Recordatorio programado');
       setIsAddOpen(false);
-      setFormData({ title: '', description: '', reminderDate: '', advanceMinutes: '0', scope: 'PERSONAL', selectedUsers: [], selectedDept: '' });
+      setFormData({ title: '', description: '', reminderDate: '', advanceMinutes: '0', repeatFrequency: 'NONE', repeatInterval: '1', repeatUnit: 'DAYS', scope: 'PERSONAL', selectedUsers: [], selectedDept: '' });
       onRefresh();
     } catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'Error al crear recordatorio'); }
   };
@@ -175,7 +220,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
       </div>
 
       <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-3" data-tour="recordatorios-tutorial-actions">
-        <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="h-10 w-full rounded-xl border-border/50 bg-background/50 pl-9 text-xs" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} /></div>
+        <div className="relative min-w-0 w-full max-w-full sm:w-80"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="h-10 w-full min-w-0 rounded-xl border-border/50 bg-background/50 pl-9 text-xs" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} /></div>
         {canPerform('ACTIVITIES_REMINDERS', 'create') && (
           <Button data-toolbar-role="primary" variant="default" onClick={() => setIsAddOpen(true)} className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"><Plus className="size-4" /> Nuevo Aviso</Button>
         )}
@@ -205,32 +250,32 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
       />
 
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto rounded-3xl border-border/60 bg-background/95 p-0 shadow-2xl sm:max-w-xl">
+        <DialogContent className="w-[calc(100%-2rem)] max-h-[min(90vh,56rem)] min-w-0 overflow-y-auto rounded-3xl border-border/60 bg-background/95 p-0 shadow-2xl sm:max-w-2xl">
           <DialogHeader className="border-b border-border/50 bg-gradient-to-br from-amber-500/10 via-background to-background px-6 py-5 sm:px-8">
-            <div className="flex items-start gap-3 pr-6"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600"><BellRing className="size-5" /></div><div><DialogTitle className="font-black tracking-tight sm:text-lg">Programar recordatorio</DialogTitle><p className="mt-1 text-xs text-muted-foreground">Define cuándo avisar y quién debe recibir la notificación.</p></div></div>
+            <div className="flex min-w-0 items-start gap-3 pr-6"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600"><BellRing className="size-5" /></div><div className="min-w-0"><DialogTitle className="break-words font-black tracking-tight sm:text-lg">Programar recordatorio</DialogTitle><p className="mt-1 break-words text-xs text-muted-foreground">Define cuándo avisar, con qué frecuencia y quién debe recibir la notificación.</p></div></div>
           </DialogHeader>
-          <div className="grid gap-5 px-6 py-6 sm:px-8">
+          <div className="grid min-w-0 gap-5 px-6 py-6 sm:px-8">
             <div className="space-y-2">
               <Label htmlFor="activity-reminder-title" required className="text-xs font-bold">Título o asunto</Label>
-              <Input id="activity-reminder-title" required placeholder="Ej. Reunión de equipo" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="h-11 rounded-xl bg-background" />
+              <Input id="activity-reminder-title" required placeholder="Ej. Reunión de equipo" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label className="text-xs font-bold">Fecha y hora del evento</Label>
-                <Input type="datetime-local" value={formData.reminderDate} onChange={e => setFormData({...formData, reminderDate: e.target.value})} className="h-11 rounded-xl bg-background" />
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="activity-reminder-date" required className="text-xs font-bold">Fecha y hora del aviso</Label>
+                <Input id="activity-reminder-date" required type="datetime-local" value={formData.reminderDate} onChange={e => setFormData({...formData, reminderDate: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
               </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-bold">Anticipación de alerta</Label>
-                <select className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.advanceMinutes} onChange={e => setFormData({...formData, advanceMinutes: e.target.value})}>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="activity-reminder-advance" className="text-xs font-bold">Anticipación de alerta</Label>
+                <select id="activity-reminder-advance" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.advanceMinutes} onChange={e => setFormData({...formData, advanceMinutes: e.target.value})}>
                   <option value="0">En el momento exacto</option>
                   <option value="15">15 minutos antes</option>
                   <option value="30">30 minutos antes</option>
                   <option value="60">1 hora antes</option>
                 </select>
               </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-bold">Alcance</Label>
-                <select className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.scope} onChange={e => setFormData({...formData, scope: e.target.value, selectedUsers: [], selectedDept: ''})}>
+              <div className="min-w-0 space-y-2 sm:col-span-2">
+                <Label htmlFor="activity-reminder-scope" className="text-xs font-bold">Alcance</Label>
+                <select id="activity-reminder-scope" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.scope} onChange={e => setFormData({...formData, scope: e.target.value, selectedUsers: [], selectedDept: ''})}>
                   <option value="PERSONAL">Personal</option>
                   <option value="DEPARTMENT">Departamento</option>
                   <option value="GLOBAL">Global (Todos)</option>
@@ -238,18 +283,50 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
               </div>
             </div>
 
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="activity-reminder-frequency" className="text-xs font-bold">Frecuencia</Label>
+                <select id="activity-reminder-frequency" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.repeatFrequency} onChange={e => setFormData({...formData, repeatFrequency: e.target.value})}>
+                  <option value="NONE">No se repite</option>
+                  <option value="DAILY">Cada día</option>
+                  <option value="WEEKLY">Cada semana</option>
+                  <option value="MONTHLY">Cada mes</option>
+                  <option value="CUSTOM">Personalizada</option>
+                </select>
+              </div>
+              {formData.repeatFrequency === 'CUSTOM' && (
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-end gap-2">
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="activity-reminder-repeat-interval" className="text-xs font-bold">Cada</Label>
+                    <Input id="activity-reminder-repeat-interval" type="number" min="1" max="365" step="1" value={formData.repeatInterval} onChange={e => setFormData({...formData, repeatInterval: e.target.value})} className="h-11 w-full min-w-0 rounded-xl bg-background" />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="activity-reminder-repeat-unit" className="sr-only">Unidad de repetición</Label>
+                <select id="activity-reminder-repeat-unit" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.repeatUnit} onChange={e => setFormData({...formData, repeatUnit: e.target.value as ReminderRepeatUnit})}>
+                      <option value="MINUTES">Minutos</option>
+                      <option value="HOURS">Horas</option>
+                      <option value="DAYS">Días</option>
+                      <option value="WEEKS">Semanas</option>
+                      <option value="MONTHS">Meses</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+              <p className="text-xs leading-5 text-muted-foreground sm:col-span-2">{formData.repeatFrequency === 'NONE' ? 'El aviso se enviará una sola vez.' : 'El recordatorio seguirá activo y se enviará en cada ocurrencia hasta que lo canceles.'}</p>
+            </div>
+
             {formData.scope === 'PERSONAL' && (
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label className="text-xs font-bold">Usuarios destinatarios</Label>
-                <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-input bg-muted/[0.12] p-2">
+                <div className="max-h-44 min-w-0 space-y-1 overflow-x-hidden overflow-y-auto rounded-xl border border-input bg-muted/[0.12] p-2">
                   {usersQuery.isLoading ? <p className="text-xs text-muted-foreground">Cargando usuarios disponibles...</p> : usersQuery.isError ? <p className="text-xs text-destructive">No se pudieron cargar los usuarios disponibles.</p> : availableUsers.length === 0 && <p className="text-xs text-muted-foreground">No hay usuarios disponibles</p>}
                   {availableUsers.map(u => (
-                    <div key={u.id} className="flex items-center gap-2">
+                    <div key={u.id} className="flex min-w-0 items-start gap-2">
                       <input type="checkbox" id={`usr-${u.id}`} checked={formData.selectedUsers.includes(u.id)} onChange={() => {
                         const newU = formData.selectedUsers.includes(u.id) ? formData.selectedUsers.filter(x => x !== u.id) : [...formData.selectedUsers, u.id];
                         setFormData({...formData, selectedUsers: newU});
-                      }} className="rounded border-input" />
-                      <label htmlFor={`usr-${u.id}`} className="text-sm font-medium leading-none cursor-pointer">
+                      }} className="mt-0.5 shrink-0 rounded border-input" />
+                      <label htmlFor={`usr-${u.id}`} className="min-w-0 cursor-pointer break-words text-sm font-medium leading-5 [overflow-wrap:anywhere]">
                         {u.name} ({u.email})
                       </label>
                     </div>
@@ -259,18 +336,18 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
             )}
 
             {formData.scope === 'DEPARTMENT' && (
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label className="text-xs font-bold">Seleccionar departamento</Label>
-                <select className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.selectedDept} onChange={e => setFormData({...formData, selectedDept: e.target.value})}>
+                <select className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.selectedDept} onChange={e => setFormData({...formData, selectedDept: e.target.value})}>
                   <option value="" disabled>Seleccione departamento...</option>
                   {availableDepts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <Label className="text-xs font-bold">Detalles adicionales</Label>
-              <Input placeholder="Descripción breve..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="h-11 rounded-xl bg-background" />
+              <Input placeholder="Descripción breve..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
             </div>
           </div>
           <DialogFooter className="border-t border-border/50 bg-muted/[0.12] px-6 py-4 sm:px-8">
