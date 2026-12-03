@@ -148,9 +148,53 @@ export function AppOrdersButton() {
   );
 }
 
+interface WorkerTime { name: string; changes: number; orders: number; avgMinutes: number; maxMinutes: number }
+
+function ResponseTimes() {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [workers, setWorkers] = useState<WorkerTime[] | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    setWorkers(null);
+    const query = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString();
+    api.get<{ workers: WorkerTime[] }>(`/app-orders/report${query ? `?${query}` : ''}`)
+      .then((report) => { if (current) setWorkers(report.workers); })
+      .catch((error) => { if (current) { setWorkers([]); toast.error(message(error)); } });
+    return () => { current = false; };
+  }, [from, to]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label className="flex items-center gap-2">Desde <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="flex items-center gap-2">Hasta <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+      </div>
+      <p className="text-xs text-muted-foreground">Tiempo que esperó cada pedido hasta que la persona lo movió de estado. Incluye noches y fines de semana. Sin fechas: últimos 30 días.</p>
+      {!workers && <p className="py-4 text-center text-sm text-muted-foreground">Cargando…</p>}
+      {workers && !workers.length && <p className="py-4 text-center text-sm text-muted-foreground">No hay cambios de estado en esas fechas.</p>}
+      {workers && workers.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Persona</th><th>Cambios</th><th>Pedidos</th><th>Promedio</th><th>Más lento</th></tr></thead>
+            <tbody>
+              {workers.map((worker) => (
+                <tr key={worker.name} className="border-t border-border">
+                  <td className="py-2 font-medium">{worker.name}</td><td>{worker.changes}</td><td>{worker.orders}</td><td>{duration(worker.avgMinutes)}</td><td>{duration(worker.maxMinutes)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AppOrdersBoard() {
   const [board, setBoard] = useState<Board | null>(null);
-  const [tab, setTab] = useState<'orders' | 'stages' | 'apps'>('orders');
+  const [tab, setTab] = useState<'orders' | 'times' | 'stages' | 'apps'>('orders');
   const [selected, setSelected] = useState<string | null>(null);
 
   const load = useCallback(() => api.get<Board>('/app-orders').then(setBoard).catch((error) => toast.error(message(error))), []);
@@ -173,7 +217,7 @@ function AppOrdersBoard() {
     <div className="space-y-4">
       {board.canConfigure && (
         <div className="flex gap-2">
-          {([['orders', 'Pedidos'], ['stages', 'Estados'], ['apps', 'Conexión de la app']] as const).map(([id, label]) => (
+          {([['orders', 'Pedidos'], ['times', 'Tiempos de respuesta'], ['stages', 'Estados'], ['apps', 'Conexión de la app']] as const).map(([id, label]) => (
             <Button key={id} size="sm" variant={tab === id ? 'default' : 'outline'} onClick={() => setTab(id)}>{label}</Button>
           ))}
         </div>
@@ -222,6 +266,7 @@ function AppOrdersBoard() {
 
       {tab === 'stages' && <StagesEditor stages={board.stages} nextPosition={activeStages.length ? Math.max(...board.stages.map((stage) => stage.position)) + 1 : 0} run={run} />}
       {tab === 'apps' && <AppsEditor />}
+      {tab === 'times' && <ResponseTimes />}
     </div>
   );
 }
