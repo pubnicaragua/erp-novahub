@@ -191,6 +191,50 @@ export interface DayBlocks {
   totals: { wallMinutes: number; taskMinutes: number; parallelMinutes: number; breakMinutes: number; events: number; activeBlocks: number; tasks: number };
 }
 
+// ───────────── Cumplimiento de tareas por fechas ─────────────
+export type ComplianceOutcome = 'ON_TIME' | 'ON_TIME_RETURNED' | 'LATE' | 'MISSING' | 'CARRIED' | 'NO_DEADLINE' | 'PAUSED' | 'NOT_DUE';
+
+export interface ComplianceTask {
+  id: string;
+  title: string;
+  status: string;
+  outcome: ComplianceOutcome;
+  dueDate: string | null;
+  deliveredAt: string | null;
+  /** Lo que vale para el porcentaje; vacío si no cuenta. */
+  credit: number | null;
+  errorReturns: number;
+  daysLate: number;
+  createdById: string | null;
+}
+
+export interface CompliancePerson {
+  userId: string;
+  name: string;
+  /** Primer registro que la persona dejó en Actividades. */
+  firstRecordAt: string | null;
+  compliancePct: number | null;
+  inTimeAndFormPct: number | null;
+  measured: number;
+  onTime: number;
+  onTimeReturned: number;
+  late: number;
+  missing: number;
+  carried: number;
+  noDeadline: number;
+  paused: number;
+  notDue: number;
+  tasks: ComplianceTask[];
+}
+
+export interface ComplianceReport {
+  from: string;
+  to: string;
+  timeZone: string;
+  rules: { firstPass: number; oneReturn: number; manyReturns: number; late: number; missing: number };
+  people: CompliancePerson[];
+}
+
 export interface RangeTimeline {
   user: { id: string; name: string };
   timeZone: string;
@@ -328,6 +372,7 @@ export const performanceService = {
   // Línea de tiempo
   getDayTimeline: (params: { userId?: string; date?: string }, signal?: AbortSignal) => api.get<DayTimeline>('/performance/timeline/day', { params, signal }),
   getDayBlocks: (params: { userId?: string; date?: string }, signal?: AbortSignal) => api.get<DayBlocks>('/performance/timeline/blocks', { params, signal }),
+  getCompliance: (params: { from: string; to: string; userIds?: string }, signal?: AbortSignal) => api.get<ComplianceReport>('/performance/compliance', { params, signal }),
   getRangeTimeline: (params: { userId?: string; from: string; to: string }, signal?: AbortSignal) => api.get<RangeTimeline>('/performance/timeline/range', { params, signal }),
   getTeamHourly: (params: { date?: string }, signal?: AbortSignal) => api.get<TeamHourly>('/performance/timeline/team', { params, signal }),
   // Metas y bonos

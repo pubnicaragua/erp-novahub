@@ -55,6 +55,7 @@ import { TareasCategoriasView } from './TareasCategoriasView';
 import { CategoryGroupedSections } from './CategoryGroupedSections';
 import { NewTaskDialog, MAX_TASK_EVIDENCE_FILES, type NewTaskDialogHandle } from './NewTaskDialog';
 import { TaskSearchBox } from './TaskSearchBox';
+import { MyComplianceButton } from './MyComplianceButton';
 import { TaskEditDialog, type TaskEditPatch } from './TaskEditDialog';
 import { canEditTaskContent, localDayKey, sortOverdueFirst, truncateText } from './taskTrace';
 import { NO_CATEGORY_KEY } from './taskCategoryStats';
@@ -1007,6 +1008,7 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
           >
             <Star className={favoritesOnly ? 'size-3.5 fill-current' : 'size-3.5'} /> Favoritas
           </Button>
+          <MyComplianceButton userId={currentUserId} />
           <TaskSavedViews userId={currentUserId} current={currentFilters} onApply={applyFilters} />
           <ViewLayoutSelect preferenceKey="activities.tasks"
             value={viewLayout}
