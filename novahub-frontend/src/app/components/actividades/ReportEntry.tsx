@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Flag, Loader2, Paperclip, X } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { Badge } from '../ui/badge';
@@ -39,6 +39,38 @@ export async function openStoredFile(uri: string) {
 
 export function ReportFileChip({ file }: { file: ActivityReportFile }) {
   const [opening, setOpening] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const previewType = getStoredPreviewType(file);
+
+  useEffect(() => {
+    let active = true;
+    if (!previewType) {
+      setPreviewUrl('');
+      setPreviewLoading(false);
+      setPreviewFailed(false);
+      return () => { active = false; };
+    }
+
+    setPreviewUrl('');
+    setPreviewLoading(true);
+    setPreviewFailed(false);
+    storageService.resolveUrl(file.fileUrl)
+      .then((url) => {
+        if (!url) throw new Error('No se pudo obtener el archivo.');
+        if (active) setPreviewUrl(url);
+      })
+      .catch(() => {
+        if (active) setPreviewFailed(true);
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [file.fileUrl, previewType]);
+
   const open = async () => {
     try {
       setOpening(true);
@@ -52,19 +84,49 @@ export function ReportFileChip({ file }: { file: ActivityReportFile }) {
   };
   const meta = [formatFileSize(file.fileSize)].filter(Boolean).join(' · ');
   return (
-    <button
-      type="button"
-      onClick={() => void open()}
-      disabled={opening}
-      title={`Abrir ${file.fileName}`}
-      className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-left text-xs font-semibold transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-60"
-    >
-      {opening ? <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" /> : <FileText className="size-3.5 shrink-0 text-primary" />}
-      <span className="min-w-0 break-words [overflow-wrap:anywhere]">{file.fileName}</span>
-      {meta && <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{meta}</span>}
-      <ExternalLink className="size-3 shrink-0 text-muted-foreground" />
-    </button>
+    <div className="min-w-0 max-w-full">
+      {previewType && (
+        <div className="mb-2 w-full max-w-sm overflow-hidden rounded-lg border border-border/50 bg-muted/20">
+          {previewLoading ? (
+            <div className="flex h-36 items-center justify-center gap-2 text-xs text-muted-foreground" role="status">
+              <Loader2 className="size-4 animate-spin" /> Cargando vista previa…
+            </div>
+          ) : previewFailed || !previewUrl ? (
+            <p className="p-3 text-xs text-muted-foreground" role="status">No se pudo cargar la vista previa. Puedes abrir el archivo.</p>
+          ) : previewType === 'image' ? (
+            <img
+              src={previewUrl}
+              alt={`Vista previa de ${file.fileName}`}
+              className="max-h-56 w-full object-contain"
+              onError={() => setPreviewFailed(true)}
+            />
+          ) : (
+            <iframe src={previewUrl} title={`Vista previa de ${file.fileName}`} className="h-56 w-full bg-white" />
+          )}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => void open()}
+        disabled={opening}
+        title={`Abrir ${file.fileName}`}
+        className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-left text-xs font-semibold transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-60"
+      >
+        {opening ? <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" /> : <FileText className="size-3.5 shrink-0 text-primary" />}
+        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{file.fileName}</span>
+        {meta && <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{meta}</span>}
+        <ExternalLink className="size-3 shrink-0 text-muted-foreground" />
+      </button>
+    </div>
   );
+}
+
+function getStoredPreviewType(file: ActivityReportFile): 'image' | 'pdf' | null {
+  const type = String(file.fileType || '').toLowerCase();
+  const name = String(file.fileName || '').toLowerCase();
+  if (type.startsWith('image/') || /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/.test(name)) return 'image';
+  if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+  return null;
 }
 
 export interface ReportEntryData {
