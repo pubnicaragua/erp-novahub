@@ -228,7 +228,7 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
   const timeZone = user?.clientTenant?.timeZone;
   const canExportAccounts = canPerform('ACCOUNTING_CHART', 'export');
   const [costCentersOpen, setCostCentersOpen] = useState(false);
-  const { baseCurrency, formatConvertedAmount, convertAmount, displayCurrency } = useCurrency();
+  const { baseCurrency, exchangeRate, formatConvertedAmount, convertAmount, displayCurrency } = useCurrency();
   const tenantKey = user?.tenantId || user?.clientTenantId || 'anonymous';
 
   // Filtro por mes o rango de fechas: saldo inicial, débitos, créditos y saldo final.
@@ -1645,6 +1645,7 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
           hasChildren: (item._count?.children ?? item.children.length) > 0,
         }))}
         baseCurrency={baseCurrency}
+        exchangeRate={exchangeRate}
         branchId={selectedBranchId}
         onClose={() => setManualJournalAccount(null)}
         onDone={() => {

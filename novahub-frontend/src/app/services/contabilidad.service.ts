@@ -115,6 +115,7 @@ export const contabilidadService = {
     date: string;
     description: string;
     requestId: string;
+    currency: 'NIO' | 'USD';
     manualReference?: string;
     branchId?: string;
     lines: Array<{ accountId: string; debit: number; credit: number; description?: string; costCenterId?: string }>;

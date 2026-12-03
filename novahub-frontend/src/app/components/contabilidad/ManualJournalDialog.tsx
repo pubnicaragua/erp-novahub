@@ -4,11 +4,14 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Combobox } from '../ui/Combobox';
+import { CurrencySelector } from '../ui/CurrencySelector';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { toast } from '@/app/services/toast';
 import { contabilidadService } from '../../services/contabilidad.service';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { todayIso } from '../../utils/dateFormat';
+import type { Currency } from '../../contexts/CurrencyContext';
+import { convertBetweenSupportedCurrencies, formatCurrencyNumber } from '../../utils/currency';
 
 interface AccountOption {
   id: string;
@@ -33,6 +36,7 @@ interface Props {
   account: AccountOption;
   accounts: AccountOption[];
   baseCurrency: string;
+  exchangeRate: number;
   branchId?: string | null;
   onClose: () => void;
   onDone: () => void;
@@ -43,16 +47,17 @@ const numberValue = (value: string) => {
   return Number.isFinite(number) ? number : 0;
 };
 
-const money = (amount: number) => amount.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (amount: number, currency: string) => `${formatCurrencyNumber(amount)} ${currency}`;
 
 function newRequestId() {
   return crypto.randomUUID();
 }
 
-export function ManualJournalDialog({ account, accounts, baseCurrency, branchId, onClose, onDone }: Props) {
+export function ManualJournalDialog({ account, accounts, baseCurrency, exchangeRate, branchId, onClose, onDone }: Props) {
   const [date, setDate] = useState(todayIso());
   const [description, setDescription] = useState('');
   const [manualReference, setManualReference] = useState('');
+  const [currency, setCurrency] = useState<Currency>(baseCurrency === 'USD' ? 'USD' : 'NIO');
   const [requestId, setRequestId] = useState(newRequestId);
   const [rows, setRows] = useState<JournalLine[]>([
     { key: 'initial', accountId: account.id, debit: '', credit: '' },
@@ -66,6 +71,10 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
     debit: result.debit + numberValue(row.debit),
     credit: result.credit + numberValue(row.credit),
   }), { debit: 0, credit: 0 }), [rows]);
+  const baseTotals = useMemo(() => ({
+    debit: convertBetweenSupportedCurrencies(totals.debit, currency, baseCurrency, exchangeRate),
+    credit: convertBetweenSupportedCurrencies(totals.credit, currency, baseCurrency, exchangeRate),
+  }), [totals, currency, baseCurrency, exchangeRate]);
   const balanced = totals.debit > 0 && Math.abs(totals.debit - totals.credit) < 0.005;
   const linesValid = rows.length >= 2 && rows.every((row) => row.accountId
     && (numberValue(row.debit) > 0) !== (numberValue(row.credit) > 0));
@@ -123,6 +132,7 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
         date,
         description: description.trim(),
         requestId,
+        currency,
         manualReference: manualReference.trim() || undefined,
         branchId: branchId || undefined,
         lines: rows.map((row) => ({
@@ -164,7 +174,7 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
           </p>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="manual-journal-date">Fecha contable</Label>
             <Input id="manual-journal-date" type="date" value={date} disabled={saving || attempted} onChange={(event) => { setDate(event.target.value); setRequestId(newRequestId()); }} />
@@ -173,6 +183,14 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
             <Label htmlFor="manual-journal-reference">Referencia del comprobante (opcional)</Label>
             <Input id="manual-journal-reference" maxLength={150} value={manualReference} disabled={saving || attempted} onChange={(event) => { setManualReference(event.target.value); setRequestId(newRequestId()); }} placeholder="Factura, comprobante o referencia interna" />
           </div>
+          <CurrencySelector
+            value={currency}
+            onChange={(nextCurrency) => { setCurrency(nextCurrency); setRequestId(newRequestId()); }}
+            baseCurrency={baseCurrency}
+            exchangeRate={exchangeRate}
+            label="Moneda del ajuste"
+            disabled={saving || attempted}
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -182,7 +200,7 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
 
         <div className="space-y-2">
           <div className="hidden grid-cols-[minmax(0,1fr)_130px_130px_40px] gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
-            <span>Cuenta</span><span className="text-right">Debe</span><span className="text-right">Haber</span><span />
+            <span>Cuenta</span><span className="text-right">Debe ({currency})</span><span className="text-right">Haber ({currency})</span><span />
           </div>
           {rows.map((row, index) => (
             <div key={row.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_130px_130px_40px] sm:border-0 sm:p-0" data-testid={`manual-journal-row-${index}`}>
@@ -211,11 +229,11 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
               )}
               <div className="space-y-1.5">
                 <Label htmlFor={`manual-journal-debit-${row.key}`} className="sm:sr-only">Debe</Label>
-                <Input id={`manual-journal-debit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.debit} disabled={saving || attempted} onChange={(event) => updateDebit(row, event.target.value)} placeholder="Debe" aria-label={`Debe de línea ${index + 1}`} />
+                <Input id={`manual-journal-debit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.debit} disabled={saving || attempted} onChange={(event) => updateDebit(row, event.target.value)} placeholder={`Debe (${currency})`} aria-label={`Debe de línea ${index + 1} en ${currency}`} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`manual-journal-credit-${row.key}`} className="sm:sr-only">Haber</Label>
-                <Input id={`manual-journal-credit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.credit} disabled={saving || attempted} onChange={(event) => updateCredit(row, event.target.value)} placeholder="Haber" aria-label={`Haber de línea ${index + 1}`} />
+                <Input id={`manual-journal-credit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.credit} disabled={saving || attempted} onChange={(event) => updateCredit(row, event.target.value)} placeholder={`Haber (${currency})`} aria-label={`Haber de línea ${index + 1} en ${currency}`} />
               </div>
               <Button type="button" variant="ghost" size="icon" className="size-10" onClick={() => removeRow(row.key)} disabled={saving || attempted || rows.length <= 2 || index === 0} aria-label={`Quitar línea ${index + 1}`}>
                 <Trash2 className="size-4" />
@@ -234,10 +252,11 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, branchId,
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm">
-          <span>Moneda base · {baseCurrency}</span>
-          <span>Debe {money(totals.debit)} · Haber {money(totals.credit)}</span>
+          <span>Moneda del ajuste · {currency}</span>
+          <span>Debe {money(totals.debit, currency)} · Haber {money(totals.credit, currency)}</span>
+          {currency !== baseCurrency && <span className="text-xs text-muted-foreground">En base {baseCurrency}: Debe {money(baseTotals.debit, baseCurrency)} · Haber {money(baseTotals.credit, baseCurrency)}</span>}
           <strong className={balanced ? 'text-emerald-600' : 'text-destructive'}>
-            {balanced ? 'Cuadrado' : `Diferencia ${money(Math.abs(totals.debit - totals.credit))}`}
+            {balanced ? 'Cuadrado' : `Diferencia ${money(Math.abs(totals.debit - totals.credit), currency)}`}
           </strong>
         </div>
 

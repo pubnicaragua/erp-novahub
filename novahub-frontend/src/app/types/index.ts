@@ -1478,6 +1478,9 @@ export interface JournalEntry {
   lines: JournalEntryLine[];
   referenceType?: string;
   referenceId?: string;
+  sourceCurrency?: string | null;
+  baseCurrency?: string | null;
+  baseExchangeRate?: number | string | null;
   costCenterId?: string;
   costCenter?: any;
   branchLinks?: Array<{ branch?: { id: string; code?: string; name: string } }>;
@@ -1496,6 +1499,8 @@ export interface JournalEntryLine {
   account?: Account;
   debit: number;
   credit: number;
+  sourceDebit?: number | string | null;
+  sourceCredit?: number | string | null;
   description?: string;
 }
 

@@ -208,6 +208,8 @@ export function DiarioView() {
   const viewJournal = journalDetailQuery.data || null;
   const customerLoanDisbursementAmounts = getCustomerLoanDisbursementAmounts(viewJournal);
   const formatCurrency = (value: number) => formatAmount(Number(value || 0), baseCurrency);
+  const formatSourceAmount = (value: number | string | null | undefined, currency: string) =>
+    `${Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${currency}`;
 
   const canExport = canPerform('ACCOUNTING_JOURNAL', 'export');
   const canPostJournal = canPerform('ACCOUNTING_JOURNAL', 'post');
@@ -999,6 +1001,10 @@ export function DiarioView() {
                       <div className="min-w-0 flex-1">
                         <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Asiento contable · #{viewJournal.number}</p>
                         <h3 className="mt-1 break-words text-base font-black tracking-tight sm:text-lg" title={accountingDescriptionLabel(viewJournal.description)}>{accountingDescriptionLabel(viewJournal.description)}</h3>
+                        {viewJournal.sourceCurrency && <p className="mt-1 break-words text-[11px] text-muted-foreground">
+                          Moneda del ajuste: <strong className="text-foreground">{viewJournal.sourceCurrency}</strong> · Moneda base: <strong className="text-foreground">{viewJournal.baseCurrency || baseCurrency}</strong>
+                          {viewJournal.sourceCurrency !== (viewJournal.baseCurrency || baseCurrency) && Number(viewJournal.baseExchangeRate) > 0 && ` · Tasa aplicada: 1 ${viewJournal.sourceCurrency} = ${Number(viewJournal.baseExchangeRate).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 8 })} ${viewJournal.baseCurrency || baseCurrency}`}
+                        </p>}
                       </div>
                       <Badge variant={STATUS_COLORS[viewJournal.status?.toLowerCase()] || 'outline'} className="w-fit shrink-0">
                         {journalStatusLabel(viewJournal.status)}
@@ -1121,8 +1127,8 @@ export function DiarioView() {
                                 </div>
                                 {line.description && <p className="ml-8 mt-1 whitespace-normal break-words text-[10px] text-muted-foreground" title={accountingDescriptionLabel(line.description)}>{accountingDescriptionLabel(line.description)}</p>}
                               </div>
-                              <p className="min-w-0 text-right font-mono text-[11px] font-bold tabular-nums text-emerald-600"><span className="mr-1 font-sans text-[9px] uppercase text-muted-foreground sm:hidden">Debe</span>{line.debit > 0 ? formatCurrency(line.debit) : '—'}</p>
-                              <p className="min-w-0 text-right font-mono text-[11px] font-bold tabular-nums text-rose-500"><span className="mr-1 font-sans text-[9px] uppercase text-muted-foreground sm:hidden">Haber</span>{line.credit > 0 ? formatCurrency(line.credit) : '—'}</p>
+                              <p className="min-w-0 text-right font-mono text-[11px] font-bold tabular-nums text-emerald-600"><span className="mr-1 font-sans text-[9px] uppercase text-muted-foreground sm:hidden">Debe</span>{line.debit > 0 ? <>{formatCurrency(line.debit)}{viewJournal.sourceCurrency && viewJournal.sourceCurrency !== (viewJournal.baseCurrency || baseCurrency) && Number(line.sourceDebit) > 0 && <span className="block font-sans text-[9px] font-medium text-muted-foreground">Captura: {formatSourceAmount(line.sourceDebit, viewJournal.sourceCurrency)}</span>}</> : '—'}</p>
+                              <p className="min-w-0 text-right font-mono text-[11px] font-bold tabular-nums text-rose-500"><span className="mr-1 font-sans text-[9px] uppercase text-muted-foreground sm:hidden">Haber</span>{line.credit > 0 ? <>{formatCurrency(line.credit)}{viewJournal.sourceCurrency && viewJournal.sourceCurrency !== (viewJournal.baseCurrency || baseCurrency) && Number(line.sourceCredit) > 0 && <span className="block font-sans text-[9px] font-medium text-muted-foreground">Captura: {formatSourceAmount(line.sourceCredit, viewJournal.sourceCurrency)}</span>}</> : '—'}</p>
                             </div>
                           ))}
                         </div>
