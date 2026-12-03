@@ -924,9 +924,9 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
                     <div className="mt-3 space-y-3">
                       {paymentLines.map((line, index) => (
                         <div key={`${index}-${line.method}`} className="rounded-xl border border-border/60 bg-background/70 p-3">
-                          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(7rem,10rem)_auto] sm:items-end">
+                          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(7rem,10rem)_auto] sm:items-start">
                             <div>
-                              <p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Método</p>
+                              <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p>
                               <Select
                                 disabled={isNew ? !canCreatePayment : !canEditPayment}
                                 value={normalizeMethod(line.method)}
@@ -959,7 +959,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
                               }))}
                             />
                             <div>
-                              <p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p>
+                              <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p>
                               <Input
                                 disabled={isNew ? !canCreatePayment : !canEditPayment}
                                 type="text"
@@ -968,7 +968,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
                                 value={Number(line.amount || 0) === 0 ? '' : formatDecimalInput(line.amount)}
                                 onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: normalizeDecimalInput(event.target.value) } : item))} currencyPrecision />
                             </div>
-                            <Button type="button" variant="ghost" size="icon" disabled={paymentLines.length === 1} onClick={() => setPaymentLines((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Eliminar forma de pago" className="size-10 shrink-0 text-muted-foreground hover:text-rose-500"><Trash2 className="size-4" /></Button>
+                            <Button type="button" variant="ghost" size="icon" disabled={paymentLines.length === 1} onClick={() => setPaymentLines((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Eliminar forma de pago" className="size-10 shrink-0 text-muted-foreground hover:text-rose-500 sm:mt-[19px]"><Trash2 className="size-4" /></Button>
                           </div>
                           {selectedInvoice && line.currency !== selectedInvoiceCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente factura: {formatExplicitAmount(getPaymentLineDocumentAmount(line, selectedInvoiceCurrency, selectedInvoiceRate, baseCurrency, convertBetweenCurrencies), selectedInvoiceCurrency)}</p>}
                           {isBankPaymentMethod(line.method, true) && (accountingConnectionEnabled || financeConnectionEnabled) && <BankAccountSelect currency={line.currency} className="mt-2" value={line.bankAccountId} onChange={(bankAccountId) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, bankAccountId } : item))} label={accountingConnectionEnabled ? "Banco del pago" : "Banco opcional para el movimiento financiero"} required={accountingConnectionEnabled} />}
