@@ -7,6 +7,7 @@ import { Input } from '../ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Combobox } from '../ui/Combobox';
+import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { toast } from '@/app/services/toast';
@@ -54,6 +55,10 @@ const REASON_OPTIONS = [
   { value: 'DETERIORATION', label: 'Deterioro' },
   { value: 'MIXED', label: 'Ajuste mixto' },
 ];
+
+const ADJUSTMENT_INPUT_REASONS = REASON_OPTIONS.filter((reason) =>
+  ['SURPLUS', 'LOSS', 'SHRINKAGE', 'SHORTAGE', 'DETERIORATION'].includes(reason.value),
+);
 
 const STOCK_TOUR_STEPS: GuidedTourStep[] = [
   {
@@ -178,6 +183,17 @@ function roundReferenceCost(value: unknown): number {
   return Math.round((numericValue + Number.EPSILON) * 100) / 100;
 }
 
+function formatAdjustmentQuantity(value: unknown): string {
+  const quantity = Number(value || 0);
+  return new Intl.NumberFormat('es-NI', { maximumFractionDigits: 4 }).format(Number.isFinite(quantity) ? quantity : 0);
+}
+
+function describeAdjustmentEffect(difference: number): string {
+  if (difference > 0) return `Al aprobar: se agregarán ${formatAdjustmentQuantity(difference)} unidades (sobrante).`;
+  if (difference < 0) return `Al aprobar: se descontarán ${formatAdjustmentQuantity(Math.abs(difference))} unidades.`;
+  return 'No hay diferencia; al aprobar no cambiará el stock.';
+}
+
 function formatReferenceCost(value: unknown): string {
   return roundReferenceCost(value).toFixed(getCurrencyDecimalPlaces());
 }
@@ -215,10 +231,33 @@ function AdjustmentProductPicker({ products, warehouseId, productId, variantId, 
       defaultAvailabilityFilter="all"
       includeInactiveProducts
       showOtherLocations={false}
+      showSalePrice={false}
       showSelectedStock={false}
       customerSelected
       className={className}
     />
+  );
+}
+
+function AdjustmentCatalogCost({ unitCost, currency, hasProduct, className = '' }: { unitCost: number | null; currency: string; hasProduct: boolean; className?: string }) {
+  const missingCost = hasProduct && (unitCost === null || unitCost <= 0);
+  return (
+    <div className={`min-w-0 space-y-1.5 ${className}`}>
+      <Label className="text-xs font-semibold">Costo unitario del producto (solo lectura)</Label>
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          type="text"
+          value={unitCost === null ? '' : formatReferenceCost(unitCost)}
+          readOnly
+          aria-label="Costo unitario del producto seleccionado"
+          placeholder={hasProduct ? 'No registrado' : 'Selecciona un producto'}
+          className="min-w-0 cursor-default tabular-nums"
+        />
+        <span className="shrink-0 rounded-md border border-border px-3 py-2 text-xs font-semibold text-muted-foreground">{currency}</span>
+      </div>
+      <p className="text-[10px] leading-4 text-muted-foreground">Se toma del costo de la variante; si no tiene uno propio, hereda el costo del producto.</p>
+      {missingCost && <p role="status" className="text-[10px] font-medium leading-4 text-warning">El catálogo no tiene costo positivo. Complétalo en Productos antes de aprobar una diferencia.</p>}
+    </div>
   );
 }
 
@@ -236,7 +275,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
   const [isCreating, setIsCreating] = useState(false);
   const [isReceptionOpen, setIsReceptionOpen] = useState(false);
   const [isSerialAdjustOpen, setIsSerialAdjustOpen] = useState(false);
-  const [newAdjustment, setNewAdjustment] = useState({ warehouseId: '', reason: 'DISCREPANCY', productId: '', variantId: '', currentStock: 0, actualStock: 0, unitCost: 0, currency: baseCurrency });
+  const [newAdjustment, setNewAdjustment] = useState({ warehouseId: '', reason: 'SHORTAGE', productId: '', variantId: '', currentStock: 0, actualStock: 0 });
   const [newReception, setNewReception] = useState({
     productId: '',
     variantId: '',
@@ -367,6 +406,16 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
       }) as SalesCatalogItem[];
   }, [products, newAdjustment.warehouseId]);
 
+  const selectedAdjustmentProduct = adjustmentPickerProducts.find((product: any) => product.id === newAdjustment.productId);
+  const selectedAdjustmentVariant = selectedAdjustmentProduct?.variants?.find((variant: any) => variant.id === newAdjustment.variantId);
+  const rawAdjustmentUnitCost = selectedAdjustmentVariant?.costPrice
+    ?? (selectedAdjustmentProduct as any)?.costPrice
+    ?? (selectedAdjustmentProduct as any)?.details?.costPrice;
+  const selectedAdjustmentUnitCost = rawAdjustmentUnitCost === null || rawAdjustmentUnitCost === undefined || !Number.isFinite(Number(rawAdjustmentUnitCost))
+    ? null
+    : roundReferenceCost(rawAdjustmentUnitCost);
+  const adjustmentDifference = Number(newAdjustment.actualStock || 0) - Number(newAdjustment.currentStock || 0);
+
   const receptionProductOptions = useMemo(() => products
     .filter((product: any) => String(product?.itemType || product?.type || 'PRODUCT').toUpperCase() !== 'SERVICE')
     .sort((a: any, b: any) => String(a.code || '').localeCompare(String(b.code || ''), 'es', { numeric: true, sensitivity: 'base' }))
@@ -399,12 +448,21 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
   }, [products, serialAdjustment.warehouseId]);
 
   const handleAdjustmentWarehouseChange = (value: string) => {
-    setNewAdjustment((prev) => ({
-      ...prev,
-      warehouseId: value,
-      productId: prev.productId && isProductInWarehouse(prev.productId, value) ? prev.productId : '',
-      variantId: prev.productId && isProductInWarehouse(prev.productId, value) ? prev.variantId : '',
-    }));
+    setNewAdjustment((prev) => {
+      const keepProduct = Boolean(prev.productId && isProductInWarehouse(prev.productId, value));
+      const product = keepProduct ? products.find((candidate: any) => candidate.id === prev.productId) : null;
+      const stock = product
+        ? Number(adjustmentVariantRows(product, value).find((variant) => variant.variantId === prev.variantId)?.stock || 0)
+        : 0;
+      return {
+        ...prev,
+        warehouseId: value,
+        productId: keepProduct ? prev.productId : '',
+        variantId: keepProduct ? prev.variantId : '',
+        currentStock: stock,
+        actualStock: stock,
+      };
+    });
   };
 
   const handleAdjustmentProductChange = (productId: string, variantId = '') => {
@@ -459,14 +517,12 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
           ...(newAdjustment.variantId ? { variantId: newAdjustment.variantId } : {}),
           currentStock: newAdjustment.currentStock,
           actualStock: newAdjustment.actualStock,
-          unitCost: roundReferenceCost(newAdjustment.unitCost),
-          currency: newAdjustment.currency,
         }],
       });
       toast.success('Ajuste creado exitosamente');
       completeNotificationAction(actionToken);
       setIsCreating(false);
-      setNewAdjustment({ warehouseId: '', reason: 'DISCREPANCY', productId: '', variantId: '', currentStock: 0, actualStock: 0, unitCost: 0, currency: baseCurrency });
+      setNewAdjustment({ warehouseId: '', reason: 'SHORTAGE', productId: '', variantId: '', currentStock: 0, actualStock: 0 });
       onRefresh();
     } catch (e: any) {
       toast.error(e.message || 'Error al crear ajuste');
@@ -783,11 +839,12 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
       <div className={`grid min-w-0 grid-cols-1 gap-6 ${selectedAdjustment ? 'xl:grid-cols-[13fr_7fr]' : 'xl:grid-cols-1'}`}>
         <div className="min-w-0">
           <div className="space-y-3 lg:hidden" data-tour="stock-table">
-         {isCreating && <Card className="rounded-2xl border-primary/30 bg-primary/5 p-4" data-tour="inventory-adjustment-form-data"><div className="mb-3 flex items-center justify-between" data-tour="inventory-adjustment-form-title"><div><p className="text-[10px] font-black uppercase tracking-widest text-primary">Nuevo ajuste</p><InventoryViewTutorial label="Cómo crear ajuste" targetPrefix="inventory-adjustment-form" copy={{ data: { description: 'Selecciona almacén, razón, producto, variante, cantidad real, costo y moneda.' }, actions: { description: 'Guarda el ajuste como borrador para revisarlo y aprobarlo.' } }} /></div><div className="flex gap-1" data-tour="inventory-adjustment-form-actions"><Button type="button" variant="ghost" size="icon" className="size-8 text-success" onClick={handleCreateAdjustment} disabled={saving} aria-label="Guardar ajuste">{saving ? <div className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Check className="size-4" />}</Button><Button type="button" variant="ghost" size="icon" className="size-8 text-destructive" onClick={() => setIsCreating(false)} disabled={saving} aria-label="Cancelar ajuste"><X className="size-4" /></Button></div></div><div className="grid gap-3 sm:grid-cols-2"><Select value={newAdjustment.warehouseId} onValueChange={(value) => handleAdjustmentWarehouseChange(value)}><SelectTrigger><SelectValue placeholder="Almacén" /></SelectTrigger><SelectContent>{warehouses.map((warehouse: any) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>)}</SelectContent></Select><Select value={newAdjustment.reason} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, reason: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{REASON_OPTIONS.map((reason) => <SelectItem key={reason.value} value={reason.value}>{reason.label}</SelectItem>)}</SelectContent></Select><AdjustmentProductPicker products={adjustmentPickerProducts} warehouseId={newAdjustment.warehouseId} productId={newAdjustment.productId} variantId={newAdjustment.variantId} onChange={handleAdjustmentProductChange} disabled={!newAdjustment.warehouseId} className="w-full sm:col-span-2" /><Input type="number" min={0} value={newAdjustment.actualStock} onChange={(event) => setNewAdjustment({ ...newAdjustment, actualStock: Number(event.target.value) || 0 })} placeholder="Cantidad real" />{canViewInventoryCost && <div className="flex gap-2"><Input type="number" min={0} step="0.01" value={newAdjustment.unitCost} onChange={(event) => setNewAdjustment({ ...newAdjustment, unitCost: roundReferenceCost(event.target.value) })} placeholder="Costo" currencyPrecision /><Select value={newAdjustment.currency} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, currency: value })}><SelectTrigger className="w-24"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">NIO</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent></Select></div>}</div></Card>}
+         {isCreating && <Card className="rounded-2xl border-primary/30 bg-primary/5 p-4" data-tour="inventory-adjustment-form-data"><div className="mb-3 flex items-center justify-between" data-tour="inventory-adjustment-form-title"><div><p className="text-[10px] font-black uppercase tracking-widest text-primary">Nuevo ajuste</p><InventoryViewTutorial label="Cómo crear ajuste" targetPrefix="inventory-adjustment-form" copy={{ data: { description: 'Elige bodega y producto, registra el conteo físico final y revisa la diferencia. El costo viene del catálogo y el stock solo cambia al aprobar.' }, actions: { description: 'Guarda el ajuste como borrador para revisarlo y aprobarlo.' } }} /></div><div className="flex gap-1" data-tour="inventory-adjustment-form-actions"><Button type="button" variant="ghost" size="icon" className="size-8 text-success" onClick={handleCreateAdjustment} disabled={saving} aria-label="Guardar ajuste">{saving ? <div className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Check className="size-4" />}</Button><Button type="button" variant="ghost" size="icon" className="size-8 text-destructive" onClick={() => setIsCreating(false)} disabled={saving} aria-label="Cancelar ajuste"><X className="size-4" /></Button></div></div><p className="mb-3 rounded-lg border border-border/50 bg-background/60 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Ingresa la existencia física final. El sistema calcula cuánto subir o bajar y solo modifica el stock al aprobar el borrador.</p><div className="grid gap-3 sm:grid-cols-2"><Select value={newAdjustment.warehouseId} onValueChange={(value) => handleAdjustmentWarehouseChange(value)}><SelectTrigger><SelectValue placeholder="Almacén" /></SelectTrigger><SelectContent>{warehouses.map((warehouse: any) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>)}</SelectContent></Select><Select value={adjustmentDifference > 0 ? 'SURPLUS' : newAdjustment.reason} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, reason: value })} disabled={adjustmentDifference > 0}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{ADJUSTMENT_INPUT_REASONS.map((reason) => <SelectItem key={reason.value} value={reason.value}>{reason.label}</SelectItem>)}</SelectContent></Select><AdjustmentProductPicker products={adjustmentPickerProducts} warehouseId={newAdjustment.warehouseId} productId={newAdjustment.productId} variantId={newAdjustment.variantId} onChange={handleAdjustmentProductChange} disabled={!newAdjustment.warehouseId} className="w-full sm:col-span-2" /><div className="space-y-1 sm:col-span-2"><Label htmlFor="adjustment-stock-mobile" className="text-xs font-semibold">Existencia física final</Label><Input id="adjustment-stock-mobile" type="number" min={0} step="any" aria-label="Existencia física final" value={newAdjustment.actualStock} onChange={(event) => setNewAdjustment({ ...newAdjustment, actualStock: Math.max(0, Number(event.target.value) || 0) })} placeholder="Unidades contadas" /><p className="text-xs leading-5 text-muted-foreground">Sistema: {formatAdjustmentQuantity(newAdjustment.currentStock)} u. · {describeAdjustmentEffect(adjustmentDifference)}</p></div>{canViewInventoryCost && <AdjustmentCatalogCost unitCost={selectedAdjustmentUnitCost} currency={baseCurrency} hasProduct={Boolean(newAdjustment.productId)} className="sm:col-span-2" />}</div></Card>}
         {filteredData.length === 0 && !isCreating ? <Card className="rounded-2xl border-dashed p-8 text-center text-muted-foreground"><Scale className="mx-auto mb-2 size-9 opacity-20" /><p>No hay ajustes</p></Card> : filteredData.map((adjustment: any) => { const isApproving = approvingId === adjustment.id; const auditGenerated = isAuditGeneratedAdjustment(adjustment); const isOpening = String(openingId) === String(adjustment.id); return <Card key={adjustment.id} aria-busy={isOpening || undefined} data-detail-opening={isOpening ? 'true' : undefined} className="min-w-0 cursor-pointer rounded-2xl border-border/50 bg-card/70 p-4 shadow-sm transition-colors hover:bg-muted/30" onClick={() => openAdjustment(adjustment)}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><p className="truncate font-mono font-bold">{adjustment.number}</p>{isOpening && <span role="status" className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-primary"><Loader2 className="size-3 animate-spin" /> Abriendo…</span>}</div><p className="mt-1 truncate text-xs text-muted-foreground">{adjustment.warehouse?.name || 'Sin almacén'}</p></div><Badge className={`shrink-0 text-[10px] ${getStatusBadge(adjustment.status)}`}>{adjustment.status === 'APPROVED' ? 'Aprobado' : 'Borrador'}</Badge></div>{auditGenerated && <Badge variant="outline" className="mt-3 w-fit border-warning bg-warning/10 text-[9px] font-bold text-warning">Auditoría {adjustment.auditNumber || 'vinculada'} · aprobar en Manager global</Badge>}<div className={`mt-4 grid grid-cols-2 gap-3 border-t border-border/40 pt-3 text-xs ${canViewInventoryCost ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}><div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Razón</p><p className="truncate">{REASON_OPTIONS.find((reason) => reason.value === adjustment.reason)?.label || adjustment.reason}</p></div><div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Artículos</p><p className="font-bold tabular-nums">{adjustment.items?.length || 0}</p></div>{canViewInventoryCost && <div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Costo</p><p className="font-bold tabular-nums">{adjustment.items?.[0] ? `${adjustment.items[0].currency} ${formatReferenceCost(adjustment.items[0].unitCost)}` : '—'}</p></div>}</div>{adjustment.status === 'DRAFT' && auditGenerated && <p className="mt-3 border-t border-border/40 pt-3 text-[10px] font-semibold leading-relaxed text-warning">Este borrador solo puede aprobarse desde el panel del Manager global.</p>}{adjustment.status === 'DRAFT' && !auditGenerated && canPerform('INVENTORY_ADJUSTMENTS', 'approve') && <div className="mt-3 flex justify-end border-t border-border/40 pt-3"><Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-success" onClick={(e) => { e.stopPropagation(); handleApproveAdjustment(adjustment.id); }} disabled={isApproving}>{isApproving ? <div className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <CheckCircle className="size-3.5" />} Aprobar</Button></div>}</Card>; })}
         </div>
 
         <div className="hidden overflow-x-auto rounded-lg border xl:block" data-tour="stock-table">
+        {isCreating && <p className="border-b border-border/50 bg-primary/5 px-4 py-3 text-xs leading-5 text-muted-foreground">Registra la <strong className="text-foreground">existencia física final</strong>. La diferencia frente al stock del sistema determina cuánto se agrega o descuenta; el cambio se aplica al aprobar. El costo se toma del catálogo y no se edita aquí.</p>}
         <Table className="min-w-[1160px]">
           <TableHeader>
             <TableRow className="bg-muted/50 border-b border-border/50">
@@ -795,8 +852,8 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
               <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Almacén<ColumnFilterMenu label="Almacén" options={warehouseOptions} selected={colFilters.state.warehouse?.values || []} onSelect={(values) => colFilters.setValues('warehouse', values)} sort={colFilters.state.warehouse?.sort || null} onSort={(sort) => colFilters.setSort('warehouse', sort)} /></span></TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Razón<ColumnFilterMenu label="Razón" options={reasonOptions} selected={colFilters.state.reason?.values || []} onSelect={(values) => colFilters.setValues('reason', values)} sort={colFilters.state.reason?.sort || null} onSort={(sort) => colFilters.setSort('reason', sort)} /></span></TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Producto<ColumnFilterMenu label="Producto" sort={colFilters.state.product?.sort || null} onSort={(sort) => colFilters.setSort('product', sort)} /></span></TableHead>
-              <TableHead className="w-24 min-w-24 text-center font-black text-[10px] uppercase tracking-widest">Cant. Ajuste</TableHead>
-              {canViewInventoryCost && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right">Costo Ref.</TableHead>}
+              <TableHead className="w-52 min-w-52 text-center font-black text-[10px] uppercase tracking-widest">Existencia física final</TableHead>
+              {canViewInventoryCost && <TableHead className="w-64 min-w-64 font-black text-[10px] uppercase tracking-widest text-right">Costo unitario</TableHead>}
               <TableHead className="font-black text-[10px] uppercase tracking-widest text-center w-24"><span className="inline-flex items-center gap-1">Estado<ColumnFilterMenu label="Estado" options={statusOptionsForFilter} selected={colFilters.state.status?.values || []} onSelect={(values) => colFilters.setValues('status', values)} sort={colFilters.state.status?.sort || null} onSort={(sort) => colFilters.setSort('status', sort)} /></span></TableHead>
             </TableRow>
           </TableHeader>
@@ -817,15 +874,15 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                   </Select>
                 </TableCell>
                 <TableCell>
-                  <Select value={newAdjustment.reason} onValueChange={(v) => setNewAdjustment({ ...newAdjustment, reason: v })}>
+                  <Select value={adjustmentDifference > 0 ? 'SURPLUS' : newAdjustment.reason} onValueChange={(v) => setNewAdjustment({ ...newAdjustment, reason: v })} disabled={adjustmentDifference > 0}>
                     <SelectTrigger
                       className="h-8 text-xs"
-                      style={{ width: `${44 + (REASON_OPTIONS.find((r) => r.value === newAdjustment.reason)?.label.length || 4) * 7.5}px`, minWidth: '5.5rem' }}
+                      style={{ width: `${44 + (ADJUSTMENT_INPUT_REASONS.find((r) => r.value === (adjustmentDifference > 0 ? 'SURPLUS' : newAdjustment.reason))?.label.length || 4) * 7.5}px`, minWidth: '5.5rem' }}
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {REASON_OPTIONS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                      {ADJUSTMENT_INPUT_REASONS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </TableCell>
@@ -841,35 +898,20 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                   />
                 </TableCell>
                 <TableCell className="text-center">
-                  <div className="flex items-center justify-center gap-1">
-                    <Input 
-                      type="number" 
-                      min={0}
-                      value={newAdjustment.actualStock} 
-                      onChange={(e) => setNewAdjustment({ ...newAdjustment, actualStock: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                      className="h-8 w-24 text-right text-xs tabular-nums"
-                    />
-                  </div>
-                </TableCell>
-                {canViewInventoryCost && <TableCell className="text-right">
-                  <div className="flex items-center gap-1">
+                  <div className="min-w-48 space-y-1">
                     <Input
                       type="number"
                       min={0}
-                      step="0.01"
-                      value={newAdjustment.unitCost}
-                      onChange={(e) => setNewAdjustment({ ...newAdjustment, unitCost: roundReferenceCost(e.target.value) })}
-                      className="h-8 text-xs w-48 text-right tabular-nums"
-                      placeholder="0.00" currencyPrecision />
-                    <Select value={newAdjustment.currency} onValueChange={(v) => setNewAdjustment({ ...newAdjustment, currency: v })}>
-                      <SelectTrigger className="h-8 text-xs w-20 px-2"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="NIO">NIO</SelectItem>
-                        <SelectItem value="USD">USD</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      step="any"
+                      aria-label="Existencia física final"
+                      value={newAdjustment.actualStock}
+                      onChange={(e) => setNewAdjustment({ ...newAdjustment, actualStock: Math.max(0, Number(e.target.value) || 0) })}
+                      className="h-8 text-right text-xs tabular-nums"
+                    />
+                    <p className="text-left text-[10px] leading-4 text-muted-foreground">Sistema: {formatAdjustmentQuantity(newAdjustment.currentStock)} u. · {describeAdjustmentEffect(adjustmentDifference)}</p>
                   </div>
-                </TableCell>}
+                </TableCell>
+                {canViewInventoryCost && <TableCell><AdjustmentCatalogCost unitCost={selectedAdjustmentUnitCost} currency={baseCurrency} hasProduct={Boolean(newAdjustment.productId)} className="ml-auto max-w-64" /></TableCell>}
                 <TableCell className="text-xs">Borrador</TableCell>
               </TableRow>
             )}

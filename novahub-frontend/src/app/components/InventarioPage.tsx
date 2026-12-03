@@ -348,10 +348,11 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
     // cuando llegan /sucursales o /warehouse-supply-requests/options.
     enabled: Boolean(user) && !branchScopeLoading && !linkedWarehousesQuery.isPending && canViewInventorySection(activeTab) && productListIsActive,
   });
+  const productCatalogPurpose = activeTab === 'ajustes' ? 'INVENTORY_ADJUSTMENT' : undefined;
   const productCatalogQuery = useQuery({
     ...commonQueryOptions,
-    queryKey: ['inventory', 'products-catalog', tenantKey, selectedBranchId],
-    queryFn: ({ signal }) => inventoryService.getProducts({ type: 'PRODUCT', report: true, page: 1, pageSize: 5000, warehouseId: scopeWarehouseParam || scopeNoWarehouseParam }, signal),
+    queryKey: ['inventory', 'products-catalog', tenantKey, selectedBranchId, productCatalogPurpose || 'standard'],
+    queryFn: ({ signal }) => inventoryService.getProducts({ type: 'PRODUCT', report: true, page: 1, pageSize: 5000, warehouseId: scopeWarehouseParam || scopeNoWarehouseParam, purpose: productCatalogPurpose }, signal),
     enabled: Boolean(user) && canViewInventorySection(activeTab) && ['transferencias', 'ajustes', 'auditorias'].includes(activeTab),
   });
   // El resumen obtiene los KPIs con agregados de base de datos. El catálogo
@@ -454,7 +455,7 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
     type: String(category.type || 'PRODUCT').toUpperCase(),
   }));
   const data = {
-    products: toList(productsQuery.data || productCatalogQuery.data).map((product: any) => ({
+    products: toList((activeTab === 'ajustes' ? productCatalogQuery.data || productsQuery.data : productsQuery.data || productCatalogQuery.data)).map((product: any) => ({
       ...product,
       itemType: String(product.itemType || product.type || 'PRODUCT').toUpperCase(),
     })).filter((product: any) => isProductInScope(product)),

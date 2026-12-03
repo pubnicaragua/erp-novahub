@@ -67,6 +67,7 @@ type SalesProductPickerProps = {
   includeInactiveProducts?: boolean;
   otherLocationsPermissionModule?: SalesOtherLocationsViewModule;
   showOtherLocations?: boolean;
+  showSalePrice?: boolean;
   showSelectedVariant?: boolean;
   showSelectedStock?: boolean;
   customerSelected: boolean;
@@ -141,6 +142,7 @@ export function SalesProductPicker({
   includeInactiveProducts = false,
   otherLocationsPermissionModule,
   showOtherLocations = true,
+  showSalePrice = true,
   showSelectedVariant = true,
   showSelectedStock = true,
   customerSelected,
@@ -384,7 +386,7 @@ export function SalesProductPicker({
             </div>
           </div>
           <div className={cn('flex min-w-0 flex-wrap items-center gap-1.5', view === 'list' && 'w-full sm:w-auto sm:ml-auto justify-start sm:justify-end')}>
-            {renderPrice(product)}
+            {showSalePrice && renderPrice(product)}
             {renderAvailability(product, scopedVariantId)}
             {hasVariantsButNoneActive && <Badge variant="outline" className="shrink-0 border-amber-500/30 text-amber-700 dark:text-amber-300">Sin variantes activas</Badge>}
             {view === 'list' && stock !== null && tracksSalesInventory(product) && <span className="sr-only">{formatSalesStock(stock)} disponibles</span>}
