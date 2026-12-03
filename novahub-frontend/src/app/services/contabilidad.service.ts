@@ -111,6 +111,14 @@ export const contabilidadService = {
   getBankAccountMovements: (bankAccountId: string, params?: { dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }, signal?: AbortSignal) =>
     api.get<any>(`/bank-accounts/${bankAccountId}/movements`, { params, signal }),
   getJournal: (id: string, signal?: AbortSignal) => api.get<any>(`/accounting/journals/${id}`, { signal }),
+  createManualJournal: (data: {
+    date: string;
+    description: string;
+    requestId: string;
+    manualReference?: string;
+    branchId?: string;
+    lines: Array<{ accountId: string; debit: number; credit: number; description?: string; costCenterId?: string }>;
+  }) => api.post<any>('/accounting/journals', data),
   updateJournal: (id: string, data: any) => api.put<any>(`/accounting/journals/${id}`, data),
   postJournal: (id: string) => api.post<any>(`/accounting/journals/${id}/post`, {}),
   voidJournal: (id: string, reason: string) => api.post<any>(`/accounting/journals/${id}/void`, { reason }),

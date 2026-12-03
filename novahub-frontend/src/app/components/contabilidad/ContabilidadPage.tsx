@@ -413,7 +413,7 @@ export function ContabilidadPage({ activeSubModule, onSubModuleChange, isSidebar
                     {SECTIONS_WITHOUT_OWN_TITLE.has(activeSection) && (
                       <h2 className="nh-module-title mb-4">{SECTIONS.find((section) => section.id === activeSection)?.label}</h2>
                     )}
-                    {activeSection === 'plan-cuentas' && <PlanCuentasView isSidebarCollapsed={isSidebarCollapsed} helpTrigger={helpTrigger} />}
+                    {activeSection === 'plan-cuentas' && <PlanCuentasView isSidebarCollapsed={isSidebarCollapsed} helpTrigger={helpTrigger} onOpenJournal={() => handleSectionChange('diario')} />}
                     {activeSection === 'solicitudes-pago' && <SolicitudesPagoRRHHView />}
                     {activeSection === 'diario' && <DiarioView />}
                     {activeSection === 'cuentas-cobrar' && <CuentasSaldosView side="RECEIVABLES" />}

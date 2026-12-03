@@ -34,6 +34,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { formatDateOnly, formatInstant, todayIso } from '../../utils/dateFormat';
 import { AccountImportPreview } from './AccountImportPreview';
 import { AccountBalanceAdjustDialog } from './AccountBalanceAdjustDialog';
+import { ManualJournalDialog } from './ManualJournalDialog';
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { normalizeSearchText } from '../../utils/searchText';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -219,10 +220,11 @@ function flattenTree(nodes: AccountNode[]): AccountNode[] {
 interface PlanCuentasViewProps {
   isSidebarCollapsed?: boolean;
   helpTrigger?: ReactNode;
+  onOpenJournal?: () => void;
 }
 
-export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger }: PlanCuentasViewProps) {
-  const { canPerform, user } = useAuth();
+export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpenJournal }: PlanCuentasViewProps) {
+  const { canPerform, user, selectedBranchId } = useAuth();
   const timeZone = user?.clientTenant?.timeZone;
   const canExportAccounts = canPerform('ACCOUNTING_CHART', 'export');
   const [costCentersOpen, setCostCentersOpen] = useState(false);
@@ -508,6 +510,7 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger }: Plan
 
   // «Ajustar saldo»: asiento publicado sin soporte contra la cuenta que elija el contador (p. ej. diferencial cambiario).
   const [adjustAccount, setAdjustAccount] = useState<AccountNode | null>(null);
+  const [manualJournalAccount, setManualJournalAccount] = useState<AccountNode | null>(null);
   const canAdjustBalance = canPerform('ACCOUNTING_JOURNAL', 'create');
   const isAdjustable = (account: AccountNode) => account.isActive && account.acceptsPostings !== false && (account.children?.length ?? 0) === 0;
   const adjustCounterOptions = useMemo(
@@ -1237,6 +1240,11 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger }: Plan
                       <ArrowRightLeft className="mr-1 size-3.5" /> Ajustar saldo
                     </Button>
                   )}
+                  {canAdjustBalance && (
+                    <Button variant="default" size="sm" className="w-full" data-testid="accounting-new-manual-journal" onClick={() => setManualJournalAccount(selectedAccount)}>
+                      <Plus className="mr-1 size-3.5" /> Nuevo ajuste manual
+                    </Button>
+                  )}
                   {canPerform('ACCOUNTING_CHART', 'edit') && (
                     <>
                       <Button variant="outline" size="sm" className="flex-1" onClick={() => openEditDialog(selectedAccount)}>
@@ -1549,6 +1557,38 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger }: Plan
         onClose={() => setAdjustAccount(null)}
         onDone={() => { setAdjustAccount(null); fetchAccounts(true); }}
       />
+
+      {manualJournalAccount && <ManualJournalDialog
+        key={manualJournalAccount.id}
+        account={{
+          id: manualJournalAccount.id,
+          code: manualJournalAccount.code,
+          name: manualJournalAccount.name,
+          isActive: manualJournalAccount.isActive,
+          allowManualEntry: manualJournalAccount.allowManualEntry,
+          acceptsPostings: manualJournalAccount.acceptsPostings !== false,
+          subtype: manualJournalAccount.subtype,
+          hasChildren: (manualJournalAccount._count?.children ?? manualJournalAccount.children.length) > 0,
+        }}
+        accounts={flatList.map((item) => ({
+          id: item.id,
+          code: item.code,
+          name: item.name,
+          isActive: item.isActive,
+          allowManualEntry: item.allowManualEntry,
+          acceptsPostings: item.acceptsPostings !== false,
+          subtype: item.subtype,
+          hasChildren: (item._count?.children ?? item.children.length) > 0,
+        }))}
+        baseCurrency={baseCurrency}
+        branchId={selectedBranchId}
+        onClose={() => setManualJournalAccount(null)}
+        onDone={() => {
+          setManualJournalAccount(null);
+          fetchAccounts(true);
+          onOpenJournal?.();
+        }}
+      />}
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
