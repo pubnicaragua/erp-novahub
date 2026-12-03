@@ -63,7 +63,10 @@ type SalesProductPickerProps = {
   catalogLoading?: boolean;
   catalogError?: boolean;
   allowOutOfStockSelection?: boolean;
-  otherLocationsPermissionModule: SalesOtherLocationsViewModule;
+  defaultAvailabilityFilter?: AvailabilityFilter;
+  includeInactiveProducts?: boolean;
+  otherLocationsPermissionModule?: SalesOtherLocationsViewModule;
+  showOtherLocations?: boolean;
   showSelectedVariant?: boolean;
   showSelectedStock?: boolean;
   customerSelected: boolean;
@@ -134,7 +137,10 @@ export function SalesProductPicker({
   catalogLoading = false,
   catalogError = false,
   allowOutOfStockSelection = false,
+  defaultAvailabilityFilter,
+  includeInactiveProducts = false,
   otherLocationsPermissionModule,
+  showOtherLocations = true,
   showSelectedVariant = true,
   showSelectedStock = true,
   customerSelected,
@@ -151,11 +157,14 @@ export function SalesProductPicker({
   const [quickPrice, setQuickPrice] = useState('');
   const [quickServiceTaxable, setQuickServiceTaxable] = useState(true);
   const [quickBusy, setQuickBusy] = useState(false);
-  const canViewOtherLocations = canPerform(otherLocationsPermissionModule, 'viewOtherLocations');
+  const canViewOtherLocations = Boolean(showOtherLocations && otherLocationsPermissionModule
+    && canPerform(otherLocationsPermissionModule, 'viewOtherLocations'));
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [brandFilter, setBrandFilter] = useState('all');
-  const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>(() => getDefaultAvailabilityFilter(warehouseId));
+  const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>(
+    () => defaultAvailabilityFilter || getDefaultAvailabilityFilter(warehouseId),
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [view, setView] = useState<PickerView>('cards');
   const [variantProductSelection, setVariantProductSelection] = useState<SalesCatalogItem | null>(null);
@@ -165,8 +174,8 @@ export function SalesProductPicker({
   const selectedVariantId = variantId || getSingleSalesVariant(selectedProduct)?.id;
 
   useEffect(() => {
-    setAvailabilityFilter(getDefaultAvailabilityFilter(warehouseId));
-  }, [warehouseId]);
+    setAvailabilityFilter(defaultAvailabilityFilter || getDefaultAvailabilityFilter(warehouseId));
+  }, [defaultAvailabilityFilter, warehouseId]);
 
   const categories = useMemo(() => {
     const values = new Map<string, string>();
@@ -187,7 +196,7 @@ export function SalesProductPicker({
     const query = normalizeSearch(search);
     return products
       .filter((product) => getItemType(product) === itemType)
-      .filter((product) => product.isActive !== false || String(product.id) === String(value || ''))
+      .filter((product) => includeInactiveProducts || product.isActive !== false || String(product.id) === String(value || ''))
       .filter((product) => {
         if (!query) return true;
         const searchable = [
@@ -196,7 +205,12 @@ export function SalesProductPicker({
           product.brand,
           product.commercialNote,
           getCategoryName(product),
-          ...(product.variants || []).map((variant) => (variant as { sku?: string | null }).sku),
+          ...(product.variants || []).flatMap((variant) => {
+            const attributes = Array.isArray(variant.attributes)
+              ? (variant.attributes as Array<{ value?: string }>).map((attribute) => attribute?.value)
+              : [];
+            return [(variant as { sku?: string | null }).sku, variant.name, ...attributes];
+          }),
         ].map(normalizeSearch).join(' ');
         return searchable.includes(query);
       })
@@ -210,7 +224,7 @@ export function SalesProductPicker({
         || availabilityFilter === 'all'
         || stockState(product, warehouseId, String(product.id) === String(value || '') ? selectedVariantId : getSingleSalesVariant(product)?.id) === availabilityFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availabilityFilter, brandFilter, categoryFilter, itemType, products, search, value, variantId, warehouseId]);
+  }, [availabilityFilter, brandFilter, categoryFilter, includeInactiveProducts, itemType, products, search, value, variantId, warehouseId]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PICKER_PAGE_SIZE));
   const page = Math.max(1, Math.min(currentPage, totalPages));
@@ -240,7 +254,7 @@ export function SalesProductPicker({
       setSearch('');
       setCategoryFilter('all');
       setBrandFilter('all');
-      setAvailabilityFilter(getDefaultAvailabilityFilter(warehouseId));
+      setAvailabilityFilter(defaultAvailabilityFilter || getDefaultAvailabilityFilter(warehouseId));
       setCurrentPage(1);
       setVariantProductSelection(null);
       setOtherLocationsProduct(null);
@@ -630,7 +644,7 @@ export function SalesProductPicker({
       <SalesOtherLocationsDialog
         product={otherLocationsProduct}
         warehouseId={warehouseId}
-        viewModule={otherLocationsPermissionModule}
+        viewModule={otherLocationsPermissionModule || 'SALES_INVOICES'}
         open={Boolean(otherLocationsProduct)}
         onOpenChange={(nextOpen) => { if (!nextOpen) setOtherLocationsProduct(null); }}
       />

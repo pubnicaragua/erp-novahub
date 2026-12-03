@@ -21,6 +21,7 @@ import { InventoryViewTutorial } from './InventoryViewTutorial';
 import { useDetailOpeningFeedback } from '../../hooks/useDetailOpeningFeedback';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { SalesProductPicker, type SalesCatalogItem } from '../ventas/SalesProductPicker';
 
 interface ControlStockViewProps {
   adjustments: any[];
@@ -185,6 +186,42 @@ function isAuditGeneratedAdjustment(adjustment: any): boolean {
   return Boolean(adjustment?.auditGenerated || adjustment?.auditId || adjustment?.auditNumber);
 }
 
+interface AdjustmentProductPickerProps {
+  products: SalesCatalogItem[];
+  warehouseId: string;
+  productId: string;
+  variantId: string;
+  disabled?: boolean;
+  className?: string;
+  onChange: (productId: string, variantId?: string) => void;
+}
+
+function AdjustmentProductPicker({ products, warehouseId, productId, variantId, disabled, className, onChange }: AdjustmentProductPickerProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <SalesProductPicker
+      products={products}
+      value={productId}
+      variantId={variantId}
+      onChange={(nextProductId, variant) => onChange(nextProductId, variant?.id)}
+      warehouseId={warehouseId}
+      itemType="PRODUCT"
+      placeholder="Buscar producto o variante..."
+      disabled={disabled}
+      open={open}
+      onOpenChange={setOpen}
+      allowOutOfStockSelection
+      defaultAvailabilityFilter="all"
+      includeInactiveProducts
+      showOtherLocations={false}
+      showSelectedStock={false}
+      customerSelected
+      className={className}
+    />
+  );
+}
+
 export function ControlStockView({ adjustments, warehouses, products, series = [], auditsForAdjustment = [], onRefresh, pagination, onSearchChange, onStatusChange }: ControlStockViewProps) {
   const { canPerform } = useAuth();
   const { openingId, startOpening } = useDetailOpeningFeedback();
@@ -316,6 +353,20 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
       });
   }, [products, newAdjustment.warehouseId]);
 
+  const adjustmentPickerProducts = useMemo(() => {
+    const warehouseId = newAdjustment.warehouseId;
+    return products
+      .filter((product: any) => warehouseId && productWarehouseIds(product).has(warehouseId))
+      .map((product: any) => {
+        const variants = Array.isArray(product.variants) ? product.variants : [];
+        const knownVariantIds = new Set(variants.map((variant: any) => String(variant?.id || '')));
+        const inferredVariants = adjustmentVariantRows(product, warehouseId)
+          .filter((variant) => !knownVariantIds.has(variant.variantId))
+          .map((variant) => ({ id: variant.variantId, sku: variant.variantSku, name: variant.variantLabel, isActive: true }));
+        return { ...product, variants: [...variants, ...inferredVariants].map((variant: any) => ({ ...variant, isActive: true })) };
+      }) as SalesCatalogItem[];
+  }, [products, newAdjustment.warehouseId]);
+
   const receptionProductOptions = useMemo(() => products
     .filter((product: any) => String(product?.itemType || product?.type || 'PRODUCT').toUpperCase() !== 'SERVICE')
     .sort((a: any, b: any) => String(a.code || '').localeCompare(String(b.code || ''), 'es', { numeric: true, sensitivity: 'base' }))
@@ -356,12 +407,13 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
     }));
   };
 
-  const handleAdjustmentProductChange = (value: string) => {
-    const option = adjustmentProductOptions.find((candidate: any) => candidate.value === value);
+  const handleAdjustmentProductChange = (productId: string, variantId = '') => {
+    const option = adjustmentProductOptions.find((candidate: any) => candidate.productId === productId
+      && String(candidate.variantId || '') === String(variantId || ''));
     setNewAdjustment((prev) => ({
       ...prev,
-      productId: option?.productId || value,
-      variantId: option?.variantId || '',
+      productId,
+      variantId,
       currentStock: Number(option?.stock || 0),
       actualStock: Number(option?.stock || 0),
     }));
@@ -731,7 +783,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
       <div className={`grid min-w-0 grid-cols-1 gap-6 ${selectedAdjustment ? 'xl:grid-cols-[13fr_7fr]' : 'xl:grid-cols-1'}`}>
         <div className="min-w-0">
           <div className="space-y-3 lg:hidden" data-tour="stock-table">
-         {isCreating && <Card className="rounded-2xl border-primary/30 bg-primary/5 p-4" data-tour="inventory-adjustment-form-data"><div className="mb-3 flex items-center justify-between" data-tour="inventory-adjustment-form-title"><div><p className="text-[10px] font-black uppercase tracking-widest text-primary">Nuevo ajuste</p><InventoryViewTutorial label="Cómo crear ajuste" targetPrefix="inventory-adjustment-form" copy={{ data: { description: 'Selecciona almacén, razón, producto, variante, cantidad real, costo y moneda.' }, actions: { description: 'Guarda el ajuste como borrador para revisarlo y aprobarlo.' } }} /></div><div className="flex gap-1" data-tour="inventory-adjustment-form-actions"><Button type="button" variant="ghost" size="icon" className="size-8 text-success" onClick={handleCreateAdjustment} disabled={saving} aria-label="Guardar ajuste">{saving ? <div className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Check className="size-4" />}</Button><Button type="button" variant="ghost" size="icon" className="size-8 text-destructive" onClick={() => setIsCreating(false)} disabled={saving} aria-label="Cancelar ajuste"><X className="size-4" /></Button></div></div><div className="grid gap-3 sm:grid-cols-2"><Select value={newAdjustment.warehouseId} onValueChange={(value) => handleAdjustmentWarehouseChange(value)}><SelectTrigger><SelectValue placeholder="Almacén" /></SelectTrigger><SelectContent>{warehouses.map((warehouse: any) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>)}</SelectContent></Select><Select value={newAdjustment.reason} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, reason: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{REASON_OPTIONS.map((reason) => <SelectItem key={reason.value} value={reason.value}>{reason.label}</SelectItem>)}</SelectContent></Select><Combobox options={adjustmentProductOptions} value={adjustmentSelectionValue(newAdjustment.productId, newAdjustment.variantId)} onChange={handleAdjustmentProductChange} placeholder="Buscar producto o variante..." searchPlaceholder="Buscar por código, nombre o variante..." emptyMessage={newAdjustment.warehouseId ? 'No hay productos en este almacén.' : 'Selecciona primero el almacén.'} maxVisibleOptions={adjustmentProductOptions.length} className="w-full sm:col-span-2" /><Input type="number" min={0} value={newAdjustment.actualStock} onChange={(event) => setNewAdjustment({ ...newAdjustment, actualStock: Number(event.target.value) || 0 })} placeholder="Cantidad real" />{canViewInventoryCost && <div className="flex gap-2"><Input type="number" min={0} step="0.01" value={newAdjustment.unitCost} onChange={(event) => setNewAdjustment({ ...newAdjustment, unitCost: roundReferenceCost(event.target.value) })} placeholder="Costo" currencyPrecision /><Select value={newAdjustment.currency} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, currency: value })}><SelectTrigger className="w-24"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">NIO</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent></Select></div>}</div></Card>}
+         {isCreating && <Card className="rounded-2xl border-primary/30 bg-primary/5 p-4" data-tour="inventory-adjustment-form-data"><div className="mb-3 flex items-center justify-between" data-tour="inventory-adjustment-form-title"><div><p className="text-[10px] font-black uppercase tracking-widest text-primary">Nuevo ajuste</p><InventoryViewTutorial label="Cómo crear ajuste" targetPrefix="inventory-adjustment-form" copy={{ data: { description: 'Selecciona almacén, razón, producto, variante, cantidad real, costo y moneda.' }, actions: { description: 'Guarda el ajuste como borrador para revisarlo y aprobarlo.' } }} /></div><div className="flex gap-1" data-tour="inventory-adjustment-form-actions"><Button type="button" variant="ghost" size="icon" className="size-8 text-success" onClick={handleCreateAdjustment} disabled={saving} aria-label="Guardar ajuste">{saving ? <div className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Check className="size-4" />}</Button><Button type="button" variant="ghost" size="icon" className="size-8 text-destructive" onClick={() => setIsCreating(false)} disabled={saving} aria-label="Cancelar ajuste"><X className="size-4" /></Button></div></div><div className="grid gap-3 sm:grid-cols-2"><Select value={newAdjustment.warehouseId} onValueChange={(value) => handleAdjustmentWarehouseChange(value)}><SelectTrigger><SelectValue placeholder="Almacén" /></SelectTrigger><SelectContent>{warehouses.map((warehouse: any) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>)}</SelectContent></Select><Select value={newAdjustment.reason} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, reason: value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{REASON_OPTIONS.map((reason) => <SelectItem key={reason.value} value={reason.value}>{reason.label}</SelectItem>)}</SelectContent></Select><AdjustmentProductPicker products={adjustmentPickerProducts} warehouseId={newAdjustment.warehouseId} productId={newAdjustment.productId} variantId={newAdjustment.variantId} onChange={handleAdjustmentProductChange} disabled={!newAdjustment.warehouseId} className="w-full sm:col-span-2" /><Input type="number" min={0} value={newAdjustment.actualStock} onChange={(event) => setNewAdjustment({ ...newAdjustment, actualStock: Number(event.target.value) || 0 })} placeholder="Cantidad real" />{canViewInventoryCost && <div className="flex gap-2"><Input type="number" min={0} step="0.01" value={newAdjustment.unitCost} onChange={(event) => setNewAdjustment({ ...newAdjustment, unitCost: roundReferenceCost(event.target.value) })} placeholder="Costo" currencyPrecision /><Select value={newAdjustment.currency} onValueChange={(value) => setNewAdjustment({ ...newAdjustment, currency: value })}><SelectTrigger className="w-24"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">NIO</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent></Select></div>}</div></Card>}
         {filteredData.length === 0 && !isCreating ? <Card className="rounded-2xl border-dashed p-8 text-center text-muted-foreground"><Scale className="mx-auto mb-2 size-9 opacity-20" /><p>No hay ajustes</p></Card> : filteredData.map((adjustment: any) => { const isApproving = approvingId === adjustment.id; const auditGenerated = isAuditGeneratedAdjustment(adjustment); const isOpening = String(openingId) === String(adjustment.id); return <Card key={adjustment.id} aria-busy={isOpening || undefined} data-detail-opening={isOpening ? 'true' : undefined} className="min-w-0 cursor-pointer rounded-2xl border-border/50 bg-card/70 p-4 shadow-sm transition-colors hover:bg-muted/30" onClick={() => openAdjustment(adjustment)}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><p className="truncate font-mono font-bold">{adjustment.number}</p>{isOpening && <span role="status" className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-primary"><Loader2 className="size-3 animate-spin" /> Abriendo…</span>}</div><p className="mt-1 truncate text-xs text-muted-foreground">{adjustment.warehouse?.name || 'Sin almacén'}</p></div><Badge className={`shrink-0 text-[10px] ${getStatusBadge(adjustment.status)}`}>{adjustment.status === 'APPROVED' ? 'Aprobado' : 'Borrador'}</Badge></div>{auditGenerated && <Badge variant="outline" className="mt-3 w-fit border-warning bg-warning/10 text-[9px] font-bold text-warning">Auditoría {adjustment.auditNumber || 'vinculada'} · aprobar en Manager global</Badge>}<div className={`mt-4 grid grid-cols-2 gap-3 border-t border-border/40 pt-3 text-xs ${canViewInventoryCost ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}><div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Razón</p><p className="truncate">{REASON_OPTIONS.find((reason) => reason.value === adjustment.reason)?.label || adjustment.reason}</p></div><div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Artículos</p><p className="font-bold tabular-nums">{adjustment.items?.length || 0}</p></div>{canViewInventoryCost && <div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Costo</p><p className="font-bold tabular-nums">{adjustment.items?.[0] ? `${adjustment.items[0].currency} ${formatReferenceCost(adjustment.items[0].unitCost)}` : '—'}</p></div>}</div>{adjustment.status === 'DRAFT' && auditGenerated && <p className="mt-3 border-t border-border/40 pt-3 text-[10px] font-semibold leading-relaxed text-warning">Este borrador solo puede aprobarse desde el panel del Manager global.</p>}{adjustment.status === 'DRAFT' && !auditGenerated && canPerform('INVENTORY_ADJUSTMENTS', 'approve') && <div className="mt-3 flex justify-end border-t border-border/40 pt-3"><Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-success" onClick={(e) => { e.stopPropagation(); handleApproveAdjustment(adjustment.id); }} disabled={isApproving}>{isApproving ? <div className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <CheckCircle className="size-3.5" />} Aprobar</Button></div>}</Card>; })}
         </div>
 
@@ -778,14 +830,13 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                   </Select>
                 </TableCell>
                 <TableCell>
-                  <Combobox
-                    options={adjustmentProductOptions}
-                    value={adjustmentSelectionValue(newAdjustment.productId, newAdjustment.variantId)}
+                  <AdjustmentProductPicker
+                    products={adjustmentPickerProducts}
+                    warehouseId={newAdjustment.warehouseId}
+                    productId={newAdjustment.productId}
+                    variantId={newAdjustment.variantId}
                     onChange={handleAdjustmentProductChange}
-                    placeholder="Buscar producto o variante..."
-                    searchPlaceholder="Buscar por código, nombre o variante..."
-                    emptyMessage={newAdjustment.warehouseId ? 'No hay productos en este almacén.' : 'Selecciona primero el almacén.'}
-                    maxVisibleOptions={adjustmentProductOptions.length}
+                    disabled={!newAdjustment.warehouseId}
                     className="w-60 min-w-60"
                   />
                 </TableCell>
