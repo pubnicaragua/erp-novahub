@@ -1,6 +1,7 @@
 import React from 'react';
 import { EMPLOYEE_STATUS_SUFFIX, sortEmployees } from './employeeOrder';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { DollarSign, Calculator, CheckCircle, Building2, ChevronDown, ChevronUp, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Wallet, Receipt, Send, Pencil, CalendarDays } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -95,6 +96,7 @@ const getCurrentPayrollPeriod = (frequency: PayrollFrequency, referenceDate = ne
 export function NominasView({ payrolls, employees, onRefresh }: any) {
   const { displayCurrency, displayMode, valuationMode, valuationModeLabel, valuationModeSuffix, formatCurrentAmount, formatExplicitAmount, convertAmount, convertCurrentAmount } = useCurrency();
   const { user, canPerform } = useAuth();
+  const queryClient = useQueryClient();
   const [filterEmployee, setFilterEmployee] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [includeCommissions, setIncludeCommissions] = useState(true);
@@ -338,6 +340,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
     const actionToken = beginNotificationAction();
     try {
       const response: any = await hrService.createPaymentRequest({ requestType: 'PAYROLL', sourceId: id });
+      void queryClient.invalidateQueries({ queryKey: ['hr-payment-requests'] });
       toast.success(!response?.sourcePaymentStatus
         ? 'Ya existe una solicitud abierta; revisa la bandeja de pagos.'
         : response.workflow === 'HR_INTERNAL'
@@ -385,6 +388,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
           notificationBatchId,
         }))
       );
+      void queryClient.invalidateQueries({ queryKey: ['hr-payment-requests'] });
       const workflows = new Set(responses.map((response) => response?.workflow));
       const hasExistingRequest = responses.some((response) => !response?.sourcePaymentStatus);
       const destination = workflows.size === 1 && workflows.has('HR_INTERNAL')
