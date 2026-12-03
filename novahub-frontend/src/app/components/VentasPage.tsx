@@ -262,10 +262,12 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     staleTime: 30_000,
   });
   const customersCatalogQuery = useQuery({
-    queryKey: ['sales', 'customers-catalog', tenantKey, 'all'],
+    queryKey: ['sales', 'customers-catalog', tenantKey, activeSection, 'active'],
     // El lookup limita cada página a 200 y ordena por nombre; con una sola página
     // los clientes más nuevos (o con nombres tardíos) no aparecían al facturar.
-    queryFn: ({ signal }) => customersService.getAllLookup({ status: 'ACTIVE' }, signal),
+    queryFn: ({ signal }) => activeSection === 'pagos-recibidos'
+      ? paymentsService.getAllCustomerLookup({ status: 'ACTIVE' }, signal)
+      : customersService.getAllLookup({ status: 'ACTIVE' }, signal),
     // El flujo consumidor autoriza el lookup mínimo; no se exige abrir la
     // pantalla completa de Clientes para facturar, cobrar o devolver.
     enabled: canViewSalesSection(activeSection) && needsGenericCustomersCatalog,

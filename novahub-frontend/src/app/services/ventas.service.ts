@@ -422,6 +422,16 @@ export const paymentsService = {
   getIntegrationPolicy: () => api.get<{ financeEnabled: boolean; accountingEnabled: boolean; accountingRequired: boolean }>('/sales/integration-policy'),
   getAll: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<PaymentReceived>>('/sales/payments', { params: filters as any, signal }),
   getSummary: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaymentKpiSummary>('/sales/payments/summary', { params: filters as any, signal }),
+  getCustomerLookup: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<Pick<Customer,
+    'id' | 'code' | 'name' | 'companyName' | 'status' | 'phone' | 'contactPhone'
+    | 'balance' | 'balanceDue' | 'balanceFavor' | 'openingBalanceDue' | 'openingBalanceFavor'
+    | 'customerBalanceAdjustmentDue' | 'generalBalanceDue'
+  >>>('/sales/payments/customers/lookup', { params: filters as any, signal }),
+  getAllCustomerLookup: (filters?: ApiFilters, signal?: AbortSignal) => fetchAllReportPages<Pick<Customer,
+    'id' | 'code' | 'name' | 'companyName' | 'status' | 'phone' | 'contactPhone'
+    | 'balance' | 'balanceDue' | 'balanceFavor' | 'openingBalanceDue' | 'openingBalanceFavor'
+    | 'customerBalanceAdjustmentDue' | 'generalBalanceDue'
+  >>((page) => paymentsService.getCustomerLookup(page, signal), { ...filters, pageSize: 200 }, signal),
   getEligibleCredits: (customerId: string, branchId?: string, signal?: AbortSignal) => api.get<CreditNote[]>('/sales/payments/eligible-credits', {
     params: { customerId, ...(branchId ? { branchId } : {}) },
     signal,

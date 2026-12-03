@@ -816,7 +816,7 @@ export function ForceSalesPortfoliosView({
                           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound className="size-4" /></span>
                           <div className="min-w-0 flex-1">
                             <h3 className="break-words text-sm font-bold leading-snug text-foreground">{record.customer.name}</h3>
-                            <p className="mt-1 break-words text-[11px] text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)} · moneda base` : ''}</p>
+                            <p className="mt-1 break-words text-[11px] text-muted-foreground">{record.customer.code || 'Sin código'}{(record.customer.balanceDue ?? record.customer.balance) !== undefined ? ` · Saldo ${formatBalance(record.customer.balanceDue ?? record.customer.balance)} · moneda base` : ''}</p>
                             {customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}
                           </div>
                         </div>
@@ -850,7 +850,7 @@ export function ForceSalesPortfoliosView({
                   </TableHeader>
                   <TableBody>
                     {customerRows.map((record) => <TableRow key={record.row.assignmentId}>
-                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{record.customer.balance !== undefined ? ` · Saldo ${formatBalance(record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
+                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{(record.customer.balanceDue ?? record.customer.balance) !== undefined ? ` · Saldo ${formatBalance(record.customer.balanceDue ?? record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
                       <TableCell className="max-w-[250px] whitespace-normal text-xs text-muted-foreground">{record.address}</TableCell>
                       <TableCell><Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'}>{record.statusLabel}</Badge></TableCell>
                       <TableCell className="text-right"><div className="flex min-w-0 flex-wrap justify-end gap-2">{renderCustomerActions(record)}</div></TableCell>
