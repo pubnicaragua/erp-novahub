@@ -83,6 +83,7 @@ import { DateField } from '../ui/DateField';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { SalesKpiCard } from '../ventas/SalesKpiCard';
 import { ActivityViewHeader } from './ActivityViewHeader';
+import { TaskAttachmentPreviewList } from './TaskAttachmentPreviewList';
 import { TaskSavedViews, type TaskViewFilters } from './TaskSavedViews';
 import { TaskProgressCell } from './TaskProgressCell';
 import { getTaskProgress } from './actividades.progress';
@@ -1695,8 +1696,18 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
               <Input
                 type="file"
                 multiple
-                onChange={(e) => setEvidenceFiles(Array.from(e.target.files || []).slice(0, 10))}
+                disabled={actionLoading}
+                onChange={(e) => {
+                  setEvidenceFiles(Array.from(e.currentTarget.files || []).slice(0, MAX_TASK_EVIDENCE_FILES));
+                  e.currentTarget.value = '';
+                }}
                 className="h-11 rounded-xl bg-background file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:font-bold file:text-primary"
+              />
+              <TaskAttachmentPreviewList
+                files={evidenceFiles}
+                disabled={actionLoading}
+                label="Vista previa de archivos para completar la tarea"
+                onRemove={(index) => setEvidenceFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
               />
               <Label className="text-xs font-semibold text-muted-foreground">O usa un enlace externo</Label>
               <Input
@@ -1776,16 +1787,12 @@ export const TareasView: React.FC<TareasViewProps> = ({ data, loading, summaryEr
               <p className="text-[10px] text-muted-foreground">También puedes copiar una captura y pegarla con Ctrl+V mientras este diálogo está abierto. Máximo 10 archivos.</p>
               {evidenceFiles.length > 0 && <div aria-live="polite" className="space-y-1.5 rounded-xl border border-border/50 bg-muted/[0.12] p-2.5">
                 <p className="text-[10px] font-semibold text-muted-foreground">{evidenceFiles.length} de {MAX_TASK_EVIDENCE_FILES} archivos adjuntos</p>
-                <ul className="space-y-1">
-                  {evidenceFiles.map((file, index) => <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="flex min-w-0 items-center gap-2 rounded-lg bg-background/70 px-2 py-1.5">
-                    <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate text-[11px] font-medium" title={file.name}>{file.name}</span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</span>
-                    <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={`Quitar ${file.name}`} disabled={actionLoading} onClick={() => setEvidenceFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}>
-                      <XCircle className="size-4" />
-                    </Button>
-                  </li>)}
-                </ul>
+                <TaskAttachmentPreviewList
+                  files={evidenceFiles}
+                  disabled={actionLoading}
+                  label="Vista previa de archivos para enviar a aprobación"
+                  onRemove={(index) => setEvidenceFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                />
               </div>}
               <Input
                 placeholder="O enlace externo https://..."

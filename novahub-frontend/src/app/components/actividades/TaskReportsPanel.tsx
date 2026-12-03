@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Loader2, Paperclip, Send, X } from 'lucide-react';
+import { Loader2, Send } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -9,7 +9,8 @@ import { Label } from '../ui/label';
 import { asList, invalidateTenantQueries, useTenantQuery } from '../../hooks/useTenantQuery';
 import { tasksService } from '../../services/actividades.service';
 import { storageService } from '../../services/storage.service';
-import { ReportEntry, formatFileSize } from './ReportEntry';
+import { ReportEntry } from './ReportEntry';
+import { TaskAttachmentPreviewList } from './TaskAttachmentPreviewList';
 import type { ActivityReport } from '../../types';
 
 interface TaskReportsPanelProps {
@@ -148,24 +149,22 @@ export function TaskReportsPanel({ taskId, canReport, canReview, onChanged }: Ta
                 id={`report-files-${taskId}`}
                 type="file"
                 multiple
-                onChange={(event) => setFiles(Array.from(event.target.files || []).slice(0, 10))}
+                onChange={(event) => {
+                  setFiles(Array.from(event.currentTarget.files || []).slice(0, 10));
+                  event.currentTarget.value = '';
+                }}
                 className="h-10 rounded-xl bg-background text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:font-bold file:text-primary"
+                disabled={sending}
               />
             </div>
           </div>
           {files.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label="Archivos por enviar">
-              {files.map((file, index) => (
-                <li key={`${file.name}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border/50 bg-background px-2 py-1 text-xs">
-                  <Paperclip className="size-3 shrink-0 text-primary" />
-                  <span className="min-w-0 truncate">{file.name}</span>
-                  <span className="shrink-0 text-[10px] text-muted-foreground">{formatFileSize(file.size)}</span>
-                  <button type="button" aria-label={`Quitar ${file.name}`} className="shrink-0 text-muted-foreground hover:text-destructive" onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}>
-                    <X className="size-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <TaskAttachmentPreviewList
+              files={files}
+              disabled={sending}
+              label="Vista previa de archivos por enviar"
+              onRemove={(index) => setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+            />
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-muted-foreground">Queda guardado con tu nombre y fecha; el equipo y quien revisa lo ven en Reportes.</p>

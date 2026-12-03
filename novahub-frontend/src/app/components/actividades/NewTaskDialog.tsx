@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlignLeft, CalendarClock, CheckCircle2, Flag, ListTodo, Loader2, Paperclip, Plus, Tag, UsersRound, XCircle } from 'lucide-react';
+import { AlignLeft, CalendarClock, CheckCircle2, Flag, ListTodo, Loader2, Paperclip, Plus, Tag, UsersRound } from 'lucide-react';
 import type { ActivityCategory, ActivityCustomField } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -16,6 +16,7 @@ import { storageService } from '../../services/storage.service';
 import { invalidateTenantQueries } from '../../hooks/useTenantQuery';
 import type { useActivityCategories } from './useActivityCategories';
 import { CUSTOM_FIELD_PRESETS, MAX_CUSTOM_FIELD_LENGTH, MAX_CUSTOM_FIELDS, toCustomFieldsRecord } from './actividades.constants';
+import { TaskAttachmentPreviewList } from './TaskAttachmentPreviewList';
 
 /** Valor centinela del selector de categoría del formulario (Radix no admite ''). */
 export const CATEGORY_NONE = 'NONE';
@@ -413,18 +414,12 @@ export const NewTaskDialog = forwardRef<NewTaskDialogHandle, NewTaskDialogProps>
               {newTaskFiles.length > 0 && (
                 <div aria-live="polite" className="space-y-1.5 rounded-xl border border-border/50 bg-muted/[0.12] p-2.5">
                   <p className="text-[10px] font-semibold text-muted-foreground">{newTaskFiles.length} de {MAX_TASK_EVIDENCE_FILES} archivos seleccionados</p>
-                  <ul className="space-y-1">
-                    {newTaskFiles.map((file, index) => (
-                      <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="flex min-w-0 items-center gap-2 rounded-lg bg-background/70 px-2 py-1.5">
-                        <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 break-words text-[11px] font-medium [overflow-wrap:anywhere]" title={file.name}>{file.name}</span>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</span>
-                        <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={`Quitar ${file.name}`} disabled={isCreating} onClick={() => setNewTaskFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}>
-                          <XCircle className="size-4" />
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
+                  <TaskAttachmentPreviewList
+                    files={newTaskFiles}
+                    disabled={isCreating}
+                    label="Vista previa de archivos adjuntos de la tarea"
+                    onRemove={(index) => setNewTaskFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                  />
                 </div>
               )}
             </div>
