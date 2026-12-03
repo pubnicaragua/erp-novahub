@@ -511,6 +511,8 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
   // «Ajustar saldo»: asiento publicado sin soporte contra la cuenta que elija el contador (p. ej. diferencial cambiario).
   const [adjustAccount, setAdjustAccount] = useState<AccountNode | null>(null);
   const [manualJournalAccount, setManualJournalAccount] = useState<AccountNode | null>(null);
+  const [manualJournalPickerOpen, setManualJournalPickerOpen] = useState(false);
+  const [manualJournalAccountId, setManualJournalAccountId] = useState('');
   const canAdjustBalance = canPerform('ACCOUNTING_JOURNAL', 'create');
   const isAdjustable = (account: AccountNode) => account.isActive && account.acceptsPostings !== false && (account.children?.length ?? 0) === 0;
   const adjustCounterOptions = useMemo(
@@ -976,6 +978,54 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       <CostCentersDialog open={costCentersOpen} onOpenChange={setCostCentersOpen} canEdit={canPerform('ACCOUNTING_CONFIG', 'edit')} />
+      <Dialog
+        open={manualJournalPickerOpen}
+        onOpenChange={(open) => {
+          setManualJournalPickerOpen(open);
+          if (!open) setManualJournalAccountId('');
+        }}
+      >
+        <DialogContent className="w-[calc(100%-2rem)] max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Nuevo ajuste manual</DialogTitle>
+            <DialogDescription>Selecciona la cuenta que iniciará el asiento. Luego podrás agregar una o más contrapartidas.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="manual-journal-account-picker">Cuenta contable</Label>
+            <Combobox
+              id="manual-journal-account-picker"
+              options={flatList.map((account) => ({
+                label: `${account.code} · ${account.name}`,
+                value: account.id,
+                description: `${getSubtypeLabel(account.subtype)} · ${account.isActive ? 'Activa' : 'Inactiva'}`,
+              }))}
+              value={manualJournalAccountId}
+              onChange={setManualJournalAccountId}
+              maxVisibleOptions={500}
+              placeholder="Selecciona una cuenta"
+              searchPlaceholder="Buscar por código o nombre..."
+              emptyMessage="No hay cuentas en el plan de cuentas"
+              ariaLabel="Cuenta inicial del ajuste manual"
+              className="h-10"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManualJournalPickerOpen(false)}>Cancelar</Button>
+            <Button
+              disabled={!manualJournalAccountId}
+              onClick={() => {
+                const account = flatList.find((item) => item.id === manualJournalAccountId);
+                if (!account) return;
+                setManualJournalPickerOpen(false);
+                setManualJournalAccountId('');
+                setManualJournalAccount(account);
+              }}
+            >
+              Continuar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <ImportProgressOverlay open={previewLoading} progress={previewProgress} title="Preparando previsualización" description="Leyendo las hojas, validando la jerarquía y preparando las cuentas para revisión." />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1009,6 +1059,20 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
           {canPerform('ACCOUNTING_CHART', 'create') && (
             <Button variant="outline" size="sm" className="gap-1.5 rounded-xl" onClick={() => setImportOpen(true)}>
               <Upload className="size-4 shrink-0 text-primary" /> Importar
+            </Button>
+          )}
+          {canAdjustBalance && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-xl border-primary/40 text-primary hover:text-primary"
+              data-testid="accounting-new-manual-journal-toolbar"
+              onClick={() => {
+                setManualJournalAccountId('');
+                setManualJournalPickerOpen(true);
+              }}
+            >
+              <Plus className="size-4 shrink-0" /> Nuevo ajuste manual
             </Button>
           )}
           {canPerform('ACCOUNTING_CHART', 'create') && (
