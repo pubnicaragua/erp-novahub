@@ -126,7 +126,7 @@ function NuevaActividadForm({ onOpenChange, initialKind, initialDate, timezone, 
         toast.success('Tarea creada. También aparece en Actividades.');
       } else if (kind === 'REMINDER') {
         await remindersService.create({
-          title: title.trim(), description: description.trim() || undefined, reminderDate: start.toISOString(),
+          title: title.trim(), description: description.trim() || undefined, eventDate: start.toISOString(), advanceMinutes: 0,
           scope: 'PERSONAL', targetId: JSON.stringify([user.id]),
         } as never);
         toast.success('Recordatorio creado. También aparece en Actividades.');
@@ -141,7 +141,7 @@ function NuevaActividadForm({ onOpenChange, initialKind, initialDate, timezone, 
         if (minutes > 0 && created?.id && can.REMINDER) {
           try {
             await remindersService.create({
-              title: `Recordatorio: ${title.trim()}`, reminderDate: new Date(start.getTime() - minutes * 60_000).toISOString(),
+              title: `Recordatorio: ${title.trim()}`, eventDate: start.toISOString(), advanceMinutes: minutes,
               scope: 'PERSONAL', targetId: JSON.stringify([user.id]), activityId: created.id,
             } as never);
           } catch (e) {

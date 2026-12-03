@@ -6,7 +6,7 @@ import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Plus, Search, Bell, BellRing, BellOff, Clock, Eye } from 'lucide-react';
+import { Plus, Search, Bell, BellRing, BellOff, Clock, Eye, Pencil } from 'lucide-react';
 import { remindersService } from '../../services/actividades.service';
 import { usersService } from '../../services/users.service';
 import { hrService } from '../../services/hr.service';
@@ -23,6 +23,63 @@ import { ActivityDetailSheet } from './ActivityDetailSheet';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 
 type ReminderRepeatUnit = NonNullable<Reminder['repeatUnit']>;
+type ReminderFrequency = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
+
+interface ReminderFormData {
+  title: string;
+  description: string;
+  eventDate: string;
+  advanceMinutes: string;
+  repeatFrequency: ReminderFrequency;
+  repeatInterval: string;
+  repeatUnit: ReminderRepeatUnit;
+  scope: string;
+  selectedUsers: string[];
+  selectedDept: string;
+  status: string;
+}
+
+const emptyReminderForm = (): ReminderFormData => ({
+  title: '',
+  description: '',
+  eventDate: '',
+  advanceMinutes: '0',
+  repeatFrequency: 'NONE',
+  repeatInterval: '1',
+  repeatUnit: 'DAYS',
+  scope: 'PERSONAL',
+  selectedUsers: [],
+  selectedDept: '',
+  status: 'PENDING',
+});
+
+function toDateTimeLocal(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function getReminderFrequency(reminder: Reminder): ReminderFrequency {
+  const interval = Number(reminder.repeatInterval);
+  if (!interval || !reminder.repeatUnit) return 'NONE';
+  if (interval === 1 && reminder.repeatUnit === 'DAYS') return 'DAILY';
+  if (interval === 1 && reminder.repeatUnit === 'WEEKS') return 'WEEKLY';
+  if (interval === 1 && reminder.repeatUnit === 'MONTHS') return 'MONTHLY';
+  return 'CUSTOM';
+}
+
+function getPersonalRecipientIds(targetId?: string) {
+  if (!targetId) return [];
+  try {
+    const parsed: unknown = JSON.parse(targetId);
+    if (Array.isArray(parsed)) return parsed.map((id) => String(id));
+    if (typeof parsed === 'string' && parsed.trim()) return [parsed];
+  } catch {
+    // Algunos recordatorios antiguos almacenan un solo ID sin JSON.
+  }
+  return [targetId];
+}
 
 const reminderRepeatUnits = {
   MINUTES: ['minuto', 'minutos'],
@@ -51,7 +108,9 @@ interface RecordatoriosViewProps {
 
 export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, loading, summaryError = false, onRefresh, notificationTargetId, onClearNotificationTarget }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
 
   useEffect(() => {
@@ -67,27 +126,19 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
 
   const { canPerform } = useAuth();
   const canViewHr = canPerform('HR', 'view');
+  const canEditReminder = canPerform('ACTIVITIES_REMINDERS', 'edit');
+  const canChangeReminderStatus = canPerform('ACTIVITIES_REMINDERS', 'changeStatus');
+  const canCreateReminder = canPerform('ACTIVITIES_REMINDERS', 'create');
   const usersQuery = useTenantQuery<any[]>(['activities', 'reminder-users'], signal => usersService.getLookup(undefined, signal), {
-    enabled: Boolean(isAddOpen || selectedReminder),
+    enabled: Boolean(isEditorOpen || selectedReminder),
   });
   const departmentsQuery = useTenantQuery<any[]>(['activities', 'department-lookup'], signal => hrService.getDepartmentLookup(signal) as any, {
-    enabled: isAddOpen && canViewHr,
+    enabled: isEditorOpen && canViewHr,
   });
   const availableUsers = asList(usersQuery.data);
   const availableDepts = asList(departmentsQuery.data);
 
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    reminderDate: '',
-    advanceMinutes: '0',
-    repeatFrequency: 'NONE',
-    repeatInterval: '1',
-    repeatUnit: 'DAYS' as ReminderRepeatUnit,
-    scope: 'PERSONAL',
-    selectedUsers: [] as string[],
-    selectedDept: ''
-  });
+  const [formData, setFormData] = useState<ReminderFormData>(emptyReminderForm);
 
   const statusOpts = [
     { value: 'PENDING', label: 'Pendiente', color: 'bg-amber-500/10 text-amber-500' },
@@ -97,93 +148,121 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
   ];
 
   const columns = [
-    { key: 'title', header: 'Recordatorio', width: '30%', editable: canPerform('ACTIVITIES_REMINDERS', 'edit'), render: (value: unknown, row: Reminder) => (
+    { key: 'title', header: 'Recordatorio', width: '30%', render: (value: unknown, row: Reminder) => (
       <div className="min-w-0 space-y-1">
         <p className="break-words">{String(value || '—')}</p>
         {reminderRepeatLabel(row) && <span className="inline-flex max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">{reminderRepeatLabel(row)}</span>}
       </div>
     ) },
-    { key: 'description', header: 'Mensaje', width: '35%', editable: canPerform('ACTIVITIES_REMINDERS', 'edit') },
-    { key: 'reminderDate', header: 'Fecha Aviso', width: '150px', editable: canPerform('ACTIVITIES_REMINDERS', 'edit'), type: 'datetime-local' as const, render: (val: any) => val ? format(new Date(val), 'dd/MM/yyyy HH:mm') : '-' },
+    { key: 'description', header: 'Mensaje', width: '35%', render: (value: unknown) => <div className="min-w-0 break-words text-xs leading-5 [overflow-wrap:anywhere]">{String(value || '—')}</div> },
+    { key: 'reminderDate', header: 'Fecha Aviso', width: '150px', render: (val: any) => val ? format(new Date(val), 'dd/MM/yyyy HH:mm') : '-' },
     {
-      key: 'status', header: 'Estado', width: '120px', editable: canPerform('ACTIVITIES_REMINDERS', 'changeStatus'), type: 'select' as const, options: statusOpts,
+      key: 'status', header: 'Estado', width: '120px',
       render: (val: any) => { const o = statusOpts.find(x => x.value === (val || '').toUpperCase()); return <Badge variant="outline" className={cn('text-[9px] font-black uppercase px-2 py-0.5 border-none', o?.color || 'bg-muted/20 text-muted-foreground')}>{o?.label || val}</Badge>; }
     },
     {
-      key: 'scope', header: 'Alcance', width: '120px', editable: canPerform('ACTIVITIES_REMINDERS', 'edit'), type: 'select' as const, options: [
-        { value: 'GLOBAL', label: 'Global' },
-        { value: 'DEPARTMENT', label: 'Departamental' },
-        { value: 'PERSONAL', label: 'Personal' }
-      ],
+      key: 'scope', header: 'Alcance', width: '120px',
       render: (val: any) => <span className="text-xs font-medium capitalize">{String(val || 'PERSONAL').toLowerCase()}</span>
     },
   ];
 
-  const handleUpdate = async (id: string | number, updates: Partial<Reminder>) => {
-    const hasStatus = Object.prototype.hasOwnProperty.call(updates, 'status');
-    const hasOtherFields = Object.keys(updates).some((key) => key !== 'status');
-    if ((hasStatus && !canPerform('ACTIVITIES_REMINDERS', 'changeStatus'))
-      || (hasOtherFields && !canPerform('ACTIVITIES_REMINDERS', 'edit'))) return;
-    try { await remindersService.update(id as string, updates); toast.success('Recordatorio actualizado'); onRefresh(); }
-    catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'Error al actualizar recordatorio'); }
+  const openCreate = () => {
+    setEditingReminder(null);
+    setFormData(emptyReminderForm());
+    setIsEditorOpen(true);
   };
 
-  const handleAdd = async () => {
+  const openEdit = (reminder: Reminder) => {
+    setEditingReminder(reminder);
+    setFormData({
+      ...emptyReminderForm(),
+      title: reminder.title || '',
+      description: reminder.description || '',
+      eventDate: toDateTimeLocal(reminder.eventDate || reminder.reminderDate),
+      advanceMinutes: String(reminder.advanceMinutes ?? 0),
+      repeatFrequency: getReminderFrequency(reminder),
+      repeatInterval: String(reminder.repeatInterval || 1),
+      repeatUnit: reminder.repeatUnit || 'DAYS',
+      scope: reminder.scope || 'PERSONAL',
+      selectedUsers: reminder.scope === 'PERSONAL' ? getPersonalRecipientIds(reminder.targetId) : [],
+      selectedDept: reminder.scope === 'DEPARTMENT' ? reminder.targetId || '' : '',
+      status: reminder.status || 'PENDING',
+    });
+    setIsEditorOpen(true);
+  };
+
+  const closeEditor = (open: boolean) => {
+    setIsEditorOpen(open);
+    if (!open) {
+      setEditingReminder(null);
+      setFormData(emptyReminderForm());
+    }
+  };
+
+  const handleSave = async () => {
+    const isEditing = Boolean(editingReminder);
+    const mayEditFields = !isEditing || canEditReminder;
+    const mayChangeStatus = isEditing && canChangeReminderStatus;
+    if ((!isEditing && !canCreateReminder) || (isEditing && !mayEditFields && !mayChangeStatus)) return;
+    setIsSaving(true);
     try {
-      if (!formData.title.trim()) {
-        toast.error('El título es requerido');
-        return;
-      }
-      if (!formData.reminderDate) {
-        toast.error('La fecha y hora son requeridas');
-        return;
-      }
+      const payload: Partial<Reminder> = {};
+      if (mayEditFields) {
+        if (!formData.title.trim()) { toast.error('El título es requerido'); return; }
+        if (!formData.eventDate) { toast.error('La fecha y hora son requeridas'); return; }
+        const eventDate = new Date(formData.eventDate);
+        if (!Number.isFinite(eventDate.getTime())) { toast.error('La fecha y hora no son válidas'); return; }
 
-      let targetId = '';
-      if (formData.scope === 'PERSONAL') {
-        if (formData.selectedUsers.length === 0) { toast.error('Selecciona al menos un usuario'); return; }
-        targetId = JSON.stringify(formData.selectedUsers);
-      } else if (formData.scope === 'DEPARTMENT') {
-        if (!formData.selectedDept) { toast.error('Selecciona un departamento'); return; }
-        targetId = formData.selectedDept;
+        let targetId = '';
+        if (formData.scope === 'PERSONAL') {
+          if (formData.selectedUsers.length === 0) { toast.error('Selecciona al menos un usuario'); return; }
+          targetId = JSON.stringify(formData.selectedUsers);
+        } else if (formData.scope === 'DEPARTMENT') {
+          if (!formData.selectedDept) { toast.error('Selecciona un departamento'); return; }
+          targetId = formData.selectedDept;
+        } else {
+          targetId = 'ALL';
+        }
+
+        const advanceMinutes = Number(formData.advanceMinutes);
+        if (![0, 15, 30, 60].includes(advanceMinutes)) { toast.error('Selecciona una anticipación válida'); return; }
+        const presetUnit: ReminderRepeatUnit | null = formData.repeatFrequency === 'DAILY' ? 'DAYS'
+          : formData.repeatFrequency === 'WEEKLY' ? 'WEEKS'
+            : formData.repeatFrequency === 'MONTHLY' ? 'MONTHS' : null;
+        const customInterval = Number(formData.repeatInterval);
+        if (formData.repeatFrequency === 'CUSTOM' && (!Number.isInteger(customInterval) || customInterval < 1 || customInterval > 365)) {
+          toast.error('El intervalo debe estar entre 1 y 365');
+          return;
+        }
+        const repeatInterval = formData.repeatFrequency === 'NONE' ? null
+          : formData.repeatFrequency === 'CUSTOM' ? customInterval : 1;
+        const repeatUnit: ReminderRepeatUnit | null = formData.repeatFrequency === 'CUSTOM' ? formData.repeatUnit : presetUnit;
+
+        Object.assign(payload, {
+          title: formData.title.trim(),
+          description: formData.description,
+          eventDate: eventDate.toISOString(),
+          advanceMinutes,
+          repeatInterval,
+          repeatUnit,
+          repeatTimeZone: repeatUnit ? editingReminder?.repeatTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : null,
+          scope: formData.scope,
+          targetId,
+        });
+      }
+      if (mayChangeStatus) payload.status = formData.status;
+
+      if (editingReminder) {
+        await remindersService.update(editingReminder.id, payload);
+        toast.success('Recordatorio actualizado');
       } else {
-        targetId = 'ALL'; // GLOBAL
+        await remindersService.create({ ...payload, status: 'PENDING' } as Partial<Reminder>);
+        toast.success('Recordatorio programado');
       }
-
-      let finalReminderDate = formData.reminderDate ? new Date(formData.reminderDate) : new Date();
-      const advance = parseInt(formData.advanceMinutes, 10) || 0;
-      if (advance > 0) {
-        finalReminderDate = new Date(finalReminderDate.getTime() - advance * 60000);
-      }
-
-      const presetUnit: ReminderRepeatUnit | null = formData.repeatFrequency === 'DAILY' ? 'DAYS'
-        : formData.repeatFrequency === 'WEEKLY' ? 'WEEKS'
-          : formData.repeatFrequency === 'MONTHLY' ? 'MONTHS' : null;
-      const customInterval = Number(formData.repeatInterval);
-      if (formData.repeatFrequency === 'CUSTOM' && (!Number.isInteger(customInterval) || customInterval < 1 || customInterval > 365)) {
-        toast.error('El intervalo debe estar entre 1 y 365');
-        return;
-      }
-      const repeatInterval = formData.repeatFrequency === 'NONE' ? null
-        : formData.repeatFrequency === 'CUSTOM' ? customInterval : 1;
-      const repeatUnit: ReminderRepeatUnit | null = formData.repeatFrequency === 'CUSTOM' ? formData.repeatUnit : presetUnit;
-
-      await remindersService.create({
-        title: formData.title.trim(),
-        description: formData.description,
-        reminderDate: finalReminderDate.toISOString(),
-        repeatInterval,
-        repeatUnit,
-        repeatTimeZone: repeatUnit ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : null,
-        status: 'PENDING',
-        scope: formData.scope,
-        targetId
-      });
-      toast.success('Recordatorio programado');
-      setIsAddOpen(false);
-      setFormData({ title: '', description: '', reminderDate: '', advanceMinutes: '0', repeatFrequency: 'NONE', repeatInterval: '1', repeatUnit: 'DAYS', scope: 'PERSONAL', selectedUsers: [], selectedDept: '' });
+      closeEditor(false);
       onRefresh();
-    } catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'Error al crear recordatorio'); }
+    } catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'Error al guardar recordatorio'); }
+    finally { setIsSaving(false); }
   };
 
   const filtered = data.filter(r => r.title?.toLowerCase().includes(searchTerm.toLowerCase()) || r.description?.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -222,19 +301,19 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
       <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-3" data-tour="recordatorios-tutorial-actions">
         <div className="relative min-w-0 w-full max-w-full sm:w-80"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="h-10 w-full min-w-0 rounded-xl border-border/50 bg-background/50 pl-9 text-xs" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} /></div>
         {canPerform('ACTIVITIES_REMINDERS', 'create') && (
-          <Button data-toolbar-role="primary" variant="default" onClick={() => setIsAddOpen(true)} className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"><Plus className="size-4" /> Nuevo Aviso</Button>
+          <Button data-toolbar-role="primary" variant="default" onClick={openCreate} className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"><Plus className="size-4" /> Nuevo Aviso</Button>
         )}
       </div>
 
       <Card className="min-w-0 overflow-hidden rounded-3xl border-border/50 bg-card/80 shadow-sm">
-        <EditableDataTable preferenceKey="activities.reminders" showViewLayoutControl layoutMode="table"
+        <EditableDataTable preferenceKey="activities.reminders" showViewLayoutControl showRowEditAction={false} layoutMode="table"
           data={filtered}
           columns={columns}
-          onRowUpdate={canPerform('ACTIVITIES_REMINDERS', 'edit') || canPerform('ACTIVITIES_REMINDERS', 'changeStatus') ? handleUpdate : undefined}
           onRowClick={(row) => setSelectedReminder(row)}
           isLoading={loading}
           actions={(row: Reminder) => (
             <div className="flex min-w-max items-center justify-end gap-1" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+              {(canEditReminder || canChangeReminderStatus) && <Button type="button" variant="ghost" size="icon" title="Editar recordatorio" aria-label="Editar recordatorio" className="size-8 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary" onClick={() => openEdit(row)}><Pencil className="size-4" /></Button>}
               <Button type="button" variant="ghost" size="icon" title="Ver detalle del recordatorio" aria-label="Ver detalle del recordatorio" className="size-8 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary" onClick={() => setSelectedReminder(row)}><Eye className="size-4" /></Button>
             </div>
           )}
@@ -249,35 +328,35 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
         onOpenChange={(open) => { if (!open) setSelectedReminder(null); }}
       />
 
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-h-[min(90vh,56rem)] min-w-0 overflow-y-auto rounded-3xl border-border/60 bg-background/95 p-0 shadow-2xl sm:max-w-2xl">
-          <DialogHeader className="border-b border-border/50 bg-gradient-to-br from-amber-500/10 via-background to-background px-6 py-5 sm:px-8">
-            <div className="flex min-w-0 items-start gap-3 pr-6"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600"><BellRing className="size-5" /></div><div className="min-w-0"><DialogTitle className="break-words font-black tracking-tight sm:text-lg">Programar recordatorio</DialogTitle><p className="mt-1 break-words text-xs text-muted-foreground">Define cuándo avisar, con qué frecuencia y quién debe recibir la notificación.</p></div></div>
+      <Dialog open={isEditorOpen} onOpenChange={closeEditor}>
+        <DialogContent className="flex w-[calc(100%-2rem)] max-h-[min(90vh,56rem)] min-w-0 flex-col overflow-hidden rounded-3xl border-border/60 bg-background/95 p-0 shadow-2xl sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b border-border/50 bg-gradient-to-br from-amber-500/10 via-background to-background px-6 py-5 sm:px-8">
+            <div className="flex min-w-0 items-start gap-3 pr-6"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600"><BellRing className="size-5" /></div><div className="min-w-0"><DialogTitle className="break-words font-black tracking-tight sm:text-lg">{editingReminder ? 'Editar recordatorio' : 'Programar recordatorio'}</DialogTitle><p className="mt-1 break-words text-xs text-muted-foreground">Define cuándo avisar, con qué frecuencia y quién debe recibir la notificación.</p></div></div>
           </DialogHeader>
-          <div className="grid min-w-0 gap-5 px-6 py-6 sm:px-8">
+          <div className="grid min-h-0 min-w-0 flex-1 gap-5 overflow-x-hidden overflow-y-auto px-6 py-6 sm:px-8">
             <div className="space-y-2">
               <Label htmlFor="activity-reminder-title" required className="text-xs font-bold">Título o asunto</Label>
-              <Input id="activity-reminder-title" required placeholder="Ej. Reunión de equipo" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
+              <Input id="activity-reminder-title" required disabled={Boolean(editingReminder) && !canEditReminder} placeholder="Ej. Reunión de equipo" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
             </div>
             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
-                <Label htmlFor="activity-reminder-date" required className="text-xs font-bold">Fecha y hora del aviso</Label>
-                <Input id="activity-reminder-date" required type="datetime-local" value={formData.reminderDate} onChange={e => setFormData({...formData, reminderDate: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
+                <Label htmlFor="activity-reminder-date" required className="text-xs font-bold">Fecha y hora del evento</Label>
+                <Input id="activity-reminder-date" required disabled={Boolean(editingReminder) && !canEditReminder} type="datetime-local" value={formData.eventDate} onChange={e => setFormData({...formData, eventDate: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
               </div>
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="activity-reminder-advance" className="text-xs font-bold">Anticipación de alerta</Label>
-                <select id="activity-reminder-advance" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.advanceMinutes} onChange={e => setFormData({...formData, advanceMinutes: e.target.value})}>
+                <select id="activity-reminder-advance" disabled={Boolean(editingReminder) && !canEditReminder} className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.advanceMinutes} onChange={e => setFormData({...formData, advanceMinutes: e.target.value})}>
                   <option value="0">En el momento exacto</option>
                   <option value="15">15 minutos antes</option>
                   <option value="30">30 minutos antes</option>
                   <option value="60">1 hora antes</option>
                 </select>
               </div>
-              <div className="min-w-0 space-y-2 sm:col-span-2">
+              <div className="min-w-0 space-y-2">
                 <Label htmlFor="activity-reminder-scope" className="text-xs font-bold">Alcance</Label>
-                <select id="activity-reminder-scope" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.scope} onChange={e => setFormData({...formData, scope: e.target.value, selectedUsers: [], selectedDept: ''})}>
+                <select id="activity-reminder-scope" disabled={Boolean(editingReminder) && !canEditReminder} className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.scope} onChange={e => setFormData({...formData, scope: e.target.value, selectedUsers: [], selectedDept: ''})}>
                   <option value="PERSONAL">Personal</option>
-                  <option value="DEPARTMENT">Departamento</option>
+                  <option value="DEPARTMENT" disabled={!canViewHr && formData.scope !== 'DEPARTMENT'}>Departamento</option>
                   <option value="GLOBAL">Global (Todos)</option>
                 </select>
               </div>
@@ -286,7 +365,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="activity-reminder-frequency" className="text-xs font-bold">Frecuencia</Label>
-                <select id="activity-reminder-frequency" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.repeatFrequency} onChange={e => setFormData({...formData, repeatFrequency: e.target.value})}>
+                <select id="activity-reminder-frequency" disabled={Boolean(editingReminder) && !canEditReminder} className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.repeatFrequency} onChange={e => setFormData({...formData, repeatFrequency: e.target.value as ReminderFrequency})}>
                   <option value="NONE">No se repite</option>
                   <option value="DAILY">Cada día</option>
                   <option value="WEEKLY">Cada semana</option>
@@ -298,11 +377,11 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
                 <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-end gap-2">
                   <div className="min-w-0 space-y-2">
                     <Label htmlFor="activity-reminder-repeat-interval" className="text-xs font-bold">Cada</Label>
-                    <Input id="activity-reminder-repeat-interval" type="number" min="1" max="365" step="1" value={formData.repeatInterval} onChange={e => setFormData({...formData, repeatInterval: e.target.value})} className="h-11 w-full min-w-0 rounded-xl bg-background" />
+                    <Input id="activity-reminder-repeat-interval" disabled={Boolean(editingReminder) && !canEditReminder} type="number" min="1" max="365" step="1" value={formData.repeatInterval} onChange={e => setFormData({...formData, repeatInterval: e.target.value})} className="h-11 w-full min-w-0 rounded-xl bg-background" />
                   </div>
                   <div className="min-w-0 space-y-2">
                     <Label htmlFor="activity-reminder-repeat-unit" className="sr-only">Unidad de repetición</Label>
-                <select id="activity-reminder-repeat-unit" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.repeatUnit} onChange={e => setFormData({...formData, repeatUnit: e.target.value as ReminderRepeatUnit})}>
+                    <select id="activity-reminder-repeat-unit" disabled={Boolean(editingReminder) && !canEditReminder} className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.repeatUnit} onChange={e => setFormData({...formData, repeatUnit: e.target.value as ReminderRepeatUnit})}>
                       <option value="MINUTES">Minutos</option>
                       <option value="HOURS">Horas</option>
                       <option value="DAYS">Días</option>
@@ -322,7 +401,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
                   {usersQuery.isLoading ? <p className="text-xs text-muted-foreground">Cargando usuarios disponibles...</p> : usersQuery.isError ? <p className="text-xs text-destructive">No se pudieron cargar los usuarios disponibles.</p> : availableUsers.length === 0 && <p className="text-xs text-muted-foreground">No hay usuarios disponibles</p>}
                   {availableUsers.map(u => (
                     <div key={u.id} className="flex min-w-0 items-start gap-2">
-                      <input type="checkbox" id={`usr-${u.id}`} checked={formData.selectedUsers.includes(u.id)} onChange={() => {
+                      <input type="checkbox" id={`usr-${u.id}`} disabled={Boolean(editingReminder) && !canEditReminder} checked={formData.selectedUsers.includes(u.id)} onChange={() => {
                         const newU = formData.selectedUsers.includes(u.id) ? formData.selectedUsers.filter(x => x !== u.id) : [...formData.selectedUsers, u.id];
                         setFormData({...formData, selectedUsers: newU});
                       }} className="mt-0.5 shrink-0 rounded border-input" />
@@ -338,21 +417,31 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
             {formData.scope === 'DEPARTMENT' && (
               <div className="min-w-0 space-y-2">
                 <Label className="text-xs font-bold">Seleccionar departamento</Label>
-                <select className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.selectedDept} onChange={e => setFormData({...formData, selectedDept: e.target.value})}>
+                <select disabled={Boolean(editingReminder) && (!canEditReminder || !canViewHr)} className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.selectedDept} onChange={e => setFormData({...formData, selectedDept: e.target.value})}>
                   <option value="" disabled>Seleccione departamento...</option>
+                  {formData.selectedDept && !availableDepts.some(d => d.id === formData.selectedDept) && <option value={formData.selectedDept}>Departamento asignado</option>}
                   {availableDepts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+            )}
+
+            {editingReminder && canChangeReminderStatus && (
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="activity-reminder-status" className="text-xs font-bold">Estado</Label>
+                <select id="activity-reminder-status" className="flex h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })}>
+                  {statusOpts.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </div>
             )}
 
             <div className="min-w-0 space-y-2">
               <Label className="text-xs font-bold">Detalles adicionales</Label>
-              <Input placeholder="Descripción breve..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
+              <Input disabled={Boolean(editingReminder) && !canEditReminder} placeholder="Descripción breve..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="h-11 w-full min-w-0 max-w-full rounded-xl bg-background" />
             </div>
           </div>
-          <DialogFooter className="border-t border-border/50 bg-muted/[0.12] px-6 py-4 sm:px-8">
-            <Button variant="outline" className="rounded-xl" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
-            <Button variant="default" className="rounded-xl px-5" onClick={handleAdd}>Guardar recordatorio</Button>
+          <DialogFooter className="shrink-0 flex-col-reverse border-t border-border/50 bg-muted/[0.12] px-6 py-4 sm:flex-row sm:px-8">
+            <Button variant="outline" disabled={isSaving} className="w-full rounded-xl sm:w-auto" onClick={() => closeEditor(false)}>Cancelar</Button>
+            <Button variant="default" disabled={isSaving} className="w-full rounded-xl px-5 sm:w-auto" onClick={handleSave}>{isSaving ? 'Guardando…' : editingReminder ? (canEditReminder ? 'Guardar cambios' : 'Actualizar estado') : 'Guardar recordatorio'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -2141,7 +2141,7 @@ export interface Event {
   meetingData?: any;
   createdAt: string;
 }
-export interface Reminder { id: string; title: string; description?: string; reminderDate: string; repeatInterval?: number | null; repeatUnit?: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | null; repeatTimeZone?: string | null; status: string; scope?: string; targetId?: string; activityId?: string; createdAt: string; }
+export interface Reminder { id: string; title: string; description?: string; reminderDate: string; eventDate?: string; advanceMinutes?: number; repeatInterval?: number | null; repeatUnit?: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | null; repeatTimeZone?: string | null; status: string; scope?: string; targetId?: string; activityId?: string; createdAt: string; }
 export interface ActivityLog { id: string; action: string; entity: string; entityId: string; userId: string; timestamp: string; details?: string; activityId?: string; fileUrl?: string; fileName?: string; fileSize?: number; }
 
 export interface Contract { id: string; number: string; title: string; clientId: string; startDate: string; endDate: string; value: number; currency?: Currency; exchangeRate?: number; status: string; createdAt: string; }
