@@ -6,7 +6,6 @@ import {
   Bell,
   Check,
   CheckCircle2,
-  ChevronRight,
   Clock3,
   FileCheck2,
   Gift,
@@ -284,19 +283,19 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
   const metaForStatus = (status: string) => statusMeta[status] || statusMeta.PENDING;
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="@container/pay-requests w-full min-w-0 max-w-full space-y-4">
       <div className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.13] via-card to-card p-4 shadow-sm sm:p-5">
         <div className="pointer-events-none absolute -right-10 -top-16 size-40 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex min-w-0 flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="mb-1.5 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-primary">
               <Inbox className="size-4" /> {workflow === 'HR_INTERNAL' ? 'Autorización interna · RR. HH.' : 'Cola de autorización · RR. HH.'}
             </div>
             <h2 className="nh-module-title">Solicitudes de pago</h2>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="flex items-center gap-2 rounded-xl border border-primary/15 bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground backdrop-blur">
-              <ShieldAlert className="size-4 text-primary" />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/15 bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground backdrop-blur">
+              <ShieldAlert className="size-4 shrink-0 text-primary" />
               {displayCurrency} · abonos parciales
             </div>
             <Button
@@ -315,7 +314,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-2 @min-[18rem]/pay-requests:grid-cols-2 @min-[36rem]/pay-requests:grid-cols-3 @min-[64rem]/pay-requests:grid-cols-5">
         {[
           { label: 'Por aprobar', value: totals.pending, icon: Clock3, tone: 'text-amber-500 bg-amber-500/10' },
           { label: 'Aprobadas por pagar', value: totals.approved, icon: BadgeCheck, tone: 'text-sky-500 bg-sky-500/10' },
@@ -323,21 +322,28 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
           { label: 'Pagadas', value: totals.paid, icon: CheckCircle2, tone: 'text-emerald-500 bg-emerald-500/10' },
           { label: 'Compromiso pendiente', value: formatConvertedAmount(totals.amount, baseCurrency as any), icon: Banknote, tone: 'text-primary bg-primary/10' },
         ].map((item) => (
-          <Card key={item.label} className="rounded-2xl border-border/60 shadow-sm">
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', item.tone)}><item.icon className="size-4.5" /></div>
-              <div className="min-w-0"><p className="truncate text-[10px] font-black uppercase tracking-widest text-muted-foreground">{item.label}</p><p className="mt-0.5 text-lg font-black">{item.value}</p></div>
+          <Card key={item.label} className="min-w-0 rounded-2xl border-border/60 shadow-sm @min-[18rem]/pay-requests:last:col-span-2 @min-[64rem]/pay-requests:last:col-span-1">
+            <CardContent className="flex h-full items-start gap-2 p-3 [&:last-child]:pb-3">
+              <div className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', item.tone)}><item.icon className="size-4" /></div>
+              <div className="min-w-0"><p className="wrap-break-word text-[11px] font-bold leading-tight text-muted-foreground">{item.label}</p><p className="mt-1 wrap-break-word text-base font-black tabular-nums">{item.value}</p></div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative min-w-0 flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar empleado, beneficio..." className="h-10 rounded-xl pl-9" /></div>
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger className="h-10 w-[160px] rounded-xl text-xs"><SelectValue placeholder="Todos los tipos" /></SelectTrigger><SelectContent><SelectItem value="ALL">Todos los tipos</SelectItem><SelectItem value="PAYROLL">Nóminas</SelectItem><SelectItem value="BENEFIT">Beneficios</SelectItem><SelectItem value="TRAINING">Capacitaciones</SelectItem></SelectContent></Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 w-[180px] rounded-xl text-xs"><SelectValue placeholder="Todos los estados" /></SelectTrigger><SelectContent><SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="PENDING">Por aprobar</SelectItem><SelectItem value="APPROVED">Por pagar</SelectItem><SelectItem value="PARTIAL">Pago parcial</SelectItem><SelectItem value="PAID">Pagadas</SelectItem><SelectItem value="REJECTED">Rechazadas</SelectItem></SelectContent></Select>
+      <div className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-border/60 bg-card/70 p-3 @min-[19.5rem]/pay-requests:grid-cols-2 @min-[47rem]/pay-requests:grid-cols-[minmax(0,1fr)_11rem_12rem]">
+        <div className="relative min-w-0 @min-[19.5rem]/pay-requests:col-span-2 @min-[47rem]/pay-requests:col-span-1 @min-[47rem]/pay-requests:max-w-sm">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Buscar solicitudes" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar empleado, beneficio..." className="h-10 rounded-xl pl-9" />
         </div>
+        <Select value={typeFilter} onValueChange={setTypeFilter}>
+          <SelectTrigger aria-label="Tipo de solicitud" className="h-10 w-full min-w-0 rounded-xl text-xs"><SelectValue placeholder="Todos los tipos" /></SelectTrigger>
+          <SelectContent><SelectItem value="ALL">Todos los tipos</SelectItem><SelectItem value="PAYROLL">Nóminas</SelectItem><SelectItem value="BENEFIT">Beneficios</SelectItem><SelectItem value="TRAINING">Capacitaciones</SelectItem></SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger aria-label="Estado de la solicitud" className="h-10 w-full min-w-0 rounded-xl text-xs"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
+          <SelectContent><SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="PENDING">Por aprobar</SelectItem><SelectItem value="APPROVED">Por pagar</SelectItem><SelectItem value="PARTIAL">Pago parcial</SelectItem><SelectItem value="PAID">Pagadas</SelectItem><SelectItem value="REJECTED">Rechazadas</SelectItem></SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-3">
@@ -349,20 +355,40 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
           const status = metaForStatus(request.status);
           const TypeIcon = type.icon;
           const StatusIcon = status.icon;
+          const paidBase = (request.payments || []).reduce((sum, payment) => sum + Number(payment.baseAmount || 0), 0);
+          const balanceBase = Math.max(Number(request.baseAmount || 0) - paidBase, 0);
+          const routingLabel = workflow === 'HR_INTERNAL'
+            ? request.workflow === 'HR_INTERNAL' ? 'Gestionada en RR. HH.' : !request.canContinueInternally ? 'Pendiente en Contabilidad' : null
+            : null;
           return (
-            <Card key={request.id} className="group rounded-2xl border-border/60 shadow-sm transition-all hover:border-primary/25 hover:shadow-md">
-              <CardContent className="p-3 sm:p-4">
-                <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
-                  <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', type.tint)}><TypeIcon className="size-4" /></div>
-                  <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-2"><Badge variant="outline" className="border-none px-2 text-[10px] font-black uppercase">{type.label}</Badge>{workflow === 'HR_INTERNAL' && <Badge variant="outline" className="text-[10px]">{request.workflow === 'HR_INTERNAL' ? 'Gestionada en RR. HH.' : request.canContinueInternally ? 'Puede continuar aquí' : 'Pendiente en Contabilidad'}</Badge>}<span className="truncate text-xs text-muted-foreground">#{request.id.slice(0, 8)}</span></div><p className="mt-1 truncate text-base font-black">{sourceLabel(request)}</p><p className="mt-1 text-xs text-muted-foreground">Solicitada {request.requestedAt ? formatInstantDate(request.requestedAt, user?.clientTenant?.timeZone) : '—'}</p></div>
-                  <div className="min-w-[150px] lg:text-right"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto solicitado</p><p className="mt-1 text-lg font-black text-primary">{formatConvertedAmount(Number(request.amount || 0), request.currency as any, Number(request.exchangeRate || 1))}</p><p className="text-[10px] text-muted-foreground">Pagado: {formatNativeAmount((request.payments || []).reduce((sum, payment) => sum + Number(payment.baseAmount || 0), 0), baseCurrency)} · Saldo: {formatNativeAmount(Math.max(Number(request.baseAmount || 0) - (request.payments || []).reduce((sum, payment) => sum + Number(payment.baseAmount || 0), 0), 0), baseCurrency)}</p></div>
-                  <Badge variant="outline" className={cn('w-fit shrink-0 gap-1 rounded-md px-3 py-1 text-[10px] font-black', status.className)}><StatusIcon className="size-3.5" /> {status.label}</Badge>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+            <Card key={request.id} className="min-w-0 rounded-2xl border-border/60 shadow-sm transition-[border-color,box-shadow] hover:border-primary/25 hover:shadow-md">
+              <CardContent className="p-3 [&:last-child]:pb-3 sm:p-4 sm:[&:last-child]:pb-4">
+                <div className="grid min-w-0 items-start gap-3 @min-[30rem]/pay-requests:grid-cols-[minmax(0,1fr)_minmax(9rem,auto)] @min-[60rem]/pay-requests:grid-cols-[minmax(0,1fr)_minmax(9rem,auto)_minmax(0,auto)] @min-[60rem]/pay-requests:items-center">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', type.tint)}><TypeIcon className="size-4" /></div>
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-xs font-bold text-muted-foreground">{type.label}</span>
+                        {routingLabel && <Badge variant="outline" className="max-w-full whitespace-normal text-[10px]">{routingLabel}</Badge>}
+                      </div>
+                      <p className="mt-0.5 wrap-anywhere text-base leading-snug font-black">{sourceLabel(request)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Solicitada {request.requestedAt ? formatInstantDate(request.requestedAt, user?.clientTenant?.timeZone) : '—'}</p>
+                    </div>
+                  </div>
+                  <div className="min-w-0 @min-[30rem]/pay-requests:text-right">
+                    <p className="text-xs font-bold text-muted-foreground">Monto solicitado</p>
+                    <p className="mt-0.5 wrap-anywhere text-lg font-black tabular-nums text-primary">{formatConvertedAmount(Number(request.amount || 0), request.currency as any, Number(request.exchangeRate || 1))}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs tabular-nums text-muted-foreground @min-[30rem]/pay-requests:justify-end">
+                      <span className="wrap-anywhere">Pagado: {formatNativeAmount(paidBase, baseCurrency)}</span>
+                      <span className="wrap-anywhere">Saldo: {formatNativeAmount(balanceBase, baseCurrency)}</span>
+                    </p>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border/60 pt-2 [&_button]:min-h-10 @min-[30rem]/pay-requests:col-span-2 @min-[60rem]/pay-requests:col-span-1 @min-[60rem]/pay-requests:justify-end @min-[60rem]/pay-requests:border-0 @min-[60rem]/pay-requests:pt-0">
+                    <Badge variant="outline" className={cn('max-w-full gap-1 rounded-md px-2.5 py-1.5 text-xs leading-tight font-bold whitespace-normal', status.className)}><StatusIcon className="size-3.5 shrink-0" /> {status.label}</Badge>
                     {request.status === 'PENDING' && canApproveRequest(request) && <Button size="sm" className="rounded-xl" disabled={busyId === request.id} onClick={() => runAction(request.id, () => workflow === 'HR_INTERNAL' ? hrService.approveInternalPaymentRequest(request.id) : hrService.approvePaymentRequest(request.id), 'Solicitud aprobada.', canApproveRequest(request))}><Check className="mr-1.5 size-4" /> Aprobar</Button>}
                     {request.status === 'PENDING' && canRejectRequest(request) && <Button size="sm" variant="outline" className="rounded-xl text-rose-600 hover:bg-rose-500/10" disabled={busyId === request.id} onClick={() => { if (!canRejectRequest(request)) return; const reason = window.prompt('Motivo del rechazo (opcional):') || `Rechazada por ${workflow === 'HR_INTERNAL' ? 'Recursos Humanos' : 'Contabilidad'}`; runAction(request.id, () => workflow === 'HR_INTERNAL' ? hrService.rejectInternalPaymentRequest(request.id, reason) : hrService.rejectPaymentRequest(request.id, reason), 'Solicitud rechazada.', canRejectRequest(request)); }}><X className="mr-1.5 size-4" /> Rechazar</Button>}
                     {(request.status === 'APPROVED' || request.status === 'PARTIAL') && canPayRequest(request) && <Button size="sm" className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90" disabled={busyId === request.id} onClick={() => openPayment(request)}><Banknote className="mr-1.5 size-4" /> {workflow === 'HR_INTERNAL' ? 'Registrar pago' : 'Registrar abono'}</Button>}
                     {request.status === 'PAID' && <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600"><FileCheck2 className="size-4" /> {workflow === 'HR_INTERNAL' ? 'Pagada' : 'Contabilizada'}</span>}
-                    <ChevronRight className="hidden size-4 text-muted-foreground/40 lg:block" />
                   </div>
                 </div>
                 {workflow === 'HR_INTERNAL' && request.waitingForAccounting && request.internalBlockReason && <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">{request.internalBlockReason}</div>}
