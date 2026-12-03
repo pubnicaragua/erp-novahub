@@ -849,7 +849,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
             <TableRow className="bg-muted/50 border-b border-border/50">
               <TableHead className="w-40 min-w-40 font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Número<ColumnFilterMenu label="Número" sort={colFilters.state.number?.sort || null} onSort={(sort) => colFilters.setSort('number', sort)} /></span></TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Almacén<ColumnFilterMenu label="Almacén" options={warehouseOptions} selected={colFilters.state.warehouse?.values || []} onSelect={(values) => colFilters.setValues('warehouse', values)} sort={colFilters.state.warehouse?.sort || null} onSort={(sort) => colFilters.setSort('warehouse', sort)} /></span></TableHead>
-              <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Razón<ColumnFilterMenu label="Razón" options={reasonOptions} selected={colFilters.state.reason?.values || []} onSelect={(values) => colFilters.setValues('reason', values)} sort={colFilters.state.reason?.sort || null} onSort={(sort) => colFilters.setSort('reason', sort)} /></span></TableHead>
+              <TableHead className="w-32 min-w-32 max-w-32 font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Razón<ColumnFilterMenu label="Razón" options={reasonOptions} selected={colFilters.state.reason?.values || []} onSelect={(values) => colFilters.setValues('reason', values)} sort={colFilters.state.reason?.sort || null} onSort={(sort) => colFilters.setSort('reason', sort)} /></span></TableHead>
               <TableHead className="min-w-[22rem] font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Producto<ColumnFilterMenu label="Producto" sort={colFilters.state.product?.sort || null} onSort={(sort) => colFilters.setSort('product', sort)} /></span></TableHead>
               <TableHead className="w-52 min-w-52 text-center font-black text-[10px] uppercase tracking-widest">Existencia física final</TableHead>
               {canViewInventoryCost && <TableHead className="w-32 min-w-32 font-black text-[10px] uppercase tracking-widest text-right">Costo unitario</TableHead>}
@@ -872,7 +872,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                     </SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell>
+                <TableCell className="w-32 min-w-32 max-w-32">
                   <Select value={adjustmentDifference > 0 ? 'SURPLUS' : newAdjustment.reason} onValueChange={(v) => setNewAdjustment({ ...newAdjustment, reason: v })} disabled={adjustmentDifference > 0}>
                     <SelectTrigger
                       className="h-8 text-xs"
@@ -929,7 +929,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                   <TableRow key={adj.id} aria-busy={String(openingId) === String(adj.id) || undefined} data-detail-opening={String(openingId) === String(adj.id) ? 'true' : undefined} className="group cursor-pointer hover:bg-muted/30" onClick={() => openAdjustment(adj)}>
                     <TableCell className="font-mono text-xs"><div className="flex flex-col items-start gap-1"><span className="inline-flex items-center gap-2">{adj.number}{String(openingId) === String(adj.id) && <span role="status" className="inline-flex items-center gap-1 font-sans text-[9px] font-black uppercase tracking-wider text-primary"><Loader2 className="size-3 animate-spin" /> Abriendo…</span>}</span>{isAuditGeneratedAdjustment(adj) && <Badge variant="outline" className="border-warning bg-warning/10 text-[9px] font-bold text-warning">Auditoría {adj.auditNumber || 'vinculada'}</Badge>}</div></TableCell>
                     <TableCell className="text-sm">{adj.warehouse?.name || '-'}</TableCell>
-                    <TableCell className="text-xs">{REASON_OPTIONS.find((r) => r.value === adj.reason)?.label || adj.reason}</TableCell>
+                    <TableCell className="w-32 min-w-32 max-w-32 text-xs">{REASON_OPTIONS.find((r) => r.value === adj.reason)?.label || adj.reason}</TableCell>
                     <TableCell className="text-xs">
                       {adj.items?.[0]?.product ? (
                         <span className="flex items-center gap-1.5" title={`${adj.items[0].product.code} - ${adj.items[0].product.name}`}>
