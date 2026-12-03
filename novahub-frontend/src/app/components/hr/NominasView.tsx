@@ -286,6 +286,9 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
     : null;
   const selectedEmployeeFrequency = String(selectedProcessEmployee?.payFrequency || '').toUpperCase();
   const selectedEmployeeUnsupported = Boolean(selectedProcessEmployee && !['WEEKLY', 'BIWEEKLY', 'MONTHLY'].includes(selectedEmployeeFrequency));
+  const selectedEmployeeStatus = String(selectedProcessEmployee?.employmentStatus || 'ACTIVE').toUpperCase();
+  const selectedEmployeeNotActive = Boolean(selectedProcessEmployee && selectedEmployeeStatus !== 'ACTIVE');
+  const selectedEmployeeSalaryMissing = Boolean(selectedProcessEmployee && !(Number(selectedProcessEmployee.salary) > 0));
   const hasProcessFrequencyMismatch = Boolean(
     selectedProcessEmployee
       && processFrequency !== 'ALL'
@@ -294,7 +297,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
   const processPeriod = getCurrentPayrollPeriod(processFrequency === 'ALL' ? 'MONTHLY' : processFrequency);
 
   const handleProcessPayroll = async () => {
-    if (!canPerform('HR_PAYROLL', 'process') || hasProcessFrequencyMismatch || selectedEmployeeUnsupported) return;
+    if (!canPerform('HR_PAYROLL', 'process') || hasProcessFrequencyMismatch || selectedEmployeeUnsupported || selectedEmployeeNotActive || selectedEmployeeSalaryMissing) return;
     setProcessLoading(true);
     const actionToken = beginNotificationAction();
     try {
@@ -980,14 +983,34 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
                 <AlertTriangle className="size-4" />
                 <AlertTitle>Frecuencia pendiente de corrección</AlertTitle>
                 <AlertDescription>
-                  El empleado seleccionado tiene una frecuencia por hora no compatible. Corrige su expediente a semanal, quincenal o mensual antes de procesarlo.
+                  {selectedEmployeeFrequency === 'HOURLY'
+                    ? 'El empleado seleccionado tiene una frecuencia por hora no compatible.'
+                    : 'El empleado seleccionado no tiene una frecuencia de nómina compatible.'} Corrige su expediente a semanal, quincenal o mensual antes de procesarlo.
+                </AlertDescription>
+              </Alert>
+            )}
+            {selectedEmployeeNotActive && (
+              <Alert variant="destructive">
+                <AlertTriangle className="size-4" />
+                <AlertTitle>Empleado no elegible para esta nómina</AlertTitle>
+                <AlertDescription>
+                  Su estado laboral es {({ ON_LEAVE: 'En ausencia', INACTIVE: 'Inactivo', TERMINATED: 'Terminado' } as Record<string, string>)[selectedEmployeeStatus] || selectedEmployeeStatus}. El generador procesa solo empleados con estado Activo. Para una salida, usa Liquidación final.
+                </AlertDescription>
+              </Alert>
+            )}
+            {selectedEmployeeSalaryMissing && (
+              <Alert variant="destructive">
+                <AlertTriangle className="size-4" />
+                <AlertTitle>Falta el salario base</AlertTitle>
+                <AlertDescription>
+                  Registra un salario mayor que cero en el expediente de Empleados antes de procesar su nómina.
                 </AlertDescription>
               </Alert>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setProcessDialogOpen(false)} disabled={processLoading}>Cancelar</Button>
-            <Button onClick={handleProcessPayroll} disabled={processLoading || hasProcessFrequencyMismatch || selectedEmployeeUnsupported}>
+            <Button onClick={handleProcessPayroll} disabled={processLoading || hasProcessFrequencyMismatch || selectedEmployeeUnsupported || selectedEmployeeNotActive || selectedEmployeeSalaryMissing}>
               {processLoading ? 'Procesando…' : 'Confirmar y procesar'}
             </Button>
           </DialogFooter>
