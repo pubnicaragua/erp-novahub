@@ -24,6 +24,7 @@ async function startRouteFromPortfolio(request={}){
       return;
     }
     openRoutePlanner(resolved.map(business=>business.id));
+    activePortfolioRouteId=String(request.portfolioId||'').trim()||null;
     const routeName=document.getElementById('routeName');
     if(routeName)routeName.value=`Cartera: ${portfolioName}`.slice(0,180);
     const assignedToId=String(request.assignedToId||'').trim();
@@ -37,6 +38,7 @@ async function startRouteFromPortfolio(request={}){
   }
 }
 function openRoutePlanner(ids){
+  activePortfolioRouteId=null;
   const requested=(ids || []).map(findBusiness).filter(Boolean);
   if(!canForceSales('createRoute')){
     if(activeRemoteRouteId&&(canForceSales('editRoute')||canForceSales('assignRoute')||canOperateAssignedRouteAction('completeRouteStop'))){
@@ -521,6 +523,7 @@ async function saveRouteAssignment(){
     if(!Object.keys(payload).length){toast('No hay cambios autorizados para guardar');return}
   }else{
     payload.name=routeName;
+    if(activePortfolioRouteId)payload.portfolioId=activePortfolioRouteId;
     payload.frequency=document.getElementById('routeFrequency')?.value==='DAILY'?'DAILY':'ONCE';
     payload.scheduledFor=scheduledFor;
     payload.prospectIds=routeBusinesses.map(b=>stateOf(b).remoteId).filter(Boolean);
@@ -532,6 +535,7 @@ async function saveRouteAssignment(){
     persistRouteDraft();
     const saved=await forceSalesRequest(isExisting?`/force-sales/routes/${encodeURIComponent(activeRemoteRouteId)}`:'/force-sales/routes',{method:isExisting?'PATCH':'POST',headers:{'Idempotency-Key':routeSaveAttemptKey},body:JSON.stringify(payload)});
     activeRemoteRouteId=saved?.id || activeRemoteRouteId;
+    activePortfolioRouteId=null;
     autoDisplayedRouteId=routeAssignedToCurrentUser(saved)?String(saved.id):null;
     activeRouteAssigneeId=saved?.assignedToId===null?ROUTE_UNASSIGNED:(saved?.assignedToId ?? assigneeId ?? null);
     activeSavedRouteAssigneeId=saved?.assignedToId ?? assigneeId;

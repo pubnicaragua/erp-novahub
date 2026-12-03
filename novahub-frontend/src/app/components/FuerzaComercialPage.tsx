@@ -85,7 +85,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
   const pendingPortfolioLocationRef = useRef<PortfolioLocationRequest | null>(null);
   const portfolioLocationRequestSequenceRef = useRef(0);
   const portfolioLocationSaveInFlightRef = useRef(false);
-  const pendingPortfolioRouteRef = useRef<{ portfolioName: string; assignedToId: string | null; prospectIds: string[] } | null>(null);
+  const pendingPortfolioRouteRef = useRef<{ portfolioId: string; portfolioName: string; assignedToId: string | null; prospectIds: string[] } | null>(null);
   const pendingPortfolioOpenRouteRef = useRef<{ routeId: string; start: boolean } | null>(null);
   const streamStatusRef = useRef<'connected' | 'reconnecting'>('reconnecting');
   const searchQueryRef = useRef('');

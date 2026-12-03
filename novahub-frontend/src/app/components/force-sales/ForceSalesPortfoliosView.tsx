@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { ArrowLeftRight, Check, ChevronDown, Download, FileSpreadsheet, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RefreshCw, Route, Search, Upload, UserRound, X } from 'lucide-react';
-import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type ForceSalesPortfolio, type ForceSalesPortfolioImportResult, type ForceSalesRouteSummary, type PortfolioCustomer, type PortfolioLocationRequest, type UnlinkedForceSalesProspect } from '../../services/force-sales-portfolios.service';
+import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type ForceSalesPortfolio, type ForceSalesPortfolioImportResult, type ForceSalesRouteSummary, type PortfolioCustomer, type PortfolioCustomerCandidate, type PortfolioLocationRequest, type UnlinkedForceSalesProspect } from '../../services/force-sales-portfolios.service';
 import { getForceSalesImportErrorMessages, validateNicaraguanCustomerTaxId } from '../../utils/forceSalesPortfolioImportValidation';
 import { ForceSalesPortfolioImportPreview, type ForceSalesImportManager, type ForceSalesImportRow } from './ForceSalesPortfolioImportPreview';
 import { toast } from '../../services/toast';
@@ -147,7 +147,7 @@ export function ForceSalesPortfoliosView({
   canTransfer: boolean;
   canLocate: boolean;
   canCreateRoute: boolean;
-  onBuildRoute: (request: { portfolioName: string; assignedToId: string | null; prospectIds: string[] }) => void;
+  onBuildRoute: (request: { portfolioId: string; portfolioName: string; assignedToId: string | null; prospectIds: string[] }) => void;
   onOpenRoute: (routeId: string, start: boolean) => void;
   onPickLocation: (request: PortfolioLocationRequest) => boolean | void;
   isSidebarCollapsed?: boolean;
@@ -176,6 +176,14 @@ export function ForceSalesPortfoliosView({
   const [pointPickerOpen, setPointPickerOpen] = useState(false);
   const [pointSearch, setPointSearch] = useState('');
   const [transferTarget, setTransferTarget] = useState<Record<string, string>>({});
+  const [addingToPortfolioId, setAddingToPortfolioId] = useState<string | null>(null);
+  const [candidateSearch, setCandidateSearch] = useState('');
+  const [customerCandidates, setCustomerCandidates] = useState<PortfolioCustomerCandidate[]>([]);
+  const [candidateTotal, setCandidateTotal] = useState(0);
+  const [candidateLoading, setCandidateLoading] = useState(false);
+  const [candidateLoadingMore, setCandidateLoadingMore] = useState(false);
+  const [candidateError, setCandidateError] = useState('');
+  const [addingCustomerId, setAddingCustomerId] = useState<string | null>(null);
   const [expandedPortfolio, setExpandedPortfolio] = useState<string | null>(null);
   const [portfolioSearch, setPortfolioSearch] = useState('');
   const [createPortfolioOpen, setCreatePortfolioOpen] = useState(false);
@@ -257,6 +265,27 @@ export function ForceSalesPortfoliosView({
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [availableCustomerSearch, createPortfolioOpen]);
+
+  useEffect(() => {
+    if (!addingToPortfolioId) return undefined;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setCandidateLoading(true);
+      setCandidateError('');
+      setCustomerCandidates([]);
+      void forceSalesPortfoliosService.customerCandidates(addingToPortfolioId, candidateSearch, 0, 50)
+        .then((page) => {
+          if (cancelled) return;
+          setCustomerCandidates(Array.isArray(page?.items) ? page.items : []);
+          setCandidateTotal(Number(page?.total) || 0);
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) setCandidateError(errorMessage(error, 'No se pudieron buscar clientes de esta sucursal.'));
+        })
+        .finally(() => { if (!cancelled) setCandidateLoading(false); });
+    }, 220);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [addingToPortfolioId, candidateSearch]);
 
   const activePortfolios = useMemo(() => portfolios.filter((portfolio) => portfolio.status === 'ACTIVE'), [portfolios]);
   const activeCustomers = useMemo(() => portfolios.reduce((count, portfolio) => count + portfolio.customers.filter((row) => row.assignmentStatus === 'ACTIVE').length, 0), [portfolios]);
@@ -467,6 +496,55 @@ export function ForceSalesPortfoliosView({
     catch (error: unknown) { toast.error(errorMessage(error, 'No se pudo transferir el cliente.')); }
   };
 
+  const loadMoreCustomerCandidates = async () => {
+    if (!addingToPortfolioId || candidateLoading || candidateLoadingMore || customerCandidates.length >= candidateTotal) return;
+    setCandidateLoadingMore(true);
+    setCandidateError('');
+    try {
+      const page = await forceSalesPortfoliosService.customerCandidates(addingToPortfolioId, candidateSearch, customerCandidates.length, 50);
+      const items = Array.isArray(page?.items) ? page.items : [];
+      setCustomerCandidates((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...items.filter((item) => !seen.has(item.id))];
+      });
+      setCandidateTotal(Number(page?.total) || 0);
+    } catch (error: unknown) {
+      setCandidateError(errorMessage(error, 'No se pudieron cargar más clientes.'));
+    } finally { setCandidateLoadingMore(false); }
+  };
+
+  const addOrMovePortfolioCandidate = async (
+    portfolio: ForceSalesPortfolio,
+    candidate: PortfolioCustomerCandidate,
+    routeId?: string | null,
+  ) => {
+    if (candidate.assignmentState === 'CURRENT') return;
+    const other = candidate.assignedPortfolio;
+    if (candidate.assignmentState === 'OTHER_ACTIVE_PORTFOLIO') {
+      const source = other?.name || 'otra cartera';
+      const manager = other?.assignedTo?.name ? `, asignada a ${other.assignedTo.name}` : '';
+      if (!window.confirm(`“${candidate.name}” ya está en “${source}”${manager}. ¿Moverlo a “${portfolio.name}”? Se conservará el historial de asignaciones.`)) return;
+    }
+    setAddingCustomerId(candidate.id);
+    try {
+      const eligibleRouteId = routeId && ['PLANNED', 'IN_PROGRESS'].includes(String(routes.find((route) => route.id === routeId)?.status || '').toUpperCase())
+        ? routeId
+        : null;
+      if (candidate.assignmentState === 'OTHER_ACTIVE_PORTFOLIO') {
+        await forceSalesPortfoliosService.transfer(candidate.id, portfolio.id, eligibleRouteId);
+        toast.success(`“${candidate.name}” se movió a “${portfolio.name}”.`);
+      } else {
+        await forceSalesPortfoliosService.addCustomer(portfolio.id, candidate.id, eligibleRouteId);
+        toast.success(`“${candidate.name}” se agregó a “${portfolio.name}”.`);
+      }
+      setAddingToPortfolioId(null);
+      setCandidateSearch('');
+      await reload();
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, 'No se pudo actualizar la cartera. Actualiza la lista e inténtalo de nuevo.'));
+    } finally { setAddingCustomerId(null); }
+  };
+
   const loadUnlinkedProspects = async () => {
     setUnlinkedProspectsLoading(true);
     setUnlinkedProspectsError('');
@@ -585,19 +663,21 @@ export function ForceSalesPortfoliosView({
             const target = [...new Set(prospectIds)].sort();
             return stops.length > 0 && stops.length === target.length && stops.every((id, index) => id === target[index]);
           };
-          const portfolioRoute = routes
-            .filter((route) => route.assignedToId === (portfolio.assignedTo?.id || null)
-              && (route.occurrenceDate || route.scheduledFor || '').slice(0, 10) === today
-              && sameRouteStops(route))
+          const todayRoutes = routes.filter((route) => route.assignedToId === (portfolio.assignedTo?.id || null)
+            && (route.occurrenceDate || route.scheduledFor || '').slice(0, 10) === today);
+          const portfolioRoute = todayRoutes
+            .filter((route) => route.portfolioId === portfolio.id || (!route.portfolioId && sameRouteStops(route)))
             .sort((a, b) => {
               const rank = (route: ForceSalesRouteSummary) => ({ IN_PROGRESS: 0, PLANNED: 1, CANCELLED: 2, COMPLETED: 3 }[String(route.status).toUpperCase()] ?? 4);
               return rank(a) - rank(b);
             })[0] || null;
-          const canBuildRoute = canCreateRoute && !routeLoadError && !portfolioRoute && portfolio.status === 'ACTIVE' && activeRows.length > 0 && pendingLocations === 0;
+          const canBuildRoute = canCreateRoute && !routeLoadError && !portfolioRoute && portfolio.status === 'ACTIVE' && locatedRows.length > 0;
           const routeReadinessMessage = !activeRows.length
             ? 'Esta cartera no tiene clientes activos.'
-            : pendingLocations
-              ? `Ubica los ${pendingLocations} pendientes para habilitar el armado.`
+            : !locatedRows.length
+              ? 'Ubica al menos un cliente para poder armar la ruta.'
+              : pendingLocations
+                ? `${pendingLocations} clientes siguen pendientes de ubicación; la ruta puede continuar con los ${locatedRows.length} que ya están ubicados.`
               : 'Se cargarán todos los puntos al planificador para revisar el orden, la fecha y el responsable antes de guardar.';
           const customerRows = visibleCustomers.map((row) => {
             const customer = row.customer;
@@ -661,20 +741,55 @@ export function ForceSalesPortfoliosView({
                       : routeLoadError
                         ? 'No se pudo consultar si ya existe una ruta para hoy. Actualiza la cartera antes de crear otra.'
                         : portfolioRoute
-                          ? `${portfolioRoute.name} · ${portfolioRoute.stops?.length || 0} paradas asignadas a ${portfolio.assignedTo?.name || 'este gestor'}.`
+                          ? `${portfolioRoute.name} · ${portfolioRoute.stops?.length || 0} paradas asignadas a ${portfolio.assignedTo?.name || 'este gestor'}${(portfolioRoute.pendingPortfolioCustomers?.length ?? pendingLocations) ? ` · ${portfolioRoute.pendingPortfolioCustomers?.length ?? pendingLocations} pendientes de ubicación` : ''}.`
                           : `${locatedRows.length} de ${activeRows.length} clientes activos tienen ubicación. ${routeReadinessMessage}`}</p>
                   </div>
                   {portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(portfolioRoute.status) && <Button className="shrink-0" onClick={() => onOpenRoute(portfolioRoute.id, portfolioRoute.status === 'PLANNED')}>
                     <Route className="mr-2 size-4" />{portfolioRoute.status === 'IN_PROGRESS' ? 'Continuar ruta' : 'Iniciar ruta'}
                   </Button>}
                   {!portfolioRoute && !routeLoadError && <Button className="shrink-0" onClick={() => onBuildRoute({
+                    portfolioId: portfolio.id,
                     portfolioName: portfolio.name,
                     assignedToId: portfolio.assignedTo?.id || null,
                     prospectIds,
-                  })} disabled={!canBuildRoute} title={pendingLocations ? `Faltan ${pendingLocations} ubicaciones` : !activeRows.length ? 'La cartera no tiene clientes activos' : undefined}>
+                  })} disabled={!canBuildRoute} title={!locatedRows.length ? 'Ubica al menos un cliente' : undefined}>
                     <Route className="mr-2 size-4" />Armar ruta
                   </Button>}
                 </div>}
+                {portfolio.status === 'ACTIVE' && canManage && canTransfer && <section className="mb-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-label={`Agregar cliente a ${portfolio.name}`}>
+                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0"><p className="font-bold text-foreground">Clientes de la sucursal</p><p className="mt-0.5 text-xs text-muted-foreground">Busca clientes activos, revisa su cartera actual y agrégalos o confirma su traslado.</p></div>
+                    <Button type="button" size="sm" variant="outline" className="shrink-0" aria-expanded={addingToPortfolioId === portfolio.id} onClick={() => {
+                      setAddingToPortfolioId((current) => current === portfolio.id ? null : portfolio.id);
+                      setCandidateSearch(''); setCustomerCandidates([]); setCandidateError('');
+                    }}><Plus className="mr-1.5 size-4" />{addingToPortfolioId === portfolio.id ? 'Cerrar búsqueda' : 'Agregar cliente'}</Button>
+                  </div>
+                  {addingToPortfolioId === portfolio.id && <div className="mt-3 space-y-3">
+                    <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={candidateSearch} onChange={(event) => setCandidateSearch(event.target.value)} className="h-10 pl-10" placeholder="Buscar por nombre, código, RUC o cédula…" aria-label={`Buscar clientes para ${portfolio.name}`} /></label>
+                    {candidateError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{candidateError}</p>}
+                    {candidateLoading && <p className="p-3 text-center text-sm text-muted-foreground">Buscando clientes…</p>}
+                    {!candidateLoading && customerCandidates.length > 0 && <ul className="max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1">
+                      {customerCandidates.map((candidate) => {
+                        const assigned = candidate.assignedPortfolio;
+                        const current = candidate.assignmentState === 'CURRENT';
+                        const elsewhere = candidate.assignmentState === 'OTHER_ACTIVE_PORTFOLIO';
+                        const routeId = portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(String(portfolioRoute.status).toUpperCase()) ? portfolioRoute.id : null;
+                        return <li key={candidate.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0"><p className="break-words text-sm font-bold text-foreground">{candidate.name}</p><p className="text-xs text-muted-foreground">{candidate.code || 'Sin código'}{candidate.address ? ` · ${candidate.address}` : ''}{candidate.city ? ` · ${candidate.city}` : ''}</p>
+                            {current ? <Badge variant="secondary" className="mt-1">Ya pertenece a esta cartera</Badge>
+                              : elsewhere ? <Badge variant="outline" className="mt-1 max-w-full whitespace-normal">En “{assigned?.name || 'otra cartera'}”{assigned?.assignedTo?.name ? ` · ${assigned.assignedTo.name}` : ''}</Badge>
+                                : <Badge variant="outline" className="mt-1">Sin cartera activa</Badge>}
+                          </div>
+                          <Button type="button" size="sm" variant={elsewhere ? 'outline' : 'default'} className="shrink-0" disabled={current || addingCustomerId === candidate.id} onClick={() => void addOrMovePortfolioCandidate(portfolio, candidate, routeId)}>
+                            {addingCustomerId === candidate.id ? 'Guardando…' : current ? 'Agregado' : elsewhere ? 'Mover a esta cartera' : 'Agregar'}
+                          </Button>
+                        </li>;
+                      })}
+                    </ul>}
+                    {!candidateLoading && !customerCandidates.length && !candidateError && <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">No hay clientes activos que coincidan con la búsqueda.</p>}
+                    {customerCandidates.length < candidateTotal && <div className="flex justify-center"><Button type="button" size="sm" variant="ghost" onClick={() => void loadMoreCustomerCandidates()} disabled={candidateLoadingMore}>{candidateLoadingMore ? 'Cargando…' : `Cargar más (${customerCandidates.length} de ${candidateTotal})`}</Button></div>}
+                  </div>}
+                </section>}
                 {!visibleCustomers.length ? <p className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground">No hay clientes que coincidan en esta cartera.</p> : <>
                   <section className="space-y-3 xl:hidden" aria-label={`Clientes de la cartera ${portfolio.name}`}>
                     {customerRows.map((record) => (

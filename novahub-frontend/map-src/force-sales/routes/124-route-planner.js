@@ -180,6 +180,7 @@ function renderRoutePlanner(){
   }
   const title=document.getElementById('routeTitle');
   const description=document.getElementById('routeDescription');
+  const portfolioPending=document.getElementById('routePortfolioPending');
   const orderLockHint=document.getElementById('routeOrderLockHint');
   const routeDate=routeDateLabel(scheduledFor?.value || localRouteDate());
   if(title)title.textContent=activeRoute?'Seguimiento de ruta':'Planificar ruta comercial';
@@ -187,6 +188,13 @@ function renderRoutePlanner(){
   if(description)description.textContent=activeRoute
     ? `${routeBusinesses.length} paradas · ${routeDate} · ${activeStatus==='IN_PROGRESS'?'la ruta está en curso.':startIsPending?'inicio pendiente de sincronizar.':activeStatus==='COMPLETED'?'la ruta está finalizada.':activeStatus==='CANCELLED'?'hoy no se realizará.':'ordena las paradas antes de iniciar.'}`
     : routeBusinesses.length ? `${routeBusinesses.length} paradas · ${routeDate} · el recorrido comienza en la primera parada.` : routePlanningMode ? 'Empieza a marcar los puntos comerciales pulsando sus marcadores en el mapa. Cada punto agregado aparecerá aquí.' : 'Activa “Armar ruta” y empieza a marcar los puntos comerciales en el mapa.';
+  const pendingPortfolioCustomers=Array.isArray(activeRoute?.pendingPortfolioCustomers)?activeRoute.pendingPortfolioCustomers:[];
+  if(portfolioPending){
+    portfolioPending.hidden=!pendingPortfolioCustomers.length;
+    portfolioPending.innerHTML=pendingPortfolioCustomers.length
+      ? `<b>Clientes pendientes de ubicación (${pendingPortfolioCustomers.length})</b><ul>${pendingPortfolioCustomers.map(customer=>`<li>${esc(customer.name||'Cliente sin nombre')}${customer.code?` · ${esc(customer.code)}`:''}</li>`).join('')}</ul><small>No son paradas de la ruta. Al guardar cada ubicación, se agregarán automáticamente.</small>`
+      : '';
+  }
   if(orderLockHint)orderLockHint.textContent=startIsPending
     ? 'El inicio está pendiente de sincronizar. La ruta y su orden están bloqueados en este dispositivo.'
     : activeStatus==='IN_PROGRESS'

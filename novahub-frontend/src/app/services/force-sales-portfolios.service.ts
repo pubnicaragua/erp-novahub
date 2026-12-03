@@ -45,12 +45,14 @@ export type ForceSalesRouteSummary = {
   id: string;
   name: string;
   status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | string;
+  portfolioId?: string | null;
   scheduledFor?: string | null;
   occurrenceDate?: string | null;
   dailyScheduleId?: string | null;
   cancellationReason?: string | null;
   assignedToId?: string | null;
-  stops?: Array<{ prospectId: string }>;
+  pendingPortfolioCustomers?: Array<{ id: string; code?: string | null; name: string }>;
+  stops?: Array<{ id?: string; prospectId: string; status?: string }>;
 };
 
 export type ForceSalesPortfolioImportResult = {
@@ -76,6 +78,18 @@ export type AvailablePortfolioCustomer = {
 
 export type AvailablePortfolioCustomersPage = {
   items: AvailablePortfolioCustomer[];
+  total: number;
+  skip: number;
+  take: number;
+};
+
+export type PortfolioCustomerCandidate = AvailablePortfolioCustomer & {
+  assignmentState: 'FREE' | 'CURRENT' | 'OTHER_ACTIVE_PORTFOLIO';
+  assignedPortfolio?: { id: string; name: string; assignedTo: { id: string; name: string } | null } | null;
+};
+
+export type PortfolioCustomerCandidatesPage = {
+  items: PortfolioCustomerCandidate[];
   total: number;
   skip: number;
   take: number;
@@ -113,6 +127,13 @@ export const forceSalesPortfoliosService = {
   routes: () => api.get<ForceSalesRouteSummary[]>('/force-sales/routes'),
   assignees: () => api.get<Array<{ id: string; name: string; activeRouteCount: number }>>('/force-sales/assignees'),
   availableCustomers: (search = '', skip = 0, take = 50) => api.get<AvailablePortfolioCustomersPage>('/force-sales/portfolios/available-customers', { params: { search, skip, take } }),
+  customerCandidates: (portfolioId: string, search = '', skip = 0, take = 50) => api.get<PortfolioCustomerCandidatesPage>(
+    `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customer-candidates`, { params: { search, skip, take } },
+  ),
+  addCustomer: (portfolioId: string, customerId: string, routeId?: string | null) => api.post(
+    `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customers`,
+    { customerId, ...(routeId ? { routeId } : {}) },
+  ),
   create: (data: { name: string; assignedToId: string; customerIds: string[] }) => api.post<{ id: string; name: string; status: 'ACTIVE'; assignedToId: string; createdAt: string; memberCount: number }>('/force-sales/portfolios', data),
   rename: (portfolioId: string, name: string) => api.patch<{ id: string; name: string }>(`/force-sales/portfolios/${encodeURIComponent(portfolioId)}`, { name }),
   unlinkedProspects: () => api.get<UnlinkedForceSalesProspect[]>('/force-sales/portfolios/unlinked-prospects'),
@@ -126,7 +147,10 @@ export const forceSalesPortfoliosService = {
     openingBalanceDate: string;
   }) => api.post<ForceSalesPortfolioImportResult>('/force-sales/portfolios/import', data),
   close: (portfolioId: string) => api.post(`/force-sales/portfolios/${encodeURIComponent(portfolioId)}/close`, {}),
-  transfer: (customerId: string, portfolioId: string) => api.post(`/force-sales/portfolios/customers/${encodeURIComponent(customerId)}/transfer`, { portfolioId }),
+  transfer: (customerId: string, portfolioId: string, routeId?: string | null) => api.post(
+    `/force-sales/portfolios/customers/${encodeURIComponent(customerId)}/transfer`,
+    { portfolioId, ...(routeId ? { routeId } : {}) },
+  ),
   linkToProspect: (portfolioId: string, customerId: string, prospectId: string) => api.post(
     `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customers/${encodeURIComponent(customerId)}/link`,
     { prospectId },

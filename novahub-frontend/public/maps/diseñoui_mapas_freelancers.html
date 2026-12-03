@@ -553,6 +553,7 @@ body.theme-dark .route-finish-confirm-icon{border-color:#674b22;background:#3227
 body.theme-dark .route-finish-summary{border-color:#6c5327;background:#302818;color:#f0ca7c}
 body.theme-dark .route-finish-summary.is-complete{border-color:#285f4a;background:#172d24;color:#82d5a8}
 #routeOrderLockHint{padding:8px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:9px;background:var(--nova-ui-muted,#f2f8f5)}
+.route-portfolio-pending{margin-top:7px;padding:8px 10px;border:1px solid var(--nova-ui-border,#dce8e3);border-radius:9px;background:var(--nova-ui-muted,#f2f8f5);font-size:12px}.route-portfolio-pending ul{margin:5px 0;padding-left:18px}.route-portfolio-pending small{display:block;color:var(--nova-ui-muted-text,#667085)}
 .route-planner-tabs[hidden],#routePlanPane[hidden],#routeListPane[hidden]{display:none!important}
 @media(max-width:820px){.route-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.route-stat:nth-child(3){grid-column:1/-1}.route-finish-confirm-card{padding:18px}.route-finish-confirm-actions{grid-template-columns:1fr}.route-finish-confirm-actions button{min-height:48px;font-size:14px}}
 </style>
@@ -1092,7 +1093,7 @@ body.embedded-view #sheetHeader{padding-top:6px;padding-bottom:0}
 </div>
 <div class="modal-backdrop" id="routeModal" hidden>
  <section class="confirm-modal route-planner-card" role="region" aria-labelledby="routeTitle">
-  <header class="route-planner-head"><div><h2 id="routeTitle">Planificar ruta comercial</h2><p id="routeDescription">Elige los puntos en el mapa.</p></div><button class="route-panel-close" id="routePanelClose" type="button" aria-label="Cerrar panel de rutas" title="Cerrar panel de rutas">×</button></header>
+  <header class="route-planner-head"><div><h2 id="routeTitle">Planificar ruta comercial</h2><p id="routeDescription">Elige los puntos en el mapa.</p><div id="routePortfolioPending" class="route-portfolio-pending" hidden></div></div><button class="route-panel-close" id="routePanelClose" type="button" aria-label="Cerrar panel de rutas" title="Cerrar panel de rutas">×</button></header>
   <div class="route-planner-body">
   <div class="route-summary" aria-label="Progreso de la ruta"><div class="route-stat"><b id="routeStopCount">0</b><span>Puntos en ruta</span></div><div class="route-stat"><b id="routeCompletedCount">0</b><span>Completadas</span></div><div class="route-stat"><b id="routeNextStop">—</b><span>Siguiente parada</span></div></div>
   <p class="route-order-note" id="routeMetrics" aria-live="polite" hidden></p>
@@ -2313,6 +2314,7 @@ let LEAD_DISCOVERY_ENABLED = ACTIVE_MODE === 'prospecting';
 let forceSalesConfig = null;
 let lastForceSalesConfigRefreshAt = 0;
 let activeRemoteRouteId = null;
+let activePortfolioRouteId = null;
 let autoDisplayedRouteId = null;
 let routeStopIds = new Map();
 let pendingRouteActions = [];
@@ -7677,6 +7679,7 @@ function renderRoutePlanner(){
   }
   const title=document.getElementById('routeTitle');
   const description=document.getElementById('routeDescription');
+  const portfolioPending=document.getElementById('routePortfolioPending');
   const orderLockHint=document.getElementById('routeOrderLockHint');
   const routeDate=routeDateLabel(scheduledFor?.value || localRouteDate());
   if(title)title.textContent=activeRoute?'Seguimiento de ruta':'Planificar ruta comercial';
@@ -7684,6 +7687,13 @@ function renderRoutePlanner(){
   if(description)description.textContent=activeRoute
     ? `${routeBusinesses.length} paradas · ${routeDate} · ${activeStatus==='IN_PROGRESS'?'la ruta está en curso.':startIsPending?'inicio pendiente de sincronizar.':activeStatus==='COMPLETED'?'la ruta está finalizada.':activeStatus==='CANCELLED'?'hoy no se realizará.':'ordena las paradas antes de iniciar.'}`
     : routeBusinesses.length ? `${routeBusinesses.length} paradas · ${routeDate} · el recorrido comienza en la primera parada.` : routePlanningMode ? 'Empieza a marcar los puntos comerciales pulsando sus marcadores en el mapa. Cada punto agregado aparecerá aquí.' : 'Activa “Armar ruta” y empieza a marcar los puntos comerciales en el mapa.';
+  const pendingPortfolioCustomers=Array.isArray(activeRoute?.pendingPortfolioCustomers)?activeRoute.pendingPortfolioCustomers:[];
+  if(portfolioPending){
+    portfolioPending.hidden=!pendingPortfolioCustomers.length;
+    portfolioPending.innerHTML=pendingPortfolioCustomers.length
+      ? `<b>Clientes pendientes de ubicación (${pendingPortfolioCustomers.length})</b><ul>${pendingPortfolioCustomers.map(customer=>`<li>${esc(customer.name||'Cliente sin nombre')}${customer.code?` · ${esc(customer.code)}`:''}</li>`).join('')}</ul><small>No son paradas de la ruta. Al guardar cada ubicación, se agregarán automáticamente.</small>`
+      : '';
+  }
   if(orderLockHint)orderLockHint.textContent=startIsPending
     ? 'El inicio está pendiente de sincronizar. La ruta y su orden están bloqueados en este dispositivo.'
     : activeStatus==='IN_PROGRESS'
@@ -7858,6 +7868,7 @@ async function startRouteFromPortfolio(request={}){
       return;
     }
     openRoutePlanner(resolved.map(business=>business.id));
+    activePortfolioRouteId=String(request.portfolioId||'').trim()||null;
     const routeName=document.getElementById('routeName');
     if(routeName)routeName.value=`Cartera: ${portfolioName}`.slice(0,180);
     const assignedToId=String(request.assignedToId||'').trim();
@@ -7871,6 +7882,7 @@ async function startRouteFromPortfolio(request={}){
   }
 }
 function openRoutePlanner(ids){
+  activePortfolioRouteId=null;
   const requested=(ids || []).map(findBusiness).filter(Boolean);
   if(!canForceSales('createRoute')){
     if(activeRemoteRouteId&&(canForceSales('editRoute')||canForceSales('assignRoute')||canOperateAssignedRouteAction('completeRouteStop'))){
@@ -8355,6 +8367,7 @@ async function saveRouteAssignment(){
     if(!Object.keys(payload).length){toast('No hay cambios autorizados para guardar');return}
   }else{
     payload.name=routeName;
+    if(activePortfolioRouteId)payload.portfolioId=activePortfolioRouteId;
     payload.frequency=document.getElementById('routeFrequency')?.value==='DAILY'?'DAILY':'ONCE';
     payload.scheduledFor=scheduledFor;
     payload.prospectIds=routeBusinesses.map(b=>stateOf(b).remoteId).filter(Boolean);
@@ -8366,6 +8379,7 @@ async function saveRouteAssignment(){
     persistRouteDraft();
     const saved=await forceSalesRequest(isExisting?`/force-sales/routes/${encodeURIComponent(activeRemoteRouteId)}`:'/force-sales/routes',{method:isExisting?'PATCH':'POST',headers:{'Idempotency-Key':routeSaveAttemptKey},body:JSON.stringify(payload)});
     activeRemoteRouteId=saved?.id || activeRemoteRouteId;
+    activePortfolioRouteId=null;
     autoDisplayedRouteId=routeAssignedToCurrentUser(saved)?String(saved.id):null;
     activeRouteAssigneeId=saved?.assignedToId===null?ROUTE_UNASSIGNED:(saved?.assignedToId ?? assigneeId ?? null);
     activeSavedRouteAssigneeId=saved?.assignedToId ?? assigneeId;

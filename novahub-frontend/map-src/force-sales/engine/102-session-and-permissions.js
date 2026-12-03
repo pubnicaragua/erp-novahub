@@ -116,6 +116,7 @@ let LEAD_DISCOVERY_ENABLED = ACTIVE_MODE === 'prospecting';
 let forceSalesConfig = null;
 let lastForceSalesConfigRefreshAt = 0;
 let activeRemoteRouteId = null;
+let activePortfolioRouteId = null;
 let autoDisplayedRouteId = null;
 let routeStopIds = new Map();
 let pendingRouteActions = [];
