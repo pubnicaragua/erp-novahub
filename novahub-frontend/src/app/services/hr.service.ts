@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, apiRequest } from './api';
 import type { SalesSellerCommissionDetails, SalesSellerPayout, SalesSellerSale } from './sales-sellers.service';
 
 type HrGetOptions = { params?: Record<string, any>; signal?: AbortSignal };
@@ -80,6 +80,7 @@ export const hrService = {
   getCommissionReport: (filters?: any, signal?: AbortSignal) => api.get('/hr/reports/commissions', withSignal(filters, signal)),
   updatePayrollStatus: (id: string, status: string) => api.patch(`/hr/payroll/${id}/status`, { status }),
   deletePayroll: (id: string) => api.delete(`/hr/payroll/${id}`),
+  bulkDeletePayroll: (ids: string[]) => apiRequest('/hr/payroll/bulk-delete', { method: 'DELETE', body: { ids } }),
 
   // ===== SOLICITUDES DE PAGO RR. HH. / CONTABILIDAD =====
   getPaymentRequestIntegrationPolicy: () => api.get<{ accountingEnabled: boolean; workflow: 'ACCOUNTING' | 'HR_INTERNAL'; routes: Record<string, any> }>('/hr/integration-policy'),

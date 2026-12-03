@@ -31,6 +31,7 @@ import { ExportMenu } from '../ui/ExportMenu';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
 import type { PdfDownloadFormat, PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
+import { Checkbox } from '../ui/checkbox';
 
 type PayrollFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'ALL';
 
@@ -181,11 +182,46 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
   const paginatedPayrolls = colFilteredPayrolls.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = useState<string[] | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [editingPayroll, setEditingPayroll] = useState<any | null>(null);
   const [payrollForm, setPayrollForm] = useState({ periodStart: '', periodEnd: '', notes: '', bonuses: '', overtime: '', deductions: '' });
   const [payrollSaveLoading, setPayrollSaveLoading] = useState(false);
   const [payrollRecalculateLoading, setPayrollRecalculateLoading] = useState(false);
+
+  const payrollSelectionScope = JSON.stringify({ filterEmployee, filterStatus, columnFilters: colFilters.state });
+  const [previousPayrollSelectionScope, setPreviousPayrollSelectionScope] = useState(payrollSelectionScope);
+  const [selectedPayrollIds, setSelectedPayrollIds] = useState<Set<string>>(() => new Set());
+  if (previousPayrollSelectionScope !== payrollSelectionScope) {
+    setPreviousPayrollSelectionScope(payrollSelectionScope);
+    setSelectedPayrollIds(new Set());
+  }
+  const isBulkDeleteEligible = (payroll: any) => (
+    !payroll.hasPaymentRequest
+    && !payroll.isHistorical
+    && !['PAID', 'PARTIAL'].includes(payrollEffectiveStatus(payroll))
+  );
+  const eligiblePayrolls = canPerform('HR_PAYROLL', 'delete') ? colFilteredPayrolls.filter(isBulkDeleteEligible) : [];
+  const eligiblePayrollIds = eligiblePayrolls.map((payroll: any) => String(payroll.id));
+  const selectedEligiblePayrollIds = eligiblePayrollIds.filter((id) => selectedPayrollIds.has(id));
+  const allEligiblePayrollsSelected = eligiblePayrollIds.length > 0 && selectedEligiblePayrollIds.length === eligiblePayrollIds.length;
+  const someEligiblePayrollsSelected = selectedEligiblePayrollIds.length > 0;
+  const togglePayrollSelection = (id: string, checked: boolean | 'indeterminate') => {
+    setSelectedPayrollIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+  const toggleAllEligiblePayrolls = (checked: boolean | 'indeterminate') => {
+    setSelectedPayrollIds((current) => {
+      const next = new Set(current);
+      if (checked) eligiblePayrollIds.forEach((id) => next.add(id));
+      else eligiblePayrollIds.forEach((id) => next.delete(id));
+      return next;
+    });
+  };
 
   const toDateInputValue = (value: unknown) => {
     if (!value) return '';
@@ -371,6 +407,29 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
     } finally {
       setDeleteLoading(false);
       setPendingDeleteId(null);
+    }
+  };
+
+  const handleBulkDeletePayroll = async (ids: string[]) => {
+    if (!canPerform('HR_PAYROLL', 'delete') || ids.length === 0) return;
+    const actionToken = beginNotificationAction();
+    try {
+      setDeleteLoading(true);
+      const result: any = await hrService.bulkDeletePayroll(ids);
+      const deletedCount = Number(result?.deletedCount || ids.length);
+      setSelectedPayrollIds(new Set());
+      setCurrentPage(1);
+      toast.success(`${deletedCount} nómina(s) eliminada(s).`);
+      completeNotificationAction(actionToken);
+      onRefresh();
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error?.message || 'Error al eliminar las nóminas seleccionadas';
+      toast.error(Array.isArray(message) ? message[0] : message);
+      failNotificationAction(actionToken);
+      onRefresh();
+    } finally {
+      setDeleteLoading(false);
+      setPendingBulkDeleteIds(null);
     }
   };
 
@@ -585,6 +644,28 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
           </select>
         </div>
         <div className="erp-list-toolbar flex flex-wrap items-center gap-2 md:justify-end" data-tour="hr-payroll-actions">
+          {canPerform('HR_PAYROLL', 'delete') && eligiblePayrollIds.length > 0 && (
+            <label className="flex min-h-9 max-w-full items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium md:hidden">
+              <Checkbox
+                checked={allEligiblePayrollsSelected ? true : someEligiblePayrollsSelected ? 'indeterminate' : false}
+                aria-label="Seleccionar todas las nóminas elegibles"
+                onCheckedChange={toggleAllEligiblePayrolls}
+              />
+              Seleccionar todas las elegibles ({eligiblePayrollIds.length})
+            </label>
+          )}
+          {canPerform('HR_PAYROLL', 'delete') && selectedEligiblePayrollIds.length > 0 && (
+            <Button
+              size="sm"
+              variant="destructive"
+              className="max-w-full"
+              disabled={deleteLoading}
+              onClick={() => setPendingBulkDeleteIds(selectedEligiblePayrollIds)}
+            >
+              <Trash2 className="mr-2 size-4 shrink-0" />
+              Eliminar seleccionadas ({selectedEligiblePayrollIds.length})
+            </Button>
+          )}
           {pendingToRequestCount > 0 && canPerform('HR_PAYROLL', 'requestPayment') && (
             <Button size="sm" onClick={handleRequestAllPayments} className="bg-primary hover:bg-primary/90 !text-primary-foreground">
               <Send className="size-4 mr-2" />
@@ -628,6 +709,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
           <table className="w-full min-w-[1100px]">
             <thead className="bg-muted/50">
               <tr>
+                {canPerform('HR_PAYROLL', 'delete') && <th className="w-12 px-3 py-3 text-center"><Checkbox checked={allEligiblePayrollsSelected ? true : someEligiblePayrollsSelected ? 'indeterminate' : false} disabled={eligiblePayrollIds.length === 0 || deleteLoading} aria-label="Seleccionar todas las nóminas elegibles" onCheckedChange={toggleAllEligiblePayrolls} /></th>}
                 <th className="px-4 py-3 text-left text-xs font-semibold"><span className="inline-flex items-center gap-1">Empleado<ColumnFilterMenu label="Empleado" options={employeeNameOptions} selected={colFilters.state.employee?.values || []} onSelect={(values) => colFilters.setValues('employee', values)} sort={colFilters.state.employee?.sort || null} onSort={(sort) => colFilters.setSort('employee', sort)} /></span></th>
                 <th className="px-4 py-3 text-left text-xs font-semibold"><span className="inline-flex items-center gap-1">Período<ColumnFilterMenu label="Período" sort={colFilters.state.periodStart?.sort || null} onSort={(sort) => colFilters.setSort('periodStart', sort)} sortOptions={[{ value: 'desc', label: 'Más recientes' }, { value: 'asc', label: 'Más antiguos' }]} /></span></th>
                 <th className="px-4 py-3 text-left text-xs font-semibold">Periodicidad</th>
@@ -644,6 +726,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
                 return (
                   <React.Fragment key={payroll.id}>
                   <tr className="hover:bg-muted/50 cursor-pointer" onClick={() => setExpandedRow(expandedRow === payroll.id ? null : payroll.id)}>
+                    {canPerform('HR_PAYROLL', 'delete') && <td className="px-3 py-3 text-center" onClick={(event) => event.stopPropagation()}><Checkbox checked={selectedPayrollIds.has(String(payroll.id))} disabled={!isBulkDeleteEligible(payroll) || deleteLoading} title={payroll.hasPaymentRequest ? 'Tiene una solicitud de pago generada' : payroll.isHistorical ? 'Es una nómina histórica' : undefined} aria-label={`Seleccionar nómina de ${payrollEmployeeName(payroll)}`} onCheckedChange={(checked) => togglePayrollSelection(String(payroll.id), checked)} /></td>}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div className="size-8 rounded-full bg-gradient-to-br from-primary/60 to-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
@@ -719,7 +802,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
                                 Editar
                               </Button>
                             )}
-                            {effectiveStatus !== 'PARTIAL' && canPerform('HR_PAYROLL', 'delete') && (
+                            {effectiveStatus !== 'PARTIAL' && !payroll.hasPaymentRequest && !payroll.isHistorical && canPerform('HR_PAYROLL', 'delete') && (
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -741,7 +824,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
                   {/* Expanded row with desglose */}
                   {expandedRow === payroll.id && (
                     <tr className="bg-muted/30">
-                      <td colSpan={8} className="px-4 py-4">
+                      <td colSpan={canPerform('HR_PAYROLL', 'delete') ? 9 : 8} className="px-4 py-4">
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
                           <div className="space-y-2">
                             <p className="font-black uppercase tracking-widest text-destructive text-[10px]">Deducciones Empleado</p>
@@ -795,6 +878,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
               <div key={payroll.id} className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card to-background p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-4 border-b border-primary/10 pb-3">
                   <div className="flex items-center gap-3">
+                    {canPerform('HR_PAYROLL', 'delete') && <Checkbox checked={selectedPayrollIds.has(String(payroll.id))} disabled={!isBulkDeleteEligible(payroll) || deleteLoading} title={payroll.hasPaymentRequest ? 'Tiene una solicitud de pago generada' : payroll.isHistorical ? 'Es una nómina histórica' : undefined} aria-label={`Seleccionar nómina de ${payrollEmployeeName(payroll)}`} onCheckedChange={(checked) => togglePayrollSelection(String(payroll.id), checked)} />}
                     <div className="size-10 rounded-full bg-gradient-to-br from-primary/60 to-primary flex items-center justify-center text-primary-foreground text-sm font-bold">
                       {payroll.employee?.firstName?.[0]}{payroll.employee?.lastName?.[0]}
                     </div>
@@ -857,7 +941,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
                           <Pencil className="size-3.5" />
                         </Button>
                       )}
-                      {effectiveStatus !== 'PARTIAL' && canPerform('HR_PAYROLL', 'delete') && (
+                      {effectiveStatus !== 'PARTIAL' && !payroll.hasPaymentRequest && !payroll.isHistorical && canPerform('HR_PAYROLL', 'delete') && (
                         <Button size="sm" variant="outline" onClick={() => setPendingDeleteId(payroll.id)} className="px-3 text-destructive border-destructive hover:bg-destructive hover:border-destructive rounded-xl h-8">
                           <Trash2 className="size-3.5" />
                         </Button>
@@ -1072,6 +1156,16 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
         variant="destructive" 
         loading={deleteLoading} 
         onConfirm={() => pendingDeleteId ? handleDeletePayroll(pendingDeleteId) : Promise.resolve()} 
+      />
+      <ConfirmDialog
+        open={pendingBulkDeleteIds !== null}
+        onOpenChange={(open) => { if (!open && !deleteLoading) setPendingBulkDeleteIds(null); }}
+        title="¿Eliminar nóminas seleccionadas?"
+        description={pendingBulkDeleteIds ? `Se eliminarán ${pendingBulkDeleteIds.length} nómina(s) sin solicitud de pago. No se puede deshacer; las comisiones y bonos vinculados volverán a quedar disponibles.` : ''}
+        confirmLabel="Eliminar nóminas"
+        variant="destructive"
+        loading={deleteLoading}
+        onConfirm={() => pendingBulkDeleteIds ? handleBulkDeletePayroll(pendingBulkDeleteIds) : Promise.resolve()}
       />
     </div>
   );
