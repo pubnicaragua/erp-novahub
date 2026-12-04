@@ -3158,18 +3158,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                   {/* Selector acotado: queda en la cabecera y no consume una fila completa. */}
                   <div className="flex min-w-0 flex-col gap-3 border-b border-border/30 pb-3 sm:flex-row sm:items-end sm:justify-between">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-foreground">
-                        Producto de inventario
-                        {item.productId && (
-                          <span className="ml-2 inline-flex items-center gap-1 text-primary font-black">
-                            <span className="size-1.5 rounded-full bg-primary inline-block" />
-                            Vinculado · campos bloqueados
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-1 text-[10px] font-medium text-foreground/70">
-                        {item.productId ? 'Desvincula el producto para editar este ítem manualmente.' : 'Sin vincular · se creará como producto nuevo al recepcionar.'}
-                      </p>
+                      <p className="text-[9px] font-black uppercase tracking-widest text-foreground">Producto {idx + 1}</p>
+                      {!item.productId && <p className="mt-1 text-[10px] font-medium text-foreground/70">Sin vincular · se creará como producto nuevo al recepcionar.</p>}
                     </div>
                     <div className="flex min-w-0 w-full items-end gap-2 sm:w-auto sm:max-w-[34rem] sm:flex-1">
                       <div className="min-w-0 flex-1 sm:w-[28rem] sm:flex-none">
@@ -3229,7 +3219,9 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                   </div>
 
                   {/* Fields grid */}
-                  <div className="purchase-item-fields grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-12">
+                  <div className={cn("purchase-item-fields grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2", item.productId ? "xl:grid-cols-5" : "xl:grid-cols-12")}>
+                    {/* Con producto del inventario, código, nombre y categoría ya están definidos: no se repiten. */}
+                    {!item.productId && <>
                     <div className="col-span-1 min-w-0 xl:col-span-2">
                       <p className="text-[9px] font-black uppercase tracking-widest text-foreground mb-1">Código</p>
                       <Input
@@ -3269,6 +3261,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                         </SelectContent>
                       </Select>
                     </div>
+                    </>}
                     <div className="col-span-1 min-w-0 xl:col-span-1">
                       <p className="text-[9px] font-black uppercase tracking-widest text-foreground mb-1">Stock actual</p>
                       <div className="h-8 flex items-center">
@@ -3308,11 +3301,9 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                     </div>
                   </div>
 
-                  <div className="purchase-item-tax grid min-w-0 gap-3 border-t border-border/30 pt-3 lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start">
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-foreground">Impuestos y Retenciones</p>
-                      <p className="mt-1 text-[10px] font-medium text-foreground/70">IVA y retención aplicables a esta línea.</p>
-                    </div>
+                  <details className="purchase-item-tax min-w-0 border-t border-border/30 pt-2">
+                    <summary className="cursor-pointer select-none text-[10px] font-black uppercase tracking-widest text-primary">Cambiar IVA o retención</summary>
+                    <div className="mt-3">
                     <TaxDetail
                       item={item}
                       onItemChange={(field, value) => handleItemChange(idx, field, value)}
@@ -3320,7 +3311,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                       disabled={!canEditOrderItems}
                       calculatedFieldsReadOnly
                     />
-                  </div>
+                    </div>
+                  </details>
 
                   {/* Costo de la línea + impuestos + retención + total final */}
                   <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border/50 pt-2">
