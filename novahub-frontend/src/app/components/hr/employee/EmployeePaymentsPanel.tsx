@@ -14,6 +14,7 @@ import {
   ACCOUNT_TYPE_LABEL, PAYMENT_KIND_LABEL, employeeProfileService, type PaymentAccount, type PaymentKind,
 } from '../../../services/employee-profile.service';
 import { formatCurrencyNumber } from '../../../utils/currency';
+import { employeePaymentMethodLabel, employeePaymentMethodOptions } from '../../../utils/employeePaymentMethod';
 
 const select = 'h-10 w-full rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary';
 const fmt = (value: number, currency: string) => `${currency} ${formatCurrencyNumber(value)}`;
@@ -59,20 +60,23 @@ function AccountDialog({ employeeId, account, onClose, onSaved }: { employeeId: 
   );
 }
 
-function PaymentDialog({ employeeId, accounts, onClose, onSaved }: { employeeId: string; accounts: PaymentAccount[]; onClose: () => void; onSaved: () => void }) {
+function PaymentDialog({ employeeId, accounts, preferredPaymentMethod, preferredPaymentMethodOtherDetails, onClose, onSaved }: { employeeId: string; accounts: PaymentAccount[]; preferredPaymentMethod?: string | null; preferredPaymentMethodOtherDetails?: string | null; onClose: () => void; onSaved: () => void }) {
   const primary = accounts.find((account) => account.isPrimary && account.isActive);
+  const initialMethod = employeePaymentMethodOptions.some((item) => item.value === preferredPaymentMethod) ? preferredPaymentMethod! : 'CASH';
   const [kind, setKind] = useState<PaymentKind>('BONUS');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(primary?.currency ?? 'NIO');
   const [paidAt, setPaidAt] = useState(today());
-  const [accountId, setAccountId] = useState(primary?.id ?? '');
+  const [method, setMethod] = useState(initialMethod);
+  const [paymentDetails, setPaymentDetails] = useState(initialMethod === 'OTHER' ? preferredPaymentMethodOtherDetails ?? '' : '');
+  const [accountId, setAccountId] = useState(initialMethod === 'TRANSFER' ? primary?.id ?? '' : '');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      await employeeProfileService.recordPayment(employeeId, { kind, amount: Number(amount), currency, paidAt, accountId: accountId || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined });
+      await employeeProfileService.recordPayment(employeeId, { kind, paymentMethod: method, ...(method === 'OTHER' ? { paymentDetails: paymentDetails.trim() } : {}), amount: Number(amount), currency, paidAt, ...(method === 'TRANSFER' ? { accountId } : {}), reference: reference.trim() || undefined, notes: notes.trim() || undefined });
       toast.success('Pago registrado');
       onSaved();
     } catch (error) { toast.error(failure(error)); } finally { setBusy(false); }
@@ -83,21 +87,23 @@ function PaymentDialog({ employeeId, accounts, onClose, onSaved }: { employeeId:
         <DialogHeader><DialogTitle>Registrar un pago</DialogTitle><DialogDescription>Para pagos hechos fuera de la nómina (bono, comisión, aguinaldo, liquidación u otros). Los pagos de nómina se registran solos.</DialogDescription></DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5"><Label htmlFor="pay-kind">Tipo</Label><select id="pay-kind" className={select} value={kind} onChange={(e) => setKind(e.target.value as PaymentKind)}>{Object.entries(PAYMENT_KIND_LABEL).filter(([value]) => value !== 'PAYROLL').map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+          <div className="space-y-1.5"><Label htmlFor="pay-method">Método de pago</Label><select id="pay-method" className={select} value={method} onChange={(e) => { const next = e.target.value; setMethod(next); setAccountId(next === 'TRANSFER' ? primary?.id ?? '' : ''); if (next !== 'OTHER') setPaymentDetails(''); }}><option value="CASH">Efectivo</option><option value="TRANSFER">Transferencia</option><option value="CHECK">Cheque</option><option value="OTHER">Otro</option></select></div>
           <div className="space-y-1.5"><Label htmlFor="pay-date">Fecha de pago</Label><Input id="pay-date" type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="pay-amount">Monto</Label><Input id="pay-amount" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} currencyPrecision /></div>
           <div className="space-y-1.5"><Label htmlFor="pay-cur">Moneda</Label><select id="pay-cur" className={select} value={currency} onChange={(e) => setCurrency(e.target.value)}><option value="NIO">NIO</option><option value="USD">USD</option></select></div>
-          <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="pay-acc">Cuenta donde se pagó</Label><select id="pay-acc" className={select} value={accountId} onChange={(e) => setAccountId(e.target.value)}><option value="">Sin cuenta (efectivo u otra)</option>{accounts.filter((account) => account.isActive).map((account) => <option key={account.id} value={account.id}>{account.bankName} · ****{account.last4} ({account.currency})</option>)}</select></div>
+          {method === 'TRANSFER' && <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="pay-acc">Cuenta destino del empleado</Label><select id="pay-acc" className={select} value={accountId} onChange={(e) => setAccountId(e.target.value)}><option value="">Selecciona una cuenta</option>{accounts.filter((account) => account.isActive).map((account) => <option key={account.id} value={account.id}>{account.bankName} · {account.accountNumber} ({account.currency}){account.isPrimary ? ' · Principal' : ''}</option>)}</select></div>}
+          {method === 'OTHER' && <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="pay-method-details">Detalle del otro método *</Label><Input id="pay-method-details" value={paymentDetails} maxLength={180} onChange={(e) => setPaymentDetails(e.target.value)} placeholder="Describe cómo se realizó el pago" /></div>}
           <div className="space-y-1.5"><Label htmlFor="pay-ref">Referencia</Label><Input id="pay-ref" value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} placeholder="N.º de transferencia" /></div>
           <div className="space-y-1.5"><Label htmlFor="pay-notes">Notas</Label><Input id="pay-notes" value={notes} maxLength={400} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button type="button" onClick={() => void save()} disabled={busy || !(Number(amount) > 0)}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}Registrar</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button type="button" onClick={() => void save()} disabled={busy || !(Number(amount) > 0) || (method === 'TRANSFER' && !accountId) || (method === 'OTHER' && !paymentDetails.trim())}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}Registrar</Button></div>
       </DialogContent>
     </Dialog>
   );
 }
 
 /** Pestaña «Pagos»: cuentas bancarias del empleado e historial de todo lo que se le ha pagado. */
-export function EmployeePaymentsPanel({ employeeId, canEditAccounts, canRecordPayments, canSeePayments, employeeName }: { employeeId: string; canEditAccounts: boolean; canRecordPayments: boolean; canSeePayments: boolean; employeeName: string }) {
+export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, preferredPaymentMethodOtherDetails, canEditAccounts, canRecordPayments, canSeePayments, employeeName }: { employeeId: string; preferredPaymentMethod?: string | null; preferredPaymentMethodOtherDetails?: string | null; canEditAccounts: boolean; canRecordPayments: boolean; canSeePayments: boolean; employeeName: string }) {
   const client = useQueryClient();
   const [kind, setKind] = useState('');
   const [page, setPage] = useState(1);
@@ -109,10 +115,10 @@ export function EmployeePaymentsPanel({ employeeId, canEditAccounts, canRecordPa
 
   const exportCsv = async () => {
     try {
-      const rows: string[][] = [['Fecha', 'Tipo', 'Monto', 'Moneda', 'Banco', 'Cuenta', 'Referencia', 'Notas']];
+      const rows: string[][] = [['Fecha', 'Tipo', 'Método', 'Detalle de método', 'Monto', 'Moneda', 'Banco', 'Cuenta', 'Referencia', 'Notas']];
       for (let current = 1; current <= 40; current += 1) {
         const result = await employeeProfileService.getPayments(employeeId, { kind: kind || undefined, page: current });
-        for (const item of result.items) rows.push([item.paidAt.slice(0, 10), PAYMENT_KIND_LABEL[item.kind] ?? item.kind, String(item.amount), item.currency, item.bankName ?? '', item.accountLast4 ? `****${item.accountLast4}` : '', item.reference ?? '', item.notes ?? '']);
+        for (const item of result.items) rows.push([item.paidAt.slice(0, 10), PAYMENT_KIND_LABEL[item.kind] ?? item.kind, employeePaymentMethodLabel(item.paymentMethod), item.paymentDetails ?? '', String(item.amount), item.currency, item.bankName ?? '', item.accountLast4 ? `****${item.accountLast4}` : '', item.reference ?? '', item.notes ?? '']);
         if (current * result.pageSize >= result.total) break;
       }
       const csv = String.fromCharCode(0xFEFF) + `${rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\r\n')}`;
@@ -130,6 +136,11 @@ export function EmployeePaymentsPanel({ employeeId, canEditAccounts, canRecordPa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Landmark className="size-4 text-primary" /> Cuentas de pago</h3>
           {canEditAccounts && <Button type="button" size="sm" variant="outline" onClick={() => setEditing('new')}><Plus className="mr-1.5 size-4" /> Agregar cuenta</Button>}
+        </div>
+        <div className="min-w-0 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-sm">
+          <p className="font-semibold">Método preferido: {employeePaymentMethodLabel(preferredPaymentMethod)}</p>
+          {preferredPaymentMethod === 'OTHER' && preferredPaymentMethodOtherDetails && <p className="mt-1 break-words text-xs text-muted-foreground">{preferredPaymentMethodOtherDetails}</p>}
+          {preferredPaymentMethod === 'TRANSFER' && !accounts.data?.some((account) => account.isActive) && <p className="mt-1 text-xs text-amber-600">Registra una cuenta bancaria activa para preparar la transferencia.</p>}
         </div>
         {accounts.isLoading ? <Skeleton className="h-20 w-full" aria-busy="true" />
           : accounts.isError ? <p className="text-sm text-destructive" role="alert">No se pudieron cargar las cuentas.</p>
@@ -172,10 +183,10 @@ export function EmployeePaymentsPanel({ employeeId, canEditAccounts, canRecordPa
               <>
                 <div className="flex flex-wrap gap-2">{history.data.totals.map((total) => <Badge key={total.currency} variant="outline" className="text-xs font-bold">Total {fmt(total.amount, total.currency)}</Badge>)}</div>
                 <div className="overflow-x-auto rounded-xl border border-border/50">
-                  <table className="w-full min-w-[640px] text-sm">
-                    <thead className="bg-muted/40 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Monto</th><th className="px-3 py-2">Cuenta</th><th className="px-3 py-2">Referencia</th></tr></thead>
+                  <table className="w-full min-w-[720px] text-sm">
+                    <thead className="bg-muted/40 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Método</th><th className="px-3 py-2 text-right">Monto</th><th className="px-3 py-2">Cuenta</th><th className="px-3 py-2">Referencia</th></tr></thead>
                     <tbody>{history.data.items.map((item) => (
-                      <tr key={item.id} className="border-t border-border/40"><td className="whitespace-nowrap px-3 py-2">{new Date(item.paidAt).toLocaleDateString('es-NI', { dateStyle: 'medium' })}</td><td className="px-3 py-2">{PAYMENT_KIND_LABEL[item.kind] ?? item.kind}</td><td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums">{fmt(item.amount, item.currency)}</td><td className="px-3 py-2">{item.bankName ? `${item.bankName} ****${item.accountLast4}` : 'Sin cuenta'}</td><td className="px-3 py-2 text-muted-foreground">{item.reference ?? '—'}{item.notes ? ` · ${item.notes}` : ''}</td></tr>
+                      <tr key={item.id} className="border-t border-border/40"><td className="whitespace-nowrap px-3 py-2">{new Date(item.paidAt).toLocaleDateString('es-NI', { dateStyle: 'medium' })}</td><td className="px-3 py-2">{PAYMENT_KIND_LABEL[item.kind] ?? item.kind}</td><td className="px-3 py-2">{employeePaymentMethodLabel(item.paymentMethod)}{item.paymentDetails && <span className="block max-w-48 break-words text-[11px] text-muted-foreground">{item.paymentDetails}</span>}</td><td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums">{fmt(item.amount, item.currency)}</td><td className="px-3 py-2">{item.bankName ? `${item.bankName} ****${item.accountLast4}` : 'Sin cuenta'}</td><td className="px-3 py-2 text-muted-foreground">{item.reference ?? '—'}{item.notes ? ` · ${item.notes}` : ''}</td></tr>
                     ))}</tbody>
                   </table>
                 </div>
@@ -188,7 +199,7 @@ export function EmployeePaymentsPanel({ employeeId, canEditAccounts, canRecordPa
       )}
 
       {editing && <AccountDialog employeeId={employeeId} account={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
-      {recording && <PaymentDialog employeeId={employeeId} accounts={accounts.data ?? []} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); refresh(); }} />}
+      {recording && <PaymentDialog employeeId={employeeId} accounts={accounts.data ?? []} preferredPaymentMethod={preferredPaymentMethod} preferredPaymentMethodOtherDetails={preferredPaymentMethodOtherDetails} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); refresh(); }} />}
     </div>
   );
 }

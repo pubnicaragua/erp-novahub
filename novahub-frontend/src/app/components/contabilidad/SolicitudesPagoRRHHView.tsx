@@ -40,6 +40,7 @@ import { useNotificationDomainRefresh } from '../../hooks/useNotificationDomainR
 import { hasPaymentReferenceField, isBankPaymentMethod, requiresPaymentReference } from '../../utils/paymentMethods';
 import { getPaymentLineDocumentAmount } from '../../utils/paymentSettlement';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { employeePaymentMethodLabel, employeePaymentMethodOptions } from '../../utils/employeePaymentMethod';
 
 type PaymentRequest = {
   id: string;
@@ -84,7 +85,7 @@ const payrollConceptLabels: Record<string, string> = {
 
 const payrollFrequencyLabels: Record<string, string> = { WEEKLY: 'Semanal', BIWEEKLY: 'Quincenal', MONTHLY: 'Mensual' };
 
-type PaymentLine = { method: string; amount: string; currency: 'NIO' | 'USD'; exchangeRate: number; bankAccountId?: string; reference?: string };
+type PaymentLine = { method: string; amount: string; currency: 'NIO' | 'USD'; exchangeRate: number; bankAccountId?: string; employeePaymentAccountId?: string; otherPaymentDetails?: string; reference?: string };
 
 const statusMeta: Record<string, { label: string; className: string; icon: typeof Clock3 }> = {
   PENDING: { label: 'Pendiente de aprobación', className: 'bg-amber-500/10 text-amber-600 border-amber-500/20', icon: Clock3 },
@@ -168,6 +169,19 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
     exchangeRate: paymentLineRate(currency),
     reference: '',
   });
+  const activeEmployeePaymentAccounts = (paymentRequest?.source?.employee?.paymentAccounts || []).filter((account: any) => account.isActive);
+  const preferredEmployeeMethodDetails = paymentRequest?.source?.employee?.preferredPaymentMethodOtherDetails || '';
+  const primaryEmployeePaymentAccount = activeEmployeePaymentAccounts.find((account: any) => account.isPrimary) || activeEmployeePaymentAccounts[0] || null;
+  const changePaymentLineMethod = (index: number, method: string) => {
+    setPaymentLines((current) => current.map((item, i) => i === index ? {
+      ...item,
+      method,
+      bankAccountId: '',
+      reference: '',
+      employeePaymentAccountId: method === 'TRANSFER' && paymentRequest?.requestType === 'PAYROLL' ? primaryEmployeePaymentAccount?.id || '' : '',
+      otherPaymentDetails: method === 'OTHER' ? preferredEmployeeMethodDetails : '',
+    } : item));
+  };
 
   const query = useQuery({
     queryKey: ['hr-payment-requests', workflow, statusFilter, typeFilter],
@@ -260,8 +274,19 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
       allocation.id,
       Math.max(0, Number(allocation.amountBase || 0) - Number(allocation.paidBaseAmount || 0)).toFixed(getCurrencyDecimalPlaces()),
     ])));
-    const initialMethod = workflow === 'HR_INTERNAL' ? 'CASH' : 'TRANSFER';
-    setPaymentLines([{ ...paymentLine(initialMethod, formatPaymentInput(initialAmount.toFixed(getCurrencyDecimalPlaces())), nextCurrency), bankAccountId: '' }]);
+    const availableAccounts = request.source?.employee?.paymentAccounts?.filter((account: any) => account.isActive) || [];
+    const primaryAccount = availableAccounts.find((account: any) => account.isPrimary) || availableAccounts[0];
+    const preferredMethod = request.source?.employee?.preferredPaymentMethod;
+    const isValidPayrollMethod = employeePaymentMethodOptions.some((method) => method.value === preferredMethod);
+    const initialMethod = request.requestType === 'PAYROLL'
+      ? isValidPayrollMethod ? preferredMethod : primaryAccount ? 'TRANSFER' : 'CASH'
+      : workflow === 'HR_INTERNAL' ? 'CASH' : 'TRANSFER';
+    setPaymentLines([{
+      ...paymentLine(initialMethod, formatPaymentInput(initialAmount.toFixed(getCurrencyDecimalPlaces())), nextCurrency),
+      bankAccountId: '',
+      employeePaymentAccountId: request.requestType === 'PAYROLL' && initialMethod === 'TRANSFER' ? primaryAccount?.id || '' : '',
+      otherPaymentDetails: initialMethod === 'OTHER' ? request.source?.employee?.preferredPaymentMethodOtherDetails || '' : '',
+    }]);
   };
 
   const paymentTotalBase = paymentLines.reduce((sum, line) => sum + toBaseAmount(
@@ -276,6 +301,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
   const requestPaidBase = paymentRequest?.payments?.reduce((sum, payment) => sum + Number(payment.baseAmount || 0), 0) || 0;
   const requestRemainingBase = Math.max(requestTotalBase - requestPaidBase, 0);
   const isPayrollPayment = paymentRequest?.requestType === 'PAYROLL';
+  const paymentMethods = isPayrollPayment ? employeePaymentMethodOptions : methods;
   const hasPayrollConceptAllocations = Boolean(isPayrollPayment && paymentRequest?.conceptAllocations?.length);
   const conceptPaymentTotalBase = (paymentRequest?.conceptAllocations || []).reduce((sum, allocation) => sum + Math.max(0, Number(conceptPaymentAmounts[allocation.id] || 0)), 0);
   const conceptAllocationBalanced = !hasPayrollConceptAllocations || Math.abs(conceptPaymentTotalBase - paymentTotalBase) <= 0.01;
@@ -294,6 +320,14 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
           ? 'Distribuye el monto completo del abono entre los conceptos pendientes.'
           : `Registra un abono mayor que cero y no superior al saldo pendiente (${requestRemainingBase.toFixed(getCurrencyDecimalPlaces())} ${baseCurrency}).`
         : `Distribuye exactamente el saldo convertido de la solicitud (${requestRemainingBase.toFixed(getCurrencyDecimalPlaces())} ${baseCurrency}).`);
+      return;
+    }
+    if (isPayrollPayment && paymentLines.some((line) => line.method === 'TRANSFER' && !line.employeePaymentAccountId)) {
+      toast.error('Selecciona la cuenta destino activa del empleado para cada transferencia.');
+      return;
+    }
+    if (isPayrollPayment && paymentLines.some((line) => line.method === 'OTHER' && !line.otherPaymentDetails?.trim())) {
+      toast.error('Describe el otro método de pago de la nómina.');
       return;
     }
     if (workflow === 'ACCOUNTING' && paymentLines.some((line) => isBankMethod(line.method) && !line.bankAccountId)) {
@@ -387,6 +421,8 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
         {filtered.map((request) => {
           const type = typeMeta[request.requestType] || typeMeta.BENEFIT;
           const status = metaForStatus(request.status);
+          const payrollEmployee = request.requestType === 'PAYROLL' ? request.source?.employee : null;
+          const payrollAccount = payrollEmployee?.primaryPaymentAccount;
           const TypeIcon = type.icon;
           const StatusIcon = status.icon;
           const paidBase = (request.payments || []).reduce((sum, payment) => sum + Number(payment.baseAmount || 0), 0);
@@ -406,6 +442,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
                         {routingLabel && <Badge variant="outline" className="max-w-full whitespace-normal text-[10px]">{routingLabel}</Badge>}
                       </div>
                       <p className="mt-0.5 wrap-anywhere text-base leading-snug font-black">{sourceLabel(request)}</p>
+                      {payrollEmployee && <div className="mt-1 min-w-0 text-[11px] text-muted-foreground"><p>Método preferido: <span className="font-semibold text-foreground">{employeePaymentMethodLabel(payrollEmployee.preferredPaymentMethod)}</span>{payrollEmployee.preferredPaymentMethod === 'OTHER' && payrollEmployee.preferredPaymentMethodOtherDetails ? ` · ${payrollEmployee.preferredPaymentMethodOtherDetails}` : ''}</p>{payrollAccount && <p className="break-words">Destino: {payrollAccount.bankName} · {payrollAccount.accountType} · {payrollAccount.accountNumber} · {payrollAccount.currency}{payrollAccount.holderName ? ` · Titular: ${payrollAccount.holderName}` : ''}</p>}{payrollEmployee.preferredPaymentMethod === 'TRANSFER' && !payrollAccount && <p className="text-amber-600">Falta una cuenta destino activa.</p>}</div>}
                       <p className="mt-1 text-xs text-muted-foreground">Solicitada {request.requestedAt ? formatInstantDate(request.requestedAt, user?.clientTenant?.timeZone) : '—'}</p>
                     </div>
                   </div>
@@ -427,6 +464,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
                 </div>
                 {workflow === 'HR_INTERNAL' && request.waitingForAccounting && request.internalBlockReason && <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">{request.internalBlockReason}</div>}
                 {request.rejectionReason && <div className="mt-4 rounded-xl border border-rose-500/15 bg-rose-500/5 px-3 py-2 text-xs text-rose-600"><span className="font-black">Motivo:</span> {request.rejectionReason}</div>}
+                {request.requestType === 'PAYROLL' && request.payments?.length > 0 && <div className="mt-3 min-w-0 rounded-xl border border-border/50 bg-muted/20 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Pagos registrados</p><div className="mt-2 space-y-2">{request.payments.map((payment: any) => <div key={payment.id} className="min-w-0 break-words text-xs"><span className="font-semibold">{employeePaymentMethodLabel(payment.method)}</span>{payment.otherPaymentDetails ? ` · ${payment.otherPaymentDetails}` : ''}{payment.employeePaymentAccount && <span className="text-muted-foreground"> · Destino: {payment.employeePaymentAccount.bankName} · {payment.employeePaymentAccount.accountNumber} · {payment.employeePaymentAccount.currency}</span>}<span className="ml-1 text-muted-foreground">· {formatNativeAmount(Number(payment.amount || 0), payment.currency || 'NIO')}</span></div>)}</div></div>}
               </CardContent>
             </Card>
           );
@@ -437,7 +475,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-2xl">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><Split className="size-5 text-primary" /> {paymentRequest?.requestType === 'PAYROLL' && workflow === 'ACCOUNTING' ? 'Registrar abono' : 'Registrar pago'}</DialogTitle><DialogDescription>{paymentRequest ? `${sourceLabel(paymentRequest)} · Saldo pendiente ${formatNativeAmount(requestRemainingBase, baseCurrency)}` : ''}</DialogDescription></DialogHeader>
           <div className="space-y-3 py-2">
-             <div className="rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs text-muted-foreground">Distribuye el pago entre efectivo, transferencia, tarjeta o cheque. Los montos se registran en la moneda elegida y se convierten con la tasa global; cada abono no puede superar el saldo pendiente.<span className="mt-1 block font-bold text-foreground">Saldo equivalente en la moneda de la solicitud: {formatExplicitAmount(convertBetweenCurrencies(requestRemainingBase, baseCurrency, requestCurrency, 1, requestRate), requestCurrency)}</span></div>
+             <div className="rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs text-muted-foreground">{isPayrollPayment ? 'Revisa el método preferido del empleado y confirma la cuenta destino si pagas por transferencia. Puedes cambiar el método en este pago.' : 'Distribuye el pago entre efectivo, transferencia, tarjeta o cheque.'} Los montos se registran en la moneda elegida y se convierten con la tasa global; cada abono no puede superar el saldo pendiente.<span className="mt-1 block font-bold text-foreground">Saldo equivalente en la moneda de la solicitud: {formatExplicitAmount(convertBetweenCurrencies(requestRemainingBase, baseCurrency, requestCurrency, 1, requestRate), requestCurrency)}</span></div>
              {hasPayrollConceptAllocations && (
                <div className="min-w-0 space-y-3 rounded-xl border border-border p-3">
                  <div>
@@ -474,7 +512,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
                  </div>
                </div>
              )}
-             {paymentLines.map((line, index) => <div key={`${index}-${line.method}`} className="rounded-xl border border-border/60 p-3"><div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(7rem,10rem)_auto] sm:items-start"><div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p><Select value={line.method} onValueChange={(value) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, method: value, bankAccountId: '', reference: '' } : item))}><SelectTrigger className="h-9 rounded-lg text-xs"><SelectValue /></SelectTrigger><SelectContent>{methods.map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}</SelectContent></Select></div><CurrencySelector value={line.currency} baseCurrency={baseCurrency} exchangeRate={exchangeRate} label="Moneda" onChange={(nextCurrency) => setPaymentLines((current) => current.map((item, i) => { if (i !== index) return item; const previousRate = item.currency === baseCurrency ? 1 : Number(item.exchangeRate || exchangeRate); const nextRate = paymentLineRate(nextCurrency); return { ...item, amount: formatPaymentInput(convertBetweenCurrencies(parsePaymentAmount(item.amount), item.currency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces())), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: '' }; }))} /><div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p><Input type="text" inputMode="decimal" min="0" step="0.01" value={line.amount} onChange={(event) => { const raw = event.target.value.replace(/,/g, ''); const decimals = getCurrencyDecimalPlaces(); if (!new RegExp(`^\\d*(?:\\.\\d{0,${decimals}})?$`).test(raw)) return; setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, amount: formatPaymentInput(raw) } : item)); }} onBlur={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, amount: parsePaymentAmount(event.target.value).toFixed(getCurrencyDecimalPlaces()).replace(/\B(?=(\d{3})+(?!\d))/g, ',') } : item))} className="h-9 rounded-lg text-xs tabular-nums" currencyPrecision /></div><Button variant="ghost" size="icon" className="size-9 text-rose-500 sm:mt-[19px]" disabled={paymentLines.length === 1} onClick={() => setPaymentLines((current) => current.filter((_, i) => i !== index))} aria-label="Eliminar medio de pago"><Trash2 className="size-4" /></Button></div>{line.currency !== requestCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente solicitud: {formatExplicitAmount(getPaymentLineDocumentAmount(line, requestCurrency, requestRate, baseCurrency, convertBetweenCurrencies), requestCurrency)}</p>}{workflow === 'ACCOUNTING' && isBankMethod(line.method) && <BankAccountSelect currency={line.currency} value={line.bankAccountId} onChange={(value) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, bankAccountId: value } : item))} label="Cuenta bancaria global" className="mt-3" />}{hasPaymentReferenceField(line.method) && <div className="mt-3"><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Referencia *</p><Input value={line.reference || ''} onChange={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, reference: event.target.value } : item))} placeholder="Transferencia, voucher o cheque..." required={requiresPaymentReference(line.method)} className="h-9 text-xs" /></div>}</div>)}
+             {paymentLines.map((line, index) => <div key={`${index}-${line.method}`} className="rounded-xl border border-border/60 p-3"><div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(7rem,10rem)_auto] sm:items-start"><div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p><Select value={line.method} onValueChange={(value) => changePaymentLineMethod(index, value)}><SelectTrigger className="h-9 rounded-lg text-xs"><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}</SelectContent></Select></div><CurrencySelector value={line.currency} baseCurrency={baseCurrency} exchangeRate={exchangeRate} label="Moneda" onChange={(nextCurrency) => setPaymentLines((current) => current.map((item, i) => { if (i !== index) return item; const previousRate = item.currency === baseCurrency ? 1 : Number(item.exchangeRate || exchangeRate); const nextRate = paymentLineRate(nextCurrency); return { ...item, amount: formatPaymentInput(convertBetweenCurrencies(parsePaymentAmount(item.amount), item.currency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces())), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: '' }; }))} /><div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p><Input type="text" inputMode="decimal" min="0" step="0.01" value={line.amount} onChange={(event) => { const raw = event.target.value.replace(/,/g, ''); const decimals = getCurrencyDecimalPlaces(); if (!new RegExp(`^\\d*(?:\\.\\d{0,${decimals}})?$`).test(raw)) return; setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, amount: formatPaymentInput(raw) } : item)); }} onBlur={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, amount: parsePaymentAmount(event.target.value).toFixed(getCurrencyDecimalPlaces()).replace(/\B(?=(\d{3})+(?!\d))/g, ',') } : item))} className="h-9 rounded-lg text-xs tabular-nums" currencyPrecision /></div><Button variant="ghost" size="icon" className="size-9 text-rose-500 sm:mt-[19px]" disabled={paymentLines.length === 1} onClick={() => setPaymentLines((current) => current.filter((_, i) => i !== index))} aria-label="Eliminar medio de pago"><Trash2 className="size-4" /></Button></div>{line.currency !== requestCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente solicitud: {formatExplicitAmount(getPaymentLineDocumentAmount(line, requestCurrency, requestRate, baseCurrency, convertBetweenCurrencies), requestCurrency)}</p>}{workflow === 'ACCOUNTING' && isBankMethod(line.method) && <BankAccountSelect currency={line.currency} value={line.bankAccountId} onChange={(value) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, bankAccountId: value } : item))} label="Cuenta bancaria global" className="mt-3" />}{isPayrollPayment && line.method === 'TRANSFER' && <div className="mt-3 min-w-0 space-y-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cuenta destino del empleado</p>{activeEmployeePaymentAccounts.length ? <Select value={line.employeePaymentAccountId || ''} onValueChange={(value) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, employeePaymentAccountId: value } : item))}><SelectTrigger className="h-9 w-full min-w-0 rounded-lg text-xs"><SelectValue placeholder="Selecciona cuenta del empleado" /></SelectTrigger><SelectContent>{activeEmployeePaymentAccounts.map((account: any) => <SelectItem key={account.id} value={account.id}>{account.bankName} · {account.accountNumber} · {account.currency}{account.isPrimary ? ' · Principal' : ''}</SelectItem>)}</SelectContent></Select> : <p className="text-xs text-amber-600">No hay cuentas destino activas en la ficha del empleado.</p>}</div>}{isPayrollPayment && line.method === 'OTHER' && <div className="mt-3 space-y-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Detalle de otro método *</p><Input value={line.otherPaymentDetails || ''} maxLength={180} onChange={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, otherPaymentDetails: event.target.value } : item))} placeholder="Describe cómo se realizó el pago" className="h-9 text-xs" /></div>}{hasPaymentReferenceField(line.method) &&  <div className="mt-3"><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Referencia *</p><Input value={line.reference || ''} onChange={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, reference: event.target.value } : item))} placeholder="Transferencia, voucher o cheque..." required={requiresPaymentReference(line.method)} className="h-9 text-xs" /></div>}</div>)}
             <Button variant="outline" className="w-full rounded-xl border-dashed" onClick={() => setPaymentLines((current) => [...current, paymentLine('CASH')])}><Plus className="mr-2 size-4" /> Agregar otro medio</Button>
             <div className={cn('rounded-xl border px-4 py-3', balanced ? 'border-primary/20 bg-primary/5' : 'border-amber-500/20 bg-amber-500/5')}>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -484,7 +522,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
               <p className="mt-2 text-[10px] text-muted-foreground">{workflow === 'HR_INTERNAL' ? 'Saldo antes del pago' : 'Saldo contable antes del abono'}: <span className="font-bold text-foreground">{formatNativeAmount(requestRemainingBase, baseCurrency)}</span></p>
             </div>
           </div>
-          <DialogFooter><Button variant="outline" className="rounded-xl" onClick={() => setPaymentRequest(null)} disabled={busyId === paymentRequest?.id}>Cancelar</Button><Button className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90" disabled={!paymentRequest || !canPayRequest(paymentRequest) || !balanced || busyId === paymentRequest?.id || paymentLines.some((line) => requiresPaymentReference(line.method) && !line.reference?.trim()) || (workflow === 'ACCOUNTING' && paymentLines.some((line) => isBankMethod(line.method) && !line.bankAccountId))} onClick={submitPayment}>{busyId === paymentRequest?.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Banknote className="mr-2 size-4" />} {workflow === 'HR_INTERNAL' ? 'Registrar pago' : 'Confirmar y contabilizar'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" className="rounded-xl" onClick={() => setPaymentRequest(null)} disabled={busyId === paymentRequest?.id}>Cancelar</Button><Button className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90" disabled={!paymentRequest || !canPayRequest(paymentRequest) || !balanced || busyId === paymentRequest?.id || paymentLines.some((line) => requiresPaymentReference(line.method) && !line.reference?.trim()) || (isPayrollPayment && paymentLines.some((line) => line.method === 'TRANSFER' && !line.employeePaymentAccountId)) || (isPayrollPayment && paymentLines.some((line) => line.method === 'OTHER' && !line.otherPaymentDetails?.trim())) || (workflow === 'ACCOUNTING' && paymentLines.some((line) => isBankMethod(line.method) && !line.bankAccountId))} onClick={submitPayment}>{busyId === paymentRequest?.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Banknote className="mr-2 size-4" />} {workflow === 'HR_INTERNAL' ? 'Registrar pago' : 'Confirmar y contabilizar'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

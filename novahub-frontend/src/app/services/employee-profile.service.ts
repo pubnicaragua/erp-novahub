@@ -21,7 +21,7 @@ export interface PaymentAccount {
 export interface PaymentAccountInput { bankName: string; accountType: string; accountNumber: string; currency: string; holderName?: string; isPrimary?: boolean; isActive?: boolean }
 export type PaymentKind = 'PAYROLL' | 'BONUS' | 'COMMISSION' | 'AGUINALDO' | 'SETTLEMENT' | 'OTHER';
 export interface EmployeePayment {
-  id: string; kind: PaymentKind; amount: number; currency: string; paidAt: string; reference: string | null; bankName: string | null; accountLast4: string | null; notes: string | null; executedById: string | null;
+  id: string; kind: PaymentKind; paymentMethod: string | null; paymentDetails: string | null; amount: number; currency: string; paidAt: string; reference: string | null; bankName: string | null; accountLast4: string | null; notes: string | null; executedById: string | null;
 }
 export interface PaymentHistory { total: number; page: number; pageSize: number; totals: Array<{ currency: string; amount: number }>; items: EmployeePayment[] }
 export type BonusFrequency = 'ONCE' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'MONTHLY_SPREAD';
@@ -47,7 +47,7 @@ export const employeeProfileService = {
   createAccount: (employeeId: string, data: PaymentAccountInput) => api.post<PaymentAccount>(`/hr/employees/${employeeId}/payment-accounts`, data),
   updateAccount: (employeeId: string, accountId: string, data: Partial<PaymentAccountInput>) => api.patch<PaymentAccount>(`/hr/employees/${employeeId}/payment-accounts/${accountId}`, data),
   getPayments: (employeeId: string, params: { kind?: string; from?: string; to?: string; page?: number } = {}, signal?: AbortSignal) => api.get<PaymentHistory>(`/hr/employees/${employeeId}/payments`, { params, signal }),
-  recordPayment: (employeeId: string, data: { kind: PaymentKind; amount: number; currency: string; paidAt?: string; reference?: string; notes?: string; accountId?: string }) => api.post<EmployeePayment>(`/hr/employees/${employeeId}/payments`, data),
+  recordPayment: (employeeId: string, data: { kind: PaymentKind; paymentMethod: string; paymentDetails?: string; amount: number; currency: string; paidAt?: string; reference?: string; notes?: string; accountId?: string }) => api.post<EmployeePayment>(`/hr/employees/${employeeId}/payments`, data),
   getBonusPlans: (employeeId: string, signal?: AbortSignal) => api.get<BonusPlan[]>(`/hr/employees/${employeeId}/bonus-plans`, { signal }),
   createBonusPlan: (employeeId: string, data: BonusPlanInput) => api.post<BonusPlan>(`/hr/employees/${employeeId}/bonus-plans`, data),
   updateBonusPlan: (employeeId: string, planId: string, data: Partial<BonusPlanInput> & { isActive?: boolean }) => api.patch<BonusPlan>(`/hr/employees/${employeeId}/bonus-plans/${planId}`, data),

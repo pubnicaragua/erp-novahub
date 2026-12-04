@@ -35,6 +35,7 @@ import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { formatCurrencyNumber } from '../../utils/currency';
 import { translateAuditDetailKey, translateAuditDetailValue } from '../ui/AuditHistoryModal';
+import { employeePaymentMethodOptions } from '../../utils/employeePaymentMethod';
 
 /** Valor del elemento «Sin …» de los selectores (Radix Select no admite un valor vacío). */
 const NO_SELECTION = '__none__';
@@ -267,6 +268,8 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       probationEndDate: form.probationEndDate || null,
       notes: form.notes?.trim() || null,
       payFrequency: form.payFrequency || 'MONTHLY',
+      preferredPaymentMethod: form.preferredPaymentMethod || null,
+      preferredPaymentMethodOtherDetails: form.preferredPaymentMethod === 'OTHER' ? form.preferredPaymentMethodOtherDetails?.trim() || null : null,
       paysSocialSecurity: form.paysSocialSecurity ?? null,
       paysProvisions: form.paysProvisions ?? null,
   });
@@ -314,6 +317,8 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       probationEndDate: toDateInputValue(emp.probationEndDate),
       notes: emp.notes || '',
       payFrequency: emp.payFrequency || 'MONTHLY',
+      preferredPaymentMethod: emp.preferredPaymentMethod || '',
+      preferredPaymentMethodOtherDetails: emp.preferredPaymentMethodOtherDetails || '',
       paysSocialSecurity: emp.paysSocialSecurity ?? null,
       paysProvisions: emp.paysProvisions ?? null,
     };
@@ -395,6 +400,11 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
 
     if (newEmployeeForm.salary === '' || newEmployeeForm.salary === null || !Number.isFinite(Number(newEmployeeForm.salary)) || Number(newEmployeeForm.salary) < 0) {
       toast.error('Ingresa un salario válido');
+      return false;
+    }
+
+    if (newEmployeeForm.preferredPaymentMethod === 'OTHER' && !String(newEmployeeForm.preferredPaymentMethodOtherDetails || '').trim()) {
+      toast.error('Describe el otro método de pago');
       return false;
     }
 
@@ -815,7 +825,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       contractType: 'FULL_TIME', salary: '', currency: 'NIO', employmentStatus: 'ACTIVE',
       address: '', city: '', state: '', postalCode: '', country: 'Nicaragua',
       emergencyContact: '', emergencyPhone: '', emergencyRelation: '', emergencyContact2Name: '', emergencyContact2Relation: '', emergencyContact2Phone: '', socialSecurityNumber: '',
-      probationEndDate: '', notes: '', payFrequency: 'MONTHLY', paysSocialSecurity: null, paysProvisions: null,
+      probationEndDate: '', notes: '', payFrequency: 'MONTHLY', preferredPaymentMethod: '', preferredPaymentMethodOtherDetails: '', paysSocialSecurity: null, paysProvisions: null,
     };
   };
 
@@ -838,6 +848,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       if (row.departmentId && String(position.departmentId) !== String(row.departmentId)) return 'El puesto no pertenece al departamento seleccionado';
     }
     if (row.salary === '' || row.salary === null || !Number.isFinite(Number(row.salary)) || Number(row.salary) < 0) return 'Ingresa un salario válido';
+    if (row.preferredPaymentMethod === 'OTHER' && !String(row.preferredPaymentMethodOtherDetails || '').trim()) return 'Describe el otro método de pago';
     const employeeNumber = row.employeeNumber.trim().toLowerCase();
     const email = String(row.email || '').trim().toLowerCase();
     const nationalId = normalizeImportNationalId(row.nationalId);
@@ -900,7 +911,10 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
     contractType: row.contractType || 'FULL_TIME', salary: Number(row.salary), currency: row.currency || 'NIO', employmentStatus: row.employmentStatus || 'ACTIVE',
     address: row.address?.trim() || undefined, city: row.city?.trim() || undefined, state: row.state?.trim() || undefined, country: row.country?.trim() || undefined, postalCode: row.postalCode?.trim() || undefined,
     nationalId: row.nationalId?.trim() || undefined, socialSecurityNumber: row.socialSecurityNumber?.trim() || undefined, emergencyContact: row.emergencyContact?.trim() || undefined, emergencyPhone: row.emergencyPhone?.trim() || undefined, emergencyRelation: row.emergencyRelation?.trim() || undefined, emergencyContact2Name: row.emergencyContact2Name?.trim() || undefined, emergencyContact2Relation: row.emergencyContact2Relation?.trim() || undefined, emergencyContact2Phone: row.emergencyContact2Phone?.trim() || undefined,
-    probationEndDate: row.probationEndDate || undefined, payFrequency: row.payFrequency || 'MONTHLY', notes: row.notes?.trim() || undefined,
+    probationEndDate: row.probationEndDate || undefined, payFrequency: row.payFrequency || 'MONTHLY',
+    preferredPaymentMethod: row.preferredPaymentMethod || null,
+    preferredPaymentMethodOtherDetails: row.preferredPaymentMethod === 'OTHER' ? row.preferredPaymentMethodOtherDetails?.trim() || null : null,
+    notes: row.notes?.trim() || undefined,
   });
 
   const handleSaveExistingEmployee = async () => {
@@ -1386,6 +1400,20 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
               </div>
             </section>
 
+            <section className="space-y-3 border-t pt-5">
+              <div><p className="text-xs font-black uppercase tracking-[0.18em] text-primary">Método de pago preferido</p><p className="mt-1 text-xs text-muted-foreground">Se propone al preparar cada pago; quien lo registra puede confirmarlo o cambiarlo.</p></div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Método preferido</Label>
+                  <Select value={newEmployeeForm.preferredPaymentMethod || NO_SELECTION} onValueChange={(value) => updateNewEmployeeForm('preferredPaymentMethod', value === NO_SELECTION ? '' : value)}>
+                    <SelectTrigger><SelectValue placeholder="Sin configurar" /></SelectTrigger>
+                    <SelectContent><SelectItem value={NO_SELECTION}>Sin configurar</SelectItem>{employeePaymentMethodOptions.map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                {newEmployeeForm.preferredPaymentMethod === 'OTHER' && <div className="space-y-2"><Label htmlFor="employee-payment-other">Detalle del método *</Label><Input id="employee-payment-other" value={newEmployeeForm.preferredPaymentMethodOtherDetails || ''} maxLength={180} onChange={(event) => updateNewEmployeeForm('preferredPaymentMethodOtherDetails', event.target.value)} placeholder="Describe el método de pago" /></div>}
+                {newEmployeeForm.preferredPaymentMethod === 'TRANSFER' && <p className="self-end text-xs text-muted-foreground">Agrega o administra la cuenta destino desde la ficha del empleado, pestaña Pagos. La cuenta principal quedará seleccionada por defecto.</p>}
+              </div>
+            </section>
             <section className="space-y-3 border-t pt-5">
               <div><p className="text-xs font-black uppercase tracking-[0.18em] text-primary">Ubicación y datos laborales adicionales</p><p className="mt-1 text-xs text-muted-foreground">Estos datos son opcionales y pueden completarse posteriormente.</p></div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -16,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
+import { employeePaymentMethodLabel } from '../../utils/employeePaymentMethod';
 import { generateConfiguredReportTemplate, getPdfDesignSettings, pdfDesignPaper } from '../../utils/pdfGenerator';
 import { buildDatedDownloadFileName, buildHumanPdfFileName } from '../../utils/exportFileNames';
 import { ColumnFilterMenu, useColumnFilters } from '../ui/ColumnFilterMenu';
@@ -893,6 +894,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             <tbody className="divide-y">
               {paginatedPayrolls.map((payroll: any) => {
                 const effectiveStatus = payrollEffectiveStatus(payroll);
+                const employeePaymentAccount = payroll.employee?.primaryPaymentAccount;
                 return (
                   <React.Fragment key={payroll.id}>
                   <tr className="cursor-pointer hover:bg-muted/50" onClick={() => setExpandedRow(expandedRow === payroll.id ? null : payroll.id)}>
@@ -909,6 +911,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                           <p className="text-xs text-muted-foreground">
                             {payroll.employee?.employeeNumber}
                           </p>
+                          <p className="max-w-56 break-words text-[10px] text-muted-foreground">{employeePaymentMethodLabel(payroll.employee?.preferredPaymentMethod)}{employeePaymentAccount ? ` · ${employeePaymentAccount.bankName} · ${employeePaymentAccount.accountNumber} · ${employeePaymentAccount.currency}` : payroll.employee?.preferredPaymentMethod === 'TRANSFER' ? ' · Falta cuenta destino' : ''}</p>
                         </div>
                       </div>
                     </td>
@@ -1055,6 +1058,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
         <div className="block md:hidden space-y-4 p-4 bg-muted/10">
           {paginatedPayrolls.map((payroll: any) => {
             const effectiveStatus = payrollEffectiveStatus(payroll);
+            const employeePaymentAccount = payroll.employee?.primaryPaymentAccount;
             return (
               <div key={payroll.id} className="relative min-w-0 max-w-full overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card to-background p-4 shadow-sm sm:p-5">
                 <div className="mb-4 flex min-w-0 items-center justify-between gap-2 border-b border-primary/10 pb-3">
@@ -1066,6 +1070,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                     <div className="min-w-0">
                       <p className="break-words text-sm font-bold tracking-tight">{payroll.employee?.firstName} {payroll.employee?.lastName}</p>
                       <p className="text-[10px] text-muted-foreground uppercase">{payroll.employee?.employeeNumber}</p>
+                      <p className="mt-0.5 max-w-full break-words text-[10px] text-muted-foreground">{employeePaymentMethodLabel(payroll.employee?.preferredPaymentMethod)}{employeePaymentAccount ? ` · ${employeePaymentAccount.bankName} · ${employeePaymentAccount.accountNumber} · ${employeePaymentAccount.currency}` : payroll.employee?.preferredPaymentMethod === 'TRANSFER' ? ' · Falta cuenta destino' : ''}</p>
                     </div>
                   </div>
                   <span className={`text-[10px] px-2 py-1 rounded-lg font-bold shadow-sm ${

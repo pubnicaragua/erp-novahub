@@ -247,7 +247,7 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
 
                   <TabsContent value="resumen" className="mt-0 outline-none">{employeeId && <div className="space-y-5"><EmployeeScorecardPanel employeeId={employeeId} canCreateReview={canPerform('HR_PERFORMANCE', 'create')} /><EmployeeSummaryPanel employeeId={employeeId} /></div>}</TabsContent>
 
-                  <TabsContent value="pagos" className="mt-0 outline-none">{employeeId && <EmployeePaymentsPanel employeeId={employeeId} employeeName={`${employee?.firstName ?? ''} ${employee?.lastName ?? ''}`.trim() || 'empleado'} canEditAccounts={canPerform('HR_EMPLOYEES', 'edit')} canRecordPayments={canPerform('HR_PAYROLL', 'process')} canSeePayments={canPerform('HR_PAYROLL', 'view')} />}</TabsContent>
+                  <TabsContent value="pagos" className="mt-0 outline-none">{employeeId && <EmployeePaymentsPanel employeeId={employeeId} employeeName={`${employee?.firstName ?? ''} ${employee?.lastName ?? ''}`.trim() || 'empleado'} preferredPaymentMethod={employee?.preferredPaymentMethod} preferredPaymentMethodOtherDetails={employee?.preferredPaymentMethodOtherDetails} canEditAccounts={canPerform('HR_EMPLOYEES', 'edit')} canRecordPayments={canPerform('HR_PAYROLL', 'process')} canSeePayments={canPerform('HR_PAYROLL', 'view')} />}</TabsContent>
 
                   <TabsContent value="bonos" className="mt-0 outline-none">{employeeId && <EmployeeBonusPanel employeeId={employeeId} currency={employee?.currency || 'NIO'} canEdit={canPerform('HR_PAYROLL', 'edit')} />}</TabsContent>
 
