@@ -6,7 +6,7 @@ import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Plus, Search, Bell, BellRing, BellOff, Clock, Eye, Pencil } from 'lucide-react';
+import { Plus, Search, Bell, BellRing, BellOff, Clock, Eye, Pencil, Pause, Play, CheckCircle2 } from 'lucide-react';
 import { remindersService } from '../../services/actividades.service';
 import { usersService } from '../../services/users.service';
 import { hrService } from '../../services/hr.service';
@@ -112,6 +112,7 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
+  const [updatingReminderId, setUpdatingReminderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!notificationTargetId) return;
@@ -144,6 +145,8 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
     { value: 'PENDING', label: 'Pendiente', color: 'bg-amber-500/10 text-amber-500' },
     { value: 'SENT', label: 'Enviado', color: 'bg-emerald-500/10 text-emerald-500' },
     { value: 'SNOOZED', label: 'Pospuesto', color: 'bg-blue-500/10 text-blue-500' },
+    { value: 'PAUSED', label: 'En pausa', color: 'bg-violet-500/10 text-violet-500' },
+    { value: 'COMPLETED', label: 'Completado', color: 'bg-emerald-500/10 text-emerald-500' },
     { value: 'CANCELLED', label: 'Cancelado', color: 'bg-rose-500/10 text-rose-500' },
   ];
 
@@ -196,6 +199,22 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
     if (!open) {
       setEditingReminder(null);
       setFormData(emptyReminderForm());
+    }
+  };
+
+  const changeReminderStatus = async (reminder: Reminder, status: 'PENDING' | 'PAUSED' | 'COMPLETED') => {
+    if (!canChangeReminderStatus || updatingReminderId) return;
+    setUpdatingReminderId(reminder.id);
+    try {
+      const updated = await remindersService.update(reminder.id, { status });
+      const statusLabel = status === 'PAUSED' ? 'pausado' : status === 'COMPLETED' ? 'finalizado' : 'reanudado';
+      toast.success(`Recordatorio ${statusLabel}`);
+      setSelectedReminder(current => current?.id === reminder.id ? { ...current, ...updated } : current);
+      onRefresh();
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar el recordatorio');
+    } finally {
+      setUpdatingReminderId(null);
     }
   };
 
@@ -270,6 +289,8 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
   const kpis = [
     { title: 'Total Avisos', value: kpiRows.length, icon: Bell, color: 'text-blue-500', bg: 'bg-blue-500/10' },
     { title: 'Pendientes', value: kpiRows.filter(r => (r.status || '').toUpperCase() === 'PENDING').length, icon: Clock, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+    { title: 'En pausa', value: kpiRows.filter(r => (r.status || '').toUpperCase() === 'PAUSED').length, icon: Pause, color: 'text-violet-500', bg: 'bg-violet-500/10' },
+    { title: 'Completados', value: kpiRows.filter(r => (r.status || '').toUpperCase() === 'COMPLETED').length, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
     { title: 'Enviados', value: kpiRows.filter(r => (r.status || '').toUpperCase() === 'SENT').length, icon: BellRing, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
     { title: 'Cancelados', value: kpiRows.filter(r => (r.status || '').toUpperCase() === 'CANCELLED').length, icon: BellOff, color: 'text-rose-500', bg: 'bg-rose-500/10' },
   ];
@@ -286,12 +307,12 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
         dataDescription='Haz clic en "Nuevo Aviso". Define el título, mensaje, fecha de envío y alcance (global/departamento/personal).'
         purpose="Avisos automáticos para una persona, un departamento o toda la empresa, en la fecha y hora que indiques."
         actionsTitle="Gestionar"
-        actionsDescription="Revisa el estado (Pendiente/Enviado/Cancelado), edita o elimina avisos que ya no necesites."
+        actionsDescription="Pausa avisos pendientes, reanúdalos cuando quieras o márcalos como completados para detenerlos definitivamente."
       />
 
       <div className="space-y-2" data-tour="recordatorios-tutorial-data" aria-busy={loading}>
         <KpiSummaryNotice loading={loading} error={summaryError} />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           {kpis.map((kpi, i) => (
             <SalesKpiCard key={i} title={kpi.title} value={loading || summaryError ? '—' : kpi.value} icon={kpi.icon} kind="indicator" />
           ))}
@@ -313,6 +334,14 @@ export const RecordatoriosView: React.FC<RecordatoriosViewProps> = ({ data, load
           isLoading={loading}
           actions={(row: Reminder) => (
             <div className="flex min-w-max items-center justify-end gap-1" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+              {canChangeReminderStatus && (row.status || '').toUpperCase() === 'PENDING' && <>
+                <Button type="button" variant="ghost" size="icon" title="Pausar recordatorio" aria-label="Pausar recordatorio" disabled={updatingReminderId === row.id} className="size-8 rounded-lg text-violet-500 hover:bg-violet-500/10" onClick={() => void changeReminderStatus(row, 'PAUSED')}><Pause className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" title="Finalizar recordatorio" aria-label="Finalizar recordatorio" disabled={updatingReminderId === row.id} className="size-8 rounded-lg text-emerald-600 hover:bg-emerald-500/10" onClick={() => void changeReminderStatus(row, 'COMPLETED')}><CheckCircle2 className="size-4" /></Button>
+              </>}
+              {canChangeReminderStatus && (row.status || '').toUpperCase() === 'PAUSED' && <>
+                <Button type="button" variant="ghost" size="icon" title="Reanudar recordatorio" aria-label="Reanudar recordatorio" disabled={updatingReminderId === row.id} className="size-8 rounded-lg text-primary hover:bg-primary/10" onClick={() => void changeReminderStatus(row, 'PENDING')}><Play className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" title="Finalizar recordatorio" aria-label="Finalizar recordatorio" disabled={updatingReminderId === row.id} className="size-8 rounded-lg text-emerald-600 hover:bg-emerald-500/10" onClick={() => void changeReminderStatus(row, 'COMPLETED')}><CheckCircle2 className="size-4" /></Button>
+              </>}
               {(canEditReminder || canChangeReminderStatus) && <Button type="button" variant="ghost" size="icon" title="Editar recordatorio" aria-label="Editar recordatorio" className="size-8 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary" onClick={() => openEdit(row)}><Pencil className="size-4" /></Button>}
               <Button type="button" variant="ghost" size="icon" title="Ver detalle del recordatorio" aria-label="Ver detalle del recordatorio" className="size-8 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary" onClick={() => setSelectedReminder(row)}><Eye className="size-4" /></Button>
             </div>
