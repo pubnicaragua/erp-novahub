@@ -57,7 +57,7 @@ export function RequestOrderCancellationButton({ documentType, documentId, docum
       open={open}
       onOpenChange={(next) => { if (!loading) { setOpen(next); if (!next) { setReason(''); setAttempted(false); } } }}
       title={`Solicitar anulación de ${documentNumber}`}
-      description="La orden sigue activa hasta que una persona autorizada apruebe la solicitud."
+      description="La orden sigue activa hasta que se apruebe. Al aprobarse también se anulan su factura sin cobros o su recepción, y se devuelve el inventario."
       confirmLabel="Enviar solicitud"
       variant="destructive"
       loading={loading}
