@@ -1976,7 +1976,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
 
   const isInvoiceCancellableFromList = (invoice: Partial<Invoice>) => {
     const status = String(invoice.status || '').toUpperCase();
-    return status === 'PAID';
+    // Pagadas, o emitidas sin ningún abono (la misma regla que valida el servidor).
+    return status === 'PAID' || (['PENDING', 'CREDIT', 'OVERDUE'].includes(status) && !(Number(invoice.amountPaid || 0) > 0));
   };
 
   const handleDownloadInvoicePdf = async (invoice: Invoice, format: PdfDownloadFormat = 'configured') => {
@@ -3461,7 +3462,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             const rowsToCancel = data.filter((invoice) => ids.includes(invoice.id) && isInvoiceCancellableFromList(invoice));
             const skippedCount = ids.length - rowsToCancel.length;
             if (!rowsToCancel.length) {
-              toast.error('Solo las facturas pagadas pueden solicitar anulación contable');
+              toast.error('Solo puede solicitar anulación de facturas pagadas o pendientes sin abonos');
               return;
             }
             if (skippedCount > 0) {
