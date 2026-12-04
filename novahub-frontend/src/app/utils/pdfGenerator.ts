@@ -4,7 +4,7 @@ import jspdfAutoTable from 'jspdf-autotable';
 import JsBarcode from 'jsbarcode';
 import { createManagerPdfDocumentDesignService, pdfDocumentDesignService } from '../services/pdf-document-design.service';
 import { getPdfTemplateTarget, isPdfTemplateFixed } from '../services/pdf-document-catalog';
-import { getBase64Image } from './export-utils';
+import { getBase64Image, resolvePdfLogo } from './export-utils';
 import { getNovaHubLogoPng, NOVAHUB_LOGO_DATA_URL } from './novahubBrand';
 import type { PdfDownloadFormat, PdfPaperFormat } from './pdfDownloadFormats';
 import { generateNovaHubFormatReport } from './novaHubFormatPdf';
@@ -497,6 +497,17 @@ export function getPdfTemplateLogo(settings: Record<string, any> | undefined, te
   const sourceTarget = typeof settings?.templateLogoTarget === 'string' ? getPdfTemplateTarget(settings.templateLogoTarget).key : '';
   const templateLogo = (!sourceTarget || !requestedTarget || sourceTarget === requestedTarget) ? templateLogoFromSettings(settings) : '';
   return templateLogo || tenantLogo || rememberedPdfSessionLogo() || '';
+}
+
+async function resolveVectorReportLogo(targetKey: string, settings: Record<string, unknown>, tenantLogo?: string | null) {
+  const managerGroupId = typeof settings.managerGroupId === 'string' ? settings.managerGroupId : '';
+  const managerScope = Boolean(managerGroupId) || targetKey.startsWith('manager.');
+  const service = managerGroupId
+    ? createManagerPdfDocumentDesignService(managerGroupId)
+    : managerScope ? null : pdfDocumentDesignService;
+  const profile = await service?.getCompanyProfile().catch(() => null);
+  const fallback = managerScope ? settings.logoUrl : getPdfTemplateLogo(settings, undefined, targetKey);
+  return resolvePdfLogo(profile?.logo, tenantLogo, fallback, managerScope ? undefined : rememberedPdfSessionLogo());
 }
 
 /** El diseño virtual no fue creado por el usuario; puede usar la salida nativa. */
@@ -2886,8 +2897,7 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
   const stripeColor = pdfDesignColor(sectionStyle?.stripeColor || tableNode?.tableStripeColor, [248, 250, 252]);
   const columnColors = sectionStyle?.columnColors || {};
   const columnTextColors = sectionStyle?.columnTextColors || {};
-  const logoSource = getPdfTemplateLogo(settings, tenantLogo, targetKey);
-  const logo = logoSource ? await getBase64Image(logoSource) : null;
+  const logo = await resolveVectorReportLogo(targetKey, settings, tenantLogo);
   const companyName = settings.showCompanyName === false ? '' : String(settings.companyName || tenantName || '');
   const identityRows = [settings.slogan, settings.address, [settings.fiscalInfo, settings.phone, settings.email, settings.website].filter(Boolean).join(' · ')];
   const customerListColumn = (pattern: RegExp) => effectiveColumns.findIndex(column => pattern.test(String(column.header || column.label || '')));
@@ -3196,8 +3206,7 @@ export async function renderCuratedTemplateToPdf({ targetKey, data, fileName, sa
   const managerService = managerGroupId ? createManagerPdfDocumentDesignService(managerGroupId) : null;
   const companyProfile = await (managerService ? managerService.getCompanyProfile() : pdfDocumentDesignService.getCompanyProfile()).catch(() => null);
   const effectiveCompany = companyProfile ? { ...company, ...companyProfile } : company;
-  const logoSource = String(companyProfile ? companyProfile.logo || '' : company.logo || source.logo || '').trim();
-  const logo = /^data:image\/(?:png|jpeg|webp);base64,/i.test(logoSource) ? logoSource : logoSource ? await getBase64Image(logoSource) || '' : '';
+  const logo = await resolvePdfLogo(companyProfile?.logo, company.logo, source.logo, managerGroupId ? undefined : rememberedPdfSessionLogo());
   const renderData = {
     ...source,
     logo,
@@ -3470,8 +3479,7 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   const primary = pdfDesignColor(settings.primaryColor, [16, 185, 129]);
   const text = pdfDesignColor(settings.textColor, [51, 65, 85]);
   const line = pdfDesignColor(settings.lineColor, [226, 232, 240]);
-  const logoSource = getPdfTemplateLogo(settings, tenantLogo, targetKey);
-  const logo = logoSource ? await getBase64Image(logoSource) : null;
+  const logo = await resolveVectorReportLogo(targetKey, settings, tenantLogo);
   const fontRatio = (Number(settings.fontSize) || 9) / 9;
   const headerHeight = 32 * Math.max(1, fontRatio);
   const contentTop = 8 + headerHeight + normalizePdfHeaderContentSpacing(settings.headerContentSpacing);

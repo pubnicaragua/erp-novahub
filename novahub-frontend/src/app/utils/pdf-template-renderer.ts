@@ -7,7 +7,7 @@ import { pdfDocumentDesignService } from '../services/pdf-document-design.servic
 import { applyPdfStyleToDefinition, createDefaultPdfStyleConfig, getPdfTableCellBorders, getPdfTablePresentation, isPdfFrameFooterNode, isPdfFrameHeaderNode, normalizePdfFrameGeometry, normalizePdfFontFamily, normalizePdfStyleConfig, resolvePdfHtmlTokens, resolvePdfTableRowBackground, sanitizePdfHtmlFragment, sanitizePdfTemplateCss, type PdfTableStyle } from '../services/pdf-document-style';
 import { PDF_APPEARANCE_FONT_GROUPS, PDF_APPEARANCE_FONTS, PDF_DOCUMENT_TEMPLATES, pdfFontFacesSupportWeight, pdfFontUsesSystemFallback } from '../services/pdf-appearance';
 import { normalizePdfHeaderContentSpacing, PDF_HEADER_CONTENT_SPACING_DEFAULT_MM } from '../services/pdf-header-spacing';
-import { getBase64Image, safeHtml2CanvasColor } from './export-utils';
+import { resolvePdfLogo, safeHtml2CanvasColor } from './export-utils';
 import { inlinePdfFontFaceRules } from './pdf-font-embedding';
 import { pdfStatusLabel } from './pdfStatus';
 import { ensurePdfBrowserPreview, showPdfInBrowserPreview } from './pdfBrowserPreview';
@@ -626,12 +626,6 @@ function createLogoFallback(data: PdfTemplateData, settings: PdfTemplateRenderSe
   });
   fallback.textContent = companyInitials(data);
   return fallback;
-}
-
-async function prepareLogoSource(source: string) {
-  if (!source) return '';
-  if (/^data:image\//i.test(source)) return source;
-  return (await getBase64Image(source)) || '';
 }
 
 function rememberedSessionLogo() {
@@ -2778,7 +2772,8 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   let globalCompanyProfile = data?.pdfCompanyProfile && typeof data.pdfCompanyProfile === 'object'
     ? data.pdfCompanyProfile as Record<string, unknown>
     : null;
-  if (!globalCompanyProfile && target.templateMode !== 'fixed') {
+  const managerScope = Boolean(settings.managerGroupId) || target.key.startsWith('manager.');
+  if (!globalCompanyProfile && target.templateMode !== 'fixed' && !managerScope) {
     try {
       globalCompanyProfile = await pdfDocumentDesignService.getCompanyProfile() as Record<string, unknown> | null;
     } catch {
@@ -2792,17 +2787,15 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   // sessionBranding o clientTenant). El almacenamiento de sesión es la fuente
   // común del contexto de sucursal y evita que un reporte pierda el logo solo
   // porque su componente no recibió themeConfig.logo en ese render.
-  const configuredSettings = settings as PdfTemplateRenderSettings & Record<string, unknown>;
-  const profileLogo = typeof globalCompanyProfile?.logo === 'string' ? globalCompanyProfile.logo : '';
-  const logoCandidates = globalCompanyProfile
-    ? [profileLogo]
-    : [data?.logo, data?.company?.logo, configuredSettings.templateLogoUrl, configuredSettings.templateLogoUri, rememberedSessionLogo()]
-      .filter((value): value is string => typeof value === 'string' && Boolean(value.trim()));
-  let safeLogo = '';
-  for (const candidate of [...new Set(logoCandidates)]) {
-    safeLogo = await prepareLogoSource(candidate);
-    if (safeLogo) break;
-  }
+  const safeLogo = await resolvePdfLogo(
+    globalCompanyProfile?.logo,
+    data?.logo,
+    data?.company?.logo,
+    settings.logoUrl,
+    settings.templateLogoUrl,
+    settings.templateLogoUri,
+    managerScope ? undefined : rememberedSessionLogo(),
+  );
   const renderData: PdfTemplateData = safeLogo
     ? { ...renderSourceData, logo: safeLogo, company: { ...(renderSourceData.company || {}), logo: safeLogo } }
     : { ...renderSourceData, logo: undefined, company: { ...(renderSourceData.company || {}), logo: undefined } };

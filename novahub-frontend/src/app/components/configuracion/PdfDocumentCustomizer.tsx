@@ -577,7 +577,7 @@ export function PdfDocumentCustomizer({ tenantId, branchName = '', companyName =
   const legacyTemplateLogo = templateLogoSource && resolvedTemplateLogo.source === templateLogoSource
     ? (resolvedTemplateLogo.url || logo)
     : logo;
-  const canvasLogo = hasSavedCompanyProfile ? globalCompanyLogo : globalCompanyLogo || legacyTemplateLogo;
+  const canvasLogo = globalCompanyLogo || (hasSavedCompanyProfile ? (!managerScope ? logo || '' : '') : legacyTemplateLogo);
   const previewData = useMemo(() => {
     return createCuratedPreviewData(previewDocument, companyProfile, effectiveSettings.footerText, canvasLogo);
   }, [previewDocument, companyProfile, effectiveSettings.footerText, canvasLogo]);

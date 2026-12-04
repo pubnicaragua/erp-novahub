@@ -24,7 +24,7 @@ async function imageBlobAsPng(blob: Blob) {
         const sourceWidth = image.naturalWidth || image.width;
         const sourceHeight = image.naturalHeight || image.height;
         if (!sourceWidth || !sourceHeight) {
-          resolve(dataUrl);
+          resolve('');
           return;
         }
         const scale = Math.min(1, MAX_EMBEDDED_IMAGE_EDGE / Math.max(sourceWidth, sourceHeight));
@@ -43,7 +43,7 @@ async function imageBlobAsPng(blob: Blob) {
         resolve(dataUrl);
       }
     };
-    image.onerror = () => resolve(dataUrl);
+    image.onerror = () => resolve('');
     image.src = dataUrl;
   });
 }
@@ -112,7 +112,7 @@ export const getBase64Image = async (url: string): Promise<string | null> => {
       const resp = await fetch(resolvedUrl);
       if (!resp.ok) return null;
       const blob = await resp.blob();
-      return await imageBlobAsPng(blob);
+      return (await imageBlobAsPng(blob)) || null;
     } catch (e: any) {
       return null;
     }
@@ -122,6 +122,18 @@ export const getBase64Image = async (url: string): Promise<string | null> => {
   if (!result && imageCache.get(key)?.promise === request) imageCache.delete(key);
   return result;
 };
+
+/** Selecciona el primer logo que se pueda descargar y decodificar. */
+export async function resolvePdfLogo(...candidates: unknown[]): Promise<string> {
+  const sources = new Set(candidates.flatMap(candidate =>
+    typeof candidate === 'string' && candidate.trim() ? [candidate.trim()] : [],
+  ));
+  for (const source of sources) {
+    const image = await getBase64Image(source);
+    if (image) return image;
+  }
+  return '';
+}
 
 export const sanitizeHtml2CanvasOklch = (elementId: string | string[], clonedDoc: Document, primaryHex: string) => {
   const elementIds = Array.isArray(elementId) ? elementId : [elementId];
