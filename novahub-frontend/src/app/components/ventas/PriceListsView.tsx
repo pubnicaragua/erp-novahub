@@ -32,6 +32,7 @@ import { VirtualizedImportList, useVirtualizedImportRows } from '../ui/Virtualiz
 import { buildDownloadFileName } from '../../utils/exportFileNames';
 import { AuditHistoryModal } from '../ui/AuditHistoryModal';
 import { PriceListCustomersDialog } from './PriceListCustomersDialog';
+import { PriceListRowsTable } from './PriceListRowsTable';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { PriceListPricingEditor, PriceListPricingModeSelect, type PriceListPricingMode } from '../ui/PriceListPricingEditor';
 import { priceFromCost } from '../../utils/marginPricing';
@@ -234,6 +235,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
   const tenantKey = user?.tenantId || 'anonymous';
   const [activeItemType, setActiveItemType] = useState<'PRODUCT' | 'SERVICE'>('PRODUCT');
   const [customersDialogOpen, setCustomersDialogOpen] = useState(false);
+  const [classicMatrix, setClassicMatrix] = useState(false);
   const matrixQuery = useQuery({
     queryKey: ['sales', 'price-lists', 'matrix', tenantKey],
     queryFn: ({ signal }) => priceListsService.getMatrix(signal),
@@ -1046,7 +1048,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
           className="hidden max-h-[44rem] overflow-x-auto overflow-y-auto overscroll-y-auto rounded-xl border scrollbar-overlay lg:block"
           style={{ overscrollBehaviorY: 'auto' }}
         >
-          <Table containerClassName="contents" className="min-w-[980px]">
+          <Table containerClassName="contents" className="w-max min-w-full">
             <TableHeader
               className="sticky top-0 z-50 bg-card shadow-sm"
               style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: 'var(--card)', backgroundClip: 'padding-box' }}
@@ -1214,6 +1216,11 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
     </div>
     <KpiSummaryNotice loading={loading} error={activeMatrixQuery.isError} />
 
+    {/* Con muchas listas (una por cliente) las columnas por lista no se leen: se muestran como filas. */}
+    {activeItemType === 'PRODUCT' && lists.length > 8 && <Button type="button" variant="outline" className="rounded-xl" onClick={() => setClassicMatrix((current) => !current)}>{classicMatrix ? 'Ver por cliente' : 'Ver por producto'}</Button>}
+    {activeItemType === 'PRODUCT' && lists.length > 8 && !classicMatrix
+      ? <PriceListRowsTable lists={lists} products={catalogProducts} items={matrixItems} canEdit={canEditPriceList} baseCurrency={baseCurrency} onSaved={refreshMatrix} onHistory={setAuditHistoryList} />
+      : <>
     <div className="flex min-w-0 flex-col gap-3" data-tour="price-lists-filters">
       <div className="relative w-full min-w-0 sm:w-80" data-tour="price-lists-search"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={productSearch} onChange={(event) => { setProductSearch(event.target.value); setPage(1); }} placeholder={`Buscar ${itemLabelSingular}, código o SKU...`} aria-label={`Buscar ${itemLabelSingular}, código o SKU`} className="h-10 w-full rounded-xl pl-9 pr-9" />{productSearch && <button type="button" onClick={() => { setProductSearch(''); setPage(1); }} className="absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Limpiar búsqueda"><X className="size-4" /></button>}</div>
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-stretch lg:justify-end">
@@ -1226,6 +1233,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
     <div id="price-list-matrix-panel" role="tabpanel" aria-labelledby={`price-list-tab-${activeItemType.toLowerCase()}`} tabIndex={0} className="min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       {priceMatrix}
     </div>
+    </>}
     <Dialog open={columnConfigOpen} onOpenChange={setColumnConfigOpen}>
       <DialogContent className="w-[calc(100vw-2rem)] !max-w-[44rem] gap-4 overflow-hidden p-5 sm:p-6">
         <DialogHeader className="pr-8 text-left">

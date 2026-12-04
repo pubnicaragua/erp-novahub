@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
@@ -9,8 +9,8 @@ import { toast } from '@/app/services/toast';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import logoUrl from './dinico-logo.png';
 import {
-  DEFAULT_FORM_SETTINGS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
-  type FormSettings, type InvoiceFormData, type NoteFormData, type ReceiptFormData,
+  DEFAULT_FORM_SETTINGS, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
+  type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
 export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
@@ -91,6 +91,11 @@ export function DinicoFormButton(props: Props) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(() => readSettings(props.kind));
   const [preview, setPreview] = useState('');
+  // Con la vista previa abierta, cada ajuste se ve al momento.
+  useEffect(() => {
+    if (preview) void showPreview();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings]);
   if (!enabled) return null;
   const title = props.kind === 'invoice' ? 'Factura oficial de caja' : props.kind === 'receipt' ? 'Recibo oficial de caja' : props.data.kind === 'credit' ? 'Nota de crédito oficial' : 'Nota de débito oficial';
   const set = (change: Partial<FormSettings>) => setSettings((current) => ({ ...current, ...change }));
@@ -109,6 +114,12 @@ export function DinicoFormButton(props: Props) {
   const printTest = () => printHtml(buildPrintDocument([buildTestSheet(settings.widthMm, settings.heightMm)], settings, 'Hoja de prueba', { width: settings.widthMm, height: settings.heightMm }));
   const showPreview = async () => {
     try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
+  };
+
+  const movePart = (part: InvoicePart, axis: 'x' | 'y', centimeters: string) => {
+    const next = { ...settings, adjust: { ...settings.adjust, [part]: { ...settings.adjust?.[part], [axis]: Math.round((Number(centimeters) || 0) * 100) / 10 } } };
+    setSettings(next);
+    localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
   };
 
   const print = async () => {
@@ -162,6 +173,19 @@ export function DinicoFormButton(props: Props) {
               <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
             </NativeSelect>
           </label>
+          {props.kind === 'invoice' && (
+            <fieldset className="rounded-xl border p-3">
+              <legend className="px-1 text-xs font-bold">Mover cada parte (en centímetros)</legend>
+              <p className="mb-2 text-xs text-muted-foreground">Abajo y derecha son positivos; para subir o ir a la izquierda escriba un número negativo. 0,5 = medio centímetro.</p>
+              <div className="grid grid-cols-[1fr_5.5rem_5.5rem] items-center gap-x-2 gap-y-1 text-xs">
+                <span /><span className="font-semibold">Bajar</span><span className="font-semibold">Derecha</span>
+                {INVOICE_PARTS.map((part) => [
+                  <span key={part.key}>{part.label}</span>,
+                  ...(['y', 'x'] as const).map((axis) => <Input key={`${part.key}-${axis}`} type="number" step="0.1" aria-label={`${part.label}: ${axis === 'y' ? 'bajar' : 'derecha'} (cm)`} className="h-8" defaultValue={(settings.adjust?.[part.key]?.[axis] || 0) / 10} onChange={(event) => movePart(part.key, axis, event.target.value)} />),
+                ])}
+              </div>
+            </fieldset>
+          )}
           {settings.mode === 'FULL' && props.kind === 'invoice' && (
             <>
               <label className="block text-xs font-semibold">Cuentas bancarias del pie

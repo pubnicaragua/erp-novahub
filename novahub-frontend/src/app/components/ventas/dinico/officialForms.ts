@@ -18,10 +18,24 @@ export interface FormSettings {
   slot?: 0 | 1;
   /** No fija el tamaño ni la orientación del papel: los elige la persona en la ventana de impresión del navegador. */
   freePaper?: boolean;
+  /** Corrimiento de cada parte de la factura, en mm (x: derecha; y: abajo). */
+  adjust?: Partial<Record<InvoicePart, { x?: number; y?: number }>>;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;
 }
+
+export const INVOICE_PARTS = [
+  { key: 'payment', label: 'X de contado / crédito' },
+  { key: 'customer', label: 'Cliente' },
+  { key: 'issueDate', label: 'Fecha de emisión' },
+  { key: 'paymentDate', label: 'Fecha de pago' },
+  { key: 'lines', label: 'Productos' },
+  { key: 'subtotal', label: 'Sub-total' },
+  { key: 'tax', label: 'I.V.A.' },
+  { key: 'total', label: 'Total' },
+] as const;
+export type InvoicePart = (typeof INVOICE_PARTS)[number]['key'];
 
 export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o US$ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
 
@@ -128,27 +142,29 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
         + line(30, 134, 55) + label({ x: 30, y: 135, w: 55, size: 8.5, align: 'center' }, 'Recibí Conforme')
         + line(130, 134, 55) + label({ x: 130, y: 135, w: 55, size: 8.5, align: 'center' }, 'Entregué Conforme');
     }
-    // Ajuste sobre el formulario preimpreso de DINICO: los datos bajan 2 cm y los totales solo 1 cm.
-    const down = full ? 0 : 20;
-    const totalsDown = full ? 0 : 10;
+    // Ajuste sobre el formulario preimpreso de DINICO: los datos bajan 1 cm y los totales quedan en su sitio.
+    const down = full ? 0 : 10;
+    const dx = (part: InvoicePart) => Number(settings.adjust?.[part]?.x) || 0;
+    const dy = (part: InvoicePart) => Number(settings.adjust?.[part]?.y) || 0;
     const rows = lines.map((row, i) => {
-      const y = 57 + down + i * 5;
-      return value({ x: 15, y, w: 26, align: 'right', size: 8.5 }, `${formatNumber(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`)
-        + at({ x: 45, y, w: 106 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
-        + value({ x: 153, y, w: 33, align: 'right' }, row.unitPrice ? formatNumber(row.unitPrice) : '')
-        + value({ x: 188, y, w: 36, align: 'right' }, formatNumber(row.subtotal));
+      const y = 57 + down + dy('lines') + i * 5;
+      const x = dx('lines');
+      return value({ x: 15 + x, y, w: 26, align: 'right', size: 8.5 }, `${formatNumber(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`)
+        + at({ x: 45 + x, y, w: 106 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + value({ x: 153 + x, y, w: 33, align: 'right' }, row.unitPrice ? formatNumber(row.unitPrice) : '')
+        + value({ x: 188 + x, y, w: 36, align: 'right' }, formatNumber(row.subtotal));
     }).join('');
     const totals = last
-      ? value({ x: 188, y: 107.8 + totalsDown, w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`)
-        + value({ x: 188, y: 114.8 + totalsDown, w: 36, align: 'right' }, formatNumber(data.tax))
-        + at({ x: 188, y: 121.8 + totalsDown, w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`))
-      : value({ x: 188, y: 121.8 + totalsDown, w: 36, align: 'right' }, 'Continúa…');
+      ? value({ x: 188 + dx('subtotal'), y: 107.8 + dy('subtotal'), w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`)
+        + value({ x: 188 + dx('tax'), y: 114.8 + dy('tax'), w: 36, align: 'right' }, formatNumber(data.tax))
+        + at({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`))
+      : value({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right' }, 'Continúa…');
     return fixed
       + (full ? at({ x: 188, y: 12, w: 40, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
-      + at({ x: 208, y: (data.isCredit ? 27.6 : 19.6) + down, w: 18, size: 11, bold: true, align: 'center' }, 'X')
-      + value({ x: 31, y: 35.8 + down, w: 193, size: 10 }, data.customer)
-      + value({ x: 48, y: 42.3 + down, w: 66 }, shortDate(data.issueDate))
-      + value({ x: 157, y: 42.3 + down, w: 66 }, shortDate(data.paymentDate))
+      + at({ x: 208 + dx('payment'), y: (data.isCredit ? 27.6 : 19.6) + down + dy('payment'), w: 18, size: 11, bold: true, align: 'center' }, 'X')
+      + value({ x: 31 + dx('customer'), y: 35.8 + down + dy('customer'), w: 193, size: 10 }, data.customer)
+      + value({ x: 48 + dx('issueDate'), y: 42.3 + down + dy('issueDate'), w: 66 }, shortDate(data.issueDate))
+      + value({ x: 157 + dx('paymentDate'), y: 42.3 + down + dy('paymentDate'), w: 66 }, shortDate(data.paymentDate))
       + rows + totals;
   });
 }

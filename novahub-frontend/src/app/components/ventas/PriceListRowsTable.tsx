@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { History, Loader2, Search } from 'lucide-react';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { toast } from '@/app/services/toast';
+import { priceListsService, type PriceList, type PriceListItem, type PriceListMatrixProduct } from '../../services/price-lists.service';
+import { formatSalesAmount } from '../../utils/salesPriceList';
+
+interface Props {
+  lists: PriceList[];
+  products: PriceListMatrixProduct[];
+  items: PriceListItem[];
+  canEdit: boolean;
+  baseCurrency: string;
+  onSaved: () => Promise<unknown>;
+  onHistory: (list: PriceList) => void;
+}
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const symbol = (currency: string) => (currency === 'USD' ? 'US$' : 'C$');
+
+/** Una fila por lista (cliente) y una columna por producto. El precio se edita tocando la celda. */
+export function PriceListRowsTable({ lists, products, items, canEdit, baseCurrency, onSaved, onHistory }: Props) {
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<{ listId: string; productId: string; value: string } | null>(null);
+  const [saving, setSaving] = useState('');
+
+  // El precio del producto (sin variante) es el de la fila.
+  const prices = new Map(items.filter((item) => !item.variantId).map((item) => [`${item.priceListId}:${item.productId}`, item]));
+  const columns = [...products].sort((a, b) => String(a.code).localeCompare(String(b.code), 'es', { numeric: true }));
+  const term = plain(search.trim());
+  const rows = lists.filter((list) => !term || plain(list.name).includes(term));
+
+  const save = async () => {
+    if (!editing || saving) return;
+    const { listId, productId } = editing;
+    const key = `${listId}:${productId}`;
+    const current = prices.get(key);
+    const text = editing.value.trim().replace(',', '.');
+    const price = Number(text);
+    if (!text || (current && price === Number(current.price))) { setEditing(null); return; }
+    if (!Number.isFinite(price) || price < 0) { toast.error('Escriba un precio válido.'); return; }
+    setSaving(key);
+    try {
+      await priceListsService.updateItem(listId, productId, {
+        price, currency: current?.currency || baseCurrency, exchangeRate: Number(current?.exchangeRate) || 1, variantId: null, pricingMode: 'FIXED', marginPercent: null,
+      });
+      await onSaved();
+      setEditing(null);
+      toast.success('Precio guardado');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo guardar el precio');
+    } finally {
+      setSaving('');
+    }
+  };
+
+  return <div className="space-y-3">
+    <div className="relative w-full sm:w-96">
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input className="h-11 pl-9" placeholder="Buscar cliente o lista" value={search} onChange={(event) => setSearch(event.target.value)} />
+    </div>
+    <p className="text-sm text-foreground">{rows.length} de {lists.length} listas.{canEdit ? ' Toque un precio para cambiarlo; se guarda con Enter o al salir de la casilla. Escape cancela.' : ''}</p>
+    <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
+      <table className="w-max min-w-full border-collapse text-sm text-foreground">
+        <thead className="sticky top-0 z-20 bg-muted">
+          <tr>
+            <th className="sticky left-0 z-10 w-[22rem] min-w-[14rem] border-b border-r bg-muted px-3 py-2 text-left font-bold">Cliente / lista</th>
+            {columns.map((product) => <th key={product.id} className="w-40 min-w-36 border-b border-r px-3 py-2 text-right font-bold">{product.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((list) => <tr key={list.id} className="border-b hover:bg-muted/40">
+            <th scope="row" className="sticky left-0 w-[22rem] min-w-[14rem] max-w-[22rem] border-r bg-card px-3 py-1 text-left font-medium">
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate" title={list.name}>{list.name}</span>
+                <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={`Ver historial de ${list.name}`} title="Ver historial" onClick={() => onHistory(list)}><History className="size-3.5" /></Button>
+              </span>
+            </th>
+            {columns.map((product) => {
+              const key = `${list.id}:${product.id}`;
+              const item = prices.get(key);
+              const shown = item ? `${symbol(item.currency)} ${formatSalesAmount(item.price)}` : '—';
+              const active = editing?.listId === list.id && editing.productId === product.id;
+              return <td key={product.id} className="border-r px-1 py-0.5 text-right tabular-nums">
+                {active ? <span className="flex items-center justify-end gap-1">
+                  {saving === key && <Loader2 className="size-4 animate-spin" />}
+                  <Input autoFocus inputMode="decimal" className="h-8 w-28 text-right" aria-label={`Precio de ${product.name} para ${list.name}`} value={editing.value} disabled={saving === key}
+                    onFocus={(event) => event.target.select()}
+                    onChange={(event) => setEditing({ ...editing, value: event.target.value })}
+                    onKeyDown={(event) => { if (event.key === 'Enter') void save(); if (event.key === 'Escape') setEditing(null); }}
+                    onBlur={() => void save()} currencyPrecision />
+                </span> : canEdit
+                  ? <button type="button" className="w-full rounded-md px-2 py-1.5 text-right hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Cambiar precio de ${product.name} para ${list.name}: ${shown}`}
+                    onClick={() => { if (!saving) setEditing({ listId: list.id, productId: product.id, value: item ? String(Number(item.price)) : '' }); }}>{shown}</button>
+                  : <span className="block px-2 py-1.5">{shown}</span>}
+              </td>;
+            })}
+          </tr>)}
+          {!rows.length && <tr><td colSpan={columns.length + 1} className="p-6 text-center">No hay listas con ese nombre.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  </div>;
+}
