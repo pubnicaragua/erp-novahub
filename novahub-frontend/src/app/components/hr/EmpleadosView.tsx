@@ -36,12 +36,44 @@ import { beginNotificationAction, completeNotificationAction, failNotificationAc
 import { formatCurrencyNumber } from '../../utils/currency';
 import { translateAuditDetailKey, translateAuditDetailValue } from '../ui/AuditHistoryModal';
 import { employeePaymentMethodOptions } from '../../utils/employeePaymentMethod';
+import { ACCOUNT_TYPE_LABEL, employeeProfileService, type PaymentAccount } from '../../services/employee-profile.service';
 
 /** Valor del elemento «Sin …» de los selectores (Radix Select no admite un valor vacío). */
 const NO_SELECTION = '__none__';
+const getEmployeePaymentAccountSnapshot = (form: any) => JSON.stringify({
+  id: form.paymentAccountId || '',
+  bankName: String(form.paymentAccountBankName || '').trim(),
+  accountType: form.paymentAccountType || 'SAVINGS',
+  accountNumber: String(form.paymentAccountNumber || '').replace(/\s+/g, ''),
+  currency: form.paymentAccountCurrency || 'NIO',
+  holderName: String(form.paymentAccountHolderName || '').trim(),
+});
+const validateEmployeePaymentAccountDraft = (form: any) => {
+  if (form.preferredPaymentMethod !== 'TRANSFER') return null;
+  if (!String(form.paymentAccountBankName || '').trim()) return 'Indica el banco de la cuenta destino';
+  const number = String(form.paymentAccountNumber || '').replace(/\s+/g, '');
+  if (!form.paymentAccountId && !number) return 'Indica el número de la cuenta destino';
+  if (number && !/^[0-9A-Za-z-]{6,34}$/.test(number)) return 'El número de cuenta debe tener entre 6 y 34 caracteres alfanuméricos';
+  if (form.paymentAccountId && !number && !form.paymentAccountMasked) return 'Indica el número de cuenta';
+  return null;
+};
+const buildEmployeePaymentAccountInput = (form: any) => ({
+  bankName: String(form.paymentAccountBankName || '').trim(),
+  accountType: form.paymentAccountType || 'SAVINGS',
+  accountNumber: String(form.paymentAccountNumber || '').replace(/\s+/g, ''),
+  currency: form.paymentAccountCurrency || 'NIO',
+  holderName: String(form.paymentAccountHolderName || '').trim() || undefined,
+  isPrimary: true,
+  isActive: true,
+});
+const getCreatedEmployeeId = (result: any) => {
+  const employee = result?.data?.data ?? result?.data ?? result;
+  return String(employee?.id ?? employee?.employee?.id ?? '');
+};
 
 export function EmpleadosView({ employees, departments, positions, onRefresh, isSidebarCollapsed = false }: any) {
   const { canPerform, user } = useAuth();
+  const canManageEmployeePaymentAccounts = canPerform('HR_EMPLOYEES', 'edit');
   const tenantKey = user?.tenantId || user?.clientTenantId || 'anonymous';
   const tablePreferences = useUserViewPreferences('hr.employees');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -95,6 +127,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
   const [importResult, setImportResult] = useState<EmployeeImportResult | null>(null);
   const importValidationTimerRef = useRef<number | null>(null);
   const importFileInputRef = useRef<HTMLInputElement>(null);
+  const paymentAccountBaselineRef = useRef<string | null>(null);
   const [pendingImportDepartmentRow, setPendingImportDepartmentRow] = useState<number | null>(null);
   const [pendingImportPositionRow, setPendingImportPositionRow] = useState<number | null>(null);
 
@@ -277,13 +310,18 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
   /** Abre el formulario con el expediente completo: la lista trae solo unas columnas y editarla tal cual borraría el resto. */
   const handleEdit = async (listRow: any) => {
     let emp = listRow;
+    let paymentAccounts: PaymentAccount[];
     try {
       const full: any = await hrService.getEmployee(listRow.id);
       emp = full?.data?.data ?? full?.data ?? full ?? listRow;
+      paymentAccounts = await employeeProfileService.getAccounts(listRow.id);
     } catch (error) {
       toast.apiFailure(error, 'No se pudo cargar el expediente completo del empleado. Intenta de nuevo para no perder datos.');
       return;
     }
+    const primaryPaymentAccount = paymentAccounts.find((account) => account.isActive && account.isPrimary)
+      ?? paymentAccounts.find((account) => account.isActive)
+      ?? null;
     setEditingId(emp.id);
     setEditingPendingId(null);
     const loaded = {
@@ -319,11 +357,20 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       payFrequency: emp.payFrequency || 'MONTHLY',
       preferredPaymentMethod: emp.preferredPaymentMethod || '',
       preferredPaymentMethodOtherDetails: emp.preferredPaymentMethodOtherDetails || '',
+      paymentAccountId: primaryPaymentAccount?.id || '',
+      paymentAccountBankName: primaryPaymentAccount?.bankName || '',
+      paymentAccountType: primaryPaymentAccount?.accountType || 'SAVINGS',
+      paymentAccountNumber: primaryPaymentAccount && !primaryPaymentAccount.masked ? primaryPaymentAccount.accountNumber : '',
+      paymentAccountLast4: primaryPaymentAccount?.last4 || '',
+      paymentAccountMasked: Boolean(primaryPaymentAccount?.masked),
+      paymentAccountCurrency: primaryPaymentAccount?.currency || emp.currency || 'NIO',
+      paymentAccountHolderName: primaryPaymentAccount?.holderName || '',
       paysSocialSecurity: emp.paysSocialSecurity ?? null,
       paysProvisions: emp.paysProvisions ?? null,
     };
     setNewEmployeeForm(loaded);
     editBaselineRef.current = toEmployeePayload(loaded);
+    paymentAccountBaselineRef.current = getEmployeePaymentAccountSnapshot(loaded);
     setIsCreateEmployeeModalOpen(true);
   };
 
@@ -407,21 +454,34 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       toast.error('Describe el otro método de pago');
       return false;
     }
+    const paymentAccountError = validateEmployeePaymentAccountDraft(newEmployeeForm);
+    if (paymentAccountError) {
+      toast.error(paymentAccountError);
+      return false;
+    }
+    if (newEmployeeForm.preferredPaymentMethod === 'TRANSFER' && !canManageEmployeePaymentAccounts) {
+      toast.error('No tienes permiso para consultar o guardar la cuenta bancaria del empleado.');
+      return false;
+    }
 
     const actionToken = beginNotificationAction();
     try {
       const sanitizedData = toEmployeePayload(newEmployeeForm);
       // Al editar solo se envía lo que la persona cambió: así nunca se pisan con vacío los campos que no se cargaron en la lista.
       const changedData = id && editBaselineRef.current ? Object.fromEntries(Object.entries(sanitizedData).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify((editBaselineRef.current as any)[key]))) : sanitizedData;
-      if (id && editBaselineRef.current && Object.keys(changedData).length === 0) {
+      const paymentAccountChanged = newEmployeeForm.preferredPaymentMethod === 'TRANSFER'
+        && getEmployeePaymentAccountSnapshot(newEmployeeForm) !== paymentAccountBaselineRef.current;
+      if (id && editBaselineRef.current && Object.keys(changedData).length === 0 && !paymentAccountChanged) {
         toast.info('No hay cambios que guardar');
         completeNotificationAction(actionToken);
         setEditingId(null);
         return true;
       }
 
-      await hrService.updateEmployee(id, changedData);
+      if (paymentAccountChanged) await saveEmployeePaymentAccount(id, newEmployeeForm);
+      if (Object.keys(changedData).length > 0) await hrService.updateEmployee(id, changedData);
       editBaselineRef.current = null;
+      paymentAccountBaselineRef.current = null;
       toast.success('Empleado actualizado correctamente');
       completeNotificationAction(actionToken);
       setEditingId(null);
@@ -825,13 +885,17 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       contractType: 'FULL_TIME', salary: '', currency: 'NIO', employmentStatus: 'ACTIVE',
       address: '', city: '', state: '', postalCode: '', country: 'Nicaragua',
       emergencyContact: '', emergencyPhone: '', emergencyRelation: '', emergencyContact2Name: '', emergencyContact2Relation: '', emergencyContact2Phone: '', socialSecurityNumber: '',
-      probationEndDate: '', notes: '', payFrequency: 'MONTHLY', preferredPaymentMethod: '', preferredPaymentMethodOtherDetails: '', paysSocialSecurity: null, paysProvisions: null,
+      probationEndDate: '', notes: '', payFrequency: 'MONTHLY', preferredPaymentMethod: '', preferredPaymentMethodOtherDetails: '',
+      paymentAccountId: '', paymentAccountBankName: '', paymentAccountType: 'SAVINGS', paymentAccountNumber: '', paymentAccountLast4: '', paymentAccountMasked: false, paymentAccountCurrency: 'NIO', paymentAccountHolderName: '',
+      paysSocialSecurity: null, paysProvisions: null,
     };
   };
 
   const openCreateEmployeeModal = () => {
     setEditingId(null);
     setEditingPendingId(null);
+    editBaselineRef.current = null;
+    paymentAccountBaselineRef.current = null;
     setNewEmployeeForm(createEmptyEmployeeDraft());
     setIsCreateEmployeeModalOpen(true);
   };
@@ -849,6 +913,9 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
     }
     if (row.salary === '' || row.salary === null || !Number.isFinite(Number(row.salary)) || Number(row.salary) < 0) return 'Ingresa un salario válido';
     if (row.preferredPaymentMethod === 'OTHER' && !String(row.preferredPaymentMethodOtherDetails || '').trim()) return 'Describe el otro método de pago';
+    const paymentAccountError = validateEmployeePaymentAccountDraft(row);
+    if (paymentAccountError) return paymentAccountError;
+    if (row.preferredPaymentMethod === 'TRANSFER' && !canManageEmployeePaymentAccounts) return 'Se requiere permiso para guardar la cuenta bancaria del empleado';
     const employeeNumber = row.employeeNumber.trim().toLowerCase();
     const email = String(row.email || '').trim().toLowerCase();
     const nationalId = normalizeImportNationalId(row.nationalId);
@@ -886,6 +953,8 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
   const handleEditPendingEmployee = (row: any) => {
     setEditingId(null);
     setEditingPendingId(row.tempId);
+    editBaselineRef.current = null;
+    paymentAccountBaselineRef.current = null;
     setNewEmployeeForm({ ...row });
     setIsCreateEmployeeModalOpen(true);
   };
@@ -903,6 +972,29 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       }
       return next;
     });
+  };
+
+  const saveEmployeePaymentAccount = async (employeeId: string, form: any) => {
+    const input = buildEmployeePaymentAccountInput(form);
+    if (form.paymentAccountId) {
+      const { accountNumber, ...accountDetails } = input;
+      return employeeProfileService.updateAccount(employeeId, form.paymentAccountId, {
+        ...accountDetails,
+        ...(accountNumber ? { accountNumber } : {}),
+      });
+    }
+    const accounts = await employeeProfileService.getAccounts(employeeId);
+    const existingPrimary = accounts.find((account) => account.isActive && account.isPrimary)
+      ?? accounts.find((account) => account.isActive)
+      ?? null;
+    if (existingPrimary) {
+      const { accountNumber, ...accountDetails } = input;
+      return employeeProfileService.updateAccount(employeeId, existingPrimary.id, {
+        ...accountDetails,
+        ...(accountNumber ? { accountNumber } : {}),
+      });
+    }
+    return employeeProfileService.createAccount(employeeId, input);
   };
 
   const buildEmployeePayload = (row: any) => ({
@@ -937,8 +1029,9 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
 
     setSavingEmployee(true);
     const actionToken = beginNotificationAction();
+    let createdEmployeeId: string;
     try {
-      await hrService.createEmployee(buildEmployeePayload({
+      const created = await hrService.createEmployee(buildEmployeePayload({
         ...newEmployeeForm,
         employeeNumber: newEmployeeForm.employeeNumber.trim(),
         firstName: newEmployeeForm.firstName.trim(),
@@ -948,6 +1041,23 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
         nationalId: newEmployeeForm.nationalId?.trim() || '',
         salary: Number(newEmployeeForm.salary),
       }));
+      createdEmployeeId = getCreatedEmployeeId(created);
+      if (newEmployeeForm.preferredPaymentMethod === 'TRANSFER') {
+        if (!createdEmployeeId) throw new Error('El empleado se creó, pero no se recibió su identificador para guardar la cuenta bancaria.');
+        try {
+          await saveEmployeePaymentAccount(createdEmployeeId, newEmployeeForm);
+        } catch (accountError: any) {
+          editBaselineRef.current = toEmployeePayload(newEmployeeForm);
+          paymentAccountBaselineRef.current = null;
+          setEditingId(createdEmployeeId);
+          setEditingPendingId(null);
+          const detail = accountError?.response?.data?.message || accountError?.message || 'No se pudo confirmar el guardado de la cuenta.';
+          toast.error(`El empleado se creó, pero falta guardar su cuenta bancaria. Revisa y vuelve a guardar la ficha. ${Array.isArray(detail) ? detail[0] : detail}`);
+          failNotificationAction(actionToken);
+          await onRefresh();
+          return;
+        }
+      }
       toast.success('Empleado guardado correctamente');
       completeNotificationAction(actionToken);
       setIsCreateEmployeeModalOpen(false);
@@ -968,10 +1078,26 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
     if (!newRows.length) return;
     setSavingPendingEmployees(true);
     const pendingAtSave = [...newRows];
+    const createdEmployeeIds = new Map<number, string>();
     const actionToken = beginNotificationAction();
     try {
-      const results = await Promise.allSettled(pendingAtSave.map((row) => hrService.createEmployee(buildEmployeePayload(row))));
-      const failedRows = pendingAtSave.filter((_, index) => results[index].status === 'rejected');
+      const results = await Promise.allSettled(pendingAtSave.map(async (row, index) => {
+        let employeeId = String(row.createdEmployeeId || '');
+        if (employeeId) {
+          await hrService.updateEmployee(employeeId, buildEmployeePayload(row));
+        } else {
+          const result = await hrService.createEmployee(buildEmployeePayload(row));
+          employeeId = getCreatedEmployeeId(result);
+          if (employeeId) createdEmployeeIds.set(index, employeeId);
+        }
+        if (row.preferredPaymentMethod === 'TRANSFER') {
+          if (!employeeId) throw new Error('No se pudo identificar al empleado creado para guardar su cuenta bancaria.');
+          await saveEmployeePaymentAccount(employeeId, row);
+        }
+      }));
+      const failedRows = pendingAtSave.flatMap((row, index) => results[index].status === 'rejected'
+        ? [{ ...row, ...(createdEmployeeIds.has(index) ? { createdEmployeeId: createdEmployeeIds.get(index) } : {}) }]
+        : []);
       const createdCount = pendingAtSave.length - failedRows.length;
       setNewRows(failedRows);
       if (createdCount) await onRefresh();
@@ -1411,7 +1537,23 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
                   </Select>
                 </div>
                 {newEmployeeForm.preferredPaymentMethod === 'OTHER' && <div className="space-y-2"><Label htmlFor="employee-payment-other">Detalle del método *</Label><Input id="employee-payment-other" value={newEmployeeForm.preferredPaymentMethodOtherDetails || ''} maxLength={180} onChange={(event) => updateNewEmployeeForm('preferredPaymentMethodOtherDetails', event.target.value)} placeholder="Describe el método de pago" /></div>}
-                {newEmployeeForm.preferredPaymentMethod === 'TRANSFER' && <p className="self-end text-xs text-muted-foreground">Agrega o administra la cuenta destino desde la ficha del empleado, pestaña Pagos. La cuenta principal quedará seleccionada por defecto.</p>}
+                {newEmployeeForm.preferredPaymentMethod === 'TRANSFER' && (canManageEmployeePaymentAccounts ? (
+                  <div className="space-y-3 rounded-2xl border border-border/60 bg-muted/20 p-4 sm:col-span-2 sm:p-5">
+                    <div>
+                      <p className="text-sm font-semibold">Cuenta principal para transferencias</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Estos datos se guardan en la ficha y se proponen al preparar el pago. Puedes administrar cuentas adicionales en la pestaña Pagos.</p>
+                    </div>
+                    <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="min-w-0 space-y-2"><Label htmlFor="employee-payment-bank">Banco *</Label><Input id="employee-payment-bank" value={newEmployeeForm.paymentAccountBankName || ''} maxLength={80} onChange={(event) => updateNewEmployeeForm('paymentAccountBankName', event.target.value)} placeholder="BAC, Banpro, Lafise…" /></div>
+                      <div className="min-w-0 space-y-2"><Label htmlFor="employee-payment-account-type">Tipo de cuenta *</Label><Select value={newEmployeeForm.paymentAccountType || 'SAVINGS'} onValueChange={(value) => updateNewEmployeeForm('paymentAccountType', value)}><SelectTrigger id="employee-payment-account-type"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(ACCOUNT_TYPE_LABEL).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
+                      <div className="min-w-0 space-y-2 sm:col-span-2"><Label htmlFor="employee-payment-account-number">Número de cuenta *</Label><Input id="employee-payment-account-number" inputMode="text" autoComplete="off" value={newEmployeeForm.paymentAccountNumber || ''} maxLength={34} onChange={(event) => updateNewEmployeeForm('paymentAccountNumber', event.target.value)} placeholder={newEmployeeForm.paymentAccountMasked ? `Guardada ···· ${newEmployeeForm.paymentAccountLast4 || ''}` : '3010 2030 4050'} />
+                        {newEmployeeForm.paymentAccountMasked && <p className="text-[11px] text-muted-foreground">Cuenta registrada terminada en {newEmployeeForm.paymentAccountLast4}; deja este campo vacío para conservar el número.</p>}
+                      </div>
+                      <div className="min-w-0 space-y-2"><Label htmlFor="employee-payment-account-currency">Moneda *</Label><Select value={newEmployeeForm.paymentAccountCurrency || 'NIO'} onValueChange={(value) => updateNewEmployeeForm('paymentAccountCurrency', value)}><SelectTrigger id="employee-payment-account-currency"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">Córdobas (NIO)</SelectItem><SelectItem value="USD">Dólares (USD)</SelectItem></SelectContent></Select></div>
+                      <div className="min-w-0 space-y-2"><Label htmlFor="employee-payment-account-holder">Titular (opcional)</Label><Input id="employee-payment-account-holder" value={newEmployeeForm.paymentAccountHolderName || ''} maxLength={120} onChange={(event) => updateNewEmployeeForm('paymentAccountHolderName', event.target.value)} placeholder="Si no es el empleado" /></div>
+                    </div>
+                  </div>
+                ) : <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300 sm:col-span-2">No tienes permiso para consultar o registrar cuentas bancarias del empleado.</p>)}
               </div>
             </section>
             <section className="space-y-3 border-t pt-5">
