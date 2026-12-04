@@ -536,10 +536,10 @@ export function paginatePdfReportSections(sections: PdfTemplateReportSection[], 
 export function getPdfReportPagination(targetKey: string, pageHeightMm?: number) {
   if (targetKey === 'ventas.cash-session') return { firstPageCapacity: 16, continuationPageCapacity: 24 };
   if (targetKey === 'ventas.cash-historical-report') return { firstPageCapacity: 20, continuationPageCapacity: 24 };
-  if (targetKey === 'ventas.customers') {
+  if (targetKey === 'ventas.customers' || targetKey === 'ventas.customer-history') {
     // El presupuesto basado solo en líneas dejaba media página vacía en este
-    // listado. Estimamos el alto de las filas por líneas envueltas y escalamos
-    // la capacidad con el alto de la hoja configurada.
+    // listado o historial. Estimamos el alto de las filas por líneas envueltas
+    // y escalamos la capacidad con el alto de la hoja configurada.
     const pageScale = Math.max(0.65, Math.min(1.5, (Number(pageHeightMm) || 279.4) / 279.4));
     return {
       firstPageCapacity: Math.round(19 * pageScale),

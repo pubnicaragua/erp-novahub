@@ -648,9 +648,9 @@ export function createPdfTemplateSampleData(targetKey: string): PdfTemplateData 
 
   if (target.key === 'ventas.customer-history') {
     const history = [
-      { description: 'Factura FAC-000124', date: '15/08/2026', status: 'Pagada', amount: 'C$ 1,150.00', detail: 'Venta de productos · Tienda 1' },
-      { description: 'Cotización COT-000118', date: '09/08/2026', status: 'Aceptada', amount: 'C$ 850.00', detail: 'Vigencia de 15 días · Tienda 1' },
-      { description: 'Pago REC-000099', date: '05/08/2026', status: 'Recibido', amount: 'C$ 500.00', detail: 'Abono a factura · Tienda 1' },
+      { description: 'Factura FAC-000124', date: '15/08/2026', status: 'Pagada', amount: 'C$ 1,150.00', paymentMethods: 'Transferencia + Efectivo', detail: 'Referencia: TRANS-0081 · Venta de productos · Tienda 1' },
+      { description: 'Cotización COT-000118', date: '09/08/2026', status: 'Aceptada', amount: 'C$ 850.00', paymentMethods: '—', detail: 'Vigencia de 15 días · Tienda 1' },
+      { description: 'Pago REC-000099', date: '05/08/2026', status: 'Recibido', amount: 'C$ 500.00', paymentMethods: 'Transferencia', detail: 'Referencia: TRANS-0078 · Abono a factura · Tienda 1' },
     ];
     return { ...base, party: customer, customer, document: { ...base.document, title: 'HISTORIAL DEL CLIENTE', number: 'CLI-000123', date: '29/08/2026', status: '', notes: 'Movimientos y documentos relacionados con el cliente.' }, items: history, history };
   }
@@ -1274,7 +1274,7 @@ function defaultTableColumns(targetKey: string): PdfTemplateColumn[] {
     'inventario.products': ['Código', 'Nombre', 'Categoría', 'Unidad', 'Stock', 'Precio', 'Estado'],
     'inventario.services': ['Código', 'Nombre', 'Categoría', 'Unidad', 'Precio', 'Estado'],
     'inventario.assets': ['Código', 'Nombre', 'Categoría', 'Ubicación', 'Responsable', 'Costo', 'Estado'],
-    'ventas.customer-history': ['Documento', 'Fecha', 'Estado', 'Monto', 'Descripción / sucursal'],
+    'ventas.customer-history': ['Documento', 'Fecha', 'Estado', 'Monto', 'Método(s) de pago', 'Referencia / nota / sucursal'],
     'ventas.customers': ['Código', 'Cliente', 'Tipo', 'Contacto', 'Correo', 'Teléfono', 'Estado'],
     'ventas.cash-historical-report': ['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas NIO / USD', 'Dif. NIO / depósito NIO'],
     'ventas.cash-session': ['Referencia', 'Tipo', 'Descripción', 'Hora', 'Monto'],
@@ -1331,11 +1331,12 @@ function defaultTableColumns(targetKey: string): PdfTemplateColumn[] {
   }
   if (targetKey === 'ventas.customer-history') {
     return [
-      { id: 'description', label: 'Documento', token: 'description', width: 22, align: 'left' },
-      { id: 'date', label: 'Fecha', token: 'date', width: 13, align: 'center' },
-      { id: 'status', label: 'Estado', token: 'status', width: 13, align: 'left' },
-      { id: 'amount', label: 'Monto', token: 'amount', width: 16, align: 'right' },
-      { id: 'detail', label: 'Descripción / sucursal', token: 'detail', width: 36, align: 'left' },
+      { id: 'description', label: 'Documento', token: 'description', width: 18, align: 'left' },
+      { id: 'date', label: 'Fecha', token: 'date', width: 10, align: 'center' },
+      { id: 'status', label: 'Estado', token: 'status', width: 10, align: 'left' },
+      { id: 'amount', label: 'Monto', token: 'amount', width: 14, align: 'right' },
+      { id: 'paymentMethods', label: 'Método(s) de pago', token: 'paymentMethods', width: 18, align: 'left' },
+      { id: 'detail', label: 'Referencia / nota / sucursal', token: 'detail', width: 30, align: 'left' },
     ];
   }
   if (targetKey === 'ventas.customers') {

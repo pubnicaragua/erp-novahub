@@ -123,6 +123,9 @@ type RelatedTransaction = {
   currency?: string;
   exchangeRate?: number;
   description?: string;
+  paymentMethods?: string[];
+  paymentReference?: string;
+  movementNote?: string;
   document?: any;
 };
 
@@ -401,6 +404,19 @@ export function CustomerDetailDrawer({
 
   const customer = detail ?? overviewQuery.data?.customer ?? customerSnapshot ?? null;
   const customerCountryCode = String(customer?.countryCode || countryCodeFromLegacy(customer?.country) || 'NI');
+  const isCompanyCustomer = String(customer?.type || '').toUpperCase() === 'COMPANY';
+  const customerContacts = customer?.contacts?.length
+    ? customer.contacts
+    : customer && (customer.contactName || customer.contactEmail || (customer.contactPhone && customer.contactPhone !== customer.phone))
+      ? [{
+        id: 'legacy-customer-contact',
+        name: customer.contactName || null,
+        roleOrRelationship: null,
+        phone: customer.contactPhone || null,
+        email: customer.contactEmail || null,
+        isPrimary: isCompanyCustomer && Boolean(customer.contactName),
+      }]
+      : [];
   const customerTaxLabel = customerCountryCode === 'NI' ? 'Cédula' : customerCountryCode === 'CL' ? 'RUT' : 'Identificación fiscal';
   const customerRucLabel = customerCountryCode === 'CL' ? 'RUT / identificación' : customerCountryCode === 'PE' ? 'RUC' : 'RUC';
   const isOpen = Boolean(customerId);
@@ -782,8 +798,7 @@ export function CustomerDetailDrawer({
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                     <InfoField label="Correo Electrónico" value={customer?.email || 'Sin correo'} icon={Mail} muted={!customer?.email} />
-                    <InfoField label="Teléfono" value={customer?.phone ? formatCustomerPhoneForDisplay(customer.phone, customerCountryCode) : 'Sin teléfono'} icon={Phone} mono muted={!customer?.phone} />
-                    <InfoField label="Teléfono del contacto" value={customer?.contactPhone ? formatCustomerPhoneForDisplay(customer.contactPhone, customerCountryCode) : 'Sin teléfono de contacto'} icon={Phone} mono muted={!customer?.contactPhone} />
+                    <InfoField label={isCompanyCustomer ? 'Teléfono general de la empresa' : 'Teléfono'} value={customer?.phone ? formatCustomerPhoneForDisplay(customer.phone, customerCountryCode) : 'Sin teléfono'} icon={Phone} mono muted={!customer?.phone} />
                     <InfoField label="Dirección" value={customer?.address || 'Sin dirección'} icon={MapPin} muted={!customer?.address} />
                     <InfoField label="Ciudad" value={customer?.city || 'Sin ciudad'} icon={MapPin} muted={!customer?.city} />
                     <InfoField label="Departamento" value={customer?.department || 'Sin departamento'} icon={MapPin} muted={!customer?.department} />
@@ -794,6 +809,47 @@ export function CustomerDetailDrawer({
                     label={`Ubicación de ${customer?.name || 'cliente'}`}
                     height={200}
                   />
+                </Card>
+
+                <Card className="min-w-0 space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
+                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground/80">
+                        <User className="size-4 text-primary" /> {isCompanyCustomer ? 'Contactos de la empresa' : 'Referencias'}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{isCompanyCustomer ? 'Personas de contacto por cargo o área.' : 'Personas relacionadas o referencias del cliente.'}</p>
+                    </div>
+                    <Badge variant="outline" className="w-fit shrink-0">{customerContacts.length} {customerContacts.length === 1 ? 'registro' : 'registros'}</Badge>
+                  </div>
+                  {customerContacts.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border/70 px-3 py-4 text-xs text-muted-foreground">
+                      {isCompanyCustomer ? 'Esta empresa aún no tiene contactos registrados.' : 'Este cliente no tiene referencias registradas.'}
+                    </p>
+                  ) : (
+                    <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-2">
+                      {customerContacts.map((contact) => (
+                        <article key={contact.id} className="min-w-0 space-y-3 rounded-xl border border-border/50 bg-muted/10 p-3 sm:p-4">
+                          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-bold text-foreground">{contact.name || 'Contacto pendiente de identificar'}</p>
+                              {contact.roleOrRelationship && <p className="mt-1 break-words text-xs text-muted-foreground">{contact.roleOrRelationship}</p>}
+                            </div>
+                            {contact.isPrimary && <Badge className="shrink-0 gap-1"><CheckCircle2 className="size-3" />Principal</Badge>}
+                          </div>
+                          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div className="min-w-0 rounded-lg bg-background/70 px-2.5 py-2">
+                              <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Teléfono</p>
+                              <p className="mt-1 break-all text-xs font-medium">{contact.phone ? formatCustomerPhoneForDisplay(contact.phone, customerCountryCode) : 'Sin teléfono'}</p>
+                            </div>
+                            <div className="min-w-0 rounded-lg bg-background/70 px-2.5 py-2">
+                              <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Correo</p>
+                              <p className="mt-1 break-all text-xs font-medium">{contact.email || 'Sin correo'}</p>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </Card>
 
                 <Card className="p-5 bg-card border-border/60 rounded-2xl space-y-4 shadow-sm">

@@ -6,6 +6,8 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CARD: 'Tarjeta',
   TRANSFER: 'Transferencia',
   CHECK: 'Cheque',
+  QR: 'Código QR',
+  VOUCHER: 'Voucher',
   CREDIT: 'Crédito',
   CUSTOMER_LOAN: 'Préstamo',
   CUSTOMER_BALANCE: 'Saldo a favor',

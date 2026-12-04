@@ -59,7 +59,30 @@ type PaymentRequest = {
   rejectionReason?: string | null;
   source?: any;
   payments?: any[];
+  conceptAllocations?: PaymentConceptAllocation[];
 };
+
+type PaymentConceptAllocation = {
+  id: string;
+  amountBase: number | string;
+  paidBaseAmount?: number | string;
+  balance: {
+    conceptKey: string;
+    periodStart: string;
+    periodEnd: string;
+    frequency: string;
+    currency?: string;
+  };
+};
+
+const payrollConceptLabels: Record<string, string> = {
+  NET_PAY: 'Neto del empleado', COMMISSIONS: 'Comisiones', INSS_LABORAL: 'INSS laboral',
+  IR: 'IR', INSS_PATRONAL: 'INSS patronal', INATEC: 'INATEC',
+  DEDUCTIONS: 'Deducciones a terceros', THIRTEENTH_MONTH: 'Décimo tercer mes',
+  VACATION_PROVISION: 'Vacaciones', INDEMNITY: 'Indemnización',
+};
+
+const payrollFrequencyLabels: Record<string, string> = { WEEKLY: 'Semanal', BIWEEKLY: 'Quincenal', MONTHLY: 'Mensual' };
 
 type PaymentLine = { method: string; amount: string; currency: 'NIO' | 'USD'; exchangeRate: number; bankAccountId?: string; reference?: string };
 
@@ -125,6 +148,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
   const [search, setSearch] = useState('');
   const [paymentRequest, setPaymentRequest] = useState<PaymentRequest | null>(null);
   const [paymentLines, setPaymentLines] = useState<PaymentLine[]>([]);
+  const [conceptPaymentAmounts, setConceptPaymentAmounts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [newRequestCount, setNewRequestCount] = useState(0);
   const knownRequestIdsRef = useRef<Set<string> | null>(null);
@@ -209,6 +233,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
       toast.success(success);
       completeNotificationAction(actionToken);
       refresh();
+      void queryClient.invalidateQueries({ queryKey: ['hr', 'payroll-obligation-summary'] });
       setPaymentRequest(null);
     } catch (error: any) {
       const message = error?.response?.data?.message || error?.message || 'No se pudo completar la operación.';
@@ -231,6 +256,10 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
     const initialAmount = convertBetweenCurrencies(remainingRequestBase, baseCurrency, nextCurrency, 1, nextRate);
 
     setPaymentRequest(request);
+    setConceptPaymentAmounts(Object.fromEntries((request.conceptAllocations || []).map((allocation) => [
+      allocation.id,
+      Math.max(0, Number(allocation.amountBase || 0) - Number(allocation.paidBaseAmount || 0)).toFixed(getCurrencyDecimalPlaces()),
+    ])));
     const initialMethod = workflow === 'HR_INTERNAL' ? 'CASH' : 'TRANSFER';
     setPaymentLines([{ ...paymentLine(initialMethod, formatPaymentInput(initialAmount.toFixed(getCurrencyDecimalPlaces())), nextCurrency), bankAccountId: '' }]);
   };
@@ -247,8 +276,11 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
   const requestPaidBase = paymentRequest?.payments?.reduce((sum, payment) => sum + Number(payment.baseAmount || 0), 0) || 0;
   const requestRemainingBase = Math.max(requestTotalBase - requestPaidBase, 0);
   const isPayrollPayment = paymentRequest?.requestType === 'PAYROLL';
+  const hasPayrollConceptAllocations = Boolean(isPayrollPayment && paymentRequest?.conceptAllocations?.length);
+  const conceptPaymentTotalBase = (paymentRequest?.conceptAllocations || []).reduce((sum, allocation) => sum + Math.max(0, Number(conceptPaymentAmounts[allocation.id] || 0)), 0);
+  const conceptAllocationBalanced = !hasPayrollConceptAllocations || Math.abs(conceptPaymentTotalBase - paymentTotalBase) <= 0.01;
   const balanced = isPayrollPayment
-    ? paymentTotalBase > 0 && paymentTotalBase <= requestRemainingBase + 0.01
+    ? paymentTotalBase > 0 && paymentTotalBase <= requestRemainingBase + 0.01 && conceptAllocationBalanced
     : Math.abs(paymentTotalBase - requestRemainingBase) <= 0.01;
   const remainingBase = Math.max(requestRemainingBase - paymentTotalBase, 0);
   const excessBase = Math.max(paymentTotalBase - requestRemainingBase, 0);
@@ -258,7 +290,9 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
     if (!paymentRequest || !canPayRequest(paymentRequest)) return;
     if (!balanced) {
       toast.error(isPayrollPayment
-        ? `Registra un abono mayor que cero y no superior al saldo pendiente (${requestRemainingBase.toFixed(getCurrencyDecimalPlaces())} ${baseCurrency}).`
+        ? hasPayrollConceptAllocations && !conceptAllocationBalanced
+          ? 'Distribuye el monto completo del abono entre los conceptos pendientes.'
+          : `Registra un abono mayor que cero y no superior al saldo pendiente (${requestRemainingBase.toFixed(getCurrencyDecimalPlaces())} ${baseCurrency}).`
         : `Distribuye exactamente el saldo convertido de la solicitud (${requestRemainingBase.toFixed(getCurrencyDecimalPlaces())} ${baseCurrency}).`);
       return;
     }
@@ -273,8 +307,8 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
     runAction(
       paymentRequest.id,
       () => workflow === 'HR_INTERNAL'
-        ? hrService.payInternalPaymentRequest(paymentRequest.id, paymentLines.map((line) => ({ ...line, amount: parsePaymentAmount(line.amount), bankAccountId: undefined })), paymentCurrency)
-        : hrService.payPaymentRequest(paymentRequest.id, paymentLines.map((line) => ({ ...line, amount: parsePaymentAmount(line.amount) })), paymentCurrency),
+        ? hrService.payInternalPaymentRequest(paymentRequest.id, paymentLines.map((line) => ({ ...line, amount: parsePaymentAmount(line.amount), bankAccountId: undefined })), paymentCurrency, hasPayrollConceptAllocations ? (paymentRequest.conceptAllocations || []).map((allocation) => ({ allocationId: allocation.id, amountBase: Math.max(0, Number(conceptPaymentAmounts[allocation.id] || 0)) })).filter((allocation) => allocation.amountBase > 0) : undefined)
+        : hrService.payPaymentRequest(paymentRequest.id, paymentLines.map((line) => ({ ...line, amount: parsePaymentAmount(line.amount) })), paymentCurrency, hasPayrollConceptAllocations ? (paymentRequest.conceptAllocations || []).map((allocation) => ({ allocationId: allocation.id, amountBase: Math.max(0, Number(conceptPaymentAmounts[allocation.id] || 0)) })).filter((allocation) => allocation.amountBase > 0) : undefined),
       workflow === 'HR_INTERNAL' ? 'Pago registrado en Recursos Humanos.' : 'Pago registrado y asiento contable generado.',
       canPayRequest(paymentRequest),
     );
@@ -404,6 +438,42 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
           <DialogHeader><DialogTitle className="flex items-center gap-2"><Split className="size-5 text-primary" /> {paymentRequest?.requestType === 'PAYROLL' && workflow === 'ACCOUNTING' ? 'Registrar abono' : 'Registrar pago'}</DialogTitle><DialogDescription>{paymentRequest ? `${sourceLabel(paymentRequest)} · Saldo pendiente ${formatNativeAmount(requestRemainingBase, baseCurrency)}` : ''}</DialogDescription></DialogHeader>
           <div className="space-y-3 py-2">
              <div className="rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs text-muted-foreground">Distribuye el pago entre efectivo, transferencia, tarjeta o cheque. Los montos se registran en la moneda elegida y se convierten con la tasa global; cada abono no puede superar el saldo pendiente.<span className="mt-1 block font-bold text-foreground">Saldo equivalente en la moneda de la solicitud: {formatExplicitAmount(convertBetweenCurrencies(requestRemainingBase, baseCurrency, requestCurrency, 1, requestRate), requestCurrency)}</span></div>
+             {hasPayrollConceptAllocations && (
+               <div className="min-w-0 space-y-3 rounded-xl border border-border p-3">
+                 <div>
+                   <p className="text-xs font-black uppercase tracking-widest">Conceptos que se liquidan</p>
+                   <p className="mt-1 text-[11px] text-muted-foreground">Distribuye el monto completo del abono. Los conceptos sin monto mantienen su saldo pendiente.</p>
+                 </div>
+                 {(paymentRequest?.conceptAllocations || []).map((allocation) => {
+                   const outstanding = Math.max(0, Number(allocation.amountBase || 0) - Number(allocation.paidBaseAmount || 0));
+                   const period = `${formatDateOnly(allocation.balance.periodStart, 'es-NI')} – ${formatDateOnly(allocation.balance.periodEnd, 'es-NI')}`;
+                   return (
+                     <div key={allocation.id} className="grid min-w-0 grid-cols-1 items-center gap-2 rounded-lg bg-muted/30 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,10rem)]">
+                       <div className="min-w-0">
+                         <p className="break-words text-xs font-bold">{payrollConceptLabels[allocation.balance.conceptKey] || allocation.balance.conceptKey}</p>
+                         <p className="break-words text-[10px] text-muted-foreground">{payrollFrequencyLabels[allocation.balance.frequency] || allocation.balance.frequency} · {period} · pendiente {formatNativeAmount(outstanding, baseCurrency)}</p>
+                       </div>
+                       <Input
+                         type="number"
+                         min="0"
+                         max={outstanding}
+                         step="0.01"
+                         inputMode="decimal"
+                         aria-label={`Monto pagado de ${payrollConceptLabels[allocation.balance.conceptKey] || allocation.balance.conceptKey}`}
+                         value={conceptPaymentAmounts[allocation.id] ?? '0'}
+                         onChange={(event) => setConceptPaymentAmounts((current) => ({ ...current, [allocation.id]: event.target.value }))}
+                         onBlur={() => setConceptPaymentAmounts((current) => ({ ...current, [allocation.id]: Math.min(outstanding, Math.max(0, Number(current[allocation.id] || 0))).toFixed(getCurrencyDecimalPlaces()) }))}
+                         className="h-9 min-w-0 text-right text-xs tabular-nums"
+                       />
+                     </div>
+                   );
+                 })}
+                 <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs', conceptAllocationBalanced ? 'bg-emerald-500/5 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300')}>
+                   <span>Conceptos distribuidos</span>
+                   <span className="font-black tabular-nums">{formatNativeAmount(conceptPaymentTotalBase, baseCurrency)} / {formatNativeAmount(paymentTotalBase, baseCurrency)}</span>
+                 </div>
+               </div>
+             )}
              {paymentLines.map((line, index) => <div key={`${index}-${line.method}`} className="rounded-xl border border-border/60 p-3"><div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(7rem,10rem)_auto] sm:items-start"><div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p><Select value={line.method} onValueChange={(value) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, method: value, bankAccountId: '', reference: '' } : item))}><SelectTrigger className="h-9 rounded-lg text-xs"><SelectValue /></SelectTrigger><SelectContent>{methods.map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}</SelectContent></Select></div><CurrencySelector value={line.currency} baseCurrency={baseCurrency} exchangeRate={exchangeRate} label="Moneda" onChange={(nextCurrency) => setPaymentLines((current) => current.map((item, i) => { if (i !== index) return item; const previousRate = item.currency === baseCurrency ? 1 : Number(item.exchangeRate || exchangeRate); const nextRate = paymentLineRate(nextCurrency); return { ...item, amount: formatPaymentInput(convertBetweenCurrencies(parsePaymentAmount(item.amount), item.currency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces())), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: '' }; }))} /><div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p><Input type="text" inputMode="decimal" min="0" step="0.01" value={line.amount} onChange={(event) => { const raw = event.target.value.replace(/,/g, ''); const decimals = getCurrencyDecimalPlaces(); if (!new RegExp(`^\\d*(?:\\.\\d{0,${decimals}})?$`).test(raw)) return; setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, amount: formatPaymentInput(raw) } : item)); }} onBlur={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, amount: parsePaymentAmount(event.target.value).toFixed(getCurrencyDecimalPlaces()).replace(/\B(?=(\d{3})+(?!\d))/g, ',') } : item))} className="h-9 rounded-lg text-xs tabular-nums" currencyPrecision /></div><Button variant="ghost" size="icon" className="size-9 text-rose-500 sm:mt-[19px]" disabled={paymentLines.length === 1} onClick={() => setPaymentLines((current) => current.filter((_, i) => i !== index))} aria-label="Eliminar medio de pago"><Trash2 className="size-4" /></Button></div>{line.currency !== requestCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente solicitud: {formatExplicitAmount(getPaymentLineDocumentAmount(line, requestCurrency, requestRate, baseCurrency, convertBetweenCurrencies), requestCurrency)}</p>}{workflow === 'ACCOUNTING' && isBankMethod(line.method) && <BankAccountSelect currency={line.currency} value={line.bankAccountId} onChange={(value) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, bankAccountId: value } : item))} label="Cuenta bancaria global" className="mt-3" />}{hasPaymentReferenceField(line.method) && <div className="mt-3"><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Referencia *</p><Input value={line.reference || ''} onChange={(event) => setPaymentLines((current) => current.map((item, i) => i === index ? { ...item, reference: event.target.value } : item))} placeholder="Transferencia, voucher o cheque..." required={requiresPaymentReference(line.method)} className="h-9 text-xs" /></div>}</div>)}
             <Button variant="outline" className="w-full rounded-xl border-dashed" onClick={() => setPaymentLines((current) => [...current, paymentLine('CASH')])}><Plus className="mr-2 size-4" /> Agregar otro medio</Button>
             <div className={cn('rounded-xl border px-4 py-3', balanced ? 'border-primary/20 bg-primary/5' : 'border-amber-500/20 bg-amber-500/5')}>

@@ -137,6 +137,27 @@ export interface CustomerHistoricalSummary {
 
 export type CustomerBalanceStatus = 'ACTIVE' | 'OVERDUE' | 'MATURED';
 
+export interface CustomerContact {
+  id: string;
+  name?: string | null;
+  roleOrRelationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  isPrimary: boolean;
+  legacySource?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type CustomerContactPayload = {
+  id?: string;
+  name?: string | null;
+  roleOrRelationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  isPrimary?: boolean;
+};
+
 export interface Customer {
   id: string;
   tenantId: string;
@@ -160,6 +181,9 @@ export interface Customer {
   contactName?: string;
   contactEmail?: string;
   contactPhone?: string;
+  contacts?: CustomerContact[];
+  contactsVersion?: number;
+  primaryContact?: Pick<CustomerContact, 'id' | 'name' | 'roleOrRelationship' | 'phone' | 'email' | 'isPrimary'> | null;
   creditLimit: number;
   /** Moneda original en la que se configuró el límite de crédito. */
   creditLimitCurrency?: 'NIO' | 'USD';

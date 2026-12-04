@@ -10,7 +10,7 @@ import { toast } from '@/app/services/toast';
 import { motion } from 'motion/react';
 import { cn } from '../ui/utils';
 import {
-  Settings2, Save, RefreshCw, Shield, DollarSign, Building2, 
+  Settings2, Save, RefreshCw, RotateCcw, Shield, DollarSign, Building2,
   Calculator, Info, Percent, Scale
 } from 'lucide-react';
 import { hrService } from '../../services/hr.service';
@@ -145,6 +145,28 @@ export function ConfigNominaView() {
     }
   };
 
+  const handleResetDefaults = async () => {
+    if (!canPerform('HR_PAYROLL', 'edit')) return;
+    const actionToken = beginNotificationAction();
+    try {
+      setSaving(true);
+      const response: any = await hrService.resetPayrollConfig();
+      const defaults = response?.data ?? response;
+      setConfig({ ...DEFAULT_CONFIG, ...(defaults || {}), id: defaults?.id || config.id });
+      setHasExisting(true);
+      setIsDirty(false);
+      toast.success('Valores predeterminados restablecidos y guardados. Aplican a las próximas nóminas.');
+      completeNotificationAction(actionToken);
+      await configQuery.refetch();
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error?.message || 'No se pudieron restablecer los valores predeterminados.';
+      toast.error(Array.isArray(message) ? message[0] : message);
+      failNotificationAction(actionToken);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // IR Calculation simulation
   const calculateSimulation = () => {
     const bruto = simSalaryBruto;
@@ -227,10 +249,16 @@ export function ConfigNominaView() {
             {hasExisting ? '✓ Configuración Activa' : 'Sin configuración'}
           </Badge>
           {canPerform('HR_PAYROLL', 'edit') && (
-            <Button onClick={handleSave} disabled={saving} className="h-10 gap-2 rounded-xl border border-primary/20 bg-primary px-4 text-[10px] font-black uppercase tracking-widest !text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90">
-              {saving ? <RefreshCw className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {saving ? 'Guardando...' : 'Guardar Configuración'}
-            </Button>
+            <>
+              <Button onClick={() => void handleResetDefaults()} disabled={saving} variant="outline" className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest">
+                {saving ? <RefreshCw className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
+                Restablecer valores
+              </Button>
+              <Button onClick={handleSave} disabled={saving} className="h-10 gap-2 rounded-xl border border-primary/20 bg-primary px-4 text-[10px] font-black uppercase tracking-widest !text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90">
+                {saving ? <RefreshCw className="size-4 animate-spin" /> : <Save className="size-4" />}
+                {saving ? 'Guardando...' : 'Guardar Configuración'}
+              </Button>
+            </>
           )}
           <HRViewTutorial label="Cómo configurar nómina" targetPrefix="hr-payroll-config" stepKeys={['title', 'data', 'items', 'actions']} copy={{ data: { description: 'Define deducciones, aportes patronales, provisiones y tramos del IR.' }, items: { title: 'Simulador de nómina', description: 'Prueba un salario bruto para visualizar deducciones, neto a pagar y costo empresarial.' }, actions: { description: 'Guarda la configuración para aplicar las reglas a los procesos de nómina.' } }} />
         </div>

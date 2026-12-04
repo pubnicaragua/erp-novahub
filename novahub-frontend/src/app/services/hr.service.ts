@@ -70,12 +70,16 @@ export const hrService = {
   getPayrolls: (filters?: any, signal?: AbortSignal) => api.get('/hr/payroll', withSignal(filters, signal)),
   createPayroll: (data: any) => api.post('/hr/payroll', data),
   updatePayroll: (id: string, data: any) => api.patch(`/hr/payroll/${id}`, data),
-  recalculatePayroll: (id: string) => api.post(`/hr/payroll/${id}/recalculate`, {}),
+  recalculatePayroll: (id: string, data?: { includeCommissions?: boolean }) => api.post(`/hr/payroll/${id}/recalculate`, data || {}),
+  confirmPayroll: (id: string, data: { conceptsToPay: string[]; includeCommissions: boolean }) => api.post(`/hr/payroll/${id}/confirm`, data),
+  reopenPayroll: (id: string) => api.post(`/hr/payroll/${id}/reopen`, {}),
   bulkProcessPayroll: (data: any) => api.post('/hr/payroll/bulk-process', data),
   registerHistoricalPayrolls: (data: { from: string; to: string; employeeIds?: string[]; paymentReference?: string; paymentDate?: string; periodSalary?: number }) => api.post('/hr/payroll/historical', data),
   updateHistoricalPayrollPayment: (id: string, data: { paymentReference?: string; paymentDate?: string }) => api.patch(`/hr/payroll/${id}/historical-payment`, data),
   calculatePayroll: (data: any) => api.post('/hr/payroll/calculate', data),
   getPayrollPeriods: (signal?: AbortSignal) => api.get('/hr/payroll/periods', withSignal(undefined, signal)),
+  getPayrollObligationSummary: (signal?: AbortSignal) => api.get('/hr/payroll/concept-balances/summary', withSignal(undefined, signal)),
+  createPayrollOpeningBalances: (data: any) => api.post('/hr/payroll/concept-balances/opening', data),
   getPayrollReports: (period?: string, signal?: AbortSignal) => api.get('/hr/payroll/reports', withSignal({ period }, signal)),
   getCommissionReport: (filters?: any, signal?: AbortSignal) => api.get('/hr/reports/commissions', withSignal(filters, signal)),
   updatePayrollStatus: (id: string, status: string) => api.patch(`/hr/payroll/${id}/status`, { status }),
@@ -89,10 +93,10 @@ export const hrService = {
   createPaymentRequest: (data: any) => api.post('/hr/payment-requests', data),
   approvePaymentRequest: (id: string) => api.post(`/hr/payment-requests/${id}/approve`, {}),
   rejectPaymentRequest: (id: string, reason?: string) => api.post(`/hr/payment-requests/${id}/reject`, { reason }),
-  payPaymentRequest: (id: string, payments: any[], currency?: string) => api.post(`/hr/payment-requests/${id}/pay`, { payments, ...(currency ? { currency } : {}) }),
+  payPaymentRequest: (id: string, payments: any[], currency?: string, conceptAllocations?: Array<{ allocationId: string; amountBase: number }>) => api.post(`/hr/payment-requests/${id}/pay`, { payments, ...(currency ? { currency } : {}), ...(conceptAllocations ? { conceptAllocations } : {}) }),
   approveInternalPaymentRequest: (id: string) => api.post(`/hr/payment-requests/${id}/internal/approve`, {}),
   rejectInternalPaymentRequest: (id: string, reason?: string) => api.post(`/hr/payment-requests/${id}/internal/reject`, { reason }),
-  payInternalPaymentRequest: (id: string, payments: any[], currency?: string) => api.post(`/hr/payment-requests/${id}/internal/pay`, { payments, ...(currency ? { currency } : {}) }),
+  payInternalPaymentRequest: (id: string, payments: any[], currency?: string, conceptAllocations?: Array<{ allocationId: string; amountBase: number }>) => api.post(`/hr/payment-requests/${id}/internal/pay`, { payments, ...(currency ? { currency } : {}), ...(conceptAllocations ? { conceptAllocations } : {}) }),
 
   // ===== ATTENDANCE =====
   clockIn: (data: any) => api.post('/hr/attendance/clock-in', data),
@@ -149,6 +153,7 @@ export const hrService = {
   // ===== PAYROLL CONFIG =====
   getPayrollConfigs: (signal?: AbortSignal) => api.get('/hr/payroll-config', withSignal(undefined, signal)),
   getActivePayrollConfig: (signal?: AbortSignal) => api.get('/hr/payroll-config/active', withSignal(undefined, signal)),
+  resetPayrollConfig: () => api.post('/hr/payroll-config/reset', {}),
   createPayrollConfig: (data: any) => api.post('/hr/payroll-config', data),
   updatePayrollConfig: (id: string, data: any) => api.patch(`/hr/payroll-config/${id}`, data),
 

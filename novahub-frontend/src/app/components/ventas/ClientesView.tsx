@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import * as XLSX from 'xlsx';
 import { 
-  Users, UserPlus, Search, CreditCard, CheckCircle2, Eye, Pencil, Upload, Download, Ban, CircleX, Settings2, Check, CircleHelp, X, CalendarDays, ChevronDown
+  Users, UserPlus, Search, CreditCard, CheckCircle2, Eye, Pencil, Upload, Download, Ban, CircleX, Settings2, Check, CircleHelp, X, CalendarDays, ChevronDown, Plus, Star, Trash2
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -20,7 +20,7 @@ import { SalesDateRangeFilter } from './SalesDateRangeFilter';
 import { formatDateEs } from '../../utils/dateFormat';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { useAuth } from '../../contexts/AuthContext';
-import type { Customer, SalesPaginationControls } from '../../types';
+import type { Customer, CustomerContact, CustomerContactPayload, SalesPaginationControls } from '../../types';
 import { Badge } from '../ui/badge';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -79,7 +79,8 @@ type CustomerDraft = {
   ruc: string;
   email: string;
   phone: string;
-  contactPhone: string;
+  contacts: CustomerContactDraft[];
+  contactsVersion?: number;
   address: string;
   city: string;
   department: string;
@@ -94,7 +95,18 @@ type CustomerDraft = {
   createdAt?: string;
 };
 
-type CustomerUpdatePayload = Partial<Customer> & { confirmMissingRuc?: boolean };
+type CustomerContactDraft = {
+  id?: string;
+  isPrimary: boolean;
+  name: string;
+  roleOrRelationship: string;
+  phone: string;
+  email: string;
+  originalPhone?: string;
+  originalEmail?: string;
+};
+
+type CustomerUpdatePayload = Omit<Partial<Customer>, 'contacts'> & { contacts?: CustomerContactPayload[]; confirmMissingRuc?: boolean; expectedContactsVersion?: number };
 type PendingMissingRucConfirmation = {
   customerId: string | number;
   updates: CustomerUpdatePayload;
@@ -124,13 +136,13 @@ type CustomerHistorySource = { headers: string[]; rows: Array<{ rowNumber: numbe
 
 const emptyCustomerDraft = (creditLimitCurrency: SupportedCurrency = 'NIO', countryCode = 'NI', country = 'Nicaragua'): CustomerDraft => ({
   name: '', companyName: '', type: 'individual', fiscalRegime: '', priceListId: '',
-  taxId: '', ruc: '', email: '', phone: '', contactPhone: '', address: '', city: '', department: '',
+  taxId: '', ruc: '', email: '', phone: '', contacts: [], contactsVersion: 0, address: '', city: '', department: '',
   country, countryCode, creditLimit: '', creditLimitCurrency, creditDays: '', notes: '', status: 'ACTIVE', createdAt: '',
 });
 
-const isCustomerRucInvalid = (draft: Pick<CustomerDraft, 'ruc' | 'type' | 'countryCode'>, required = customerRucRequired(draft.type, draft.countryCode)) => {
+const isCustomerRucInvalid = (draft: Pick<CustomerDraft, 'ruc' | 'type' | 'countryCode'>) => {
   const ruc = String(draft.ruc || '').trim();
-  return (required && !ruc) || (Boolean(ruc) && !isCustomerIdentifierValid(ruc, 'ruc', draft.countryCode));
+  return Boolean(ruc) && !isCustomerIdentifierValid(ruc, 'ruc', draft.countryCode);
 };
 
 const DEFAULT_CUSTOMER_COLUMN_KEYS = ['code', 'name', 'taxId', 'ruc', 'type', 'fiscalRegime', 'priceListId', 'email', 'phone', 'department', 'creditLimit', 'creditDays', 'balance', 'customerLoans', 'createdAt', 'status'];
@@ -167,7 +179,17 @@ const customerToDraft = (customer: Customer, fallbackCurrency: SupportedCurrency
   ruc: customer.ruc || '',
   email: customer.email || '',
   phone: customer.phone || '',
-  contactPhone: customer.contactPhone || '',
+  contacts: (customer.contacts || []).map((contact) => ({
+    id: contact.id,
+    name: contact.name || '',
+    roleOrRelationship: contact.roleOrRelationship || '',
+    phone: contact.phone || '',
+    email: contact.email || '',
+    isPrimary: Boolean(contact.isPrimary),
+    originalPhone: contact.phone || '',
+    originalEmail: contact.email || '',
+  })),
+  contactsVersion: customer.contactsVersion ?? 0,
   address: customer.address || '',
   city: customer.city || '',
   department: customer.department || '',
@@ -179,6 +201,100 @@ const customerToDraft = (customer: Customer, fallbackCurrency: SupportedCurrency
   notes: customer.notes || '',
   status: String(customer.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
 });
+
+function CustomerContactsEditor({
+  contacts,
+  onChange,
+  customerType,
+  countryCode,
+  idPrefix,
+}: {
+  contacts: CustomerContactDraft[];
+  onChange: (contacts: CustomerContactDraft[]) => void;
+  customerType: CustomerDraft['type'];
+  countryCode: string;
+  idPrefix: string;
+}) {
+  const isCompany = customerType === 'company';
+  const updateContact = (index: number, updates: Partial<CustomerContactDraft>) => {
+    onChange(contacts.map((contact, contactIndex) => contactIndex === index ? { ...contact, ...updates } : contact));
+  };
+  const addContact = () => onChange([...contacts, {
+    name: '', roleOrRelationship: '', phone: '', email: '', isPrimary: false,
+  }]);
+
+  return (
+    <section className="min-w-0 space-y-3 border-t border-border/40 pt-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h3 className="text-sm font-black uppercase tracking-widest">{isCompany ? 'Contactos de la empresa' : 'Referencias'}</h3>
+          <p className="text-xs text-muted-foreground">{isCompany
+            ? 'Registra las personas de cada área y marca cuál es el contacto principal.'
+            : 'Agrega referencias personales cuando las necesites; esta sección puede quedar vacía.'}</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={addContact}>
+          <Plus className="size-4" />{isCompany ? 'Agregar contacto' : 'Agregar referencia'}
+        </Button>
+      </div>
+      {contacts.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border/70 px-3 py-4 text-xs text-muted-foreground">
+          {isCompany ? 'Aún no hay contactos registrados.' : 'Este cliente no tiene referencias registradas.'}
+        </p>
+      ) : (
+        <div className="min-w-0 space-y-3">
+          {contacts.map((contact, index) => {
+            const contactId = contact.id || `${idPrefix}-${index}`;
+            return (
+              <div key={contactId} className="min-w-0 space-y-3 rounded-2xl border border-border/60 bg-muted/10 p-3 sm:p-4">
+                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    value={contact.name}
+                    onChange={(event) => updateContact(index, { name: event.target.value })}
+                    placeholder={isCompany ? 'Nombre del contacto' : 'Nombre de la referencia'}
+                    aria-label={`${isCompany ? 'Contacto' : 'Referencia'} ${index + 1}: nombre`}
+                    maxLength={160}
+                    className="h-10 min-w-0 flex-1"
+                  />
+                  <div className="flex shrink-0 items-center gap-2">
+                    {isCompany && <Button
+                      type="button"
+                      size="sm"
+                      variant={contact.isPrimary ? 'default' : 'outline'}
+                      aria-pressed={contact.isPrimary}
+                      disabled={!contact.name.trim()}
+                      onClick={() => onChange(contacts.map((item, itemIndex) => ({ ...item, isPrimary: itemIndex === index })))}
+                      className="gap-1.5"
+                    ><Star className="size-3.5" />{contact.isPrimary ? 'Principal' : 'Marcar principal'}</Button>}
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Eliminar ${isCompany ? 'contacto' : 'referencia'} ${index + 1}`}
+                      onClick={() => onChange(contacts.filter((_, itemIndex) => itemIndex !== index))}
+                      className="size-9 shrink-0 text-muted-foreground hover:text-destructive"
+                    ><Trash2 className="size-4" /></Button>
+                  </div>
+                </div>
+                <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <label htmlFor={`${idPrefix}-${index}-role`} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{isCompany ? 'Cargo' : 'Parentesco o relación'}</label>
+                    <Input id={`${idPrefix}-${index}-role`} value={contact.roleOrRelationship} onChange={(event) => updateContact(index, { roleOrRelationship: event.target.value })} placeholder={isCompany ? 'Ej. Contabilidad, ventas, administración' : 'Ej. Familiar, amistad, referencia'} maxLength={120} className="h-10 min-w-0" />
+                  </div>
+                  <CustomerPhoneInput id={`${idPrefix}-${index}-phone`} label="Teléfono" value={contact.phone} onChange={(value) => updateContact(index, { phone: value })} countryCode={countryCode} />
+                  <div className="min-w-0 space-y-1.5">
+                    <label htmlFor={`${idPrefix}-${index}-email`} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Correo</label>
+                    <Input id={`${idPrefix}-${index}-email`} type="email" value={contact.email} onChange={(event) => updateContact(index, { email: event.target.value })} placeholder="correo@ejemplo.com" maxLength={254} className="h-10 min-w-0" />
+                  </div>
+                </div>
+                {!contact.id && !contact.name.trim() && <p className="text-[11px] text-muted-foreground">Completa el nombre para guardar este contacto.</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
 
 const FISCAL_REGIMES = ['Régimen Simplificado (Cuota Fija)', 'Régimen General'];
 
@@ -823,14 +939,20 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     const customerStatus = String(c.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
     if (statusFilter !== 'ALL' && customerStatus !== statusFilter) return false;
     if (customerTypeFilter !== 'ALL' && String(c.type || '').toUpperCase() !== customerTypeFilter) return false;
+    const contactMatches = [c.primaryContact, ...(c.contacts || [])].some((contact) =>
+      [contact?.name, contact?.roleOrRelationship, contact?.phone, contact?.email]
+        .some((value) => String(value || '').toLocaleLowerCase('es-NI').includes(search)),
+    );
     return (
+      !search ||
       String(c.name || '').toLowerCase().includes(search) ||
       String(c.companyName || '').toLowerCase().includes(search) ||
       (c.email || '').toLowerCase().includes(search) ||
       (c.code || '').toLowerCase().includes(search) ||
       (c.taxId || '').toLowerCase().includes(search) ||
       (c.ruc || '').toLowerCase().includes(search) ||
-      (c.phone || '').toLowerCase().includes(search)
+      (c.phone || '').toLowerCase().includes(search) ||
+      contactMatches
     );
   });
 
@@ -1086,9 +1208,6 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
         previousCreditLimitCurrency: currentCustomer?.creditLimitCurrency || baseCurrency,
         nextCreditLimitCurrency: effectiveUpdates.creditLimitCurrency ?? currentCustomer?.creditLimitCurrency,
       });
-      if (rucDecision === 'block') {
-        throw new Error('El RUC es obligatorio para una empresa');
-      }
       if (rucDecision === 'confirm' && effectiveUpdates.confirmMissingRuc !== true) {
         setPendingMissingRucConfirmation({ customerId: id, updates: effectiveUpdates, closeEditOnSuccess: false });
         throw new MissingRucConfirmationRequired('Falta confirmar que se guardará el límite sin RUC.');
@@ -1112,7 +1231,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     }
   };
 
-  const buildCustomerPayload = (draft: CustomerDraft, forUpdate = false): Partial<Customer> => ({
+  const buildCustomerPayload = (draft: CustomerDraft, forUpdate = false): CustomerUpdatePayload => ({
     ...(!forUpdate && draft.createdAt ? { createdAt: draft.createdAt } : {}),
     name: draft.name.trim(),
     companyName: draft.type === 'company' ? draft.companyName.trim() || null : null,
@@ -1120,10 +1239,18 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     fiscalRegime: draft.fiscalRegime.trim() || undefined,
     priceListId: draft.priceListId || undefined,
     taxId: draft.taxId.trim() || undefined,
-    ruc: draft.countryCode.toUpperCase() === 'NI' ? normalizeNicaraguanRuc(draft.ruc) || undefined : draft.ruc.trim() || undefined,
+    ruc: draft.countryCode.toUpperCase() === 'NI' ? normalizeNicaraguanRuc(draft.ruc) || null : draft.ruc.trim() || null,
     email: draft.email.trim() || undefined,
     phone: draft.phone.trim() ? normalizeCustomerPhone(draft.phone, draft.countryCode) || draft.phone.trim() : forUpdate ? null : undefined,
-    contactPhone: draft.contactPhone.trim() ? normalizeCustomerPhone(draft.contactPhone, draft.countryCode) || draft.contactPhone.trim() : forUpdate ? null : undefined,
+    contacts: draft.contacts.map((contact) => ({
+      ...(contact.id ? { id: contact.id } : {}),
+      name: contact.name.trim() || null,
+      roleOrRelationship: contact.roleOrRelationship.trim() || null,
+      phone: contact.phone.trim() || null,
+      email: contact.email.trim() || null,
+      isPrimary: draft.type === 'company' && contact.isPrimary,
+    })),
+    ...(forUpdate ? { expectedContactsVersion: draft.contactsVersion ?? 0 } : {}),
     address: draft.address.trim() || undefined,
     city: draft.city.trim() || undefined,
     department: draft.department.trim() || undefined,
@@ -1136,7 +1263,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     status: draft.status,
   });
 
-  const validateCustomerDraft = (draft: CustomerDraft, excludeCustomerId?: string, allowMissingRuc = false) => {
+  const validateCustomerDraft = (draft: CustomerDraft, excludeCustomerId?: string) => {
     if (!draft.name.trim()) {
       toast.error('El nombre del cliente es obligatorio');
       return false;
@@ -1145,14 +1272,17 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       toast.error('El correo del cliente no es válido');
       return false;
     }
-    if (customerRucRequired(draft.type, draft.countryCode) && !draft.ruc.trim() && !allowMissingRuc) {
-      toast.error('El RUC es obligatorio para una empresa');
-      return false;
-    }
     if (draft.taxId.trim() && !isCustomerIdentifierValid(draft.taxId, 'taxId', draft.countryCode)) { toast.error('La identificación fiscal no es válida para el país seleccionado'); return false; }
     if (draft.ruc.trim() && !isCustomerIdentifierValid(draft.ruc, 'ruc', draft.countryCode)) { toast.error('El RUC debe tener 14 caracteres válidos sin guiones (ej. J0310000007669 o 0013007660022M)'); return false; }
     if (draft.phone.trim() && !isCustomerPhoneValid(draft.phone, draft.countryCode)) { toast.error('El teléfono no es válido para el país seleccionado'); return false; }
-    if (draft.contactPhone.trim() && !isCustomerPhoneValid(draft.contactPhone, draft.countryCode)) { toast.error('El teléfono del contacto no es válido para el país seleccionado'); return false; }
+    if (draft.contacts.length > 50) { toast.error('Un cliente puede tener hasta 50 contactos o referencias.'); return false; }
+    if (draft.type === 'company' && draft.contacts.filter((contact) => contact.isPrimary).length > 1) { toast.error('Solo puedes marcar un contacto como principal.'); return false; }
+    for (const [index, contact] of draft.contacts.entries()) {
+      if (!contact.name.trim() && !contact.id) { toast.error(`Completa el nombre del contacto o referencia ${index + 1}.`); return false; }
+      if (contact.isPrimary && draft.type === 'company' && !contact.name.trim()) { toast.error('El contacto principal debe tener nombre.'); return false; }
+      if (contact.phone.trim() && contact.phone !== contact.originalPhone && !isCustomerPhoneValid(contact.phone, draft.countryCode)) { toast.error(`El teléfono del contacto ${index + 1} no es válido para el país seleccionado.`); return false; }
+      if (contact.email.trim() && contact.email !== contact.originalEmail && !/^\S+@\S+\.\S+$/.test(contact.email.trim())) { toast.error(`El correo del contacto ${index + 1} no es válido.`); return false; }
+    }
     const identifiers = [draft.taxId, draft.ruc].map((value) => identifierComparisonKey(value)).filter(Boolean);
     const duplicateCustomer = data.find((customer) => {
       if (excludeCustomerId && String(customer.id) === String(excludeCustomerId)) return false;
@@ -1180,16 +1310,23 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     return true;
   };
 
-  const openEditCustomer = (customer: Customer) => {
-    setEditingCustomer(customer);
-    setEditCustomer(customerToDraft(customer, baseCurrency));
+  const openEditCustomer = async (customer: Customer) => {
+    let fullCustomer: Customer;
+    try {
+      fullCustomer = await customersService.getById(String(customer.id));
+    } catch (error: any) {
+      toast.error(error?.message || 'No se pudieron cargar los contactos completos del cliente.');
+      return;
+    }
+    setEditingCustomer(fullCustomer);
+    setEditCustomer(customerToDraft(fullCustomer, baseCurrency));
     setPortalAccess(null);
     setPortalEmail('');
     setPortalPassword('');
     setPortalEnabled(true);
     setEditOpen(true);
     setPortalLoading(true);
-    customersService.getPortalAccess(customer.id)
+    customersService.getPortalAccess(fullCustomer.id)
       .then((access) => {
         setPortalAccess(access);
         setPortalEmail(access?.user?.email || '');
@@ -1237,7 +1374,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       previousCreditLimitCurrency: editingCustomer.creditLimitCurrency || baseCurrency,
       nextCreditLimitCurrency: editCustomer.creditLimitCurrency,
     });
-    if (!validateCustomerDraft(editCustomer, String(editingCustomer.id), decision !== 'block')) return;
+    if (!validateCustomerDraft(editCustomer, String(editingCustomer.id))) return;
     const updates = buildCustomerPayload(editCustomer, true);
     if (decision === 'confirm') {
       setPendingMissingRucConfirmation({ customerId: editingCustomer.id, updates, closeEditOnSuccess: true });
@@ -1410,7 +1547,13 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       render: (_val, row) => <span className="text-[13px] font-medium text-primary">{row.priceList?.name || 'Sin asignar'}</span>,
     },
     { key: 'email', header: 'Correo', width: '185px', editable: canPerform('SALES_CLIENTS', 'edit'), copyValue: (row) => row.email || null },
-    { key: 'phone', header: 'Teléfono', width: '175px', editable: canPerform('SALES_CLIENTS', 'edit'), copyValue: (row) => row.phone ? formatCustomerPhoneForDisplay(String(row.phone), row.countryCode || countryCodeFromLegacy(row.country) || 'NI') : null, render: (val, row) => <span className="whitespace-nowrap text-[13px] text-muted-foreground">{val ? formatCustomerPhoneForDisplay(String(val), row.countryCode || countryCodeFromLegacy(row.country) || 'NI') : '—'}</span> },
+    { key: 'phone', header: 'Teléfono', width: '175px', editable: (row) => canPerform('SALES_CLIENTS', 'edit') && String(row.type || '').toUpperCase() !== 'COMPANY', copyValue: (row) => {
+      const phone = String(row.type || '').toUpperCase() === 'COMPANY' ? row.primaryContact?.phone || row.phone : row.phone;
+      return phone ? formatCustomerPhoneForDisplay(String(phone), row.countryCode || countryCodeFromLegacy(row.country) || 'NI') : null;
+    }, render: (_value, row) => {
+      const phone = String(row.type || '').toUpperCase() === 'COMPANY' ? row.primaryContact?.phone || row.phone : row.phone;
+      return <span className="whitespace-nowrap text-[13px] text-muted-foreground">{phone ? formatCustomerPhoneForDisplay(String(phone), row.countryCode || countryCodeFromLegacy(row.country) || 'NI') : '—'}</span>;
+    } },
     { key: 'department', header: 'Departamento', width: '150px', editable: canPerform('SALES_CLIENTS', 'edit') },
     { key: 'creditLimit', header: 'Límite de crédito', width: '160px', editable: canPerform('SALES_CLIENTS', 'edit'), type: 'number', render: (val, row) => <span className="text-xs font-bold tabular-nums">{formatCurrentAmount(Number(val || 0), normalizeCurrency(row.creditLimitCurrency, baseCurrency))}</span> },
     { key: 'creditDays', header: 'Plazo crédito', width: '110px', editable: canPerform('SALES_CLIENTS', 'edit'), type: 'number', render: (val) => <span className="cell-nowrap text-xs font-bold tabular-nums">{val == null ? 'Sin plazo' : Number(val) === 0 ? 'Mismo día' : `${val} días`}</span> },
@@ -1436,7 +1579,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
         }
         return (
           <div className="min-w-[11rem] space-y-1 leading-tight">
-            {debt > 0.005 && <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Pendiente</span><span className="text-[12px] font-black tabular-nums text-rose-600 dark:text-rose-400">{renderCustomerAmount(row.balanceDueOriginalCurrencyBreakdown, debt)}</span></div>}
+            {debt > 0.005 && <div className="flex items-center justify-end gap-3"><span className="text-[12px] font-black tabular-nums text-rose-600 dark:text-rose-400">{renderCustomerAmount(row.balanceDueOriginalCurrencyBreakdown, debt)}</span></div>}
             {favor > 0.005 && <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">A favor</span><span className="text-[12px] font-black tabular-nums text-emerald-600 dark:text-emerald-400">{renderCustomerAmount(row.balanceFavorOriginalCurrencyBreakdown, favor)}</span></div>}
             {balanceStatusLabel && <Badge variant="outline" className={`text-[10px] font-bold ${balanceStatusClass}`}>{balanceStatusLabel}</Badge>}
           </div>
@@ -1525,22 +1668,6 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     setCustomerExportDialogOpen(false);
     await exportCustomers(customerExportFormat, customerExportPaperFormat, selected, previewSession);
   };
-  const editMissingRucDecision = editingCustomer
-    ? resolveMissingRucCreditDecision({
-      rucRequired: customerRucRequired(editCustomer.type, editCustomer.countryCode),
-      previousRucRequired: customerRucRequired(
-        String(editingCustomer.type || '').toUpperCase(),
-        editingCustomer.countryCode || countryCodeFromLegacy(editingCustomer.country),
-      ),
-      ruc: editCustomer.ruc,
-      previousRuc: editingCustomer.ruc,
-      previousCreditLimit: editingCustomer.creditLimit,
-      nextCreditLimit: editCustomer.creditLimit === '' ? undefined : Number(editCustomer.creditLimit),
-      previousCreditLimitCurrency: editingCustomer.creditLimitCurrency || baseCurrency,
-      nextCreditLimitCurrency: editCustomer.creditLimitCurrency,
-    })
-    : 'block';
-  const editRucRequired = Boolean(editCustomer && customerRucRequired(editCustomer.type, editCustomer.countryCode) && editMissingRucDecision === 'block');
   const renderHistoryColumnSelector = (field: CustomerHistoryColumn, label: string, required = false) => (
     <label className="min-w-0 space-y-1.5">
       <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground">{label}{required ? ' *' : ''}</span>
@@ -1920,7 +2047,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                   <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tipo *</label><Select value={newCustomer.type} onValueChange={(value) => setNewCustomer({ ...newCustomer, type: value as CustomerDraft['type'] })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="individual">Particular</SelectItem><SelectItem value="company">Empresa</SelectItem></SelectContent></Select></div>
                   {newCustomer.type === 'company' && <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de empresa</label><Input value={newCustomer.companyName} onChange={(e) => setNewCustomer({ ...newCustomer, companyName: e.target.value })} placeholder="Nombre comercial o corporativo" className="h-11 rounded-xl" /></div>}
                   <CustomerIdentifierInput id="new-customer-tax-id" value={newCustomer.taxId} onChange={(value) => setNewCustomer({ ...newCustomer, taxId: value })} countryCode={newCustomer.countryCode} kind="taxId" className="h-11 rounded-xl" />
-                  <CustomerIdentifierInput id="new-customer-ruc" value={newCustomer.ruc} onChange={(value) => setNewCustomer({ ...newCustomer, ruc: value })} countryCode={newCustomer.countryCode} kind="ruc" required={customerRucRequired(newCustomer.type, newCustomer.countryCode)} className="h-11 rounded-xl" />
+                  <CustomerIdentifierInput id="new-customer-ruc" value={newCustomer.ruc} onChange={(value) => setNewCustomer({ ...newCustomer, ruc: value })} countryCode={newCustomer.countryCode} kind="ruc" required={false} className="h-11 rounded-xl" />
                 </div>
               </section>
               <section className="space-y-3 border-t border-border/40 pt-5" data-tour="sales-form-summary">
@@ -1928,14 +2055,14 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</label><Input type="date" max={new Date().toISOString().slice(0, 10)} value={newCustomer.createdAt || ''} onChange={(e) => setNewCustomer({ ...newCustomer, createdAt: e.target.value })} aria-label="Fecha de ingreso del cliente" title="Déjala vacía para usar hoy; elige una fecha anterior para registrar un cliente antiguo" className="h-11 rounded-xl" /></div>
                   <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Correo</label><Input type="email" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} placeholder="correo@ejemplo.com" className="h-11 rounded-xl" /></div>
-                  <CustomerPhoneInput id="new-customer-phone" value={newCustomer.phone} onChange={(value) => setNewCustomer({ ...newCustomer, phone: value })} countryCode={newCustomer.countryCode} />
-                  <CustomerPhoneInput id="new-customer-contact-phone" label="Teléfono del contacto" value={newCustomer.contactPhone} onChange={(value) => setNewCustomer({ ...newCustomer, contactPhone: value })} countryCode={newCustomer.countryCode} />
+                  <CustomerPhoneInput id="new-customer-phone" label={newCustomer.type === 'company' ? 'Teléfono de la empresa' : 'Teléfono'} value={newCustomer.phone} onChange={(value) => setNewCustomer({ ...newCustomer, phone: value })} countryCode={newCustomer.countryCode} />
                   <div className="space-y-1.5 xl:col-span-1"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Dirección</label><Input value={newCustomer.address} onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })} placeholder="Calle, número y referencias" className="h-11 rounded-xl" /></div>
                   <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ciudad</label><Input value={newCustomer.city} onChange={(e) => setNewCustomer({ ...newCustomer, city: e.target.value })} placeholder="Ciudad" className="h-11 rounded-xl" /></div>
                   <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Departamento</label><Input value={newCustomer.department} onChange={(e) => setNewCustomer({ ...newCustomer, department: e.target.value })} placeholder="Departamento" className="h-11 rounded-xl" /></div>
                   <CustomerCountrySelect id="new-customer-country" value={newCustomer.countryCode} countries={countries} onChange={(value) => setNewCustomer({ ...newCustomer, countryCode: value, country: countryNameForForm(value, countries) })} />
                   <div className="space-y-1.5 xl:col-span-3"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Notas</label><textarea value={newCustomer.notes} onChange={(e) => setNewCustomer({ ...newCustomer, notes: e.target.value })} placeholder="Observaciones opcionales" className="min-h-20 w-full resize-y rounded-xl border border-foreground/20 bg-background px-3 py-2 text-sm outline-none focus:border-primary" /></div>
                 </div>
+                <CustomerContactsEditor contacts={newCustomer.contacts} onChange={(contacts) => setNewCustomer((current) => ({ ...current, contacts }))} customerType={newCustomer.type} countryCode={newCustomer.countryCode} idPrefix="new-customer-contact" />
               </section>
               <section className="space-y-3 border-t border-border/40 pt-5">
                 <div><h3 className="text-sm font-black uppercase tracking-widest">Condiciones comerciales</h3><p className="text-xs text-muted-foreground">Estos cambios quedan registrados en el historial del cliente.</p></div>
@@ -1987,7 +2114,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tipo *</label><Select value={editCustomer.type} onValueChange={(value) => setEditCustomer({ ...editCustomer, type: value as CustomerDraft['type'] })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="individual">Particular</SelectItem><SelectItem value="company">Empresa</SelectItem></SelectContent></Select></div>
                 {editCustomer.type === 'company' && <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de empresa</label><Input value={editCustomer.companyName} onChange={(e) => setEditCustomer({ ...editCustomer, companyName: e.target.value })} placeholder="Nombre comercial o corporativo" className="h-11 rounded-xl" /></div>}
                 <CustomerIdentifierInput id="edit-customer-tax-id" value={editCustomer.taxId} onChange={(value) => setEditCustomer({ ...editCustomer, taxId: value })} countryCode={editCustomer.countryCode} kind="taxId" className="h-11 rounded-xl" />
-                <CustomerIdentifierInput id="edit-customer-ruc" value={editCustomer.ruc} onChange={(value) => setEditCustomer({ ...editCustomer, ruc: value })} countryCode={editCustomer.countryCode} kind="ruc" required={editRucRequired} className="h-11 rounded-xl" />
+                <CustomerIdentifierInput id="edit-customer-ruc" value={editCustomer.ruc} onChange={(value) => setEditCustomer({ ...editCustomer, ruc: value })} countryCode={editCustomer.countryCode} kind="ruc" required={false} className="h-11 rounded-xl" />
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</label><Select value={editCustomer.status} onValueChange={(value) => setEditCustomer({ ...editCustomer, status: value as CustomerDraft['status'] })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ACTIVE">Activo</SelectItem><SelectItem value="INACTIVE">Inactivo</SelectItem></SelectContent></Select></div>
               </div>
             </section>
@@ -1995,14 +2122,14 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               <div><h3 className="text-sm font-black uppercase tracking-widest">Contacto y ubicación</h3><p className="text-xs text-muted-foreground">Mantén actualizados los datos de contacto del cliente.</p></div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Correo</label><Input type="email" value={editCustomer.email} onChange={(e) => setEditCustomer({ ...editCustomer, email: e.target.value })} placeholder="correo@ejemplo.com" className="h-11 rounded-xl" /></div>
-                <CustomerPhoneInput id="edit-customer-phone" value={editCustomer.phone} onChange={(value) => setEditCustomer({ ...editCustomer, phone: value })} countryCode={editCustomer.countryCode} />
-                <CustomerPhoneInput id="edit-customer-contact-phone" label="Teléfono del contacto" value={editCustomer.contactPhone} onChange={(value) => setEditCustomer({ ...editCustomer, contactPhone: value })} countryCode={editCustomer.countryCode} />
+                <CustomerPhoneInput id="edit-customer-phone" label={editCustomer.type === 'company' ? 'Teléfono de la empresa' : 'Teléfono'} value={editCustomer.phone} onChange={(value) => setEditCustomer({ ...editCustomer, phone: value })} countryCode={editCustomer.countryCode} />
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Dirección</label><Input value={editCustomer.address} onChange={(e) => setEditCustomer({ ...editCustomer, address: e.target.value })} placeholder="Calle, número y referencias" className="h-11 rounded-xl" /></div>
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ciudad</label><Input value={editCustomer.city} onChange={(e) => setEditCustomer({ ...editCustomer, city: e.target.value })} placeholder="Ciudad" className="h-11 rounded-xl" /></div>
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Departamento</label><Input value={editCustomer.department} onChange={(e) => setEditCustomer({ ...editCustomer, department: e.target.value })} placeholder="Departamento" className="h-11 rounded-xl" /></div>
                 <CustomerCountrySelect id="edit-customer-country" value={editCustomer.countryCode} countries={countries} onChange={(value) => setEditCustomer({ ...editCustomer, countryCode: value, country: countryNameForForm(value, countries) })} />
                 <div className="space-y-1.5 sm:col-span-2 xl:col-span-3"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Notas</label><textarea value={editCustomer.notes} onChange={(e) => setEditCustomer({ ...editCustomer, notes: e.target.value })} placeholder="Observaciones opcionales" className="min-h-20 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /></div>
               </div>
+              <CustomerContactsEditor contacts={editCustomer.contacts} onChange={(contacts) => setEditCustomer((current) => ({ ...current, contacts }))} customerType={editCustomer.type} countryCode={editCustomer.countryCode} idPrefix="edit-customer-contact" />
             </section>
             <section className="space-y-3 border-t border-border/40 pt-5">
               <div><h3 className="text-sm font-black uppercase tracking-widest">Condiciones comerciales</h3><p className="text-xs text-muted-foreground">Estos cambios quedan registrados en el historial del cliente.</p></div>
@@ -2020,7 +2147,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
           </div>
           <DialogFooter className="flex-wrap gap-2 border-t border-border/40 px-5 py-4 sm:px-7">
             <Button variant="outline" onClick={() => setEditOpen(false)} disabled={savingEdit} className="w-full rounded-xl sm:w-auto">Cancelar</Button>
-            <Button onClick={handleSaveEdit} disabled={savingEdit || isCustomerRucInvalid(editCustomer, editRucRequired)} className="w-full rounded-xl font-bold sm:w-auto">{savingEdit ? 'Guardando...' : 'Guardar cambios'}</Button>
+            <Button onClick={handleSaveEdit} disabled={savingEdit || isCustomerRucInvalid(editCustomer)} className="w-full rounded-xl font-bold sm:w-auto">{savingEdit ? 'Guardando...' : 'Guardar cambios'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

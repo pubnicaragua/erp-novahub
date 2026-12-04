@@ -6,6 +6,7 @@ export type SavedLayoutMode = 'table' | 'cards' | 'kanban' | 'categories';
 export interface UserViewPreferenceValues {
   layoutMode?: SavedLayoutMode;
   visibleColumnKeys?: string[];
+  visibleKpiKeys?: string[];
   accountOrders?: Record<string, string[]>;
   itemPositions?: Record<string, string>;
 }

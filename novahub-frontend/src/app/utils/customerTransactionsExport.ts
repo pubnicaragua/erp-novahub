@@ -6,6 +6,7 @@ import { buildDownloadFileName, sanitizeDownloadPart } from './exportFileNames';
 import type { CurrencyDisplayMode } from '../contexts/CurrencyContext';
 import { pdfStatusLabel } from './pdfStatus';
 import { resolveManagerPdfRender } from './managerPdfRender';
+import { paymentMethodLabel } from './paymentMethods';
 
 export interface CustomerTransactionExportRow {
   id?: string;
@@ -20,6 +21,9 @@ export interface CustomerTransactionExportRow {
   reportRateLabel?: string | null;
   reportRateEffectiveAt?: string | null;
   description?: string | null;
+  paymentMethods?: string[] | null;
+  paymentReference?: string | null;
+  movementNote?: string | null;
   branchName?: string | null;
 }
 
@@ -46,6 +50,27 @@ const formatDate = (value: unknown) => {
 };
 
 const formatMoney = (value: unknown, currency?: string | null, includeCode = false) => formatCurrencyAmount(value, currency || 'NIO', includeCode);
+const paymentMethodText = (row: CustomerTransactionExportRow) =>
+  (row.paymentMethods || []).map(paymentMethodLabel).filter((label) => label !== '—').join(' + ') || '—';
+
+function transactionContextText(row: CustomerTransactionExportRow, fallbackBranchName?: string | null) {
+  const description = row.kind === 'Pago recibido' && row.description === row.paymentReference ? '' : row.description;
+  const parts = [
+    description,
+    row.branchName || fallbackBranchName,
+    row.reportRateLabel ? `Tasa: ${row.reportRateLabel}` : '',
+  ].map((value) => String(value || '').trim()).filter(Boolean);
+  return [...new Set(parts)].join(' · ') || '—';
+}
+
+function transactionDetailText(row: CustomerTransactionExportRow, fallbackBranchName?: string | null) {
+  const parts = [
+    row.paymentReference ? `Referencia: ${row.paymentReference}` : '',
+    row.movementNote ? `Nota: ${row.movementNote}` : '',
+    transactionContextText(row, fallbackBranchName),
+  ].filter((part) => part && part !== '—');
+  return [...new Set(parts)].join(' · ') || '—';
+}
 
 function safeHex(value: string | null | undefined, fallback = '#10b981') {
   return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
@@ -76,20 +101,20 @@ export async function exportCustomerTransactionsExcel(options: CustomerTransacti
   workbook.creator = 'NovaHub';
   workbook.created = new Date();
   const worksheet = workbook.addWorksheet('Historial', { views: [{ state: 'frozen', ySplit: 4 }] });
-  worksheet.mergeCells('A1:F1');
+  worksheet.mergeCells('A1:H1');
   const title = worksheet.getCell('A1');
   title.value = 'HISTORIAL DE TRANSACCIONES DEL CLIENTE';
   title.font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' } };
   title.alignment = { horizontal: 'center', vertical: 'middle' };
   title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hexToArgb(primary) } };
   worksheet.getRow(1).height = 28;
-  worksheet.mergeCells('A2:F2');
+  worksheet.mergeCells('A2:H2');
   worksheet.getCell('A2').value = `${options.customerName} · ${options.branchName || 'Sucursal no identificada'} · ${options.tenantName}`;
   worksheet.getCell('A2').font = { italic: true, color: { argb: 'FF64748B' } };
-  worksheet.mergeCells('A3:F3');
+  worksheet.mergeCells('A3:H3');
   worksheet.getCell('A3').value = `Registros: ${options.rows.length} · Generado: ${new Date().toLocaleString('es-NI')}`;
   worksheet.getCell('A3').font = { bold: true, color: { argb: hexToArgb(primary) } };
-  worksheet.addRow(['Tipo', 'Número', 'Fecha', 'Estado', amountHeader, 'Descripción / sucursal']);
+  worksheet.addRow(['Tipo', 'Número', 'Fecha', 'Estado', amountHeader, 'Método(s) de pago', 'Referencia / nota', 'Descripción / sucursal']);
   const header = worksheet.getRow(4);
   header.height = 22;
   header.eachCell((cell) => {
@@ -103,7 +128,9 @@ export async function exportCustomerTransactionsExcel(options: CustomerTransacti
       originalOnly || row.reportAmount == null
         ? formatMoney(row.amount, row.currency, originalOnly || !options.outputCurrency)
         : formatMoney(row.reportAmount, row.reportCurrency, !options.outputCurrency),
-      `${row.description || '—'} · ${row.branchName || options.branchName || 'Sucursal'}`,
+      paymentMethodText(row),
+      [row.paymentReference ? `Referencia: ${row.paymentReference}` : '', row.movementNote ? `Nota: ${row.movementNote}` : ''].filter(Boolean).join(' · ') || '—',
+      transactionContextText(row, options.branchName || 'Sucursal'),
     ]);
     excelRow.eachCell((cell) => {
       cell.alignment = { vertical: 'middle', wrapText: true };
@@ -112,8 +139,8 @@ export async function exportCustomerTransactionsExcel(options: CustomerTransacti
     excelRow.getCell(1).font = { bold: true, color: { argb: hexToArgb(primary) } };
     excelRow.getCell(5).font = { bold: true };
   });
-  worksheet.columns = [{ width: 22 }, { width: 18 }, { width: 15 }, { width: 16 }, { width: 28 }, { width: 48 }];
-  worksheet.autoFilter = { from: 'A4', to: 'F4' };
+  worksheet.columns = [{ width: 22 }, { width: 18 }, { width: 15 }, { width: 16 }, { width: 28 }, { width: 22 }, { width: 36 }, { width: 48 }];
+  worksheet.autoFilter = { from: 'A4', to: 'H4' };
   const buffer = await workbook.xlsx.writeBuffer();
   downloadBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), buildDownloadFileName([fileStem(options.customerName)], 'xlsx'));
 }
@@ -140,13 +167,14 @@ export async function exportCustomerTransactionsPdf(options: CustomerTransaction
     rows,
     fileName: fileStem(options.customerName),
     columns: [
-      { header: 'Documento', width: 22, value: (row) => [row.kind || 'Transacción', row.number].filter(Boolean).join(' ') },
-      { header: 'Fecha', width: 13, align: 'left', value: (row) => formatDate(row.date) },
-      { header: 'Estado', width: 13, value: (row) => pdfStatusLabel(row.status) },
-      { header: amountHeader, width: 16, align: 'right', value: (row) => originalOnly || row.reportAmount == null
+      { header: 'Documento', width: 18, value: (row) => [row.kind || 'Transacción', row.number].filter(Boolean).join(' ') },
+      { header: 'Fecha', width: 10, align: 'left', value: (row) => formatDate(row.date) },
+      { header: 'Estado', width: 10, value: (row) => pdfStatusLabel(row.status) },
+      { header: amountHeader, width: 14, align: 'right', value: (row) => originalOnly || row.reportAmount == null
         ? formatMoney(row.amount, row.currency, originalOnly || !outputCurrency)
         : formatMoney(row.reportAmount, row.reportCurrency, !outputCurrency) },
-      { header: 'Descripción / sucursal / tasa', width: 36, value: (row) => [row.description, row.branchName || options.branchName, row.reportRateLabel ? `Tasa: ${row.reportRateLabel}` : ''].filter(Boolean).join(' · ') || '—' },
+      { header: 'Método(s) de pago', width: 18, value: paymentMethodText },
+      { header: 'Referencia / nota / sucursal', width: 30, value: (row) => transactionDetailText(row, options.branchName) },
     ],
   });
 }

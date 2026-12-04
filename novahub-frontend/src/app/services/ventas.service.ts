@@ -1,6 +1,6 @@
 import { api } from './api';
 import type {
-  Customer, Estimate, SalesOrder, Invoice,
+  Customer, CustomerContactPayload, Estimate, SalesOrder, Invoice,
   RecurringInvoice, PaymentReceived, SalesReturn,
   CreditNote, CreditDocument, PaginatedResponse, ApiFilters,
 } from '../types';
@@ -153,6 +153,9 @@ export interface CustomerMovement {
   currency: string;
   exchangeRate: number;
   description?: string;
+  paymentMethods?: string[];
+  paymentReference?: string;
+  movementNote?: string;
 }
 
 export interface CustomerMovementPage {
@@ -263,7 +266,7 @@ export const customersService = {
   updateLoanMoraType: (id: string, data: { name?: string; description?: string; isActive?: boolean }) => api.patch<any>(`/sales/customer-loans/mora-types/${id}`, data),
   createCustomerLoan: (customerId: string, data: Record<string, unknown>, idempotencyKey: string) =>
     api.idempotentPost<any>(`/sales/customers/${customerId}/loans`, data, idempotencyKey),
-  create: (data: Partial<Customer>) => api.post<Customer>('/sales/customers', data),
+  create: (data: Partial<Customer> & { contacts?: CustomerContactPayload[] }) => api.post<Customer>('/sales/customers', data),
   importMassive: (data: {
     openingBalanceDate?: string;
     sourceFileName?: string;
@@ -281,7 +284,7 @@ export const customersService = {
     }>;
     rows: Array<Partial<Customer> & { fiscalRegime?: string; customerClass?: string; priceListCode?: string; creditLimitCurrency?: 'NIO' | 'USD'; openingBalanceType?: 'PENDING' | 'FAVOR'; openingBalanceAmount?: number; openingBalanceCurrency?: 'NIO' | 'USD' }>;
   }) => api.post<{ total: number; created: number; historicalSummariesCreated?: number; historicalSummariesSkipped?: number; historicalSummariesUnmatched?: number; skipped: number; errors: string[]; warnings: string[] }>('/sales/customers/import', data),
-  update: (id: string, data: Partial<Customer> & { confirmMissingRuc?: boolean }) => api.patch<Customer>(`/sales/customers/${id}`, data),
+  update: (id: string, data: Omit<Partial<Customer>, 'contacts'> & { contacts?: CustomerContactPayload[]; expectedContactsVersion?: number; confirmMissingRuc?: boolean }) => api.patch<Customer>(`/sales/customers/${id}`, data),
   setStatus: (id: string, status: Customer['status']) => api.patch<Customer>(`/sales/customers/${id}/status`, { status }),
   delete: (id: string, confirmUnlinkForceSalesPoint = false) => api.delete<void>(`/sales/customers/${id}${confirmUnlinkForceSalesPoint ? '?confirmUnlinkForceSalesPoint=true' : ''}`),
   getPortalAccess: (id: string) => api.get<any>(`/customer-portal/admin/customers/${id}/access`),
