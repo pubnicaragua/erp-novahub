@@ -365,6 +365,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
     return total + visibleLists.filter((list) => !byList?.has(list.id)).length;
   }, 0), [missingProducts, itemsByProduct, visibleLists]);
   const selectedCount = selectedProductIds.size;
+  const rowsView = activeItemType === 'PRODUCT' && lists.length > 8;
   const importLists = visibleLists;
   const totalPages = Math.max(1, Math.ceil(filteredCatalogProducts.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -1188,7 +1189,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
     <PriceListCustomersDialog open={customersDialogOpen} onOpenChange={setCustomersDialogOpen} lists={lists} products={matrixQuery.data?.products || []} items={matrixQuery.data?.items || []} />
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-2"><h2 className="nh-module-title" data-tour="price-lists-title">Listas de Precios</h2><Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-muted-foreground" onClick={() => setShowTutorial(true)} aria-label="Cómo actualizar precios" title="Cómo actualizar precios"><CircleHelp className="size-4" /></Button></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" className="rounded-xl" onClick={() => setCustomersDialogOpen(true)}><Users className="mr-2 size-4" /> Precios por cliente</Button>{canCreatePriceList && <Button variant="outline" className="rounded-xl" onClick={() => setNewListOpen(true)} data-tour="price-lists-new"><Plus className="mr-2 size-4" /> Nueva lista</Button>}{canExportPriceLists && <Button variant="outline" className="rounded-xl" onClick={() => openDownload([...selectedProductIds])} disabled={!selectedCount} data-tour="price-lists-template"><Download className="mr-2 size-4" /> Plantilla ({selectedCount})</Button>}{canImportPriceLists && <Button className="rounded-xl" onClick={() => openImport([...selectedProductIds])} disabled={!catalogProducts.length || !importLists.length} data-tour="price-lists-import"><Upload className="mr-2 size-4" /> Importar precios</Button>}</div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" className="rounded-xl" onClick={() => setCustomersDialogOpen(true)}><Users className="mr-2 size-4" /> Precios por cliente</Button>{canCreatePriceList && <Button variant="outline" className="rounded-xl" onClick={() => setNewListOpen(true)} data-tour="price-lists-new"><Plus className="mr-2 size-4" /> Nueva lista</Button>}{canExportPriceLists && <Button variant="outline" className="rounded-xl" onClick={() => openDownload(rowsView ? catalogProducts.map((product) => product.id) : [...selectedProductIds])} disabled={rowsView ? !catalogProducts.length : !selectedCount} data-tour="price-lists-template"><Download className="mr-2 size-4" /> Plantilla ({rowsView ? catalogProducts.length : selectedCount})</Button>}{canImportPriceLists && <Button className="rounded-xl" onClick={() => openImport([...selectedProductIds])} disabled={!catalogProducts.length || !importLists.length} data-tour="price-lists-import"><Upload className="mr-2 size-4" /> Importar precios</Button>}</div>
     </div>
 
     <div role="tablist" aria-label="Tipo de artículo en listas de precios" className="flex w-full max-w-md gap-1 rounded-xl border bg-muted/40 p-1">
@@ -1216,7 +1217,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
     <KpiSummaryNotice loading={loading} error={activeMatrixQuery.isError} />
 
     {/* Con muchas listas (una por cliente) las columnas por lista no se leen: se muestran como filas. */}
-    {activeItemType === 'PRODUCT' && lists.length > 8
+    {rowsView
       ? <PriceListRowsTable lists={lists} products={catalogProducts} items={matrixItems} canEdit={canEditPriceList} baseCurrency={baseCurrency} onSaved={refreshMatrix} onHistory={setAuditHistoryList} />
       : <>
     <div className="flex min-w-0 flex-col gap-3" data-tour="price-lists-filters">
