@@ -32,6 +32,7 @@ import type { PdfDownloadFormat, PdfPaperFormat } from '../../utils/pdfDownloadF
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { Checkbox } from '../ui/checkbox';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 type PayrollFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'ALL';
 
@@ -123,7 +124,7 @@ const getCurrentPayrollPeriod = (frequency: PayrollFrequency, referenceDate = ne
   };
 };
 
-export function NominasView({ payrolls, employees, onRefresh }: any) {
+export function NominasView({ payrolls, employees, onRefresh, scopeControl }: any) {
   const { displayCurrency, baseCurrency, valuationMode, formatCurrentAmount, formatExplicitAmount, convertAmount, convertCurrentAmount } = useCurrency();
   const { user, canPerform } = useAuth();
   const queryClient = useQueryClient();
@@ -149,6 +150,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
   const [filterPeriod, setFilterPeriod] = useState('all');
   const [includeCommissions, setIncludeCommissions] = useState(true);
   const [processFrequency, setProcessFrequency] = useState<PayrollFrequency>('ALL');
+  const [processConceptKeys, setProcessConceptKeys] = useState<string[]>([...DEFAULT_REVIEW_CONCEPTS]);
   const [processDialogOpen, setProcessDialogOpen] = useState(false);
   const [kpiSettingsOpen, setKpiSettingsOpen] = useState(false);
   const [kpiDraftKeys, setKpiDraftKeys] = useState<string[]>([...DEFAULT_PAYROLL_KPI_KEYS]);
@@ -233,10 +235,10 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE_OPTIONS = [10, 15, 25, 30, 35, 40, 45, 50];
 
-  const [prevFilters, setPrevFilters] = useState({ filterEmployee, filterStatus, filterFrequency, filterPeriod, includeCommissions, pageSize });
+  const [prevFilters, setPrevFilters] = useState({ filterEmployee, filterStatus, filterFrequency, filterPeriod, pageSize });
   const [prevFilteredCount, setPrevFilteredCount] = useState(0);
-  if (filterEmployee !== prevFilters.filterEmployee || filterStatus !== prevFilters.filterStatus || filterFrequency !== prevFilters.filterFrequency || filterPeriod !== prevFilters.filterPeriod || includeCommissions !== prevFilters.includeCommissions || pageSize !== prevFilters.pageSize) {
-    setPrevFilters({ filterEmployee, filterStatus, filterFrequency, filterPeriod, includeCommissions, pageSize });
+  if (filterEmployee !== prevFilters.filterEmployee || filterStatus !== prevFilters.filterStatus || filterFrequency !== prevFilters.filterFrequency || filterPeriod !== prevFilters.filterPeriod || pageSize !== prevFilters.pageSize) {
+    setPrevFilters({ filterEmployee, filterStatus, filterFrequency, filterPeriod, pageSize });
     setCurrentPage(1);
   }
   if (colFilteredPayrolls.length !== prevFilteredCount) {
@@ -408,6 +410,7 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
         periodEnd: processPeriod.end.toISOString(),
         payFrequency: processFrequency,
         includeCommissions,
+        conceptsToPay: processConceptKeys,
       };
       if (filterEmployee !== 'all') {
         payload.employeeIds = [filterEmployee];
@@ -751,13 +754,8 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
-      <div className="flex justify-end" data-tour="hr-payroll-title">
-        <Button variant="outline" size="sm" className="max-w-full" onClick={openKpiSettings} aria-label="Configurar indicadores visibles">
-          <Settings2 className="mr-2 size-4 shrink-0" /> Configurar indicadores
-        </Button>
-      </div>
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="w-full min-w-0 max-w-full space-y-3 overflow-x-hidden" data-tour="hr-payroll-title">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         {displayedKpiOptions.map((option) => {
           const Icon = option.icon;
           const metricValue = option.key === 'pendingPayrolls'
@@ -774,6 +772,13 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
             />
           );
         })}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-muted/10 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">{scopeControl}</div>
+        <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={openKpiSettings} aria-label="Configurar indicadores visibles">
+          <Settings2 className="mr-2 size-4 shrink-0" /> Configurar indicadores
+        </Button>
       </div>
 
       {/* Toolbar */}
@@ -805,10 +810,15 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
           <select value={filterFrequency} onChange={(event) => setFilterFrequency(event.target.value as PayrollFrequency)} className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-xs font-medium">
             {PAYROLL_FREQUENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <select value={filterPeriod} onChange={(event) => setFilterPeriod(event.target.value)} className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-xs font-medium">
-            <option value="all">Todos los períodos</option>
-            {payrollPeriodOptions.map((period) => <option key={period} value={period}>{new Date(`${period}-01T12:00:00`).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })}</option>)}
-          </select>
+          <Select value={filterPeriod} onValueChange={setFilterPeriod}>
+            <SelectTrigger aria-label="Filtrar por período" className="h-9 w-full text-xs font-medium sm:w-[190px]">
+              <SelectValue placeholder="Todos los períodos" />
+            </SelectTrigger>
+            <SelectContent className="max-h-72 overflow-y-auto">
+              <SelectItem value="all">Todos los períodos</SelectItem>
+              {payrollPeriodOptions.map((period) => <SelectItem key={period} value={period}>{new Date(`${period}-01T12:00:00`).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
         <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 md:justify-end" data-tour="hr-payroll-actions">
           {canPerform('HR_PAYROLL', 'delete') && eligiblePayrollIds.length > 0 && (
@@ -839,18 +849,6 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
               Solicitar pagos ({pendingToRequestCount})
             </Button>
           )}
-          <div className="flex items-center gap-2 mx-2">
-            <input 
-              type="checkbox" 
-              id="includeComm" 
-              checked={includeCommissions} 
-              onChange={(e) => setIncludeCommissions(e.target.checked)}
-              className="rounded border-border text-primary focus:ring-primary h-4 w-4 accent-primary"
-            />
-            <label htmlFor="includeComm" className="text-xs font-bold text-muted-foreground uppercase tracking-widest cursor-pointer select-none">
-              Incluir comisiones y recompensas de metas
-            </label>
-          </div>
           {canPerform('HR_PAYROLL', 'process') && (
             <Button size="sm" variant="outline" onClick={() => setHistoricalOpen(true)} data-testid="payroll-historical-open">
               <History className="size-4 mr-2" />
@@ -1218,35 +1216,61 @@ export function NominasView({ payrolls, employees, onRefresh }: any) {
       {historicalOpen && <HistoricalPayrollDialog employees={employees} onClose={() => setHistoricalOpen(false)} onDone={onRefresh} />}
 
       <Dialog open={processDialogOpen} onOpenChange={(open) => { if (!open && !processLoading) setProcessDialogOpen(false); }}>
-        <DialogContent className="sm:max-w-[520px]">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><CalendarDays className="size-5 text-primary" /> Procesar nómina</DialogTitle>
             <DialogDescription>
-              Selecciona una frecuencia o procesa todas. Para “Todas las frecuencias” se agrupan los empleados según su configuración y cada grupo recibe su período correspondiente.
+              Selecciona el período y los conceptos que quedarán marcados en la revisión de cada nómina antes de solicitar el pago.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <label htmlFor="payroll-process-frequency" className="text-sm font-medium">Periodicidad de pago</label>
-              <select
-                id="payroll-process-frequency"
-                value={processFrequency}
-                onChange={(event) => setProcessFrequency(event.target.value as PayrollFrequency)}
-                className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm font-medium"
-                disabled={processLoading || Boolean(selectedProcessEmployee)}
-              >
-                {PAYROLL_FREQUENCY_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
+          <div className="space-y-3 py-2">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <label htmlFor="payroll-process-frequency" className="text-sm font-medium">Periodicidad de pago</label>
+                <select
+                  id="payroll-process-frequency"
+                  value={processFrequency}
+                  onChange={(event) => setProcessFrequency(event.target.value as PayrollFrequency)}
+                  className="h-10 w-full max-w-full rounded-xl border border-input bg-background px-3 text-sm font-medium"
+                  disabled={processLoading || Boolean(selectedProcessEmployee)}
+                >
+                  {PAYROLL_FREQUENCY_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </div>
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Período sugerido</p>
+                <p className="mt-1 text-sm font-bold text-foreground">{formatDateEs(processPeriod.start)} – {formatDateEs(processPeriod.end)}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {processFrequency === 'ALL'
+                    ? 'Se procesan por separado los grupos semanal, quincenal y mensual.'
+                    : `Frecuencia ${payrollFrequencyLabel(processFrequency).toLowerCase()}.`}
+                </p>
+              </div>
             </div>
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Período sugerido</p>
-              <p className="mt-1 text-sm font-bold text-foreground">{formatDateEs(processPeriod.start)} – {formatDateEs(processPeriod.end)}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {processFrequency === 'ALL'
-                  ? 'Se procesarán por separado los grupos semanal, quincenal y mensual. El salario mensual fijo se prorratea dentro de cada grupo.'
-                  : `El salario mensual fijo se prorratea automáticamente a ${payrollFrequencyLabel(processFrequency).toLowerCase()} y la periodicidad queda guardada en el registro.`}
-              </p>
+            <div className="space-y-3 rounded-xl border border-border/70 p-3">
+              <div>
+                <p className="text-sm font-bold">Desglose para la solicitud de pago</p>
+                <p className="mt-1 text-xs text-muted-foreground">El neto del empleado y sus deducciones de INSS laboral e IR se calculan siempre. Estos checks deciden qué conceptos se incluirán después en la solicitud; los demás saldos se acumulan.</p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PAYROLL_REVIEW_CONCEPTS.map((concept) => (
+                  <label key={concept.key} className="flex min-w-0 items-start gap-2.5 rounded-lg border border-border/70 px-3 py-2 text-sm">
+                    <Checkbox
+                      checked={processConceptKeys.includes(concept.key)}
+                      disabled={processLoading}
+                      onCheckedChange={(checked) => setProcessConceptKeys((current) => checked ? [...new Set([...current, concept.key])] : current.filter((key) => key !== concept.key))}
+                      aria-label={`Incluir ${concept.label} en la selección inicial`}
+                    />
+                    <span className="min-w-0 flex-1 break-words font-medium">{concept.label}</span>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">{concept.group}</span>
+                  </label>
+                ))}
+              </div>
             </div>
+            <label className="flex min-w-0 items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm">
+              <Checkbox checked={includeCommissions} disabled={processLoading} onCheckedChange={(checked) => setIncludeCommissions(Boolean(checked))} aria-label="Incluir todas las comisiones pendientes" />
+              <span className="min-w-0 break-words"><span className="font-bold">Incluir comisiones y recompensas de metas</span><span className="mt-1 block text-xs text-muted-foreground">Suma todas las que estén pendientes hasta el cierre del período.</span></span>
+            </label>
             {hasProcessFrequencyMismatch && (
               <Alert variant="destructive">
                 <AlertTriangle className="size-4" />

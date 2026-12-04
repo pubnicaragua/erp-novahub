@@ -592,13 +592,17 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
               </TabsContent>
 
               <TabsContent value="nominas" className="m-0">
-                <PrestacionesSection employees={responseRows(data.employees)}>
-                  <NominasView
-                    payrolls={data.payrolls}
-                    employees={data.employees}
-                    onRefresh={refreshData}
-                  />
-                </PrestacionesSection>
+                <PrestacionesSection
+                  employees={responseRows(data.employees)}
+                  renderNominas={(scopeControl) => (
+                    <NominasView
+                      payrolls={data.payrolls}
+                      employees={data.employees}
+                      onRefresh={refreshData}
+                      scopeControl={scopeControl}
+                    />
+                  )}
+                />
               </TabsContent>
 
               <TabsContent value="asistencia" className="m-0">

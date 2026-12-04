@@ -21,12 +21,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
 
 type Section = 'vendedores' | 'comisiones' | 'metas' | 'pagos';
+type IncentiveMode = 'BOTH' | 'COMMISSIONS_ONLY' | 'BONUSES_ONLY';
+type CommissionScope = 'GLOBAL' | 'SELLER';
 type CommissionBasis = 'PER_SALE' | 'MONTHLY_TOTAL';
 type CommissionRuleDraft = { minAmount: number | string; maxAmount: number | string; rate: number | string };
 type CommissionDraft = { currency: string; basis: CommissionBasis; rules: CommissionRuleDraft[] };
 type CommissionPlan = { sellerEmployeeId?: string | null; sellerId?: string | null; salesSeller?: { id: string } | null; currency?: string; calculationBasis?: string; rules?: Array<{ minAmount: number | string; maxAmount: number | string | null; rate: number | string }> };
 type PayableCommission = { id: string; amount: number | string; currency: string; seller?: { id: string; name?: string }; invoice?: { number?: string }; creditNote?: { number?: string } };
-type PayableAward = { id: string; amount: number | string; currency: string; level: string; goal: { title: string; seller?: { id: string; name?: string } } };
+type PayableAward = { id: string; amount: number | string; payableAmount?: number | string; currency: string; level: string; goal: { title: string; seller?: { id: string; name?: string } } };
 
 const money = (amount: number, currency: string) => new Intl.NumberFormat('es-NI', {
   style: 'currency', currency: currency === 'USD' ? 'USD' : 'NIO', maximumFractionDigits: 2,
@@ -39,11 +41,15 @@ const commissionStatusLabels: Record<string, string> = {
 };
 const commissionStatus = (status: string) => commissionStatusLabels[String(status || '').toUpperCase()] || 'Estado registrado';
 
-const payoutStatusLabels: Record<string, string> = { PAID: 'Pagado', REVERSED: 'Revertido', REVERSAL: 'Reversión' };
+const payoutStatusLabels: Record<string, string> = { PAID: 'Pagado', ADJUSTMENT: 'Ajuste sin desembolso', REVERSED: 'Revertido', REVERSAL: 'Reversión' };
 const payoutStatus = (status: string) => payoutStatusLabels[String(status || '').toUpperCase()] || 'Estado registrado';
 const goalAwardStatusLabels: Record<string, string> = {
-  PENDING_APPROVAL: 'Por aprobar', APPROVED: 'Aprobada', IN_PAYROLL: 'Incluida en nómina',
-  PAID_IN_PAYROLL: 'Pagada en nómina', PAID: 'Pagada directamente', REJECTED: 'Rechazada', CANCELLED: 'Anulada',
+  PENDING_APPROVAL: 'Por aprobar', APPROVED: 'Pendiente de pago', IN_PAYROLL: 'Incluida en nómina',
+  PAID_IN_PAYROLL: 'Pagada en nómina', PAID: 'Pagada directamente', SUSPENDED: 'Suspendida por devolución',
+  REVIEW_REQUIRED: 'En revisión por devolución', REJECTED: 'Rechazada', CANCELLED: 'Anulada',
+};
+const incentiveModeLabels: Record<IncentiveMode, string> = {
+  BOTH: 'Comisiones y bonos', COMMISSIONS_ONLY: 'Solo comisiones', BONUSES_ONLY: 'Solo bonos',
 };
 const documentStatusLabels: Record<string, string> = {
   DRAFT: 'Borrador', PENDING: 'Pendiente de cobro', PARTIAL: 'A crédito', CREDIT: 'A crédito', PAID: 'Pagada',
@@ -111,6 +117,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   const [selectedPayoutDetailId, setSelectedPayoutDetailId] = useState('');
   const [name, setName] = useState('');
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, CommissionDraft>>({});
+  const [commissionScope, setCommissionScope] = useState<CommissionScope>(employeeMode ? 'SELLER' : 'GLOBAL');
   const [goalTitle, setGoalTitle] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [minimumAmount, setMinimumAmount] = useState('');
@@ -175,14 +182,17 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   );
 
   const sellers = employeeMode
-    ? (employeeSellersQuery.data || []).map((seller) => ({ id: seller.id, code: seller.employeeNumber, name: seller.name, isActive: true, email: undefined }))
+    ? (employeeSellersQuery.data || []).map((seller) => ({ id: seller.id, code: seller.employeeNumber, name: seller.name, isActive: true, email: undefined, salesIncentiveMode: seller.salesIncentiveMode || 'BOTH' }))
     : sellersQuery.data?.data || [];
-  const payable = useMemo<{ commissions: PayableCommission[]; awards: PayableAward[] }>(() => payableQuery.data || { commissions: [], awards: [] }, [payableQuery.data]);
+  const payable = useMemo<{ commissions: PayableCommission[]; awards: PayableAward[]; adjustments?: Array<{ id: string; amount: number | string; currency: string; seller?: { id: string; name?: string } }> }>(() => payableQuery.data || { commissions: [], awards: [] }, [payableQuery.data]);
   const commissionPlans = (configurationQuery.data?.sellerPlans || []) as CommissionPlan[];
-  const commissionPlan = commissionPlans.find((plan) => employeeMode
-    ? plan.sellerEmployeeId === selectedSellerId
-    : plan.sellerId === selectedSellerId || plan.salesSeller?.id === selectedSellerId);
-  const commissionDraft = commissionDrafts[selectedSellerId] || {
+  const commissionDraftKey = !employeeMode && commissionScope === 'GLOBAL' ? 'GLOBAL' : selectedSellerId;
+  const commissionPlan = !employeeMode && commissionScope === 'GLOBAL'
+    ? configurationQuery.data?.global as CommissionPlan | undefined
+    : commissionPlans.find((plan) => employeeMode
+      ? plan.sellerEmployeeId === selectedSellerId
+      : plan.sellerId === selectedSellerId || plan.salesSeller?.id === selectedSellerId);
+  const commissionDraft = commissionDrafts[commissionDraftKey] || {
     currency: commissionPlan?.currency === 'USD' ? 'USD' : commissionPlan?.currency === 'NIO' ? 'NIO' : baseCurrency || 'NIO',
     basis: commissionPlan?.calculationBasis === 'MONTHLY_TOTAL' ? 'MONTHLY_TOTAL' : 'PER_SALE',
     rules: commissionPlan?.rules?.length
@@ -191,7 +201,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   } satisfies CommissionDraft;
   const patchCommissionDraft = (patch: Partial<CommissionDraft>) => setCommissionDrafts((current) => ({
     ...current,
-    [selectedSellerId]: { ...commissionDraft, ...patch },
+    [commissionDraftKey]: { ...commissionDraft, ...patch },
   }));
   const commissionCurrency = commissionDraft.currency;
   const effectiveGoalCurrency = goalCurrency || baseCurrency || 'NIO';
@@ -202,8 +212,10 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   const setCommissionRules = (rules: SetStateAction<CommissionRuleDraft[]>) => patchCommissionDraft({
     rules: typeof rules === 'function' ? rules(commissionRules) : rules,
   });
-  const selectedSellerHasCommissionPlan = Boolean(commissionPlan || (employeeMode && configurationQuery.data?.global));
-  const selectedSellerHasActiveGoal = (goalsQuery.data || []).some((goal) => (employeeMode ? goal.sellerEmployeeId : goal.sellerId) === selectedSellerId && goal.hasActivePeriod);
+  const selectedSeller = sellers.find((seller) => seller.id === selectedSellerId);
+  const selectedIncentiveMode = (selectedSeller?.incentiveMode || (selectedSeller as any)?.salesIncentiveMode || 'BOTH') as IncentiveMode;
+  const allowsSellerCommissions = selectedIncentiveMode !== 'BONUSES_ONLY';
+  const allowsSellerGoalBonuses = selectedIncentiveMode !== 'COMMISSIONS_ONLY';
   const integrationPolicy = integrationPolicyQuery.data;
   const bankMethod = ['TRANSFER', 'CHECK', 'CARD'].includes(paymentMethod);
   const referenceRequired = ['TRANSFER', 'CHECK', 'CARD', 'QR', 'VOUCHER'].includes(paymentMethod);
@@ -222,10 +234,16 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   const selectedAwards = useMemo(() => payable.awards.filter((item) => selectedAwardIds.includes(item.id)), [payable.awards, selectedAwardIds]);
   const payableItems = useMemo(() => [
     ...payable.commissions.map((item) => ({ id: item.id, type: 'commission' as const, seller: item.seller, amount: item.amount, currency: item.currency, label: item.invoice?.number || item.creditNote?.number || 'Comisión por venta', status: 'Disponible' })),
-    ...payable.awards.map((item) => ({ id: item.id, type: 'award' as const, seller: item.goal.seller, amount: item.amount, currency: item.currency, label: `${item.goal.title} · ${goalLevel(item.level)}`, status: 'Aprobada' })),
+    ...payable.awards.map((item) => ({ id: item.id, type: 'award' as const, seller: item.goal.seller, amount: item.payableAmount ?? item.amount, currency: item.currency, label: `${item.goal.title} · ${goalLevel(item.level)}`, status: 'Pendiente de pago' })),
   ].filter((item) => !selectedSellerId || selectedSellerId === 'all' || item.seller?.id === selectedSellerId), [payable, selectedSellerId]);
   const selectedCurrency = selectedCommissions[0]?.currency || selectedAwards[0]?.currency || baseCurrency || 'NIO';
   const mixedCurrency = [...selectedCommissions, ...selectedAwards].some((item) => item.currency !== selectedCurrency);
+  const selectedCommissionTotal = selectedCommissions.reduce((sum, item) => sum + Number(item.amount), 0);
+  const selectedReturnAdjustment = (payable.adjustments || [])
+    .filter((item) => item.seller?.id === selectedSellerId && item.currency === selectedCurrency && Number(item.amount) < 0)
+    .reduce((sum, item) => sum + Math.min(Math.abs(Number(item.amount)), Math.max(0, selectedCommissionTotal - sum)), 0);
+  const selectedPayoutTotal = Math.max(0, selectedCommissionTotal - selectedReturnAdjustment)
+    + selectedAwards.reduce((sum, item) => sum + Number(item.payableAmount ?? item.amount), 0);
   const canCreateEmployeeGoals = !employeeMode || canPerform('HR_COMMISSIONS', 'create');
   const canEvaluateEmployeeGoals = !employeeMode || canPerform('HR_COMMISSIONS', 'edit');
   const canApproveEmployeeAwards = !employeeMode || canPerform('HR_COMMISSIONS', 'approve');
@@ -244,8 +262,9 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   });
   const savePlan = useMutation({
     mutationFn: () => {
-      if (!selectedSellerId || selectedSellerId === 'all') throw new Error('Selecciona un vendedor para configurar su comisión.');
+      if ((employeeMode || commissionScope === 'SELLER') && (!selectedSellerId || selectedSellerId === 'all')) throw new Error('Selecciona un vendedor para configurar su comisión.');
       if (employeeMode && !canEditEmployeeCommissionConfig) throw new Error('No tienes permiso para configurar comisiones de empleados.');
+      if ((employeeMode || commissionScope === 'SELLER') && selectedSellerId && selectedSellerId !== 'all' && !allowsSellerCommissions) throw new Error('Este vendedor está configurado para recibir solo bonos. Cambia su modalidad para activar comisiones.');
       const rules: SalesSellerCommissionRule[] = commissionRules.map((rule) => ({
         minAmount: Number(rule.minAmount), maxAmount: rule.maxAmount === '' ? null : Number(rule.maxAmount), rate: Number(rule.rate),
       }));
@@ -261,25 +280,25 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
       }
       return employeeMode
         ? hrService.saveCommissionConfiguration({ scope: 'SELLER', sellerEmployeeId: selectedSellerId, currency: commissionCurrency as 'NIO' | 'USD', calculationBasis: commissionBasis, rules })
-        : salesSellersService.saveCommissionPlan({ sellerId: selectedSellerId, currency: commissionCurrency, calculationBasis: commissionBasis, rules });
+        : salesSellersService.saveCommissionPlan({ scope: commissionScope, sellerId: commissionScope === 'SELLER' ? selectedSellerId : null, currency: commissionCurrency, calculationBasis: commissionBasis, rules });
     },
     onSuccess: () => {
-      setCommissionDrafts((current) => { const next = { ...current }; delete next[selectedSellerId]; return next; });
+      setCommissionDrafts((current) => { const next = { ...current }; delete next[commissionDraftKey]; return next; });
       refresh(); toast.success('Comisión guardada.');
     },
     onError: (error: Error) => toast.error(error.message),
   });
   const resetPlan = useMutation({
     mutationFn: () => {
-      if (!selectedSellerId || selectedSellerId === 'all') throw new Error('Selecciona un vendedor para restablecer su comisión.');
+      if ((employeeMode || commissionScope === 'SELLER') && (!selectedSellerId || selectedSellerId === 'all')) throw new Error('Selecciona un vendedor para restablecer su comisión.');
       if (employeeMode && !canEditEmployeeCommissionConfig) throw new Error('No tienes permiso para configurar comisiones de empleados.');
       return employeeMode
         ? hrService.resetCommissionConfiguration({ scope: 'SELLER', sellerEmployeeId: selectedSellerId })
-        : salesSellersService.resetCommissionPlan(selectedSellerId);
+        : salesSellersService.resetCommissionPlan(commissionScope === 'SELLER' ? selectedSellerId : undefined);
     },
     onSuccess: () => {
-      setCommissionDrafts((current) => { const next = { ...current }; delete next[selectedSellerId]; return next; });
-      refresh(); toast.success('Comisión restablecida. El vendedor podrá usar metas de ventas.');
+      setCommissionDrafts((current) => { const next = { ...current }; delete next[commissionDraftKey]; return next; });
+      refresh(); toast.success(commissionScope === 'GLOBAL' ? 'Escala global restablecida.' : 'Escala particular restablecida.');
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -299,12 +318,28 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   });
   const evaluateGoals = useMutation({
     mutationFn: () => employeeMode ? hrService.evaluateEmployeeSellerGoals() : salesSellersService.evaluateGoals(),
-    onSuccess: (result) => { refresh(); toast.success(`Evaluación lista. ${result.awardsCreated} recompensas pendientes de aprobación.`); },
+    onSuccess: (result) => { refresh(); toast.success(`Evaluación lista. ${result.awardsCreated} bonos pasaron a pendiente de pago.`); },
     onError: (error: Error) => toast.error(error.message),
   });
   const approveAward = useMutation({
     mutationFn: (id: string) => employeeMode ? hrService.approveEmployeeSellerGoalAward(id, true) : salesSellersService.approveAward(id, true),
     onSuccess: () => { refresh(); toast.success('Recompensa aprobada.'); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const setIncentiveMode = useMutation({
+    mutationFn: (mode: IncentiveMode) => {
+      if (!selectedSellerId || selectedSellerId === 'all') throw new Error('Selecciona un vendedor para cambiar su modalidad.');
+      if (employeeMode && !canEditEmployeeCommissionConfig) throw new Error('No tienes permiso para configurar incentivos de empleados.');
+      return employeeMode
+        ? hrService.setEmployeeSalesIncentiveMode(selectedSellerId, mode)
+        : salesSellersService.update(selectedSellerId, { incentiveMode: mode });
+    },
+    onSuccess: () => { refresh(); toast.success('Modalidad de incentivos actualizada.'); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const setAwardPayroll = useMutation({
+    mutationFn: ({ id, requested }: { id: string; requested: boolean }) => hrService.setEmployeeSellerGoalAwardPayroll(id, requested),
+    onSuccess: (_result, variables) => { refresh(); toast.success(variables.requested ? 'Bono programado para nómina.' : 'Bono quedó pendiente para pago directo.'); },
     onError: (error: Error) => toast.error(error.message),
   });
   const pay = useMutation({
@@ -319,7 +354,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
         currency: selectedCurrency, method: paymentMethod, bankAccountId: bankAccountId || undefined,
         reference: paymentReference.trim() || undefined,
       }),
-    onSuccess: () => { setSelectedCommissionIds([]); setSelectedAwardIds([]); setPaymentReference(''); refresh(); toast.success('Pago registrado.'); },
+    onSuccess: (payout: { status?: string }) => { setSelectedCommissionIds([]); setSelectedAwardIds([]); setPaymentReference(''); refresh(); toast.success(payout?.status === 'ADJUSTMENT' ? 'Ajuste por devolución aplicado sin desembolso.' : 'Pago registrado.'); },
     onError: (error: Error) => toast.error(error.message),
   });
   const reversePayout = useMutation({
@@ -350,10 +385,10 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
     return [...current.slice(0, -1), updated, { minAmount: nextMin, maxAmount: '', rate: last.rate }];
   });
   const sectionTabs: Array<[Section, string]> = historicalOnly
-    ? [['metas', 'Metas'], ['pagos', 'Liquidaciones']]
+    ? [['metas', 'Metas y bonos'], ['pagos', 'Liquidaciones']]
     : employeeMode
-      ? [...(canViewEmployeeCommissionConfig ? [['comisiones', 'Comisiones'] as [Section, string]] : []), ['metas', 'Metas'], ['pagos', 'Liquidaciones']]
-    : [['vendedores', 'Vendedores'], ['comisiones', 'Comisiones'], ['metas', 'Metas'], ['pagos', 'Liquidaciones']];
+      ? [...(canViewEmployeeCommissionConfig ? [['comisiones', 'Comisiones'] as [Section, string]] : []), ['metas', 'Metas y bonos'], ['pagos', 'Liquidaciones']]
+    : [['vendedores', 'Vendedores'], ['comisiones', 'Comisiones'], ['metas', 'Metas y bonos'], ['pagos', 'Liquidaciones']];
 
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden p-4 sm:p-6 md:p-8">
@@ -395,13 +430,14 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
       {!employeeMode && section === 'comisiones' && <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
         <CardHeader><CardTitle>Escala de comisiones</CardTitle></CardHeader>
         <CardContent className="min-w-0 space-y-4">
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {!employeeMode && <div className="space-y-2"><Label htmlFor="seller-commission-scope">Alcance de la escala</Label><Select value={commissionScope} onValueChange={(value) => setCommissionScope(value as CommissionScope)}><SelectTrigger id="seller-commission-scope"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="GLOBAL">General de esta sucursal</SelectItem><SelectItem value="SELLER">Particular por vendedor</SelectItem></SelectContent></Select></div>}
             <div className="space-y-2 sm:col-span-2"><Label htmlFor="seller-commission-select">Vendedor</Label><Select value={selectedSellerId} onValueChange={setSelectedSellerId}><SelectTrigger id="seller-commission-select"><SelectValue placeholder="Seleccionar vendedor" /></SelectTrigger><SelectContent>{sellers.filter((seller) => seller.isActive).map((seller) => <SelectItem key={seller.id} value={seller.id}>{seller.name} · {seller.code}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-2"><Label htmlFor="seller-incentive-mode">Modalidad de incentivos</Label><Select value={selectedIncentiveMode} onValueChange={(value) => setIncentiveMode.mutate(value as IncentiveMode)} disabled={!selectedSellerId || selectedSellerId === 'all' || setIncentiveMode.isPending}><SelectTrigger id="seller-incentive-mode"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="BOTH">Comisiones y bonos</SelectItem><SelectItem value="COMMISSIONS_ONLY">Solo comisiones</SelectItem><SelectItem value="BONUSES_ONLY">Solo bonos</SelectItem></SelectContent></Select></div>
             <div className="space-y-2"><Label htmlFor="seller-commission-currency">Moneda</Label><Select value={commissionCurrency} onValueChange={setCommissionCurrency}><SelectTrigger id="seller-commission-currency"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">Córdobas (NIO)</SelectItem><SelectItem value="USD">Dólares (USD)</SelectItem></SelectContent></Select></div>
             <div className="space-y-2"><Label htmlFor="seller-commission-basis">Base de cálculo</Label><Select value={commissionBasis} onValueChange={(value) => setCommissionBasis(value as CommissionBasis)}><SelectTrigger id="seller-commission-basis"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PER_SALE">Cada venta</SelectItem><SelectItem value="MONTHLY_TOTAL">Total del mes</SelectItem></SelectContent></Select></div>
           </div>
-          <p className="text-xs text-muted-foreground">{commissionBasis === 'MONTHLY_TOTAL' ? 'El tramo usa el total vendido en el mes y recalcula las comisiones mientras no estén en nómina ni pagadas.' : 'Cada venta se compara con los tramos. Las comisiones se habilitan después del cobro completo, también en ventas a crédito.'} Un vendedor puede usar comisión o metas con recompensa; restablece la comisión para cambiar de modalidad.</p>
-          {selectedSellerHasActiveGoal && <p className="text-sm text-amber-600 dark:text-amber-400">Este vendedor tiene una meta activa. Finalízala antes de guardar una comisión.</p>}
+          <p className="text-xs text-muted-foreground">{commissionScope === 'GLOBAL' ? 'La escala general aplica a los vendedores de esta sucursal que no tengan una particular.' : 'La escala particular reemplaza la escala general completa para el vendedor seleccionado.'} {commissionBasis === 'MONTHLY_TOTAL' ? 'El tramo usa el total vendido en el mes y recalcula las comisiones mientras no estén en nómina ni pagadas.' : 'Cada venta se compara con los tramos. Las comisiones se habilitan después del cobro completo, también en ventas a crédito.'} La modalidad del vendedor permite comisiones, bonos de metas o ambos.</p>
           <div className="overflow-x-auto rounded-xl border border-border/60">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-wider text-muted-foreground"><tr><th className="px-3 py-3">Desde</th><th className="px-3 py-3">Hasta (inclusive)</th><th className="px-3 py-3">Porcentaje</th><th className="w-14 px-3 py-3 text-right">Quitar</th></tr></thead>
@@ -413,7 +449,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
               </tr>)}</tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">El primer tramo inicia en 0 y el último queda abierto.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addCommissionRule} disabled={savePlan.isPending || resetPlan.isPending}><Plus className="mr-2 size-4" />Agregar tramo</Button>{commissionPlan && <Button type="button" variant="outline" onClick={() => resetPlan.mutate()} disabled={!selectedSellerId || resetPlan.isPending}><RefreshCw className="mr-2 size-4" />Restablecer comisión</Button>}<Button disabled={!selectedSellerId || selectedSellerHasActiveGoal || savePlan.isPending || resetPlan.isPending || commissionRules.some((rule) => rule.rate === '')} onClick={() => savePlan.mutate()}><CircleDollarSign className="mr-2 size-4" />Guardar escala</Button></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">El primer tramo inicia en 0 y el último queda abierto.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addCommissionRule} disabled={savePlan.isPending || resetPlan.isPending}><Plus className="mr-2 size-4" />Agregar tramo</Button>{commissionPlan && <Button type="button" variant="outline" onClick={() => resetPlan.mutate()} disabled={(commissionScope === 'SELLER' && !selectedSellerId) || resetPlan.isPending}><RefreshCw className="mr-2 size-4" />Restablecer {commissionScope === 'GLOBAL' ? 'escala general' : 'escala del vendedor'}</Button>}<Button disabled={(commissionScope === 'SELLER' && !selectedSellerId) || (commissionScope === 'SELLER' && selectedSellerId && !allowsSellerCommissions) || savePlan.isPending || resetPlan.isPending || commissionRules.some((rule) => rule.rate === '')} onClick={() => savePlan.mutate()}><CircleDollarSign className="mr-2 size-4" />Guardar escala</Button></div></div>
         </CardContent>
       </Card>}
 
@@ -422,11 +458,12 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
         <CardContent className="min-w-0 space-y-4">
           <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2 sm:col-span-2"><Label htmlFor="hr-seller-commission-select">Empleado vendedor</Label><Select value={selectedSellerId === 'all' ? '' : selectedSellerId} onValueChange={setSelectedSellerId}><SelectTrigger id="hr-seller-commission-select"><SelectValue placeholder="Seleccionar empleado" /></SelectTrigger><SelectContent>{sellers.filter((seller) => seller.isActive).map((seller) => <SelectItem key={seller.id} value={seller.id}>{seller.name} · {seller.code}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-2"><Label htmlFor="hr-seller-incentive-mode">Modalidad</Label><Select value={selectedIncentiveMode} onValueChange={(value) => setIncentiveMode.mutate(value as IncentiveMode)} disabled={!selectedSellerId || selectedSellerId === 'all' || !canEditEmployeeCommissionConfig || setIncentiveMode.isPending}><SelectTrigger id="hr-seller-incentive-mode"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="BOTH">Comisiones y bonos</SelectItem><SelectItem value="COMMISSIONS_ONLY">Solo comisiones</SelectItem><SelectItem value="BONUSES_ONLY">Solo bonos</SelectItem></SelectContent></Select></div>
             <div className="sm:col-span-2"><Button type="button" variant="outline" disabled={!selectedSellerId || selectedSellerId === 'all'} onClick={() => showSellerDetails()}><Eye className="mr-2 size-4" />Ver ventas del empleado</Button></div>
             <div className="space-y-2"><Label htmlFor="hr-seller-commission-currency">Moneda</Label><Select value={commissionCurrency} onValueChange={setCommissionCurrency} disabled={!selectedSellerId || !canEditEmployeeCommissionConfig || configurationQuery.isFetching}><SelectTrigger id="hr-seller-commission-currency"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">Córdobas (NIO)</SelectItem><SelectItem value="USD">Dólares (USD)</SelectItem></SelectContent></Select></div>
             <div className="space-y-2"><Label htmlFor="hr-seller-commission-basis">Base de cálculo</Label><Select value={commissionBasis} onValueChange={(value) => setCommissionBasis(value as CommissionBasis)} disabled={!selectedSellerId || !canEditEmployeeCommissionConfig || configurationQuery.isFetching}><SelectTrigger id="hr-seller-commission-basis"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PER_SALE">Cada venta</SelectItem><SelectItem value="MONTHLY_TOTAL">Total del mes</SelectItem></SelectContent></Select></div>
           </div>
-          <p className="text-xs text-muted-foreground">La escala particular prevalece para este empleado; si no tiene una, hereda la escala global. Puedes usar comisión por venta o metas con recompensa, pero no ambas modalidades activas al mismo tiempo.</p>
+          <p className="text-xs text-muted-foreground">La escala particular reemplaza la escala global completa para este empleado. Puede recibir comisiones, bonos ligados a metas o ambos, según la modalidad configurada.</p>
           {configurationQuery.isError
             ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 p-3 text-sm"><span className="text-destructive">No se pudo cargar la configuración de comisiones.</span><Button type="button" size="sm" variant="outline" onClick={() => void configurationQuery.refetch()}>Reintentar</Button></div>
             : configurationQuery.isPending
@@ -434,7 +471,6 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
               : !selectedSellerId || selectedSellerId === 'all'
             ? <p className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">Selecciona un empleado vendedor para consultar o editar su escala particular.</p>
             : <>
-              {selectedSellerHasActiveGoal && <p className="text-sm text-amber-600 dark:text-amber-400">Este empleado tiene una meta activa. Finalízala antes de guardar una comisión.</p>}
               <div className="overflow-x-auto rounded-xl border border-border/60">
                 <table className="w-full min-w-[560px] text-sm">
                   <thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-wider text-muted-foreground"><tr><th className="px-3 py-3">Desde</th><th className="px-3 py-3">Hasta (inclusive)</th><th className="px-3 py-3">Porcentaje</th><th className="w-14 px-3 py-3 text-right">Quitar</th></tr></thead>
@@ -446,14 +482,14 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
                   </tr>)}</tbody>
                 </table>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">El primer tramo inicia en 0 y el último queda abierto.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addCommissionRule} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || savePlan.isPending || resetPlan.isPending}><Plus className="mr-2 size-4" />Agregar tramo</Button>{commissionPlan && <Button type="button" variant="outline" onClick={() => resetPlan.mutate()} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || resetPlan.isPending}><RefreshCw className="mr-2 size-4" />Restablecer comisión</Button>}<Button disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || selectedSellerHasActiveGoal || savePlan.isPending || resetPlan.isPending || commissionRules.some((rule) => rule.rate === '')} onClick={() => savePlan.mutate()}><CircleDollarSign className="mr-2 size-4" />Guardar escala</Button></div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">El primer tramo inicia en 0 y el último queda abierto.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addCommissionRule} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || savePlan.isPending || resetPlan.isPending}><Plus className="mr-2 size-4" />Agregar tramo</Button>{commissionPlan && <Button type="button" variant="outline" onClick={() => resetPlan.mutate()} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || resetPlan.isPending}><RefreshCw className="mr-2 size-4" />Restablecer comisión</Button>}<Button disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || (selectedSellerId && !allowsSellerCommissions) || savePlan.isPending || resetPlan.isPending || commissionRules.some((rule) => rule.rate === '')} onClick={() => savePlan.mutate()}><CircleDollarSign className="mr-2 size-4" />Guardar escala</Button></div></div>
             </>}
         </CardContent>
       </Card>}
 
       {section === 'metas' && <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         {!historicalOnly && canCreateEmployeeGoals && <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle>Nueva meta de ventas</CardTitle>{canEvaluateEmployeeGoals && <Button size="sm" variant="outline" onClick={() => evaluateGoals.mutate()} disabled={evaluateGoals.isPending}><RefreshCw className="mr-2 size-4" />Evaluar cierres</Button>}</CardHeader>
+          <CardHeader className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"><div><CardTitle>Nueva meta y bono por ventas</CardTitle><p className="mt-1 text-xs text-muted-foreground">El bono se habilita al alcanzar la meta con monto neto facturado; las metas independientes pueden acumularse.</p></div>{canEvaluateEmployeeGoals && <Button size="sm" variant="outline" onClick={() => evaluateGoals.mutate()} disabled={evaluateGoals.isPending}><RefreshCw className="mr-2 size-4" />Evaluar avances</Button>}</CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)]">
               <div className="min-w-0 space-y-2"><Label htmlFor="seller-goal-seller">{employeeMode ? 'Empleado vendedor' : 'Vendedor'}</Label><Select value={selectedSellerId} onValueChange={setSelectedSellerId}><SelectTrigger id="seller-goal-seller" className="max-w-full"><SelectValue placeholder={employeeMode ? 'Seleccionar empleado' : 'Seleccionar vendedor'} /></SelectTrigger><SelectContent>{sellers.filter((seller) => seller.isActive).map((seller) => <SelectItem key={seller.id} value={seller.id}>{seller.name} · {seller.code}</SelectItem>)}</SelectContent></Select></div>
@@ -469,20 +505,21 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
             <div className="space-y-2"><Label htmlFor="seller-goal-minimum-reward">Recompensa mínima ({effectiveGoalCurrency})</Label><Input id="seller-goal-minimum-reward" type="number" min="0.01" step="0.01" value={minimumReward} onChange={(event) => setMinimumReward(event.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="seller-goal-stretch">Nivel superior ({effectiveGoalCurrency}, opcional)</Label><Input id="seller-goal-stretch" type="number" min="0.01" step="0.01" value={stretchAmount} onChange={(event) => setStretchAmount(event.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="seller-goal-stretch-reward">Recompensa superior ({effectiveGoalCurrency})</Label><Input id="seller-goal-stretch-reward" type="number" min="0.01" step="0.01" value={stretchReward} onChange={(event) => setStretchReward(event.target.value)} /></div>
-            {selectedSellerHasCommissionPlan && <p className="text-sm text-amber-600 dark:text-amber-400 sm:col-span-2">Este vendedor tiene una comisión activa. Restablécela antes de asignarle metas con recompensa.</p>}
-            <Button className="sm:col-span-2" disabled={!selectedSellerId || selectedSellerHasCommissionPlan || !goalTitle.trim() || !targetAmount || !rewardAmount || createGoal.isPending} onClick={() => createGoal.mutate()}><Plus className="mr-2 size-4" />Crear meta</Button>
+            {!allowsSellerGoalBonuses && <p className="text-sm text-amber-600 dark:text-amber-400 sm:col-span-2">Este vendedor está configurado para recibir solo comisiones. Cambia su modalidad para habilitar bonos por metas.</p>}
+            <Button className="sm:col-span-2" disabled={!selectedSellerId || !allowsSellerGoalBonuses || !goalTitle.trim() || !targetAmount || !rewardAmount || createGoal.isPending} onClick={() => createGoal.mutate()}><Plus className="mr-2 size-4" />Crear meta y bono</Button>
           </CardContent>
         </Card>}
         <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
-          <CardHeader><CardTitle>Seguimiento y recompensas</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Seguimiento de metas y bonos</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {goalsQuery.isPending ? <p className="text-sm text-muted-foreground">Cargando metas…</p> : (goalsQuery.data || []).length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay metas configuradas.</p> : (goalsQuery.data || []).map((goal) => {
               const progress = Math.min(100, goal.targetAmount > 0 ? (goal.achievedAmount / goal.targetAmount) * 100 : 0);
               return <div key={goal.id} className="rounded-xl border border-border p-3">
-                <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{goal.title}</p><p className="text-xs text-muted-foreground">{goal.seller?.name || 'Empleado vendedor'} · {goal.periodStartDate || goal.periodStart.slice(0, 10)} — {goal.periodEndDate || goal.periodEnd.slice(0, 10)}</p></div>{goal.award && <Badge variant={goal.award.status === 'PENDING_APPROVAL' ? 'secondary' : 'default'}>{goalAwardStatusLabels[goal.award.status] || 'Estado registrado'}</Badge>}</div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{goal.title}</p><p className="text-xs text-muted-foreground">{goal.seller?.name || 'Empleado vendedor'} · {goal.periodStartDate || goal.periodStart.slice(0, 10)} — {goal.periodEndDate || goal.periodEnd.slice(0, 10)}</p></div>{goal.award && <Badge variant={['SUSPENDED', 'REVIEW_REQUIRED'].includes(goal.award.status) ? 'destructive' : goal.award.status === 'PENDING_APPROVAL' ? 'secondary' : 'default'}>{goalAwardStatusLabels[goal.award.status] || 'Estado registrado'}</Badge>}</div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div>
-                <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><span>{money(goal.achievedAmount, goal.currency)} de {money(goal.targetAmount, goal.currency)}</span>{goal.award && <span>Recompensa {money(goal.award.amount, goal.award.currency)} · {goalLevel(goal.award.level)}</span>}</div>
+                <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><span>{money(goal.achievedAmount, goal.currency)} de {money(goal.targetAmount, goal.currency)}</span>{goal.award && <span>Bono {money(goal.award.amount, goal.award.currency)} · {goalLevel(goal.award.level)} · Saldo {money(goal.award.payableAmount ?? Math.max(0, Number(goal.award.amount) - Number(goal.award.paidAmount || 0)), goal.award.currency)}</span>}</div>
                 {goal.award?.status === 'PENDING_APPROVAL' && canApproveEmployeeAwards && <Button className="mt-3" size="sm" onClick={() => approveAward.mutate(goal.award!.id)} disabled={approveAward.isPending}><BadgeCheck className="mr-2 size-4" />Aprobar recompensa</Button>}
+                {employeeMode && goal.award?.status === 'APPROVED' && canEditEmployeeCommissionConfig && <div className="mt-3 flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant={goal.award.payrollRequested ? 'secondary' : 'outline'} onClick={() => setAwardPayroll.mutate({ id: goal.award!.id, requested: !goal.award!.payrollRequested })} disabled={setAwardPayroll.isPending}><CircleDollarSign className="mr-2 size-4" />{goal.award.payrollRequested ? 'Retirar de próxima nómina' : 'Programar próxima nómina'}</Button><span className="text-xs text-muted-foreground">{goal.award.payrollRequested ? 'Se incluirá al generar la próxima nómina.' : 'Quedará pendiente para pago directo hasta que lo programes.'}</span></div>}
               </div>;
             })}
           </CardContent>
@@ -518,7 +555,8 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
                 </tbody>
               </table>
             </div>
-            {canPayEmployeeIncentives && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"><span className="text-sm">Seleccionado {money([...selectedCommissions, ...selectedAwards].reduce((sum, item) => sum + Number(item.amount), 0), selectedCurrency)}</span><Button disabled={!selectedSellerId || selectedSellerId === 'all' || (!selectedCommissionIds.length && !selectedAwardIds.length) || mixedCurrency || (bankMethod && !bankAccountId) || (referenceRequired && !paymentReference.trim()) || pay.isPending} onClick={() => pay.mutate()}>{pay.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}Registrar pago</Button></div>}
+            {payable.adjustments?.some((item) => !selectedSellerId || selectedSellerId === 'all' || item.seller?.id === selectedSellerId) && <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">Las devoluciones generaron ajustes pendientes. Se descontarán automáticamente de la próxima liquidación de comisiones del mismo vendedor y moneda.</p>}
+            {canPayEmployeeIncentives && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"><div><span className="text-sm">Neto estimado {money(selectedPayoutTotal, selectedCurrency)}</span>{selectedReturnAdjustment > 0 && <p className="text-xs text-muted-foreground">Incluye {money(selectedReturnAdjustment, selectedCurrency)} de ajustes por devolución.</p>}</div><Button disabled={!selectedSellerId || selectedSellerId === 'all' || (!selectedCommissionIds.length && !selectedAwardIds.length) || mixedCurrency || (selectedPayoutTotal > 0 && bankMethod && !bankAccountId) || (selectedPayoutTotal > 0 && referenceRequired && !paymentReference.trim()) || pay.isPending} onClick={() => pay.mutate()}>{pay.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}{selectedPayoutTotal > 0 ? 'Registrar pago' : 'Aplicar ajuste'}</Button></div>}
             {mixedCurrency && <p className="text-sm text-destructive">Agrupa incentivos de una sola moneda por pago.</p>}
           </CardContent>
         </Card>
@@ -541,7 +579,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
             {commissionsHistoryQuery.isPending ? <p className="mb-3 text-sm text-muted-foreground">Cargando comisiones…</p> : commissionsHistoryQuery.isError ? <p className="mb-3 text-sm text-destructive">No se pudo cargar el historial de comisiones.</p> : null}
             <div className="max-h-[440px] overflow-auto rounded-xl border border-border"><table className="w-full min-w-[720px] text-sm"><thead><tr><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Documento</th><th className={stickyHeaderCell}>Generada</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Comisión</th><th className={stickyHeaderCell}>Detalle</th></tr></thead>
               <tbody>{(commissionsHistoryQuery.data || []).map((commission) => <tr key={commission.id} className="border-t border-border/60">
-                <td className="px-3 py-2">{commission.seller?.name || (employeeMode ? 'Empleado vendedor' : 'Vendedor')}</td><td className="px-3 py-2">{commission.invoice?.number || commission.creditNote?.number || 'Venta'}</td><td className="whitespace-nowrap px-3 py-2">{commission.earnedAt ? formatDateEs(commission.earnedAt, true) : '—'}</td><td className="px-3 py-2">{commissionStatus(commission.status)}</td><td className="px-3 py-2 text-right font-semibold">{money(Number(commission.amount), commission.currency)}</td>
+                <td className="px-3 py-2">{commission.seller?.name || (employeeMode ? 'Empleado vendedor' : 'Vendedor')}</td><td className="px-3 py-2">{commission.invoice?.number || commission.creditNote?.number || (commission.salesReturnId ? 'Ajuste por devolución' : 'Venta')}</td><td className="whitespace-nowrap px-3 py-2">{commission.earnedAt ? formatDateEs(commission.earnedAt, true) : '—'}</td><td className="px-3 py-2">{commissionStatus(commission.status)}</td><td className="px-3 py-2 text-right font-semibold">{money(Number(commission.amount), commission.currency)}</td>
                 <td className="px-3 py-2"><Button size="sm" variant="outline" onClick={() => setSelectedCommissionDetailId(commission.id)}><Eye className="mr-2 size-4" />Ver detalle</Button></td>
               </tr>)}
                 {!commissionsHistoryQuery.isPending && !commissionsHistoryQuery.isError && !(commissionsHistoryQuery.data || []).length && <tr><td colSpan={6} className="px-3 py-5 text-center text-muted-foreground">Todavía no hay comisiones registradas.</td></tr>}

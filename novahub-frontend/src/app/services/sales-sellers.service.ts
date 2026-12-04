@@ -7,6 +7,7 @@ export interface SalesSeller {
   email?: string | null;
   phone?: string | null;
   isActive: boolean;
+  incentiveMode?: 'BOTH' | 'COMMISSIONS_ONLY' | 'BONUSES_ONLY';
 }
 
 export interface SalesSellerGoal {
@@ -26,7 +27,7 @@ export interface SalesSellerGoal {
   periodEndDate?: string;
   status: string;
   achievedAmount: number;
-  award?: { id: string; amount: number; currency: string; level: string; status: string } | null;
+  award?: { id: string; amount: number; paidAmount?: number; payableAmount?: number; payrollRequested?: boolean; currency: string; level: string; status: string } | null;
   seller: Pick<SalesSeller, 'id' | 'code' | 'name'>;
 }
 
@@ -37,6 +38,8 @@ export interface SalesSellerCommission {
   currency: string;
   rate: number;
   status: string;
+  salesReturnId?: string | null;
+  adjustmentForCommissionId?: string | null;
   earnedAt?: string | null;
   invoice?: { id: string; number: string; date?: string } | null;
   creditNote?: { id: string; number: string; date?: string; createdAt?: string } | null;
@@ -99,6 +102,9 @@ export interface SalesSellerCommissionDetails {
 export interface SalesSellerAward {
   id: string;
   amount: number;
+  paidAmount?: number;
+  payableAmount?: number;
+  payrollRequested?: boolean;
   currency: string;
   level: string;
   status: string;
@@ -115,16 +121,16 @@ export const salesSellersService = {
   list: (search?: string, signal?: AbortSignal) => api.get<{ data: SalesSeller[] }>('/sales/sellers', { params: { search }, signal }),
   listSales: (sellerId: string, from?: string, to?: string, signal?: AbortSignal) => api.get<SalesSellerSale[]>(`/sales/sellers/${sellerId}/sales`, { params: { from, to }, signal }),
   create: (data: Pick<SalesSeller, 'name'> & Partial<Pick<SalesSeller, 'email' | 'phone'>>) => api.post<SalesSeller>('/sales/sellers', data),
-  update: (id: string, data: Partial<Pick<SalesSeller, 'code' | 'name' | 'email' | 'phone' | 'isActive'>>) => api.patch<SalesSeller>(`/sales/sellers/${id}`, data),
+  update: (id: string, data: Partial<Pick<SalesSeller, 'code' | 'name' | 'email' | 'phone' | 'isActive' | 'incentiveMode'>>) => api.patch<SalesSeller>(`/sales/sellers/${id}`, data),
   getCommissionConfiguration: (signal?: AbortSignal) => api.get<any>('/sales/sellers/commission-configuration', { signal }),
-  saveCommissionPlan: (data: { sellerId: string; currency: string; calculationBasis: 'PER_SALE' | 'MONTHLY_TOTAL'; rules: SalesSellerCommissionRule[] }) => api.put<any>('/sales/sellers/commission-configuration', data),
-  resetCommissionPlan: (sellerId: string) => api.delete(`/sales/sellers/${sellerId}/commission-configuration`),
+  saveCommissionPlan: (data: { scope: 'GLOBAL' | 'SELLER'; sellerId?: string | null; currency: string; calculationBasis: 'PER_SALE' | 'MONTHLY_TOTAL'; rules: SalesSellerCommissionRule[] }) => api.put<any>('/sales/sellers/commission-configuration', data),
+  resetCommissionPlan: (sellerId?: string) => sellerId ? api.delete(`/sales/sellers/${sellerId}/commission-configuration`) : api.delete('/sales/sellers/commission-configuration/global'),
   getIntegrationPolicy: (signal?: AbortSignal) => api.get<{ financeEnabled: boolean; accountingEnabled: boolean }>('/sales/integration-policy', { signal }),
   listGoals: (sellerId?: string, signal?: AbortSignal) => api.get<SalesSellerGoal[]>('/sales/sellers/goals', { params: { sellerId }, signal }),
   createGoal: (data: Record<string, unknown>) => api.post<SalesSellerGoal>('/sales/sellers/goals', data),
   evaluateGoals: () => api.post<{ evaluated: number; awardsCreated: number }>('/sales/sellers/goals/evaluate'),
   approveAward: (id: string, approve: boolean) => api.post(`/sales/sellers/goals/awards/${id}/approve`, { approve }),
-  listPayable: (sellerId?: string, signal?: AbortSignal) => api.get<{ commissions: SalesSellerCommission[]; awards: SalesSellerAward[] }>('/sales/sellers/payable', { params: { sellerId }, signal }),
+  listPayable: (sellerId?: string, signal?: AbortSignal) => api.get<{ commissions: SalesSellerCommission[]; awards: SalesSellerAward[]; adjustments?: SalesSellerCommission[] }>('/sales/sellers/payable', { params: { sellerId }, signal }),
   listPayouts: (sellerId?: string, signal?: AbortSignal) => api.get<SalesSellerPayout[]>('/sales/sellers/payouts', { params: { sellerId }, signal }),
   listCommissions: (sellerId?: string, signal?: AbortSignal) => api.get<SalesSellerCommission[]>('/sales/sellers/commissions', { params: { sellerId }, signal }),
   getCommissionDetails: (commissionId: string, signal?: AbortSignal) => api.get<SalesSellerCommissionDetails>(`/sales/sellers/commissions/${commissionId}/details`, { signal }),
