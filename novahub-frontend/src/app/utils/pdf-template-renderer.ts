@@ -2625,6 +2625,127 @@ function reflowPartySection(page: HTMLElement, definition: PdfTemplateDefinition
   tableElement.style.top = `${infoBottom + sectionTableGap + pageRect.height * 0.01}px`;
 }
 
+function pdfPageContentFits(page: HTMLElement) {
+  const pageRect = page.getBoundingClientRect();
+  const nodes = Array.from(page.querySelectorAll<HTMLElement>('[data-pdf-node-id]'));
+  const tables = nodes.filter(element => ['table', 'report-sections'].includes(element.dataset.pdfNodeType || '') && element.querySelector('table'));
+  if (!tables.length) return null;
+  const tableTop = Math.min(...tables.map(element => element.getBoundingClientRect().top));
+  const footerTop = Math.min(
+    pageRect.top + pageRect.height * 0.95,
+    ...Array.from(page.querySelectorAll<HTMLElement>('[data-pdf-node-id^="footer-"], .pdf-footer'))
+      .map(element => element.getBoundingClientRect().top),
+  );
+  const contentBottom = Math.max(...nodes
+    .filter(element => !isPdfFrameFooterNode({ id: element.dataset.pdfNodeId }) && !isPdfFrameHeaderNode({ id: element.dataset.pdfNodeId }))
+    .map(element => element.getBoundingClientRect())
+    .filter(rect => rect.top >= tableTop && rect.height > 0)
+    .map(rect => rect.bottom));
+  return contentBottom <= footerTop - 2 * PDF_CSS_PIXELS_PER_MM;
+}
+
+type PdfRenderJob = { definition: PdfTemplateDefinition; data: PdfTemplateData; paginationGroup?: string };
+type PdfPageEntry = { row?: Record<string, unknown>; section?: PdfTemplateReportSection };
+
+function pdfPageEntries(job: PdfRenderJob): PdfPageEntry[] {
+  if (job.paginationGroup === 'sections') {
+    return (job.data.reportSections || []).flatMap<PdfPageEntry>(section => section.rows.length
+      ? section.rows.map(row => ({ section, row }))
+      : [{ section }]);
+  }
+  return asRows(job.data).map(row => ({ row }));
+}
+
+function buildMeasuredPdfJob(job: PdfRenderJob, entries: PdfPageEntry[], summary?: PdfTemplateData['tableSummary']): PdfRenderJob {
+  const { data, definition } = job;
+  if (job.paginationGroup === 'sections') {
+    const reportSections: PdfTemplateReportSection[] = [];
+    let source: PdfTemplateReportSection | undefined;
+    for (const { section, row } of entries) {
+      if (!section) continue;
+      if (!source || source.templateIndex !== section.templateIndex) {
+        reportSections.push({ ...section, rows: [] });
+        source = section;
+      }
+      if (row) reportSections[reportSections.length - 1].rows.push(row);
+    }
+    const rows = reportSections[0]?.rows || [];
+    return { definition, data: { ...data, reportSections, items: rows, rows, tableColumns: reportSections[0]?.columns, tableSummary: summary } };
+  }
+  const rows = entries.flatMap(entry => entry.row ? [entry.row] : []);
+  return { definition, data: { ...data, items: rows, rows, tableSummary: summary } };
+}
+
+async function paginateMeasuredPdfJobs(
+  jobs: PdfRenderJob[],
+  layoutPage: (job: PdfRenderJob, pageNumber: number, pageCount: number) => Promise<HTMLElement>,
+) {
+  const pages: PdfRenderJob[] = [];
+  for (let index = 0; index < jobs.length;) {
+    const base = jobs[index];
+    if (!base.paginationGroup) {
+      pages.push(base);
+      index += 1;
+      continue;
+    }
+    let next = index + 1;
+    while (next < jobs.length && jobs[next].paginationGroup === base.paginationGroup) next += 1;
+    const original = jobs.slice(index, next);
+    const entries = original.flatMap(pdfPageEntries);
+    const summary = original[original.length - 1].data.tableSummary;
+    const groupPages: PdfRenderJob[] = [];
+    let estimate = Math.max(1, pdfPageEntries(base).length);
+    let start = 0;
+    while (start < entries.length) {
+      const pageNumber = pages.length + groupPages.length + 1;
+      const remaining = entries.length - start;
+      const makeJob = (count: number) => buildMeasuredPdfJob(base, entries.slice(start, start + count), count === remaining ? summary : undefined);
+      const fits = async (count: number, firstPage = pageNumber) => {
+        const isLastPage = next === jobs.length && count === remaining;
+        const page = await layoutPage(makeJob(count), firstPage, isLastPage ? firstPage : firstPage + 1);
+        try {
+          return pdfPageContentFits(page);
+        } finally {
+          page.remove();
+        }
+      };
+      let low = 0;
+      let high = Math.min(remaining, estimate);
+      let result = await fits(high);
+      if (result === null) break;
+      // Acota el número de filas antes de buscar el mayor bloque que cabe.
+      while (result && high < remaining) {
+        low = high;
+        high = Math.min(remaining, high * 2);
+        result = await fits(high);
+      }
+      if (result) low = high;
+      while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (await fits(middle)) low = middle;
+        else high = middle;
+      }
+      if (low === 0 && pageNumber === 1 && await fits(1, 2)) {
+        // Mantiene la ficha en la portada si solo falta espacio bajo sus datos.
+        const cover = buildMeasuredPdfJob(base, []);
+        groupPages.push({
+          ...cover,
+          definition: { ...cover.definition, nodes: cover.definition.nodes.filter(node => node.type !== 'table' && node.type !== 'report-sections') },
+        });
+        continue;
+      }
+      const count = Math.max(1, low);
+      groupPages.push(makeJob(count));
+      start += count;
+      estimate = count;
+      await yieldToBrowser();
+    }
+    pages.push(...(start === entries.length && groupPages.length ? groupPages : original));
+    index = next;
+  }
+  return pages;
+}
+
 export async function renderPdfTemplateToPdf({ definition, settings: requestedSettings, targetKey, data, fileName, save = true, onProgress }: PdfTemplateRenderOptions) {
   if (typeof document === 'undefined') throw new Error('La plantilla PDF requiere un navegador.');
   if (save) ensurePdfBrowserPreview(fileName || getPdfTemplateTarget(targetKey).key);
@@ -2774,7 +2895,9 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     : visibleReportSections.length
       ? visibleReportSections.map(section => [section])
       : [null];
-  const renderJobs: Array<{ definition: PdfTemplateDefinition; data: PdfTemplateData }> = [];
+  let renderJobs: PdfRenderJob[] = [];
+  const useMeasuredPagination = isStandardPdfLayoutTarget(target.key) && !isRepeatedLabel
+    && !String(settings.paperSize).startsWith('ROLL-');
 
   const dashboardTarget = getPdfTemplateTarget(targetKey).structure === 'dashboard';
   if (dashboardTarget) {
@@ -2787,6 +2910,7 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
       const firstSection = sectionGroup[0];
       renderJobs.push({
         definition: baseDefinition,
+        paginationGroup: useMeasuredPagination && reportNode ? 'sections' : undefined,
         data: {
           ...renderData,
           dashboardCover: false,
@@ -2821,7 +2945,11 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     const rows = asRows(sectionData);
     const tableNode = effectiveDefinition.nodes.find(node => node.type === 'table' && node.enabled !== false);
     if (reportMode && sectionGroup) {
-      renderJobs.push({ definition: effectiveDefinition, data: { ...sectionData, reportSections: sectionGroup, tableSummary: groupIndex === sectionGroups.length - 1 ? renderData.tableSummary : undefined } });
+      renderJobs.push({
+        definition: effectiveDefinition,
+        data: { ...sectionData, reportSections: sectionGroup, tableSummary: groupIndex === sectionGroups.length - 1 ? renderData.tableSummary : undefined },
+        paginationGroup: useMeasuredPagination ? 'sections' : undefined,
+      });
       return;
     }
     // La escala tipográfica hace que las tablas de reportes (normalmente con
@@ -2847,6 +2975,7 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     const renderChunks = isRepeatedLabel && rows.length ? rows.map(row => [row]) : chunks;
     renderChunks.forEach((currentChunk, chunkIndex) => renderJobs.push({
       definition: effectiveDefinition,
+      paginationGroup: useMeasuredPagination && tableNode && rows.length ? `table-${groupIndex}` : undefined,
       data: { ...sectionData, ...(tableNode || isRepeatedLabel ? { items: currentChunk, rows: currentChunk } : {}), tableSummary: chunkIndex === renderChunks.length - 1 ? renderData.tableSummary : undefined },
     }));
   });
@@ -2878,23 +3007,28 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     : null;
   try {
     const fontSetup = await preparePdfDocumentFonts(renderDocument, settings.fontFamily);
-    for (let index = 0; index < renderJobs.length; index += 1) {
-      onProgress?.({ page: index + 1, totalPages: renderJobs.length });
-      await yieldToBrowser();
-      const job = renderJobs[index];
-      const pageData = normalizeData(job.data, settings, targetKey, index + 1, renderJobs.length);
+    const layoutPage = async (job: PdfRenderJob, pageNumber: number, pageCount: number) => {
+      const pageData = normalizeData(job.data, settings, targetKey, pageNumber, pageCount);
       const page = renderPage(job.definition, settings, pageData, width, height, targetKey);
-      page.id = `pdf-template-page-${index}`;
       wrapper.appendChild(page);
       await waitForImages(page);
       reflowCompanyIdentitySummary(page, job.definition);
-      reflowFirstPageBelowCompanyHeader(page, job.definition, settings, target.key, index + 1);
-      reflowSingleEntityHistory(page, job.definition, settings, target.key, index + 1);
-      reflowPartySection(page, job.definition, settings, target.key, index + 1);
+      reflowFirstPageBelowCompanyHeader(page, job.definition, settings, target.key, pageNumber);
+      reflowSingleEntityHistory(page, job.definition, settings, target.key, pageNumber);
+      reflowPartySection(page, job.definition, settings, target.key, pageNumber);
       reflowPrimaryTableAfterContent(page, job.definition, pageData, target.key);
       reflowIndividualPage(page, job.definition, isSalesPdfLayoutTarget(target.key) && target.structure === 'transaction');
       if (target.templateMode !== 'fixed') enforcePdfDocumentFont(page, settings.fontFamily);
       preventSyntheticPdfBold(page, fontSetup.hasRealBoldFace);
+      return page;
+    };
+    if (useMeasuredPagination) renderJobs = await paginateMeasuredPdfJobs(renderJobs, layoutPage);
+    for (let index = 0; index < renderJobs.length; index += 1) {
+      onProgress?.({ page: index + 1, totalPages: renderJobs.length });
+      await yieldToBrowser();
+      const job = renderJobs[index];
+      const page = await layoutPage(job, index + 1, renderJobs.length);
+      page.id = `pdf-template-page-${index}`;
       const logoOverlayRect = logoImageProperties?.width && logoImageProperties?.height
         ? getPdfCompanyLogoOverlayRect(page, job.definition, width, height)
         : null;

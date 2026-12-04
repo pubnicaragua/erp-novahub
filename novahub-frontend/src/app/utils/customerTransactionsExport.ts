@@ -167,14 +167,14 @@ export async function exportCustomerTransactionsPdf(options: CustomerTransaction
     rows,
     fileName: fileStem(options.customerName),
     columns: [
-      { header: 'Documento', width: 18, value: (row) => [row.kind || 'Transacción', row.number].filter(Boolean).join(' ') },
-      { header: 'Fecha', width: 10, align: 'left', value: (row) => formatDate(row.date) },
-      { header: 'Estado', width: 10, value: (row) => pdfStatusLabel(row.status) },
+      { header: 'Documento', width: 17, value: (row) => [row.kind || 'Transacción', row.number].filter(Boolean).join(' ') },
+      { header: 'Fecha', width: 12, align: 'left', value: (row) => formatDate(row.date) },
+      { header: 'Estado', width: 11, value: (row) => pdfStatusLabel(row.status) },
       { header: amountHeader, width: 14, align: 'right', value: (row) => originalOnly || row.reportAmount == null
         ? formatMoney(row.amount, row.currency, originalOnly || !outputCurrency)
         : formatMoney(row.reportAmount, row.reportCurrency, !outputCurrency) },
-      { header: 'Método(s) de pago', width: 18, value: paymentMethodText },
-      { header: 'Referencia / nota / sucursal', width: 30, value: (row) => transactionDetailText(row, options.branchName) },
+      { header: 'Métodos de pago', width: 12, value: paymentMethodText },
+      { header: 'Referencia / nota / sucursal', width: 34, value: (row) => transactionDetailText(row, options.branchName) },
     ],
   });
 }

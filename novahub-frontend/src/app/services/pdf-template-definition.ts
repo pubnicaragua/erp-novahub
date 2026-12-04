@@ -1331,12 +1331,12 @@ function defaultTableColumns(targetKey: string): PdfTemplateColumn[] {
   }
   if (targetKey === 'ventas.customer-history') {
     return [
-      { id: 'description', label: 'Documento', token: 'description', width: 18, align: 'left' },
-      { id: 'date', label: 'Fecha', token: 'date', width: 10, align: 'center' },
-      { id: 'status', label: 'Estado', token: 'status', width: 10, align: 'left' },
+      { id: 'description', label: 'Documento', token: 'description', width: 17, align: 'left' },
+      { id: 'date', label: 'Fecha', token: 'date', width: 12, align: 'left' },
+      { id: 'status', label: 'Estado', token: 'status', width: 11, align: 'left' },
       { id: 'amount', label: 'Monto', token: 'amount', width: 14, align: 'right' },
-      { id: 'paymentMethods', label: 'Método(s) de pago', token: 'paymentMethods', width: 18, align: 'left' },
-      { id: 'detail', label: 'Referencia / nota / sucursal', token: 'detail', width: 30, align: 'left' },
+      { id: 'paymentMethods', label: 'Métodos de pago', token: 'paymentMethods', width: 12, align: 'left' },
+      { id: 'detail', label: 'Referencia / nota / sucursal', token: 'detail', width: 34, align: 'left' },
     ];
   }
   if (targetKey === 'ventas.customers') {

@@ -2986,10 +2986,12 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
     halign: column.align || 'left',
     cellWidth: contentWidth * widths[index] / widthTotal,
   }]));
+  const tableBottomMargin = 18; // La línea del pie queda a 16 mm del borde.
+  const continuationTop = logo ? 26 : 12;
   autoTable(doc, {
     startY,
     tableWidth: contentWidth,
-    margin: { left: margin, right: margin, bottom: 22, top: 27 },
+    margin: { left: margin, right: margin, bottom: tableBottomMargin, top: continuationTop },
     head: [effectiveColumns.map(columnHeader)],
     body: rows.length ? rows.map(row => effectiveColumns.map(column => String(column.value(row) ?? '—'))) : [effectiveColumns.map(() => '—')],
     foot: tableSummary ? [(() => {
@@ -3029,7 +3031,7 @@ export async function generateFastGlobalReportPDF({ targetKey, title, tenantName
     autoTable(doc, {
       startY: finalY,
       tableWidth: Math.min(contentWidth * 0.42, 82),
-      margin: { left: pageWidth - margin - Math.min(contentWidth * 0.42, 82), right: margin, bottom: 22 },
+      margin: { left: pageWidth - margin - Math.min(contentWidth * 0.42, 82), right: margin, bottom: tableBottomMargin, top: continuationTop },
       body: totalRows.map(([label, value]) => [
         label === 'tax' ? 'Impuestos'
           : label === 'discount' ? 'Descuento'
@@ -3405,10 +3407,8 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
     });
   }
 
-  // El renderer HTML reparte filas según una estimación de texto, no por la
-  // altura física libre de la hoja. En listados largos eso puede dejar mucho
-  // espacio vacío en las continuaciones. Para diseños predeterminados usamos
-  // autoTable desde 100 filas, que pagina según el espacio imprimible real.
+  // Los listados largos con diseño predeterminado se exportan como texto
+  // vectorial para mantenerlos buscables y evitar rasterizar cada hoja.
   const reportRowCount = reportSections.reduce((total, section) => total + section.rows.length, 0);
   const hasCustomReportTemplate = Boolean(configuredDefinition || baseSettings.curatedTemplateSelection);
   const useNativeVectorTables = (reportRowCount >= 100 && !hasCustomReportTemplate)
@@ -3505,15 +3505,33 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       labelFontSize: 7.5 * fontRatio, valueFontSize: 10 * fontRatio, detailFontSize: 6.5 * fontRatio,
     });
   }
+  const tableBottomMargin = 18;
+  const continuationTop = logo ? 26 : 10;
   for (const { section, templateIndex: sectionIndex } of vectorReportSections) {
-    if (currentY > pageHeight - 35) { doc.addPage(); currentY = 53; }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10 * fontRatio);
-    doc.setTextColor(...text);
-    doc.text(section.title, margin, currentY);
-    currentY += Math.max(4, 4 * fontRatio);
+    const titleLines = doc.splitTextToSize(section.title, contentWidth);
+    const titleHeight = titleLines.length * doc.getLineHeight() / doc.internal.scaleFactor + 2;
     const widths = section.columns.map(column => Number(column.width) || 100 / Math.max(section.columns.length, 1));
     const widthTotal = widths.reduce((sum, width) => sum + width, 0) || 100;
+    const measureRow = (values: unknown[], bold: boolean) => {
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.setFontSize(7.5 * fontRatio);
+      const lineHeight = doc.getLineHeight() / doc.internal.scaleFactor;
+      return 6 + Math.max(...values.map((value, index) => {
+        const cellWidth = contentWidth * widths[index] / widthTotal;
+        return doc.splitTextToSize(String(value ?? '—'), Math.max(1, cellWidth - 6)).length * lineHeight;
+      }));
+    };
+    const headerHeight = measureRow(section.columns.map(column => column.label), true);
+    const firstRow = section.rows[0];
+    const firstRowHeight = measureRow(section.columns.map(column => firstRow?.[column.token] ?? firstRow?.[column.id]), false);
+    const firstBlockHeight = titleHeight + headerHeight + firstRowHeight;
+    if (currentY + firstBlockHeight > pageHeight - tableBottomMargin
+      && firstBlockHeight <= pageHeight - tableBottomMargin - continuationTop) {
+      doc.addPage();
+      currentY = continuationTop;
+    }
     const sectionStyle = reportNode?.reportSectionStyles?.[String(sectionIndex)] || {};
     const fallbackHeaderColor = section.color?.length === 3
       ? [Number(section.color[0]) || 16, Number(section.color[1]) || 185, Number(section.color[2]) || 129] as PdfRgb
@@ -3536,12 +3554,10 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
     const columnColors = sectionStyle.columnColors || {};
     const columnTextColors = sectionStyle.columnTextColors || {};
     autoTable(doc, {
-      startY: currentY,
+      startY: currentY + titleHeight,
       tableWidth: contentWidth,
-      // La primera tabla empieza en currentY, después de la cabecera y los KPI.
-      // En continuaciones solo se repite el logo, así que se puede empezar más
-      // arriba y aprovechar mejor el espacio imprimible.
-      margin: { left: margin, right: margin, top: 28, bottom: 22 },
+      margin: { left: margin, right: margin, top: continuationTop + titleHeight, bottom: tableBottomMargin },
+      rowPageBreak: 'avoid',
       head: [section.columns.map(column => column.label)],
       body: section.rows.length ? section.rows.map(row => section.columns.map(column => String(row[column.token] ?? row[column.id] ?? '—'))) : [section.columns.map(() => '—')],
       theme: 'grid',
@@ -3550,6 +3566,13 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: Object.fromEntries(section.columns.map((column, index) => [index, { halign: column.align || 'left', cellWidth: contentWidth * widths[index] / widthTotal }])),
       styles: { overflow: 'linebreak', lineColor: line, lineWidth: 0.15, cellPadding: 3 },
+      willDrawPage: ({ cursor }) => {
+        if (!cursor) return;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10 * fontRatio);
+        doc.setTextColor(...text);
+        doc.text(titleLines, margin, cursor.y - titleHeight, { baseline: 'top' });
+      },
       didParseCell: (hookData) => {
         if (hookData.section !== 'head') return;
         const columnIndex = hookData.column.index;
