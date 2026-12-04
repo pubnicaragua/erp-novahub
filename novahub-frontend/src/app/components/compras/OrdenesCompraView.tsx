@@ -37,6 +37,7 @@ import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { OrderCancellationPanel, RequestOrderCancellationButton, useOrderCancellations } from '../ui/OrderCancellation';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
+import { PriceUnlockDialog, PriceUnlockForm } from './PriceUnlock';
 import { SupplierOrderCodeField } from './SupplierOrderCodeField';
 import { LinkedSalesList } from './LinkedSalesList';
 import { generatePurchaseRecordPDF, generatePurchaseListPDF } from '../../utils/purchaseExports';
@@ -1085,6 +1086,10 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
   const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
   const [pendingBulkCancelIds, setPendingBulkCancelIds] = useState<string[]>([]);
   const [previewOrder, setPreviewOrder] = useState<Partial<PurchaseOrder> | null>(null);
+  // La contraseña abre una orden a la vez; al cambiar de orden vuelve a pedirse.
+  const pricePassword = useEnabledTenantFeatures().has('PURCHASES_PRICE_PASSWORD');
+  const [unlockedOrderId, setUnlockedOrderId] = useState<string | null>(null);
+  const pricesLocked = (orderId?: string | null) => pricePassword && Boolean(orderId) && orderId !== 'NEW' && String(orderId) !== unlockedOrderId;
   const [pendingApproveOrder, setPendingApproveOrder] = useState<Partial<PurchaseOrder> | null>(null);
   const [approving, setApproving] = useState(false);
   const [submittingOrderId, setSubmittingOrderId] = useState<string | null>(null);
@@ -2462,12 +2467,13 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     notes: order.notes,
   });
 
-  const renderOrderDetailPanel = () => (
+  const renderOrderDetailPanel = () => (<>
+    <PriceUnlockDialog open={Boolean(previewOrder) && pricesLocked(previewOrder?.id)} onUnlock={() => setUnlockedOrderId(String(previewOrder?.id))} onClose={() => setPreviewOrder(null)} />
     <SalesDocumentDetailSheet
       key={previewOrder?.id || 'purchase-order-detail'}
       document={previewOrder ? buildOrderPanel(previewOrder) : null}
       entity="PURCHASE_ORDER"
-      open={Boolean(previewOrder)}
+      open={Boolean(previewOrder) && !pricesLocked(previewOrder?.id)}
       onClose={() => setPreviewOrder(null)}
       onOpenDocument={() => {
         if (!previewOrder) return;
@@ -2484,7 +2490,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       </> : undefined}
       onDownloadPdf={canPerform('PURCHASES_ORDERS', 'export') ? (format) => previewOrder ? void handleDownloadOrderPdf(previewOrder, format) : undefined : undefined}
     />
-  );
+  </>);
 
   const handleSaveDoc = async (newStatus: 'DRAFT' | 'IN_PROCESS' = 'DRAFT') => {
     if (editingId === 'NEW' ? !canPerform('PURCHASES_ORDERS', 'create') : !canPerform('PURCHASES_ORDERS', 'edit')) return;
@@ -3100,7 +3106,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
           <Card className="rounded-2xl border-border/50" data-tour="purchases-form-summary">
             <CardContent className="p-6 flex flex-col justify-center h-full space-y-4">
               <p className="text-xs font-black uppercase tracking-widest text-foreground">Resumen Financiero</p>
-              <div className="space-y-3">
+              {pricesLocked(editingId) ? <PriceUnlockForm onUnlock={() => setUnlockedOrderId(String(editingId))} /> : <div className="space-y-3">
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground">Subtotal costo</span>
                    <span className="text-right font-bold tabular-nums">
@@ -3136,7 +3142,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                       <span className="mt-1 block text-[10px] font-bold text-muted-foreground">{renderEquivalent(financialTotals.total)}</span>
                   </span>
                 </div>
-              </div>
+              </div>}
             </CardContent>
           </Card>
         </div>
@@ -3300,8 +3306,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                         <p className="text-[9px] font-black uppercase tracking-widest text-foreground mb-1">Costo unitario</p>
                       <Input
                         data-testid="purchase-order-item-price"
-                        disabled={!canEditOrderItems}
-                        type="text"
+                        disabled={!canEditOrderItems || pricesLocked(editingId)}
+                        type={pricesLocked(editingId) ? 'password' : 'text'}
                         inputMode="decimal"
                         value={formatInputNumber(item.unitPrice)}
                         onChange={(e) => handleItemChange(idx, 'unitPrice', normalizePurchaseDecimalInput(e.target.value))}
@@ -3310,7 +3316,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                     </div>
                   </div>
 
-                  <details className="purchase-item-tax min-w-0 border-t border-border/30 pt-2">
+                  <details className={`purchase-item-tax min-w-0 border-t border-border/30 pt-2 ${pricesLocked(editingId) ? 'hidden' : ''}`}>
                     <summary className="cursor-pointer select-none text-[10px] font-black uppercase tracking-widest text-primary">Cambiar IVA o retención</summary>
                     <div className="mt-3">
                     <TaxDetail
@@ -3324,7 +3330,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                   </details>
 
                   {/* Costo de la línea + impuestos + retención + total final */}
-                  <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border/50 pt-2">
+                  <div className={`flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border/50 pt-2 ${pricesLocked(editingId) ? 'hidden' : ''}`}>
                     <span className="text-[9px] font-black uppercase tracking-widest text-foreground">Subtotal costo</span>
                     <span className="text-sm font-black tabular-nums">
                       {localDoc.currency === 'USD' ? '$' : 'C$'} {Number(item.quantity * item.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
