@@ -3,14 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 export type PartShift = Record<string, { x?: number; y?: number }>;
 
 const PX_PER_MM = 96 / 25.4;
-const WIDTH_MM = 216;
-const HEIGHT_MM = 279;
 
 /**
- * Hoja del cheque en la que cada dato se arrastra con el mouse. El documento no ejecuta scripts:
+ * Hoja (cheque o factura) en la que cada dato se arrastra con el mouse. El documento no ejecuta scripts:
  * los eventos se escuchan desde aquí y al soltar se informa cuántos milímetros se movió la parte.
  */
-export function CheckDragEditor({ html, onMove }: { html: string; onMove: (part: string, dxMm: number, dyMm: number) => void }) {
+export function CheckDragEditor({ html, onMove, widthMm: WIDTH_MM = 216, heightMm: HEIGHT_MM = 279, title = 'Cheque: arrastre cada dato' }: { html: string; onMove: (part: string, dxMm: number, dyMm: number) => void; widthMm?: number; heightMm?: number; title?: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
   const moveRef = useRef(onMove);
@@ -22,7 +20,7 @@ export function CheckDragEditor({ html, onMove }: { html: string; onMove: (part:
     const observer = new ResizeObserver(fit);
     if (holder.current) observer.observe(holder.current);
     return () => observer.disconnect();
-  }, []);
+  }, [WIDTH_MM]);
 
   const attach = (frame: HTMLIFrameElement) => {
     const doc = frame.contentDocument;
@@ -61,7 +59,7 @@ export function CheckDragEditor({ html, onMove }: { html: string; onMove: (part:
   return (
     <div ref={holder} className="w-full">
       <div className="relative mx-auto overflow-hidden rounded border bg-white shadow" style={{ width: WIDTH_MM * PX_PER_MM * scale, height: HEIGHT_MM * PX_PER_MM * scale }}>
-        <iframe title="Cheque: arrastre cada dato" srcDoc={html} sandbox="allow-same-origin" onLoad={(event) => attach(event.currentTarget)}
+        <iframe title={title} srcDoc={html} sandbox="allow-same-origin" onLoad={(event) => attach(event.currentTarget)}
           style={{ position: 'absolute', left: 0, top: 0, width: WIDTH_MM * PX_PER_MM, height: HEIGHT_MM * PX_PER_MM, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left' }} />
       </div>
     </div>

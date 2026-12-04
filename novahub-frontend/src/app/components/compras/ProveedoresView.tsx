@@ -565,6 +565,18 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
     setCreateOpen(true);
   };
 
+  const handleForgetPayableAccount = async () => {
+    if (!editingSupplier) return;
+    try {
+      await suppliersService.update(editingSupplier.id, { payableAccountCode: null });
+      setEditingSupplier({ ...editingSupplier, payableAccountCode: null });
+      toast.success('En la próxima compra se volverá a pedir la cuenta');
+      onRefresh();
+    } catch (error: any) {
+      toast.error(error?.message || 'No se pudo olvidar la cuenta');
+    }
+  };
+
   const handleOpenEdit = (row: Supplier) => {
     setEditingSupplier(row);
     setDraft({
@@ -854,6 +866,12 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
             </section>
             <section className="space-y-3 border-t border-border/40 pt-5">
               {supplierCreditTerms && <SupplierCreditTermsFields idPrefix="supplier" creditDays={draft.creditDays} creditLimit={draft.creditLimit} onChange={(change) => setDraft({ ...draft, ...change })} />}
+              {editingSupplier?.payableAccountCode && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2">
+                  <p className="text-sm">Cuenta por pagar recordada: <span className="font-bold">{editingSupplier.payableAccountCode}</span></p>
+                  <Button type="button" variant="outline" className="h-8 rounded-xl text-xs" onClick={handleForgetPayableAccount}>Olvidar y volver a preguntar</Button>
+                </div>
+              )}
               <div><h3 className="text-sm font-black uppercase tracking-widest">Notas</h3><p className="text-xs text-muted-foreground">Referencia interna del proveedor. En importaciones, las empresas sin RUC recibirán un aviso y la nota “RUC pendiente”.</p></div>
               <Textarea id="supplier-create-notes" aria-label="Notas del proveedor" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="Código anterior: CLN0001" rows={3} className="rounded-xl" />
             </section>
@@ -897,6 +915,12 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
             </section>
             <section className="space-y-3 border-t border-border/40 pt-5">
               {supplierCreditTerms && <SupplierCreditTermsFields idPrefix="supplier" creditDays={draft.creditDays} creditLimit={draft.creditLimit} onChange={(change) => setDraft({ ...draft, ...change })} />}
+              {editingSupplier?.payableAccountCode && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2">
+                  <p className="text-sm">Cuenta por pagar recordada: <span className="font-bold">{editingSupplier.payableAccountCode}</span></p>
+                  <Button type="button" variant="outline" className="h-8 rounded-xl text-xs" onClick={handleForgetPayableAccount}>Olvidar y volver a preguntar</Button>
+                </div>
+              )}
               <div><h3 className="text-sm font-black uppercase tracking-widest">Notas</h3><p className="text-xs text-muted-foreground">Referencia interna del proveedor. En importaciones, las empresas sin RUC recibirán un aviso y la nota “RUC pendiente”.</p></div>
               <Textarea id="supplier-edit-notes" aria-label="Notas del proveedor" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="Código anterior: CLN0001" rows={3} className="rounded-xl" />
             </section>

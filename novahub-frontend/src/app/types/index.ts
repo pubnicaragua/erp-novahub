@@ -917,6 +917,7 @@ export interface CreditNoteItem {
 
 // ---- Suppliers ----
 export interface Supplier {
+  payableAccountCode?: string | null;
   id: string;
   tenantId: string;
   code: string;

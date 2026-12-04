@@ -156,25 +156,27 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
     const down = full ? 0 : 10;
     const dx = (part: InvoicePart) => (full ? 0 : Number(settings.adjust?.[part]?.x) || 0);
     const dy = (part: InvoicePart) => (full ? 0 : Number(settings.adjust?.[part]?.y) || 0);
+    /** Marca el dato para poder arrastrarlo en el editor. */
+    const part = (key: InvoicePart, html: string) => html.replace(/<div /g, `<div data-part="${key}" `);
     const rows = lines.map((row, i) => {
       const y = 57 + down + dy('lines') + i * 5;
       const x = dx('lines');
-      return value({ x: 15 + x, y, w: 26, align: 'right', size: 8.5 }, `${formatNumber(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`)
+      return part('lines', value({ x: 15 + x, y, w: 26, align: 'right', size: 8.5 }, `${formatNumber(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`)
         + at({ x: 45 + x, y, w: 106 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
         + value({ x: 153 + x, y, w: 33, align: 'right' }, row.unitPrice ? formatNumber(row.unitPrice) : '')
-        + value({ x: 188 + x, y, w: 36, align: 'right' }, formatNumber(row.subtotal));
+        + value({ x: 188 + x, y, w: 36, align: 'right' }, formatNumber(row.subtotal)));
     }).join('');
     const totals = last
-      ? value({ x: 188 + dx('subtotal'), y: 107.8 + dy('subtotal'), w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`)
-        + value({ x: 188 + dx('tax'), y: 114.8 + dy('tax'), w: 36, align: 'right' }, formatNumber(data.tax))
-        + at({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`))
-      : value({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right' }, 'Continúa…');
+      ? part('subtotal', value({ x: 188 + dx('subtotal'), y: 107.8 + dy('subtotal'), w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`))
+        + part('tax', value({ x: 188 + dx('tax'), y: 114.8 + dy('tax'), w: 36, align: 'right' }, formatNumber(data.tax)))
+        + part('total', at({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`)))
+      : part('total', value({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right' }, 'Continúa…'));
     return fixed
       + (full ? at({ x: 188, y: 12, w: 40, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
-      + at({ x: 208 + dx('payment'), y: (data.isCredit ? 27.6 : 19.6) + down + dy('payment'), w: 18, size: 11, bold: true, align: 'center' }, 'X')
-      + value({ x: 31 + dx('customer'), y: 35.8 + down + dy('customer'), w: 193, size: 10 }, data.customer)
-      + value({ x: 48 + dx('issueDate'), y: 42.3 + down + dy('issueDate'), w: 66 }, shortDate(data.issueDate))
-      + value({ x: 157 + dx('paymentDate'), y: 42.3 + down + dy('paymentDate'), w: 66 }, shortDate(data.paymentDate))
+      + part('payment', at({ x: 208 + dx('payment'), y: (data.isCredit ? 27.6 : 19.6) + down + dy('payment'), w: 18, size: 11, bold: true, align: 'center' }, 'X'))
+      + part('customer', value({ x: 31 + dx('customer'), y: 35.8 + down + dy('customer'), w: 193, size: 10 }, data.customer))
+      + part('issueDate', value({ x: 48 + dx('issueDate'), y: 42.3 + down + dy('issueDate'), w: 66 }, shortDate(data.issueDate)))
+      + part('paymentDate', value({ x: 157 + dx('paymentDate'), y: 42.3 + down + dy('paymentDate'), w: 66 }, shortDate(data.paymentDate)))
       + rows + totals;
   });
 }

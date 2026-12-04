@@ -8,6 +8,7 @@ import { NativeSelect } from '../../organizacion/OrgBits';
 import { toast } from '@/app/services/toast';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import logoUrl from './dinico-logo.png';
+import { CheckDragEditor } from '../../compras/dinico/CheckDragEditor';
 import {
   DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
   type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
@@ -104,6 +105,7 @@ export function DinicoFormButton(props: Props) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(() => readSettings(props.kind));
   const [preview, setPreview] = useState('');
+  const [drags, setDrags] = useState(0);
   // Con la vista previa abierta, cada ajuste se ve al momento.
   useEffect(() => {
     if (preview) void showPreview();
@@ -135,6 +137,19 @@ export function DinicoFormButton(props: Props) {
     localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
   };
 
+  const dragPart = (part: string, dx: number, dy: number) => { setDrags((n) => n + 1); setSettings((current) => {
+    const key = part as InvoicePart;
+    const before = current.adjust?.[key];
+    const round = (mm: number) => Math.round(mm * 10) / 10;
+    const next = { ...current, adjust: { ...current.adjust, [key]: { x: round((before?.x || 0) + dx), y: round((before?.y || 0) + dy) } } };
+    localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
+    return next;
+  }); };
+  // El editor muestra la factura a escala real, sin giro ni corrimiento general: arrastrar a la derecha es mover a la derecha.
+  const editorHtml = open && props.kind === 'invoice' && settings.mode === 'DATA_ONLY'
+    ? buildPrintDocument(buildInvoicePages(props.data, false, settings, '').slice(0, 1), { ...settings, widthMm: 241, heightMm: 140, pageHeightMm: undefined, slot: 0, rotation: 0, rotate180: false, offsetXMm: 0, offsetYMm: 0 }, title)
+    : '';
+
   const print = async (remember = true) => {
     if (!(settings.widthMm >= 100 && settings.widthMm <= 300 && settings.heightMm >= 80 && settings.heightMm <= 300)) { toast.error('Revisa el tamaño del papel en milímetros.'); return; }
     try {
@@ -157,7 +172,7 @@ export function DinicoFormButton(props: Props) {
         </Button>
       </span>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto" data-no-action-lock>
+        <DialogContent className={`max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto ${props.kind === 'invoice' ? '!max-w-3xl' : 'max-w-lg'}`} data-no-action-lock>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>Formulario continuo de DINICO. En la ventana de impresión usa márgenes «Ninguno» y escala 100 %.</DialogDescription>
@@ -191,6 +206,13 @@ export function DinicoFormButton(props: Props) {
               <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
             </NativeSelect>
           </label>
+          {editorHtml && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Arrastre con el mouse cada dato hasta su lugar. Se guarda solo.</p>
+              <CheckDragEditor html={editorHtml} onMove={dragPart} widthMm={241} heightMm={140} title="Factura: arrastre cada dato" />
+              <Button type="button" variant="outline" size="sm" onClick={() => { const next = { ...settings, adjust: DINICO_INVOICE_ADJUST }; setSettings(next); setDrags((n) => n + 1); localStorage.setItem(storageKey(props.kind), JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
+            </div>
+          )}
           {props.kind === 'invoice' && (
             <fieldset className="rounded-xl border p-3">
               <legend className="px-1 text-xs font-bold">Mover cada parte (en centímetros)</legend>
@@ -199,7 +221,7 @@ export function DinicoFormButton(props: Props) {
                 <span /><span className="font-semibold">Bajar</span><span className="font-semibold">Derecha</span>
                 {INVOICE_PARTS.map((part) => [
                   <span key={part.key}>{part.label}</span>,
-                  ...(['y', 'x'] as const).map((axis) => <Input key={`${part.key}-${axis}`} type="number" step="0.1" aria-label={`${part.label}: ${axis === 'y' ? 'bajar' : 'derecha'} (cm)`} className="h-8" defaultValue={(settings.adjust?.[part.key]?.[axis] || 0) / 10} onChange={(event) => movePart(part.key, axis, event.target.value)} />),
+                  ...(['y', 'x'] as const).map((axis) => <Input key={`${part.key}-${axis}-${drags}`} type="number" step="0.1" aria-label={`${part.label}: ${axis === 'y' ? 'bajar' : 'derecha'} (cm)`} className="h-8" defaultValue={(settings.adjust?.[part.key]?.[axis] || 0) / 10} onChange={(event) => movePart(part.key, axis, event.target.value)} />),
                 ])}
               </div>
             </fieldset>
