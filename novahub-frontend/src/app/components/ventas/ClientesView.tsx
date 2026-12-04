@@ -1493,7 +1493,16 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       width: '220px',
       editable: canPerform('SALES_CLIENTS', 'edit'),
       headerExtra: <ColumnFilterMenu label="Nombre" options={[{ value: '__empty__', label: 'Sin nombre' }]} selected={colFilters.state.name?.values || []} onSelect={(values) => colFilters.setValues('name', values)} sort={colFilters.state.name?.sort || null} onSort={(sort) => colFilters.setSort('name', sort)} sortOptions={[{ value: 'asc', label: 'A → Z (alfabético)' }, { value: 'desc', label: 'Z → A (alfabético inverso)' }]} />,
-      render: (val, row) => <span className="block min-w-0"><span className="block truncate text-[13px] font-medium text-foreground">{val || 'Sin nombre'}</span>{row.companyName && <span className="block truncate text-[11px] text-muted-foreground">{row.companyName}</span>}</span>
+      render: (val, row) => {
+        const isCompany = String(row.type || '').toUpperCase() === 'COMPANY';
+        const companyName = String(row.companyName || '').trim();
+        const mainName = isCompany ? companyName || String(row.name || '').trim() : String(val || '').trim();
+        const contactName = isCompany
+          ? String(row.primaryContact?.name || row.contactName || (companyName ? row.name : '') || '').trim()
+          : '';
+        const showContact = contactName && contactName.toLocaleLowerCase('es-NI') !== mainName.toLocaleLowerCase('es-NI');
+        return <span className="block min-w-0"><span className="block truncate text-[13px] font-medium text-foreground">{mainName || 'Sin nombre'}</span>{showContact && <span className="block truncate text-[11px] text-muted-foreground">{contactName}</span>}</span>;
+      }
     },
     { 
       key: 'type', 
@@ -1581,12 +1590,12 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
             ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
             : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
         if (debt <= 0.005 && favor <= 0.005 && !balanceStatusLabel) {
-          return <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Saldo al día</span>;
+          return <span className="block w-full text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground">Saldo al día</span>;
         }
         return (
-          <div className="min-w-[11rem] space-y-1 leading-tight">
-            {debt > 0.005 && <div className="flex items-center justify-end gap-3"><span className="text-[12px] font-black tabular-nums text-rose-600 dark:text-rose-400">{renderCustomerAmount(row.balanceDueOriginalCurrencyBreakdown, debt)}</span></div>}
-            {favor > 0.005 && <div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">A favor</span><span className="text-[12px] font-black tabular-nums text-emerald-600 dark:text-emerald-400">{renderCustomerAmount(row.balanceFavorOriginalCurrencyBreakdown, favor)}</span></div>}
+          <div className="flex min-w-[11rem] flex-col items-center space-y-1 text-center leading-tight">
+            {debt > 0.005 && <span className="text-[12px] font-black tabular-nums text-rose-600 dark:text-rose-400">{renderCustomerAmount(row.balanceDueOriginalCurrencyBreakdown, debt)}</span>}
+            {favor > 0.005 && <span className="flex flex-col items-center"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">A favor</span><span className="text-[12px] font-black tabular-nums text-emerald-600 dark:text-emerald-400">{renderCustomerAmount(row.balanceFavorOriginalCurrencyBreakdown, favor)}</span></span>}
             {balanceStatusLabel && <Badge variant="outline" className={`text-[10px] font-bold ${balanceStatusClass}`}>{balanceStatusLabel}</Badge>}
           </div>
         );
