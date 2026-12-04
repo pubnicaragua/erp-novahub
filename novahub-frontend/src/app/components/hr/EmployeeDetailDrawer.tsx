@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, Award, Banknote, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, Clock3, CreditCard, FileText, History, Loader2, Mail, MapPin, Pencil, Phone, ShieldCheck, User } from 'lucide-react';
+import { Activity, Award, Banknote, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, CreditCard, FileText, History, Loader2, Mail, MapPin, Pencil, Phone, Send, ShieldCheck, User } from 'lucide-react';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -69,12 +69,18 @@ const approvalLabel = (status?: string) => ({
 } as Record<string, string>)[String(status || '').toUpperCase()] || 'No especificado';
 
 const payrollStatusLabel = (status?: string) => ({
-  DRAFT: 'Borrador', PROCESSING: 'En proceso', APPROVED: 'Aprobada', PAID: 'Pagada',
+  DRAFT: 'Borrador', PROCESSING: 'En proceso', REVIEW: 'Por revisar', PENDING: 'Confirmada', REQUESTED: 'Solicitud enviada', PARTIAL: 'Pago parcial', APPROVED: 'Aprobada', PAID: 'Pagada',
 } as Record<string, string>)[String(status || '').toUpperCase()] || 'No especificado';
 
 const payFrequencyLabel = (frequency?: string) => ({
   WEEKLY: 'Semanal', BIWEEKLY: 'Quincenal', MONTHLY: 'Mensual',
 } as Record<string, string>)[String(frequency || '').toUpperCase()] || 'No especificada';
+
+const payrollObligationConceptLabel: Record<string, string> = {
+  NET_PAY: 'Neto del empleado', COMMISSIONS: 'Comisiones', INSS_LABORAL: 'INSS laboral', IR: 'IR',
+  INSS_PATRONAL: 'INSS patronal', INATEC: 'INATEC', DEDUCTIONS: 'Deducciones a terceros',
+  THIRTEENTH_MONTH: 'Décimo tercer mes', VACATION_PROVISION: 'Vacaciones', INDEMNITY: 'Indemnización',
+};
 
 const contractLabel = (value?: string) => ({
   FULL_TIME: 'Tiempo completo', PART_TIME: 'Medio tiempo', CONTRACTOR: 'Contratista', INTERN: 'Pasante', TEMPORARY: 'Temporal',
@@ -119,6 +125,7 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
   const cardIds = useMemo(() => (employeeId ? [employeeId] : []), [employeeId]);
   const [detail, setDetail] = useState<any | null>(employeeSnapshot || null);
   const [payrolls, setPayrolls] = useState<any[]>([]);
+  const [payrollObligation, setPayrollObligation] = useState<any | null>(null);
   const [changeLog, setChangeLog] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +134,7 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
     if (!employeeId) {
       setDetail(null);
       setPayrolls([]);
+      setPayrollObligation(null);
       setChangeLog([]);
       setError(null);
       return;
@@ -134,6 +142,7 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
     let cancelled = false;
     setDetail(employeeSnapshot || null);
     setPayrolls([]);
+    setPayrollObligation(null);
     setChangeLog([]);
     setError(null);
     setActiveTab('general');
@@ -143,13 +152,15 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
       hrService.getEmployee(employeeId),
       hrService.getPayrolls({ employeeId, page: 1, pageSize: 100 }),
       hrService.getEmployeeChangeLog(employeeId),
-    ]).then(([employeeResult, payrollResult, historyResult]) => {
+      canPerform('HR_PAYROLL', 'view') ? hrService.getEmployeePayrollObligation(employeeId) : Promise.resolve(null),
+    ]).then(([employeeResult, payrollResult, historyResult, obligationResult]) => {
       if (cancelled) return;
       if (employeeResult.status === 'fulfilled') setDetail(unwrapObject(employeeResult.value) || employeeSnapshot || null);
       else setError('No se pudo cargar el expediente completo del empleado.');
       if (payrollResult.status === 'fulfilled') setPayrolls(unwrapList(payrollResult.value));
       else if (employeeResult.status === 'fulfilled') setPayrolls(unwrapObject(employeeResult.value)?.payrolls || []);
       if (historyResult.status === 'fulfilled') setChangeLog(unwrapList(historyResult.value));
+      if (obligationResult.status === 'fulfilled') setPayrollObligation(unwrapObject(obligationResult.value));
     }).finally(() => {
       if (!cancelled) setLoading(false);
     });
@@ -161,6 +172,7 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
   const isOpen = Boolean(employeeId);
   const initials = `${employee?.firstName?.[0] || ''}${employee?.lastName?.[0] || ''}` || '?';
   const totalNet = useMemo(() => payrolls.reduce((sum, payroll) => sum + Number(payroll.netPay || 0), 0), [payrolls]);
+  const pendingPayrollById = useMemo(() => new Map((payrollObligation?.pendingPayrolls || []).filter((item: any) => item.source === 'PAYROLL').map((item: any) => [item.id, item])), [payrollObligation]);
   const status = String(employee?.employmentStatus || '').toUpperCase();
   const statusClass = status === 'ACTIVE' ? 'border-success/20 bg-success/10 text-success' : status === 'INACTIVE' ? 'border-muted bg-muted text-muted-foreground' : 'border-warning/20 bg-warning/10 text-warning';
 
@@ -258,10 +270,15 @@ export function EmployeeDetailDrawer({ employeeId, employeeSnapshot, onOpenChang
                   <TabsContent value="contrato" className="mt-0 outline-none">{employeeId && <EmployeeContractPanel employeeId={employeeId} canEdit={canPerform('HR_EMPLOYEES', 'edit')} />}</TabsContent>
 
                   <TabsContent value="nominas" className="mt-0 space-y-4 outline-none">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3"><InfoItem label="Registros" value={payrolls.length} icon={FileText} /><InfoItem label="Neto acumulado visible" value={formatAmount(totalNet, employee?.currency)} icon={Banknote} /><InfoItem label="Moneda habitual" value={employee?.currency || 'NIO'} icon={CreditCard} /></div>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><InfoItem label="Registros" value={payrolls.length} icon={FileText} /><InfoItem label="Neto histórico visible" value={formatAmount(totalNet, employee?.currency)} icon={Banknote} /><InfoItem label="Pendiente confirmado" value={formatAmount(payrollObligation?.confirmedUnpaidBase, payrollObligation?.baseCurrency || employee?.currency)} icon={Banknote} /><InfoItem label="Moneda base" value={payrollObligation?.baseCurrency || employee?.currency || 'NIO'} icon={CreditCard} /></div>
+                    {canPerform('HR_PAYROLL', 'view') && <Card className="space-y-3 rounded-2xl border-primary/20 bg-primary/[0.03] p-4 shadow-sm">
+                      <div><h3 className="text-sm font-black">Importes confirmados sin pagar</h3><p className="text-xs text-muted-foreground">Las nóminas Por revisar no se suman aquí. Los pagos parciales ya descontados se reflejan en el saldo.</p></div>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3"><InfoItem label="Total pendiente" value={formatAmount(payrollObligation?.confirmedUnpaidBase, payrollObligation?.baseCurrency || employee?.currency)} icon={Banknote} /><InfoItem label="En solicitudes activas" value={formatAmount(payrollObligation?.activeRequestBase, payrollObligation?.baseCurrency || employee?.currency)} icon={Send} /><InfoItem label="Disponible para solicitar" value={formatAmount(payrollObligation?.availableToRequestBase, payrollObligation?.baseCurrency || employee?.currency)} icon={CircleDollarSign} /></div>
+                      {(payrollObligation?.pendingPayrolls || []).length > 0 ? <div className="space-y-2 border-t border-border/40 pt-3">{payrollObligation.pendingPayrolls.map((item: any) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/40 bg-card p-3 text-xs"><div className="min-w-0"><p className="font-bold">{item.source === 'OPENING_BALANCE' ? 'Saldo anterior' : `${payFrequencyLabel(item.frequency)} · ${formatDate(item.periodStart)} – ${formatDate(item.periodEnd)}`}</p><p className="mt-1 text-muted-foreground">{Object.entries(item.concepts || {}).filter(([, amount]) => Number(amount) > 0).map(([key, amount]) => `${payrollObligationConceptLabel[key] || key} ${formatAmount(amount, payrollObligation?.baseCurrency)}`).join(' · ') || 'Sin detalle por concepto'}</p></div><div className="text-right"><p className="font-black">Pendiente {formatAmount(item.amountBase, payrollObligation?.baseCurrency)}</p><p className="mt-1 text-muted-foreground">En solicitud {formatAmount(item.activeRequestBase, payrollObligation?.baseCurrency)} · Disponible {formatAmount(item.availableToRequestBase, payrollObligation?.baseCurrency)}</p></div></div>)}</div> : <p className="rounded-xl border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground">{payrollObligation ? 'No hay importes confirmados pendientes de pago.' : loading ? 'Cargando saldo confirmado…' : 'No se pudo cargar el saldo confirmado.'}</p>}
+                    </Card>}
                     {payrolls.length === 0 ? <EmptyState icon={Banknote} title="Sin nóminas registradas" description="Este empleado todavía no tiene pagos de nómina registrados en el sistema." /> : <>
-                      <Card className="hidden overflow-hidden rounded-2xl border-border/60 shadow-sm lg:block"><Table><TableHeader className="bg-muted/40"><TableRow><TableHead className="text-[10px] font-black uppercase tracking-widest">Período</TableHead><TableHead className="text-[10px] font-black uppercase tracking-widest">Estado</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Base</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Bruto</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Neto</TableHead></TableRow></TableHeader><TableBody>{payrolls.map((payroll: any) => <TableRow key={payroll.id}><TableCell className="text-xs font-semibold">{formatDate(payroll.periodStart)} – {formatDate(payroll.periodEnd)}</TableCell><TableCell><Badge variant="outline" className="text-[9px] font-black uppercase">{payrollStatusLabel(payroll.status)}</Badge></TableCell><TableCell className="text-right text-xs">{formatAmount(payroll.baseSalary, payroll.currency || employee?.currency)}</TableCell><TableCell className="text-right text-xs">{formatAmount(payroll.grossPay, payroll.currency || employee?.currency)}</TableCell><TableCell className="text-right text-xs font-black text-primary">{formatAmount(payroll.netPay, payroll.currency || employee?.currency)}</TableCell></TableRow>)}</TableBody></Table></Card>
-                      <div className="space-y-3 lg:hidden">{payrolls.map((payroll: any) => <div key={payroll.id} className="rounded-2xl border border-border/50 bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold">{formatDate(payroll.periodStart)} – {formatDate(payroll.periodEnd)}</p><p className="mt-1 text-[11px] text-muted-foreground">Pago: {formatDate(payroll.paymentDate)}</p></div><Badge variant="outline" className="text-[9px] font-black uppercase">{payrollStatusLabel(payroll.status)}</Badge></div><div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/40 pt-3"><div><p className="text-[10px] text-muted-foreground">Base</p><p className="text-xs font-semibold">{formatAmount(payroll.baseSalary, payroll.currency || employee?.currency)}</p></div><div><p className="text-[10px] text-muted-foreground">Bruto</p><p className="text-xs font-semibold">{formatAmount(payroll.grossPay, payroll.currency || employee?.currency)}</p></div><div><p className="text-[10px] text-muted-foreground">Neto</p><p className="text-xs font-black text-primary">{formatAmount(payroll.netPay, payroll.currency || employee?.currency)}</p></div></div></div>)}</div>
+                      <Card className="hidden overflow-hidden rounded-2xl border-border/60 shadow-sm lg:block"><Table><TableHeader className="bg-muted/40"><TableRow><TableHead className="text-[10px] font-black uppercase tracking-widest">Período</TableHead><TableHead className="text-[10px] font-black uppercase tracking-widest">Estado</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Base</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Bruto</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Neto</TableHead><TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Pendiente</TableHead></TableRow></TableHeader><TableBody>{payrolls.map((payroll: any) => <TableRow key={payroll.id}><TableCell className="text-xs font-semibold">{formatDate(payroll.periodStart)} – {formatDate(payroll.periodEnd)}</TableCell><TableCell><Badge variant="outline" className="text-[9px] font-black uppercase">{payrollStatusLabel(String(payroll.status).toUpperCase() === 'REVIEW' ? 'REVIEW' : payroll.paymentStatus || payroll.status)}</Badge></TableCell><TableCell className="text-right text-xs">{formatAmount(payroll.baseSalary, payroll.currency || employee?.currency)}</TableCell><TableCell className="text-right text-xs">{formatAmount(payroll.grossPay, payroll.currency || employee?.currency)}</TableCell><TableCell className="text-right text-xs font-black text-primary">{formatAmount(payroll.netPay, payroll.currency || employee?.currency)}</TableCell><TableCell className="text-right text-xs font-bold">{formatAmount((pendingPayrollById.get(payroll.id) as any)?.amountBase || 0, payrollObligation?.baseCurrency || employee?.currency)}</TableCell></TableRow>)}</TableBody></Table></Card>
+                      <div className="space-y-3 lg:hidden">{payrolls.map((payroll: any) => <div key={payroll.id} className="rounded-2xl border border-border/50 bg-card p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold">{formatDate(payroll.periodStart)} – {formatDate(payroll.periodEnd)}</p><p className="mt-1 text-[11px] text-muted-foreground">Pago: {formatDate(payroll.paymentDate)}</p></div><Badge variant="outline" className="text-[9px] font-black uppercase">{payrollStatusLabel(String(payroll.status).toUpperCase() === 'REVIEW' ? 'REVIEW' : payroll.paymentStatus || payroll.status)}</Badge></div><div className="mt-4 grid grid-cols-2 gap-2 border-t border-border/40 pt-3"><div><p className="text-[10px] text-muted-foreground">Neto</p><p className="text-xs font-black text-primary">{formatAmount(payroll.netPay, payroll.currency || employee?.currency)}</p></div><div><p className="text-[10px] text-muted-foreground">Pendiente</p><p className="text-xs font-bold">{formatAmount((pendingPayrollById.get(payroll.id) as any)?.amountBase || 0, payrollObligation?.baseCurrency || employee?.currency)}</p></div></div></div>)}</div>
                     </>}
                   </TabsContent>
 
