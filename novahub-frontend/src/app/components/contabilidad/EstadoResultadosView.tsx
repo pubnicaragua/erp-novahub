@@ -12,6 +12,8 @@ import { toast } from '@/app/services/toast';
 import { useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { AccountMovementsDetail } from './AccountMovementsDetail';
 import { ReportSectionsDialog } from './ReportSectionsDialog';
+import { DinicoIncomeStatement } from './dinico/DinicoIncomeStatement';
+import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { DateField } from '../ui/DateField';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -52,6 +54,7 @@ interface PnLData {
 export function EstadoResultadosView() {
   const { canPerform, user } = useAuth();
   const accountOrder = useAccountingAccountOrder('profit-loss');
+  const dinicoFormat = useEnabledTenantFeatures().has('SALES_DINICO_CASH_FORMS');
   const timeZone = user?.clientTenant?.timeZone;
   const canExportProfitLoss = canPerform('ACCOUNTING_PROFIT_LOSS', 'export');
   const { baseCurrency, displayCurrency, displayMode, convertCurrentAmount, formatCurrentAmount } = useCurrency();
@@ -392,6 +395,9 @@ export function EstadoResultadosView() {
         </div>
       </div>
 
+      {dinicoFormat && data && dateFrom && dateTo && <DinicoIncomeStatement dateFrom={dateFrom} dateTo={dateTo} canExport={canExportProfitLoss}
+        income={data.ingresos.map((row) => ({ name: row.cuenta, amount: row.currentAmount, isGroup: row.isGroup }))}
+        expenses={data.gastos.map((row) => ({ name: row.cuenta, amount: row.currentAmount, isGroup: row.isGroup }))} />}
       <Card className="overflow-hidden">
         <CardHeader className="border-b border-border/30 px-5 pb-4 pt-5">
           <div className="flex min-w-0 items-center gap-3">
