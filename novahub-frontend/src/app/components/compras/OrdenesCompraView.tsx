@@ -2343,16 +2343,21 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     const approveToastId = toast.loading('Aprobando orden de compra y preparando recepción...');
     try {
       const result = await purchaseOrdersService.approve(orderId) as any;
-      toast.success(result?.receipt?.number
+      // Empresas con ingreso directo: la recepción ya vuelve recibida y no hay nada que completar.
+      const enteredStock = String(result?.receipt?.status || '').toUpperCase() === 'RECEIVED';
+      toast.success(enteredStock
+        ? 'Orden aprobada. Los productos ya ingresaron al inventario.'
+        : result?.receipt?.number
         ? `Orden aprobada. Recepción ${result.receipt.number} preparada.`
         : 'Orden de compra aprobada', { id: approveToastId });
       setPendingApproveOrder(null);
       setPreviewOrder(null);
       if (editingId === orderId) setEditingId(null);
-      onApprovedToReceipt?.(result?.receipt);
+      if (!enteredStock) onApprovedToReceipt?.(result?.receipt);
       onRefresh();
     } catch (e: any) {
       toast.error(e?.response?.data?.message || e?.message || 'Error al aprobar', { id: approveToastId });
+      onRefresh();
     } finally {
       setApproving(false);
     }
