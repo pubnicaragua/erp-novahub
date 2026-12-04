@@ -2,8 +2,9 @@ import React from 'react';
 import { EMPLOYEE_STATUS_SUFFIX, sortEmployees } from './employeeOrder';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DollarSign, Calculator, CheckCircle, Building2, ChevronDown, ChevronUp, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Wallet, Receipt, Send, Pencil, CalendarDays, Settings2, RotateCcw, Landmark, CircleDollarSign, Plus, Check, LayoutList, Rows3, MoreHorizontal } from 'lucide-react';
+import { DollarSign, Calculator, CheckCircle, Building2, ChevronDown, ChevronUp, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Wallet, Receipt, Send, Pencil, CalendarDays, Settings2, RotateCcw, Landmark, CircleDollarSign, Plus, Check, LayoutList, Rows3, MoreHorizontal, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Badge } from '../ui/badge';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -26,9 +27,8 @@ import { formatDateEs } from '../../utils/dateFormat';
 import { HRViewTutorial } from './HRViewTutorial';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { pdfStatusLabel } from '../../utils/pdfStatus';
-import { ExportMenu } from '../ui/ExportMenu';
-import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import type { PdfDownloadFormat, PdfPaperFormat } from '../../utils/pdfDownloadFormats';
+import { beginPdfBrowserPreview, showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
+import { PDF_DOWNLOAD_OPTIONS, type PdfDownloadFormat, type PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { Checkbox } from '../ui/checkbox';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
@@ -859,17 +859,11 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
         })}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-muted/10 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">{scopeControl}</div>
-        <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={openKpiSettings} aria-label="Configurar indicadores visibles">
-          <Settings2 className="mr-2 size-4 shrink-0" /> Configurar indicadores
-        </Button>
-      </div>
-
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div className="w-full min-w-0 sm:w-[250px]">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-muted/10 px-3 py-2 xl:flex-row xl:items-center">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 xl:flex-nowrap xl:overflow-x-auto">
+          <div className="shrink-0">{scopeControl}</div>
+          <div className="w-full min-w-0 sm:w-[190px] sm:shrink-0">
             <Combobox
               options={employeeOptions}
               value={filterEmployee}
@@ -882,7 +876,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-xs font-medium sm:w-[150px]"
+            className="h-9 w-[118px] max-w-full shrink-0 rounded-md border border-input bg-background px-3 text-xs font-medium"
           >
             <option value="all">Todos</option>
             <option value="OVERDUE">Vencida</option>
@@ -892,17 +886,17 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             <option value="APPROVED">Aprobada</option>
             <option value="PAID">Pagado</option>
           </select>
-          <select value={filterFrequency} onChange={(event) => setFilterFrequency(event.target.value as PayrollFrequency)} className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-xs font-medium">
+          <select value={filterFrequency} onChange={(event) => setFilterFrequency(event.target.value as PayrollFrequency)} className="h-9 w-[112px] max-w-full shrink-0 rounded-md border border-input bg-background px-3 text-xs font-medium">
             {PAYROLL_FREQUENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <div className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1">
-            <Input aria-label="Fecha inicial del rango de nóminas" type="date" value={customDateRange.from} onChange={(event) => setCustomDateRange((current) => ({ ...current, from: event.target.value }))} className="h-7 w-36 border-0 px-2 text-xs" />
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1 sm:flex-nowrap sm:shrink-0">
+            <Input aria-label="Fecha inicial del rango de nóminas" type="date" value={customDateRange.from} onChange={(event) => setCustomDateRange((current) => ({ ...current, from: event.target.value }))} className="h-7 w-[126px] shrink-0 border-0 px-2 text-xs" />
             <span className="text-muted-foreground">–</span>
-            <Input aria-label="Fecha final del rango de nóminas" type="date" value={customDateRange.to} onChange={(event) => setCustomDateRange((current) => ({ ...current, to: event.target.value }))} className="h-7 w-36 border-0 px-2 text-xs" />
+            <Input aria-label="Fecha final del rango de nóminas" type="date" value={customDateRange.to} onChange={(event) => setCustomDateRange((current) => ({ ...current, to: event.target.value }))} className="h-7 w-[126px] shrink-0 border-0 px-2 text-xs" />
             {(customDateRange.from || customDateRange.to) && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setCustomDateRange({ from: '', to: '' })}>Limpiar rango</Button>}
           </div>
           <Select value={filterPeriod} onValueChange={setFilterPeriod}>
-            <SelectTrigger aria-label="Filtrar por período" className="h-9 w-full text-xs font-medium sm:w-[190px]">
+            <SelectTrigger aria-label="Filtrar por período" className="h-9 w-full text-xs font-medium sm:w-[170px] sm:shrink-0">
               <SelectValue placeholder="Todos los períodos" />
             </SelectTrigger>
             <SelectContent className="max-h-72 overflow-y-auto">
@@ -911,7 +905,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             </SelectContent>
           </Select>
         </div>
-        <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 md:justify-end" data-tour="hr-payroll-actions">
+        <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 md:justify-end xl:shrink-0 xl:flex-nowrap" data-tour="hr-payroll-actions">
           {canPerform('HR_PAYROLL', 'delete') && eligiblePayrollIds.length > 0 && (
             <label className="flex min-h-9 max-w-full items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium md:hidden">
               <Checkbox
@@ -940,10 +934,28 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
               Solicitar pagos ({pendingToRequestCount})
             </Button>
           )}
-          {(canPerform('HR_PAYROLL', 'process') || canPerform('HR_PAYROLL', 'edit')) && (
+          {(canPerform('HR_PAYROLL', 'view') || canPerform('HR_PAYROLL', 'process') || canPerform('HR_PAYROLL', 'edit') || canPerform('HR_PAYROLL', 'export')) && (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button size="sm" variant="outline"><MoreHorizontal className="mr-2 size-4" />Más acciones</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="shrink-0"><MoreHorizontal className="mr-2 size-4" />Más acciones</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
+                {canPerform('HR_PAYROLL', 'view') && <DropdownMenuItem onSelect={openKpiSettings}><Settings2 className="mr-2 size-4" />Configurar indicadores</DropdownMenuItem>}
+                {canPerform('HR_PAYROLL', 'export') && <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><Download className="mr-2 size-4 text-primary" />Exportar</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
+                    <DropdownMenuLabel className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">PDF · tamaño de página</DropdownMenuLabel>
+                    {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'standard').map((option) => <DropdownMenuItem key={option.value} onSelect={() => { beginPdfBrowserPreview(`Reporte PDF · ${option.name}`); void handleExportPDF(option.value); }} className="gap-2">
+                      <FileText className="size-4 text-primary" /><span className="min-w-0 flex-1">{option.name}</span><span className="shrink-0 text-xs text-muted-foreground">{option.dimensions}</span>
+                    </DropdownMenuItem>)}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">Rollo / Voucher</DropdownMenuLabel>
+                    {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'roll').map((option) => <DropdownMenuItem key={option.value} onSelect={() => { beginPdfBrowserPreview(`Reporte PDF · ${option.name}`); void handleExportPDF(option.value); }} className="gap-2">
+                      <FileText className="size-4 text-primary" /><span className="min-w-0 flex-1">{option.name}</span><span className="shrink-0 text-xs text-muted-foreground">{option.dimensions}</span>
+                    </DropdownMenuItem>)}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => void handleExportExcel()} className="gap-2"><FileSpreadsheet className="size-4 text-primary" />Exportar Excel</DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>}
+                {(canPerform('HR_PAYROLL', 'process') || canPerform('HR_PAYROLL', 'edit')) && <DropdownMenuSeparator />}
                 {canPerform('HR_PAYROLL', 'process') && <DropdownMenuItem onSelect={() => setHistoricalOpen(true)}><History className="mr-2 size-4" />Cargar nóminas pagadas</DropdownMenuItem>}
                 {canPerform('HR_PAYROLL', 'edit') && <DropdownMenuItem onSelect={() => setOpeningBalanceOpen(true)}><Plus className="mr-2 size-4" />Saldos anteriores</DropdownMenuItem>}
               </DropdownMenuContent>
@@ -954,9 +966,6 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
               <Calculator className="size-4 mr-2" />
               Generar nóminas
             </Button>
-          )}
-          {canPerform('HR_PAYROLL', 'export') && (
-            <ExportMenu onPdf={(paperFormat) => void handleExportPDF(paperFormat)} onExcel={() => void handleExportExcel()} pdfDescription="Nóminas con la estructura configurada" excelDescription="Todas las nóminas filtradas" />
           )}
           <HRViewTutorial label="Cómo procesar nómina" targetPrefix="hr-payroll" stepKeys={['title', 'data', 'actions']} copy={{ data: { title: 'Listado de nóminas', description: 'Consulta empleados, períodos, montos, estados y el desglose de cada nómina.' }, actions: { description: 'Filtra, descarga el reporte, paga pendientes o procesa el período actual incluyendo comisiones y recompensas de metas aprobadas.' } }} />
         </div>
@@ -1416,16 +1425,17 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       {historicalOpen && <HistoricalPayrollDialog employees={employees} onClose={() => setHistoricalOpen(false)} onDone={onRefresh} />}
 
       <Dialog open={processDialogOpen} onOpenChange={(open) => { if (!open && !processLoading) setProcessDialogOpen(false); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-5xl max-h-[calc(100dvh-1.5rem)] overflow-hidden">
+          <DialogHeader className="shrink-0 pr-10">
             <DialogTitle className="flex items-center gap-2"><CalendarDays className="size-5 text-primary" /> Generar nóminas</DialogTitle>
             <DialogDescription>
       {processStep === 'selection' ? 'Elige un rango y los empleados con períodos cerrados pendientes. Los importes se calcularán antes de crear las nóminas.' : 'Revisa los cálculos por empleado y período antes de confirmar.'}
             </DialogDescription>
           </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
           <div className="space-y-3 py-2">
             {processStep === 'selection' ? <>
-            <div className="grid gap-2 rounded-xl border border-border/70 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(14rem,1.2fr)] md:items-end">
               <label className="space-y-1 text-xs font-medium">Desde<Input type="date" value={processDateRange.from} disabled={processLoading} onChange={(event) => { setProcessDateRange((range) => ({ ...range, from: event.target.value })); setProcessEmployeeIds([]); setPreviewPayrollRows([]); setProcessStep('selection'); }} /></label>
               <label className="space-y-1 text-xs font-medium">Hasta<Input type="date" value={processDateRange.to} disabled={processLoading} onChange={(event) => { setProcessDateRange((range) => ({ ...range, to: event.target.value })); setProcessEmployeeIds([]); setPreviewPayrollRows([]); setProcessStep('selection'); }} /></label>
               <div className="text-xs text-muted-foreground sm:pb-2">Solo períodos cerrados cuya fecha de cierre esté dentro del rango.</div>
@@ -1455,7 +1465,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 sm:col-span-2"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Frecuencia y cierre</p><p className="mt-1 text-sm font-bold">Cada nómina conserva la frecuencia del empleado y usa su período cerrado correspondiente.</p><p className="mt-1 text-[11px] text-muted-foreground">Los períodos se incluyen una sola vez según su fecha de cierre, aunque haya semanas, quincenas y meses en el mismo rango.</p></div>
             </div>
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <div className="space-y-3 rounded-xl border border-border/70 p-3">
               <div>
                 <p className="text-sm font-bold">Desglose para la solicitud de pago</p>
@@ -1470,8 +1480,10 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                       onCheckedChange={(checked) => setProcessConceptKeys((current) => checked ? [...new Set([...current, concept.key])] : current.filter((key) => key !== concept.key))}
                       aria-label={`Incluir ${concept.label} en la selección inicial`}
                     />
-                    <span className="min-w-0 flex-1 break-words font-medium">{concept.label}</span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{concept.group}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-medium leading-snug">{concept.label}</span>
+                      <span className="mt-1 block break-words text-[10px] text-muted-foreground">{concept.group}</span>
+                    </span>
                   </label>
                 ))}
               </div>
@@ -1479,9 +1491,9 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             <div className="space-y-2 rounded-xl border border-border/70 p-3">
               <p className="text-sm font-bold">Ingresos opcionales <span className="text-xs font-normal text-muted-foreground">(ninguno seleccionado)</span></p>
               <div className="grid gap-2 sm:grid-cols-3">
-                <label className="flex items-start gap-2 rounded-lg border border-border/50 p-2 text-xs"><Checkbox checked={includeCommissions} disabled={processLoading} onCheckedChange={(checked) => setIncludeCommissions(Boolean(checked))} aria-label="Incluir comisiones pendientes" /><span><span className="font-semibold">Comisiones</span><span className="mt-0.5 block text-muted-foreground">Pendientes al cierre</span></span></label>
-                <label className="flex items-start gap-2 rounded-lg border border-border/50 p-2 text-xs"><Checkbox checked={includePerformanceBonuses} disabled={processLoading} onCheckedChange={(checked) => setIncludePerformanceBonuses(Boolean(checked))} aria-label="Incluir bonos de desempeño" /><span><span className="font-semibold">Bonos de desempeño</span><span className="mt-0.5 block text-muted-foreground">Aprobados y sin pagar</span></span></label>
-                <label className="flex items-start gap-2 rounded-lg border border-border/50 p-2 text-xs"><Checkbox checked={includeRecurringBonuses} disabled={processLoading} onCheckedChange={(checked) => setIncludeRecurringBonuses(Boolean(checked))} aria-label="Incluir bonos programados" /><span><span className="font-semibold">Bonos programados</span><span className="mt-0.5 block text-muted-foreground">Aplicables al período</span></span></label>
+                <label className="flex min-w-0 items-start gap-2 rounded-lg border border-border/50 p-2 text-xs"><Checkbox className="shrink-0" checked={includeCommissions} disabled={processLoading} onCheckedChange={(checked) => setIncludeCommissions(Boolean(checked))} aria-label="Incluir comisiones pendientes" /><span className="min-w-0 flex-1 break-words"><span className="font-semibold">Comisiones</span><span className="mt-0.5 block text-muted-foreground">Pendientes al cierre</span></span></label>
+                <label className="flex min-w-0 items-start gap-2 rounded-lg border border-border/50 p-2 text-xs"><Checkbox className="shrink-0" checked={includePerformanceBonuses} disabled={processLoading} onCheckedChange={(checked) => setIncludePerformanceBonuses(Boolean(checked))} aria-label="Incluir bonos de desempeño" /><span className="min-w-0 flex-1 break-words"><span className="font-semibold">Bonos de desempeño</span><span className="mt-0.5 block text-muted-foreground">Aprobados y sin pagar</span></span></label>
+                <label className="flex min-w-0 items-start gap-2 rounded-lg border border-border/50 p-2 text-xs"><Checkbox className="shrink-0" checked={includeRecurringBonuses} disabled={processLoading} onCheckedChange={(checked) => setIncludeRecurringBonuses(Boolean(checked))} aria-label="Incluir bonos programados" /><span className="min-w-0 flex-1 break-words"><span className="font-semibold">Bonos programados</span><span className="mt-0.5 block text-muted-foreground">Aplicables al período</span></span></label>
               </div>
             </div>
             </div>
@@ -1493,7 +1505,8 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
               {previewPayrollFailures.length > 0 && <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-destructive/30 p-3 text-xs text-destructive">{previewPayrollFailures.map((failure: any, index: number) => { const employee = processCandidates.find((item) => item.id === failure.employeeId); return <p key={`${failure.employeeId}-${failure.periodStart}-${index}`}>{employee ? `${employee.firstName} ${employee.lastName}` : 'Empleado'} · {formatDateEs(failure.periodStart)}: {failure.message}</p>; })}</div>}
             </div>}
           </div>
-          <DialogFooter>
+          </div>
+          <DialogFooter className="shrink-0 border-t border-border/60 pt-3">
             {processStep === 'review' && <Button variant="outline" onClick={() => setProcessStep('selection')} disabled={processLoading}>Volver a editar</Button>}
             <Button variant="outline" onClick={() => setProcessDialogOpen(false)} disabled={processLoading}>Cancelar</Button>
             <Button onClick={processStep === 'selection' ? handleProcessPayroll : handleConfirmProcessPayroll} disabled={processLoading || selectedProcessEmployeeIds.length === 0 || (processStep === 'review' && previewPayrollRows.length === 0) || processPeriodCandidatesQuery.isLoading}>
