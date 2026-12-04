@@ -1089,6 +1089,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
   // La contraseña abre una orden a la vez; al cambiar de orden vuelve a pedirse.
   const pricePassword = useEnabledTenantFeatures().has('PURCHASES_PRICE_PASSWORD');
   const [unlockedOrderId, setUnlockedOrderId] = useState<string | null>(null);
+  const directReceipt = useEnabledTenantFeatures().has('PURCHASES_DIRECT_RECEIPT');
   const pricesLocked = (orderId?: string | null) => pricePassword && Boolean(orderId) && orderId !== 'NEW' && String(orderId) !== unlockedOrderId;
   const [pendingApproveOrder, setPendingApproveOrder] = useState<Partial<PurchaseOrder> | null>(null);
   const [approving, setApproving] = useState(false);
@@ -2467,6 +2468,20 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     notes: order.notes,
   });
 
+  // Órdenes aprobadas cuya recepción quedó sin procesar (empresas con ingreso directo).
+  const handleEnterStock = async (orderId: string) => {
+    const toastId = toast.loading('Ingresando al inventario...');
+    try {
+      await purchaseOrdersService.approve(orderId);
+      toast.success('Los productos ingresaron al inventario.', { id: toastId });
+      setPreviewOrder(null);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || e?.message || 'No se pudo ingresar al inventario', { id: toastId });
+    } finally {
+      onRefresh();
+    }
+  };
+
   const renderOrderDetailPanel = () => (<>
     <PriceUnlockDialog open={Boolean(previewOrder) && pricesLocked(previewOrder?.id)} onUnlock={() => setUnlockedOrderId(String(previewOrder?.id))} onClose={() => setPreviewOrder(null)} />
     <SalesDocumentDetailSheet
@@ -2486,6 +2501,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
         {canPerform('PURCHASES_ORDERS', 'read') && canPerform('PURCHASES_ORDERS', 'approve') && isPurchaseOrderInProcess(previewOrder.status) && <Button type="button" className="rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => { setPreviewOrder(null); setPendingApproveOrder(previewOrder); }}><CheckCircle2 className="mr-2 size-4" />Aprobar</Button>}
         {canPerform('PURCHASES_ORDERS', 'edit') && PURCHASE_ORDER_ACTIONABLE_STATUSES.includes(normalizePurchaseOrderStatus(previewOrder.status)) && <Button type="button" variant="outline" className="rounded-xl" onClick={() => { setPreviewOrder(null); setEditingId(String(previewOrder.id)); }}><Pencil className="mr-2 size-4" />Editar</Button>}
         {canPerform('PURCHASES_ORDERS', 'read') && canPerform('PURCHASES_ORDERS', 'reject') && isPurchaseOrderInProcess(previewOrder.status) && <Button type="button" variant="outline" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" onClick={() => { setPreviewOrder(null); setPendingCancelId(String(previewOrder.id)); setCancelReason(''); }}><Ban className="mr-2 size-4" />Rechazar</Button>}
+        {directReceipt && canPerform('PURCHASES_ORDERS', 'approve') && normalizePurchaseOrderStatus(previewOrder.status) === 'APPROVED' && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void handleEnterStock(String(previewOrder.id))}>Ingresar al inventario</Button>}
         {previewOrder.id && normalizePurchaseOrderStatus(previewOrder.status) === 'APPROVED' && <RequestOrderCancellationButton documentType="PURCHASE_ORDER" documentId={String(previewOrder.id)} documentNumber={String(previewOrder.number || '')} />}
       </> : undefined}
       onDownloadPdf={canPerform('PURCHASES_ORDERS', 'export') ? (format) => previewOrder ? void handleDownloadOrderPdf(previewOrder, format) : undefined : undefined}
