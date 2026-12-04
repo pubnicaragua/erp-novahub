@@ -22,6 +22,8 @@ export interface FormSettings {
   adjust?: Partial<Record<InvoicePart, { x?: number; y?: number }>>;
   /** Corrimiento de cada dato del cheque, en mm; se define arrastrándolo con el mouse. */
   checkAdjust?: Record<string, { x?: number; y?: number }>;
+  /** Corrimiento de cada dato del recibo de caja, en mm; se define arrastrándolo con el mouse. */
+  receiptAdjust?: Record<string, { x?: number; y?: number }>;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;
@@ -195,7 +197,7 @@ export function methodGroup(method: string) {
   return /CASH|EFECTIVO/.test(code) ? 'CASH' : '';
 }
 
-export function buildReceiptPages(data: ReceiptFormData, full: boolean, _settings: FormSettings, logo: string): string[] {
+export function buildReceiptPages(data: ReceiptFormData, full: boolean, settings: FormSettings, logo: string): string[] {
   const date = splitDate(data.date);
   const group = methodGroup(data.method);
   const dollars = String(data.currency).toUpperCase() === 'USD';
@@ -216,17 +218,22 @@ export function buildReceiptPages(data: ReceiptFormData, full: boolean, _setting
       + rect(132, 103, 94, 29, 3) + line(132, 118, 94) + column(179, 103, 29)
       + label({ x: 132, y: 126, w: 47, size: 9.5, align: 'center' }, 'Entregué conforme') + label({ x: 179, y: 126, w: 47, size: 9.5, align: 'center' }, 'Recibí conforme');
   }
+  /** Marca el dato para arrastrarlo y le aplica lo que se haya movido (solo sobre el formulario preimpreso). */
+  const part = (key: string, html: string) => {
+    const move = full ? undefined : settings.receiptAdjust?.[key];
+    return html.replace(/<div style="left:(-?[\d.]+)mm;top:(-?[\d.]+)mm;/g, (_match, x, y) => `<div data-part="${key}" style="left:${Number(x) + (Number(move?.x) || 0)}mm;top:${Number(y) + (Number(move?.y) || 0)}mm;`);
+  };
   return [fixed
     + (full ? at({ x: 197, y: 13, w: 31, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
-    + value({ x: 15, y: 42.5, w: 24, align: 'center', size: 11 }, date.day) + value({ x: 39, y: 42.5, w: 24, align: 'center', size: 11 }, date.month) + value({ x: 63, y: 42.5, w: 24, align: 'center', size: 11 }, date.year)
-    + value({ x: 172, y: dollars ? 29 : 41, w: 52, align: 'right', size: 12 }, formatNumber(data.amount))
-    + value({ x: 48, y: 56, w: 174, size: 10.5 }, data.customer)
-    + value({ x: 48, y: 66, w: 174, size: 10 }, amountInWords(data.amount, data.currency))
-    + at({ x: 50, y: 76, w: 172, h: 12, size: 10, wrap: true }, escapeHtml(data.concept), 'overflow:hidden;')
-    + METHOD_BOXES.filter((box) => box.key === group).map((box) => at({ x: box.x, y: 93.8, w: 4.2, size: 11, bold: true, align: 'center' }, 'X')).join('')
-    + value({ x: 38, y: 105, w: 68, size: 10 }, data.bankName)
-    + value({ x: 38, y: 115, w: 68, size: 10 }, data.reference)
-    + value({ x: 112, y: 114, w: 18, size: 10 }, data.exchangeRate ? data.exchangeRate.toFixed(4) : '')];
+    + part('date', value({ x: 15, y: 42.5, w: 24, align: 'center', size: 11 }, date.day) + value({ x: 39, y: 42.5, w: 24, align: 'center', size: 11 }, date.month) + value({ x: 63, y: 42.5, w: 24, align: 'center', size: 11 }, date.year))
+    + part('amount', value({ x: 172, y: dollars ? 29 : 41, w: 52, align: 'right', size: 12 }, formatNumber(data.amount)))
+    + part('customer', value({ x: 48, y: 56, w: 174, size: 10.5 }, data.customer))
+    + part('words', value({ x: 48, y: 66, w: 174, size: 10 }, amountInWords(data.amount, data.currency)))
+    + part('concept', at({ x: 50, y: 76, w: 172, h: 12, size: 10, wrap: true }, escapeHtml(data.concept), 'overflow:hidden;'))
+    + part('method', METHOD_BOXES.filter((box) => box.key === group).map((box) => at({ x: box.x, y: 93.8, w: 4.2, size: 11, bold: true, align: 'center' }, 'X')).join(''))
+    + part('bank', value({ x: 38, y: 105, w: 68, size: 10 }, data.bankName))
+    + part('reference', value({ x: 38, y: 115, w: 68, size: 10 }, data.reference))
+    + part('rate', value({ x: 112, y: 114, w: 18, size: 10 }, data.exchangeRate ? data.exchangeRate.toFixed(4) : ''))];
 }
 
 export function buildPrintDocument(pages: string[], settings: FormSettings, title: string, canvas: { width: number; height: number } = CANVAS): string {

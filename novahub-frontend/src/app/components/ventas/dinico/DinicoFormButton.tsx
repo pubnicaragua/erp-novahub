@@ -113,14 +113,20 @@ export function DinicoFormButton(props: Props) {
   }, [settings]);
   if (!enabled) return null;
   const title = props.kind === 'invoice' ? 'Factura oficial de caja' : props.kind === 'receipt' ? 'Recibo oficial de caja' : props.data.kind === 'credit' ? 'Nota de crédito oficial' : 'Nota de débito oficial';
-  const set = (change: Partial<FormSettings>) => setSettings((current) => ({ ...current, ...change }));
+  // Todo cambio queda guardado al momento: lo que se ve en pantalla es lo que sale al imprimir.
+  const set = (change: Partial<FormSettings>) => setSettings((current) => {
+    const next = { ...current, ...change };
+    localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
+    return next;
+  });
   const number = (key: 'widthMm' | 'heightMm' | 'offsetXMm' | 'offsetYMm', text: string) => (
     <label className="block text-xs font-semibold">{text}
       <Input type="number" step="0.5" value={settings[key]} onChange={(event) => set({ [key]: Number(event.target.value) } as Partial<FormSettings>)} className="mt-1 h-9" />
     </label>
   );
 
-  const buildHtml = async () => {
+  const buildHtml = async (settingsToPrint: FormSettings = settings) => {
+    const settings = settingsToPrint;
     const full = settings.mode === 'FULL';
     const logo = full ? await asDataUrl(logoUrl) : '';
     const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages(props.data, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
@@ -138,23 +144,29 @@ export function DinicoFormButton(props: Props) {
   };
 
   const dragPart = (part: string, dx: number, dy: number) => { setDrags((n) => n + 1); setSettings((current) => {
-    const key = part as InvoicePart;
-    const before = current.adjust?.[key];
+    const field = props.kind === 'receipt' ? 'receiptAdjust' as const : 'adjust' as const;
+    const moved = (current[field] || {}) as Record<string, { x?: number; y?: number }>;
+    const before = moved[part];
     const round = (mm: number) => Math.round(mm * 10) / 10;
-    const next = { ...current, adjust: { ...current.adjust, [key]: { x: round((before?.x || 0) + dx), y: round((before?.y || 0) + dy) } } };
+    const next: FormSettings = { ...current, [field]: { ...moved, [part]: { x: round((before?.x || 0) + dx), y: round((before?.y || 0) + dy) } } };
     localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
     return next;
   }); };
-  // El editor muestra la factura a escala real, sin giro ni corrimiento general: arrastrar a la derecha es mover a la derecha.
-  const editorHtml = open && props.kind === 'invoice' && settings.mode === 'DATA_ONLY'
-    ? buildPrintDocument(buildInvoicePages(props.data, false, settings, '').slice(0, 1), { ...settings, widthMm: 241, heightMm: 140, pageHeightMm: undefined, slot: 0, rotation: 0, rotate180: false, offsetXMm: 0, offsetYMm: 0 }, title)
-    : '';
+  // El editor muestra la hoja tal como se imprime (tamaño, hoja de 11 pulgadas, formulario y corrimiento general), solo sin el giro.
+  const sheetHeight = settings.pageHeightMm && settings.pageHeightMm > settings.heightMm ? settings.pageHeightMm : settings.heightMm;
+  const editorPages = !open || settings.mode !== 'DATA_ONLY' ? []
+    : props.kind === 'invoice' ? buildInvoicePages(props.data, false, settings, '').slice(0, 1)
+    : props.kind === 'receipt' ? buildReceiptPages(props.data, false, settings, '')
+    : [];
+  const editorHtml = editorPages.length ? buildPrintDocument(editorPages, { ...settings, rotation: 0, rotate180: false }, title) : '';
 
   const print = async (remember = true) => {
     if (!(settings.widthMm >= 100 && settings.widthMm <= 300 && settings.heightMm >= 80 && settings.heightMm <= 300)) { toast.error('Revisa el tamaño del papel en milímetros.'); return; }
     try {
       if (remember) localStorage.setItem(storageKey(props.kind), JSON.stringify(settings));
-      printHtml(await buildHtml());
+      const current = remember ? settings : readSettings(props.kind);
+      if (!remember) setSettings(current);
+      printHtml(await buildHtml(current));
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo preparar la impresión.');
@@ -167,12 +179,12 @@ export function DinicoFormButton(props: Props) {
         <Button type="button" variant="outline" size="sm" className={props.className} onClick={() => void print(false)} data-no-action-lock>
           <Printer className="mr-1 size-3.5" aria-hidden="true" /> Imprimir {title.toLowerCase()}
         </Button>
-        <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setOpen(true)} aria-label={`Ajustar impresión: ${title}`} title="Ajustar impresión" data-no-action-lock>
+        <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => { setSettings(readSettings(props.kind)); setDrags((n) => n + 1); setOpen(true); }} aria-label={`Ajustar impresión: ${title}`} title="Ajustar impresión" data-no-action-lock>
           <Settings2 className="size-4" aria-hidden="true" />
         </Button>
       </span>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className={`max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto ${props.kind === 'invoice' ? '!max-w-3xl' : 'max-w-lg'}`} data-no-action-lock>
+        <DialogContent className={`max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto ${props.kind === 'note' ? 'max-w-lg' : '!max-w-3xl'}`} data-no-action-lock>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>Formulario continuo de DINICO. En la ventana de impresión usa márgenes «Ninguno» y escala 100 %.</DialogDescription>
@@ -209,8 +221,8 @@ export function DinicoFormButton(props: Props) {
           {editorHtml && (
             <div className="space-y-2">
               <p className="text-sm font-semibold">Arrastre con el mouse cada dato hasta su lugar. Se guarda solo.</p>
-              <CheckDragEditor html={editorHtml} onMove={dragPart} widthMm={241} heightMm={140} title="Factura: arrastre cada dato" />
-              <Button type="button" variant="outline" size="sm" onClick={() => { const next = { ...settings, adjust: DINICO_INVOICE_ADJUST }; setSettings(next); setDrags((n) => n + 1); localStorage.setItem(storageKey(props.kind), JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
+              <CheckDragEditor html={editorHtml} onMove={dragPart} widthMm={settings.widthMm} heightMm={sheetHeight} scaleX={settings.widthMm / 241} scaleY={settings.heightMm / 140} title={`${title}: arrastre cada dato`} />
+              <Button type="button" variant="outline" size="sm" onClick={() => { const next = props.kind === 'invoice' ? { ...settings, adjust: DINICO_INVOICE_ADJUST } : { ...settings, receiptAdjust: undefined }; setSettings(next); setDrags((n) => n + 1); localStorage.setItem(storageKey(props.kind), JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
             </div>
           )}
           {props.kind === 'invoice' && (
@@ -237,7 +249,7 @@ export function DinicoFormButton(props: Props) {
             </>
           )}
           {preview && <PrintPreview html={preview} settings={settings} />}
-          <p className="text-xs text-muted-foreground">Estos ajustes se guardan en esta computadora.</p>
+          <p className="text-xs text-muted-foreground">Cada cambio se guarda solo en esta computadora.</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button type="button" variant="outline" onClick={printTest}>Hoja de prueba</Button>
