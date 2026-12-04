@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { CheckDragEditor } from './CheckDragEditor';
 import { Printer } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
@@ -11,7 +12,7 @@ import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import type { PaymentMade } from '../../../types';
 import dinicoLogo from '../../ventas/dinico/dinico-logo.png';
-import { DINICO_FORMS_FEATURE, PrintPreview, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
+import { DINICO_FORMS_FEATURE, asDataUrl, printHtml } from '../../ventas/dinico/DinicoFormButton';
 import { DEFAULT_FORM_SETTINGS, buildPrintDocument, buildTestSheet, type FormSettings } from '../../ventas/dinico/officialForms';
 import { buildCheckPages, buildCheckPortrait, buildCheckFullPortrait, bankKeyOf, CHECK_DEFAULTS, CHECK_PORTRAIT, type CheckFormData } from './checkForms';
 import bacLogo from './logo-bac.png';
@@ -28,6 +29,18 @@ function readSettings(): FormSettings {
   try { return { ...DEFAULT_FORM_SETTINGS, ...CHECK_DEFAULTS, mode: 'DATA_ONLY', ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; } catch { return { ...DEFAULT_FORM_SETTINGS, ...CHECK_DEFAULTS }; }
 }
 
+/** Reconstruye la hoja arrastrable cada vez que cambia algo de lo que se imprime. */
+function CheckPreview({ signature, build, onMove }: { signature: string; build: () => Promise<string>; onMove: (part: string, dx: number, dy: number) => void }) {
+  const [html, setHtml] = useState('');
+  useEffect(() => {
+    let live = true;
+    build().then((next) => { if (live) setHtml(next); }).catch((error) => toast.error(error instanceof Error ? error.message : 'No se pudo mostrar el cheque.'));
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+  return html ? <CheckDragEditor html={html} onMove={onMove} /> : <p className="text-xs text-muted-foreground">Preparando la hoja…</p>;
+}
+
 /** Cheque de un pago a proveedor hecho con método «Cheque»: toma banco, número, proveedor y asiento contable del pago. */
 export function CheckFormButton({ payment }: { payment: PaymentMade }) {
   const enabled = useEnabledTenantFeatures().has(DINICO_FORMS_FEATURE);
@@ -35,7 +48,6 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
   const [settings, setSettings] = useState<FormSettings>(readSettings);
   const [concept, setConcept] = useState('');
   const [bankId, setBankId] = useState('');
-  const [preview, setPreview] = useState('');
   const isCheck = String(payment.method || '').toUpperCase() === 'CHECK';
   const active = enabled && isCheck;
   const banks = useTenantQuery(['cheque', 'bancos'], (signal) => api.get<any[]>('/bank-accounts', { signal }), { enabled: active && open });
@@ -59,7 +71,7 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
     </label>
   );
 
-  const buildHtml = async () => {
+  const buildHtml = async (forEditor = false) => {
     if (!bank) throw new Error('Elige la cuenta bancaria del cheque.');
     {
       const full = settings.mode === 'FULL';
@@ -74,11 +86,15 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
         concept: concept.trim() || payment.notes || (payment.supplierInvoice?.number ? `Pago de factura ${payment.supplierInvoice.number}` : ''),
         lines: entry.length ? entry : [{ code: '', description: `Cuentas por pagar · ${payment.supplier?.name || ''}`, debit: amount, credit: 0 }, { code: '', description: `${bank.bankName} ${bank.accountNumber}`, debit: 0, credit: amount }],
       };
+      if (forEditor) {
+        const flat = { ...settings, widthMm: CHECK_PORTRAIT.width, heightMm: CHECK_PORTRAIT.height, pageHeightMm: undefined, rotation: 0 as const, rotate180: false, offsetXMm: 0, offsetYMm: 0 };
+        return buildPrintDocument(buildCheckPortrait(data, settings.checkAdjust), flat, 'Cheque', CHECK_PORTRAIT);
+      }
       const portrait = { ...settings, widthMm: CHECK_PORTRAIT.width, heightMm: CHECK_PORTRAIT.height, pageHeightMm: undefined };
-      if (!full) return buildPrintDocument(buildCheckPortrait(data), portrait, `Cheque ${data.number}`, CHECK_PORTRAIT);
+      if (!full) return buildPrintDocument(buildCheckPortrait(data, settings.checkAdjust), portrait, `Cheque ${data.number}`, CHECK_PORTRAIT);
       const dinico = await asDataUrl(dinicoLogo);
       const logo = BANK_LOGOS[key] ? await asDataUrl(BANK_LOGOS[key]) : '';
-      return buildPrintDocument(buildCheckFullPortrait(data, logo, dinico), portrait, `Cheque ${data.number}`, CHECK_PORTRAIT);
+      return buildPrintDocument(buildCheckFullPortrait(data, logo, dinico, settings.checkAdjust), portrait, `Cheque ${data.number}`, CHECK_PORTRAIT);
     }
   };
   const printTest = () => {
@@ -86,9 +102,14 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
     const h = CHECK_PORTRAIT.height;
     printHtml(buildPrintDocument([buildTestSheet(w, h)], { ...settings, widthMm: w, heightMm: h, pageHeightMm: undefined }, 'Hoja de prueba', { width: w, height: h }));
   };
-  const showPreview = async () => {
-    try { setPreview(await buildHtml()); } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo preparar la vista previa.'); }
-  };
+  // La hoja se muestra sin giro ni corrimiento general, para que arrastrar a la derecha sea mover a la derecha.
+  const movePart = (part: string, dx: number, dy: number) => setSettings((current) => {
+    const before = current.checkAdjust?.[part];
+    const round = (mm: number) => Math.round(mm * 10) / 10;
+    const next = { ...current, checkAdjust: { ...current.checkAdjust, [part]: { x: round((before?.x || 0) + dx), y: round((before?.y || 0) + dy) } } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    return next;
+  });
   const print = async () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
@@ -103,7 +124,7 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
     <>
       <Button type="button" variant="outline" className="gap-2 rounded-xl text-xs" onClick={() => setOpen(true)} data-no-action-lock><Printer className="size-3.5" aria-hidden="true" />Imprimir cheque</Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto" data-no-action-lock>
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] !max-w-2xl overflow-y-auto" data-no-action-lock>
           <DialogHeader>
             <DialogTitle>Cheque {payment.reference || payment.number}</DialogTitle>
             <DialogDescription>Pagar a {payment.supplier?.name || 'el proveedor'}. En la ventana de impresión usa márgenes «Ninguno» y escala 100 %.</DialogDescription>
@@ -123,6 +144,14 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
               <option value="FULL">Diseño completo con el color del banco (no sirve para cobrar)</option>
             </NativeSelect>
           </label>
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Arrastre con el mouse cada dato hasta su lugar. Se guarda solo.</p>
+            {bank ? <CheckPreview signature={JSON.stringify([bank.id, concept, settings.checkAdjust, journals.data?.length])} build={() => buildHtml(true)} onMove={movePart} /> : <p className="text-xs text-muted-foreground">Elija la cuenta del cheque para ver la hoja.</p>}
+            <Button type="button" variant="outline" size="sm" onClick={() => { const next = { ...settings, checkAdjust: undefined }; setSettings(next); localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
+          </div>
+          <details className="rounded-xl border p-3">
+          <summary className="cursor-pointer text-xs font-bold">Opciones de impresora (solo si hace falta)</summary>
+          <div className="mt-2 space-y-3">
           <div className="grid grid-cols-2 gap-3">{num('widthMm', 'Ancho del papel (mm)')}{num('heightMm', 'Alto del papel (mm)')}{num('offsetXMm', 'Mover a la derecha (mm)')}{num('offsetYMm', 'Mover hacia abajo (mm)')}</div>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-semibold">Hoja que espera la impresora
@@ -141,8 +170,10 @@ export function CheckFormButton({ payment }: { payment: PaymentMade }) {
               <option value="0">Sin giro</option><option value="90">Girar 90°</option><option value="180">Girar 180° (si sale al revés)</option><option value="270">Girar 270°</option>
             </NativeSelect>
           </label>
-          {preview && <PrintPreview html={preview} settings={{ ...settings, widthMm: CHECK_PORTRAIT.width, heightMm: CHECK_PORTRAIT.height, pageHeightMm: undefined }} />}
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" variant="outline" onClick={printTest}>Hoja de prueba</Button><Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={printTest}>Hoja de prueba</Button>
+          </div>
+          </details>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button type="button" onClick={() => void print()}>Imprimir</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

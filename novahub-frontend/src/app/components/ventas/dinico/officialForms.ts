@@ -20,6 +20,8 @@ export interface FormSettings {
   freePaper?: boolean;
   /** Corrimiento de cada parte de la factura, en mm (x: derecha; y: abajo). */
   adjust?: Partial<Record<InvoicePart, { x?: number; y?: number }>>;
+  /** Corrimiento de cada dato del cheque, en mm; se define arrastrándolo con el mouse. */
+  checkAdjust?: Record<string, { x?: number; y?: number }>;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;

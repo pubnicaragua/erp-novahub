@@ -111,7 +111,7 @@ export function buildCheckPages(data: CheckFormData, full: boolean, bankLogo: st
 /** Cheque preimpreso en hoja Carta vertical (216 × 279 mm): cheque arriba, concepto en medio y cuadro de cuentas. Posiciones medidas sobre el PDF «CHEQUE FORMATO» que genera el otro sistema de DINICO. */
 export const CHECK_PORTRAIT = { width: 216, height: 279 };
 const PORTRAIT_ROWS = 18;
-export function buildCheckPortrait(data: CheckFormData): string[] {
+export function buildCheckPortrait(data: CheckFormData, shift: Record<string, { x?: number; y?: number }> = {}): string[] {
   const date = splitDate(data.date);
   const words = `** ${amountInWords(data.amount, data.currency).toUpperCase()} **`;
   const rows = data.lines.slice(0, PORTRAIT_ROWS);
@@ -121,30 +121,36 @@ export function buildCheckPortrait(data: CheckFormData): string[] {
   const step = 4.9;
   const firstY = 126.7;
   const lastY = firstY + Math.max(rows.length - 1, 0) * step;
-  const underline = (x: number, w: number) => `<div style="left:${x}mm;top:${lastY + 6.4}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
+  // Cada dato pertenece a una parte que se puede mover: se le suma su corrimiento y se marca para arrastrarla.
+  const x = (part: string, mm: number) => mm + (Number(shift[part]?.x) || 0);
+  const y = (part: string, mm: number) => mm + (Number(shift[part]?.y) || 0);
+  const tag = (part: string, html: string) => html.replace('<div ', `<div data-part="${part}" `);
+  const text = (part: string, box: Box, content: unknown) => tag(part, value({ ...box, x: x(part, box.x), y: y(part, box.y) }, content));
+  const block = (part: string, box: Box, html: string, extra = '') => tag(part, at({ ...box, x: x(part, box.x), y: y(part, box.y) }, html, extra));
+  const underline = (left: number, w: number) => `<div data-part="accounts" style="left:${x('accounts', left)}mm;top:${y('accounts', lastY + 6.4)}mm;width:${w}mm;border-top:0.25mm solid #222"></div>`;
   return [
-    value({ x: 121.5, y: 17.4, w: 26, size: 8 }, data.place)
-    + value({ x: 152, y: 17.4, w: 9.6, size: 8.5, align: 'center' }, String(Number(date.day) || date.day)) + value({ x: 169, y: 17.4, w: 9, size: 8.5, align: 'center' }, String(Number(date.month) || date.month)) + value({ x: 180, y: 17.4, w: 10, size: 8.5, align: 'center' }, String(date.year).slice(-2))
-    + value({ x: 40.9, y: 27.3, w: 120, size: 10.5 }, data.payee)
-    + at({ x: 150, y: 30.3, w: 31, size: 10.5, align: 'right' }, escapeHtml(formatNumber(data.amount)))
-    + value({ x: 28, y: 35.9, w: 165, size: 8.5 }, words)
-    + at({ x: 10.9, y: 92, w: 190, h: 20, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
-    + value({ x: 25.9, y: 106.8, w: 50, size: 8 }, data.number) + value({ x: 81.8, y: 106.8, w: 100, size: 8 }, `${data.bank.name} ${data.bank.account}`)
+    text('date', { x: 121.5, y: 17.4, w: 26, size: 8 }, data.place)
+    + text('date', { x: 152, y: 17.4, w: 9.6, size: 8.5, align: 'center' }, String(Number(date.day) || date.day)) + text('date', { x: 169, y: 17.4, w: 9, size: 8.5, align: 'center' }, String(Number(date.month) || date.month)) + text('date', { x: 180, y: 17.4, w: 10, size: 8.5, align: 'center' }, String(date.year).slice(-2))
+    + text('payee', { x: 40.9, y: 27.3, w: 105, size: 10.5 }, data.payee)
+    + block('amount', { x: 150, y: 30.3, w: 31, size: 10.5, align: 'right' }, escapeHtml(formatNumber(data.amount)))
+    + text('words', { x: 28, y: 35.9, w: 165, size: 8.5 }, words)
+    + block('concept', { x: 10.9, y: 92, w: 190, h: 20, size, wrap: true }, escapeHtml(data.concept), 'line-height:1.15;overflow:hidden;')
+    + text('bank', { x: 25.9, y: 106.8, w: 50, size: 8 }, data.number) + text('bank', { x: 81.8, y: 106.8, w: 100, size: 8 }, `${data.bank.name} ${data.bank.account}`)
     + rows.map((row, i) => {
-      const y = firstY + i * step;
-      return value({ x: 8.5, y, w: 36, size: 9 }, row.code)
-        + at({ x: 45.3, y, w: 100, size: 9 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
-        + value({ x: 135, y, w: 29.3, size: 9, align: 'right' }, formatNumber(row.debit))
-        + value({ x: 168, y, w: 24.2, size: 9, align: 'right' }, formatNumber(row.credit));
+      const top = firstY + i * step;
+      return text('accounts', { x: 8.5, y: top, w: 36, size: 9 }, row.code)
+        + block('accounts', { x: 45.3, y: top, w: 89, size: 9 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
+        + text('accounts', { x: 135, y: top, w: 29.3, size: 9, align: 'right' }, formatNumber(row.debit))
+        + text('accounts', { x: 168, y: top, w: 24.2, size: 9, align: 'right' }, formatNumber(row.credit));
     }).join('')
     + underline(138, 26.3) + underline(168, 24.2)
-    + at({ x: 135, y: lastY + 7.4, w: 29.3, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
-    + at({ x: 168, y: lastY + 7.4, w: 24.2, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
+    + block('accounts', { x: 135, y: lastY + 7.4, w: 29.3, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalDebit)))
+    + block('accounts', { x: 168, y: lastY + 7.4, w: 24.2, size: 9, bold: true, align: 'right' }, escapeHtml(formatNumber(totalCredit))),
   ];
 }
 
 /** Diseño completo del cheque en media carta vertical: cheque, concepto, cuadro de cuentas, firmas, preparado/revisado/aprobado y datos de quien recibe. No sirve para cobrar (falta la línea magnética del banco). */
-export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, dinicoLogo: string): string[] {
+export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, dinicoLogo: string, shift: Record<string, { x?: number; y?: number }> = {}): string[] {
   const { tint, ink } = BANK_STYLES[data.bank.key];
   const box = (x: number, y: number, w: number, h: number, radius = 0) => panel(x, y, w, h, 'transparent', ink, radius);
   const hline = (x: number, y: number, w: number) => `<div style="left:${x}mm;top:${y}mm;width:${w}mm;border-top:0.25mm solid ${ink}"></div>`;
@@ -183,7 +189,7 @@ export function buildCheckFullPortrait(data: CheckFormData, bankLogo: string, di
     box(1, 189, 50, 11), box(51, 189, 44, 11), box(95, 189, 27, 11), box(122, 189, 18, 11),
     small(1, 197, 50, 'NOMBRE'), small(51, 197, 44, 'IDENTIFICACIÓN'), small(95, 197, 27, 'RECIBÍ CONFORME'), small(122, 197, 18, 'FECHA'),
   ].join('');
-  const [data1] = buildCheckPortrait(data);
+  const [data1] = buildCheckPortrait(data, shift);
   // El diseño se dibujó sobre 140 × 216 mm; se estira a la hoja Carta y los datos van encima con sus medidas reales.
   const fit = `<style>.fx > * { position: absolute; white-space: nowrap; line-height: 1.15; }</style><div class="fx" style="left:0;top:0;width:140mm;height:216mm;transform:scale(${(CHECK_PORTRAIT.width / 140).toFixed(4)},${(CHECK_PORTRAIT.height / 216).toFixed(4)});transform-origin:top left">${design}</div>`;
   return [fit + data1];
