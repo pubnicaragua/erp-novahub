@@ -2386,7 +2386,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
           supplier: order.supplier?.name || 'Sin proveedor',
           fields: [
             { label: 'Solicitud de compra', value: order.purchaseRequestNumber || 'No vinculada' },
-            { label: 'Dirección', value: order.address || '—' },
+            ...(fuelTrace ? [] : [{ label: 'Dirección', value: order.address || '—' }]),
             { label: 'Bodega', value: order.warehouse?.name || '—' },
           ],
           lines: (order.items || []).map((item: any) => ({
@@ -2441,7 +2441,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       { label: 'Proveedor', value: order.supplier?.name || 'No disponible' },
       ...(fuelTrace ? [{ label: 'Pedido del proveedor Nº', value: (order as any).supplierOrderCode || 'Sin código' }] : []),
       { label: 'Fecha', value: order.date ? formatDateEs(order.date) : 'No disponible' },
-      { label: 'Dirección', value: order.address || 'No disponible' },
+      ...(fuelTrace ? [] : [{ label: 'Dirección', value: order.address || 'No disponible' }]),
     ],
     lines: (order.items || []).map((item: any, index) => ({
       id: String(item.id || item.productId || index),
@@ -3035,7 +3035,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                       </SelectContent>
                     </Select>
                   </div>
-                <div className="order-2 col-span-2">
+                {!fuelTrace && <div className="order-2 col-span-2">
                   <p className="text-[10px] text-foreground mb-1">Dirección</p>
                   <Input
                     disabled={isNew ? !canPerform('PURCHASES_ORDERS', 'create') : !canPerform('PURCHASES_ORDERS', 'edit')}
@@ -3044,7 +3044,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                     className="h-8 text-xs"
                     placeholder="Dirección de entrega o facturación"
                   />
-                </div>
+                </div>}
                 <div className="order-1 col-span-1 sm:col-span-1">
                   <p className="text-[10px] text-foreground mb-1">Adjuntar evidencia (PDF, imagen, XLSX)</p>
                   <Input
