@@ -261,10 +261,16 @@ function CustomerContactsEditor({
                       size="sm"
                       variant={contact.isPrimary ? 'default' : 'outline'}
                       aria-pressed={contact.isPrimary}
-                      disabled={!contact.name.trim()}
-                      onClick={() => onChange(contacts.map((item, itemIndex) => ({ ...item, isPrimary: itemIndex === index })))}
+                      disabled={!contact.name.trim() && !contact.isPrimary}
+                      onClick={() => {
+                        const nextIsPrimary = !contact.isPrimary;
+                        onChange(contacts.map((item, itemIndex) => ({
+                          ...item,
+                          isPrimary: nextIsPrimary && itemIndex === index,
+                        })));
+                      }}
                       className="gap-1.5"
-                    ><Star className="size-3.5" />{contact.isPrimary ? 'Principal' : 'Marcar principal'}</Button>}
+                    ><Star className="size-3.5" />{contact.isPrimary ? 'Quitar como principal' : 'Marcar principal'}</Button>}
                     <Button
                       type="button"
                       size="icon"
@@ -2043,9 +2049,13 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               <section className="space-y-3">
                 <div><h3 className="text-sm font-black uppercase tracking-widest">Identificación</h3><p className="text-xs text-muted-foreground">El número de cliente se genera automáticamente.</p></div>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre *</label><Input value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} placeholder="Nombre del particular o empresa" className="h-11 rounded-xl" autoFocus /></div>
+                  {newCustomer.type === 'company' && <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label htmlFor="new-customer-company-name" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de la empresa</label><Input id="new-customer-company-name" value={newCustomer.companyName} onChange={(e) => setNewCustomer({ ...newCustomer, companyName: e.target.value })} placeholder="Razón social o nombre comercial" className="h-11 rounded-xl" /></div>}
+                  <div className="space-y-1.5 sm:col-span-2 xl:col-span-2">
+                    <label htmlFor="new-customer-name" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{newCustomer.type === 'company' ? 'Nombre visible del cliente *' : 'Nombre completo *'}</label>
+                    <Input id="new-customer-name" value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} placeholder={newCustomer.type === 'company' ? 'Ej.: Coca-Cola Managua' : 'Nombre y apellidos del cliente'} className="h-11 rounded-xl" autoFocus />
+                    {newCustomer.type === 'company' && <p className="text-[11px] text-muted-foreground">Así aparecerá en la tabla y en los documentos.</p>}
+                  </div>
                   <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tipo *</label><Select value={newCustomer.type} onValueChange={(value) => setNewCustomer({ ...newCustomer, type: value as CustomerDraft['type'] })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="individual">Particular</SelectItem><SelectItem value="company">Empresa</SelectItem></SelectContent></Select></div>
-                  {newCustomer.type === 'company' && <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de empresa</label><Input value={newCustomer.companyName} onChange={(e) => setNewCustomer({ ...newCustomer, companyName: e.target.value })} placeholder="Nombre comercial o corporativo" className="h-11 rounded-xl" /></div>}
                   <CustomerIdentifierInput id="new-customer-tax-id" value={newCustomer.taxId} onChange={(value) => setNewCustomer({ ...newCustomer, taxId: value })} countryCode={newCustomer.countryCode} kind="taxId" className="h-11 rounded-xl" />
                   <CustomerIdentifierInput id="new-customer-ruc" value={newCustomer.ruc} onChange={(value) => setNewCustomer({ ...newCustomer, ruc: value })} countryCode={newCustomer.countryCode} kind="ruc" required={false} className="h-11 rounded-xl" />
                 </div>
@@ -2110,9 +2120,13 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
             <section className="space-y-3">
               <div><h3 className="text-sm font-black uppercase tracking-widest">Identificación</h3><p className="text-xs text-muted-foreground">El código del cliente no se puede modificar.</p></div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <div className="space-y-1.5 sm:col-span-2"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre *</label><Input value={editCustomer.name} onChange={(e) => setEditCustomer({ ...editCustomer, name: e.target.value })} placeholder="Nombre del particular o empresa" className="h-11 rounded-xl" autoFocus /></div>
+                {editCustomer.type === 'company' && <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label htmlFor="edit-customer-company-name" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de la empresa</label><Input id="edit-customer-company-name" value={editCustomer.companyName} onChange={(e) => setEditCustomer({ ...editCustomer, companyName: e.target.value })} placeholder="Razón social o nombre comercial" className="h-11 rounded-xl" /></div>}
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-2">
+                  <label htmlFor="edit-customer-name" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{editCustomer.type === 'company' ? 'Nombre visible del cliente *' : 'Nombre completo *'}</label>
+                  <Input id="edit-customer-name" value={editCustomer.name} onChange={(e) => setEditCustomer({ ...editCustomer, name: e.target.value })} placeholder={editCustomer.type === 'company' ? 'Ej.: Coca-Cola Managua' : 'Nombre y apellidos del cliente'} className="h-11 rounded-xl" autoFocus />
+                  {editCustomer.type === 'company' && <p className="text-[11px] text-muted-foreground">Así aparecerá en la tabla y en los documentos.</p>}
+                </div>
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tipo *</label><Select value={editCustomer.type} onValueChange={(value) => setEditCustomer({ ...editCustomer, type: value as CustomerDraft['type'] })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="individual">Particular</SelectItem><SelectItem value="company">Empresa</SelectItem></SelectContent></Select></div>
-                {editCustomer.type === 'company' && <div className="space-y-1.5 sm:col-span-2 xl:col-span-2"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de empresa</label><Input value={editCustomer.companyName} onChange={(e) => setEditCustomer({ ...editCustomer, companyName: e.target.value })} placeholder="Nombre comercial o corporativo" className="h-11 rounded-xl" /></div>}
                 <CustomerIdentifierInput id="edit-customer-tax-id" value={editCustomer.taxId} onChange={(value) => setEditCustomer({ ...editCustomer, taxId: value })} countryCode={editCustomer.countryCode} kind="taxId" className="h-11 rounded-xl" />
                 <CustomerIdentifierInput id="edit-customer-ruc" value={editCustomer.ruc} onChange={(value) => setEditCustomer({ ...editCustomer, ruc: value })} countryCode={editCustomer.countryCode} kind="ruc" required={false} className="h-11 rounded-xl" />
                 <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</label><Select value={editCustomer.status} onValueChange={(value) => setEditCustomer({ ...editCustomer, status: value as CustomerDraft['status'] })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ACTIVE">Activo</SelectItem><SelectItem value="INACTIVE">Inactivo</SelectItem></SelectContent></Select></div>
