@@ -118,6 +118,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   const [name, setName] = useState('');
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, CommissionDraft>>({});
   const [commissionScope, setCommissionScope] = useState<CommissionScope>(employeeMode ? 'SELLER' : 'GLOBAL');
+  const [goalScope, setGoalScope] = useState<CommissionScope>('SELLER');
   const [goalTitle, setGoalTitle] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [minimumAmount, setMinimumAmount] = useState('');
@@ -305,7 +306,8 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
   const createGoal = useMutation({
     mutationFn: () => {
       const payload = {
-        ...(employeeMode ? { sellerEmployeeId: selectedSellerId } : { sellerId: selectedSellerId }),
+        scope: goalScope,
+        ...(goalScope === 'SELLER' ? (employeeMode ? { sellerEmployeeId: selectedSellerId } : { sellerId: selectedSellerId }) : {}),
         title: goalTitle.trim(), targetAmount: Number(targetAmount), rewardAmount: Number(rewardAmount),
         minimumAmount: minimumAmount ? Number(minimumAmount) : null, minimumReward: minimumReward ? Number(minimumReward) : null,
         stretchAmount: stretchAmount ? Number(stretchAmount) : null, stretchReward: stretchReward ? Number(stretchReward) : null,
@@ -313,7 +315,12 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
       };
       return employeeMode ? hrService.createEmployeeSellerGoal(payload) : salesSellersService.createGoal(payload);
     },
-    onSuccess: () => { setGoalTitle(''); refresh(); toast.success('Meta creada.'); },
+    onSuccess: (goal: any) => {
+      setGoalTitle(''); refresh();
+      toast.success(goalScope === 'GLOBAL'
+        ? `Meta general creada para ${Number(goal?.materializedCount || 0)} vendedores elegibles.`
+        : 'Meta particular creada; reemplaza las metas generales durante su período.');
+    },
     onError: (error: Error) => toast.error(error.message),
   });
   const evaluateGoals = useMutation({
@@ -489,13 +496,15 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
 
       {section === 'metas' && <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         {!historicalOnly && canCreateEmployeeGoals && <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
-          <CardHeader className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"><div><CardTitle>Nueva meta y bono por ventas</CardTitle><p className="mt-1 text-xs text-muted-foreground">El bono se habilita al alcanzar la meta con monto neto facturado; las metas independientes pueden acumularse.</p></div>{canEvaluateEmployeeGoals && <Button size="sm" variant="outline" onClick={() => evaluateGoals.mutate()} disabled={evaluateGoals.isPending}><RefreshCw className="mr-2 size-4" />Evaluar avances</Button>}</CardHeader>
+          <CardHeader className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"><div><CardTitle>Nueva meta y bono por ventas</CardTitle><p className="mt-1 text-xs text-muted-foreground">El bono se habilita al alcanzar la meta con monto neto facturado. Una meta particular reemplaza las generales que coincidan en fechas; las metas independientes pueden acumularse.</p></div>{canEvaluateEmployeeGoals && <Button size="sm" variant="outline" onClick={() => evaluateGoals.mutate()} disabled={evaluateGoals.isPending}><RefreshCw className="mr-2 size-4" />Evaluar avances</Button>}</CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
-            <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)]">
-              <div className="min-w-0 space-y-2"><Label htmlFor="seller-goal-seller">{employeeMode ? 'Empleado vendedor' : 'Vendedor'}</Label><Select value={selectedSellerId} onValueChange={setSelectedSellerId}><SelectTrigger id="seller-goal-seller" className="max-w-full"><SelectValue placeholder={employeeMode ? 'Seleccionar empleado' : 'Seleccionar vendedor'} /></SelectTrigger><SelectContent>{sellers.filter((seller) => seller.isActive).map((seller) => <SelectItem key={seller.id} value={seller.id}>{seller.name} · {seller.code}</SelectItem>)}</SelectContent></Select></div>
+            <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2"><Label htmlFor="seller-goal-scope">Alcance de la meta</Label><Select value={goalScope} onValueChange={(value) => setGoalScope(value as CommissionScope)}><SelectTrigger id="seller-goal-scope" className="max-w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="GLOBAL">General de esta sucursal</SelectItem><SelectItem value="SELLER">Particular por vendedor</SelectItem></SelectContent></Select></div>
+              {goalScope === 'SELLER' && <div className="min-w-0 space-y-2"><Label htmlFor="seller-goal-seller">{employeeMode ? 'Empleado vendedor' : 'Vendedor'}</Label><Select value={selectedSellerId} onValueChange={setSelectedSellerId}><SelectTrigger id="seller-goal-seller" className="max-w-full"><SelectValue placeholder={employeeMode ? 'Seleccionar empleado' : 'Seleccionar vendedor'} /></SelectTrigger><SelectContent>{sellers.filter((seller) => seller.isActive).map((seller) => <SelectItem key={seller.id} value={seller.id}>{seller.name} · {seller.code}</SelectItem>)}</SelectContent></Select></div>}
               <div className="min-w-0 space-y-2"><Label htmlFor="seller-goal-currency">Moneda de la meta</Label><Select value={effectiveGoalCurrency} onValueChange={setGoalCurrency}><SelectTrigger id="seller-goal-currency" className="max-w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">Córdobas (NIO)</SelectItem><SelectItem value="USD">Dólares (USD)</SelectItem></SelectContent></Select></div>
             </div>
-            {employeeMode && <div className="sm:col-span-2"><Button type="button" variant="outline" disabled={!selectedSellerId || selectedSellerId === 'all'} onClick={() => showSellerDetails()}><Eye className="mr-2 size-4" />Ver ventas del empleado</Button></div>}
+            <p className="text-xs text-muted-foreground sm:col-span-2">{goalScope === 'GLOBAL' ? 'Aplica a vendedores habilitados para bonos en esta sucursal. Si un vendedor tiene una meta particular en fechas que se cruzan, se aplicará la particular.' : 'La meta se asigna solo al vendedor elegido y reemplaza sus metas generales durante las fechas coincidentes.'}</p>
+            {employeeMode && goalScope === 'SELLER' && <div className="sm:col-span-2"><Button type="button" variant="outline" disabled={!selectedSellerId || selectedSellerId === 'all'} onClick={() => showSellerDetails()}><Eye className="mr-2 size-4" />Ver ventas del empleado</Button></div>}
             <div className="space-y-2 sm:col-span-2"><Label htmlFor="seller-goal-title">Descripción</Label><Input id="seller-goal-title" value={goalTitle} onChange={(event) => setGoalTitle(event.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="seller-goal-start">Desde</Label><Input id="seller-goal-start" type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="seller-goal-end">Hasta</Label><Input id="seller-goal-end" type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} /></div>
@@ -505,19 +514,20 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
             <div className="space-y-2"><Label htmlFor="seller-goal-minimum-reward">Recompensa mínima ({effectiveGoalCurrency})</Label><Input id="seller-goal-minimum-reward" type="number" min="0.01" step="0.01" value={minimumReward} onChange={(event) => setMinimumReward(event.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="seller-goal-stretch">Nivel superior ({effectiveGoalCurrency}, opcional)</Label><Input id="seller-goal-stretch" type="number" min="0.01" step="0.01" value={stretchAmount} onChange={(event) => setStretchAmount(event.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="seller-goal-stretch-reward">Recompensa superior ({effectiveGoalCurrency})</Label><Input id="seller-goal-stretch-reward" type="number" min="0.01" step="0.01" value={stretchReward} onChange={(event) => setStretchReward(event.target.value)} /></div>
-            {!allowsSellerGoalBonuses && <p className="text-sm text-amber-600 dark:text-amber-400 sm:col-span-2">Este vendedor está configurado para recibir solo comisiones. Cambia su modalidad para habilitar bonos por metas.</p>}
-            <Button className="sm:col-span-2" disabled={!selectedSellerId || !allowsSellerGoalBonuses || !goalTitle.trim() || !targetAmount || !rewardAmount || createGoal.isPending} onClick={() => createGoal.mutate()}><Plus className="mr-2 size-4" />Crear meta y bono</Button>
+            {goalScope === 'SELLER' && !allowsSellerGoalBonuses && <p className="text-sm text-amber-600 dark:text-amber-400 sm:col-span-2">Este vendedor está configurado para recibir solo comisiones. Cambia su modalidad para habilitar bonos por metas.</p>}
+            <Button className="sm:col-span-2" disabled={(goalScope === 'SELLER' && (!selectedSellerId || !allowsSellerGoalBonuses)) || !goalTitle.trim() || !targetAmount || !rewardAmount || createGoal.isPending} onClick={() => createGoal.mutate()}><Plus className="mr-2 size-4" />Crear meta y bono</Button>
           </CardContent>
         </Card>}
         <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
           <CardHeader><CardTitle>Seguimiento de metas y bonos</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {goalsQuery.isPending ? <p className="text-sm text-muted-foreground">Cargando metas…</p> : (goalsQuery.data || []).length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay metas configuradas.</p> : (goalsQuery.data || []).map((goal) => {
-              const progress = Math.min(100, goal.targetAmount > 0 ? (goal.achievedAmount / goal.targetAmount) * 100 : 0);
+              const achievedAmount = Number(goal.achievedAmount || 0);
+              const progress = Math.min(100, goal.targetAmount > 0 ? (achievedAmount / goal.targetAmount) * 100 : 0);
               return <div key={goal.id} className="rounded-xl border border-border p-3">
-                <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{goal.title}</p><p className="text-xs text-muted-foreground">{goal.seller?.name || 'Empleado vendedor'} · {goal.periodStartDate || goal.periodStart.slice(0, 10)} — {goal.periodEndDate || goal.periodEnd.slice(0, 10)}</p></div>{goal.award && <Badge variant={['SUSPENDED', 'REVIEW_REQUIRED'].includes(goal.award.status) ? 'destructive' : goal.award.status === 'PENDING_APPROVAL' ? 'secondary' : 'default'}>{goalAwardStatusLabels[goal.award.status] || 'Estado registrado'}</Badge>}</div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{goal.title}</p><p className="text-xs text-muted-foreground">{goal.seller?.name || (goal.isGlobalTemplate ? 'Meta general · sin vendedores aplicables' : 'Empleado vendedor')} · {goal.periodStartDate || goal.periodStart.slice(0, 10)} — {goal.periodEndDate || goal.periodEnd.slice(0, 10)}</p></div><div className="flex flex-wrap items-center justify-end gap-2">{goal.scope && <Badge variant="outline">{goal.status === 'SUPERSEDED' ? 'General reemplazada' : goal.scope === 'GLOBAL' ? 'General de sucursal' : 'Particular'}</Badge>}{goal.award && <Badge variant={['SUSPENDED', 'REVIEW_REQUIRED'].includes(goal.award.status) ? 'destructive' : goal.award.status === 'PENDING_APPROVAL' ? 'secondary' : 'default'}>{goalAwardStatusLabels[goal.award.status] || 'Estado registrado'}</Badge>}</div></div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div>
-                <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><span>{money(goal.achievedAmount, goal.currency)} de {money(goal.targetAmount, goal.currency)}</span>{goal.award && <span>Bono {money(goal.award.amount, goal.award.currency)} · {goalLevel(goal.award.level)} · Saldo {money(goal.award.payableAmount ?? Math.max(0, Number(goal.award.amount) - Number(goal.award.paidAmount || 0)), goal.award.currency)}</span>}</div>
+                <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><span>{goal.isGlobalTemplate ? 'La campaña se asignará cuando haya vendedores elegibles.' : `${money(achievedAmount, goal.currency)} de ${money(goal.targetAmount, goal.currency)}`}</span>{goal.award && <span>Bono {money(goal.award.amount, goal.award.currency)} · {goalLevel(goal.award.level)} · Saldo {money(goal.award.payableAmount ?? Math.max(0, Number(goal.award.amount) - Number(goal.award.paidAmount || 0)), goal.award.currency)}</span>}</div>
                 {goal.award?.status === 'PENDING_APPROVAL' && canApproveEmployeeAwards && <Button className="mt-3" size="sm" onClick={() => approveAward.mutate(goal.award!.id)} disabled={approveAward.isPending}><BadgeCheck className="mr-2 size-4" />Aprobar recompensa</Button>}
                 {employeeMode && goal.award?.status === 'APPROVED' && canEditEmployeeCommissionConfig && <div className="mt-3 flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant={goal.award.payrollRequested ? 'secondary' : 'outline'} onClick={() => setAwardPayroll.mutate({ id: goal.award!.id, requested: !goal.award!.payrollRequested })} disabled={setAwardPayroll.isPending}><CircleDollarSign className="mr-2 size-4" />{goal.award.payrollRequested ? 'Retirar de próxima nómina' : 'Programar próxima nómina'}</Button><span className="text-xs text-muted-foreground">{goal.award.payrollRequested ? 'Se incluirá al generar la próxima nómina.' : 'Quedará pendiente para pago directo hasta que lo programes.'}</span></div>}
               </div>;

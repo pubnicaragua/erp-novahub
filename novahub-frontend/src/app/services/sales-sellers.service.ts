@@ -12,7 +12,11 @@ export interface SalesSeller {
 
 export interface SalesSellerGoal {
   id: string;
-  sellerId: string;
+  sellerId?: string | null;
+  scope?: 'GLOBAL' | 'SELLER';
+  isGlobalTemplate?: boolean;
+  sourceTemplateId?: string | null;
+  materializedCount?: number;
   title: string;
   targetAmount: number;
   rewardAmount: number;
@@ -26,9 +30,9 @@ export interface SalesSellerGoal {
   periodStartDate?: string;
   periodEndDate?: string;
   status: string;
-  achievedAmount: number;
+  achievedAmount: number | null;
   award?: { id: string; amount: number; paidAmount?: number; payableAmount?: number; payrollRequested?: boolean; currency: string; level: string; status: string } | null;
-  seller: Pick<SalesSeller, 'id' | 'code' | 'name'>;
+  seller?: Pick<SalesSeller, 'id' | 'code' | 'name'> | null;
 }
 
 export interface SalesSellerCommission {
