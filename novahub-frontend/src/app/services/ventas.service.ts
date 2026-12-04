@@ -348,6 +348,7 @@ export const invoicesService = {
   getLookup: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<any>>('/sales/invoices/lookup', { params: filters as any, signal }),
   getLookupById: (id: string, signal?: AbortSignal) => api.get<any>(`/sales/invoices/lookup/${id}`, { signal }),
   getNextNumber: () => api.get<string>('/sales/invoices/next-number'),
+  setNextNumber: (next: number) => api.put<{ nextNumber: string }>('/sales/invoices/next-number', { next }),
   getSeriesConfiguration: () => api.get<InvoiceSeriesConfiguration>('/sales/invoice-series'),
   saveSeriesConfiguration: (data: { documentType: 'SALES_INVOICE' | 'POS_INVOICE'; prefix?: string | null; shareWithOtherType?: boolean }) =>
     api.put<any>('/sales/invoice-series', data),

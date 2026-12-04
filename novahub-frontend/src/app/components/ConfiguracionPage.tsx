@@ -1,3 +1,4 @@
+import { NextInvoiceNumberCard } from './configuracion/NextInvoiceNumberCard';
 import React from 'react';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1372,6 +1373,7 @@ export function ConfiguracionPage({ initialTab = 'branding', onTabChange, isSide
 
         {/* ══════════ TAB: BRANDING ══════════ */}
         <TabsContent value="branding" className="space-y-6 mt-0">
+          {user?.isTenantAdmin && tenantFeatures.has('SALES_EDIT_NEXT_INVOICE') && <NextInvoiceNumberCard />}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 xl:grid-cols-3 gap-6">
 
             {/* Left: Presets + Colors */}
