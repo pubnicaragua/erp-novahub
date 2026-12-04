@@ -267,6 +267,22 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
     return () => window.clearTimeout(timeout);
   }, [highlightedAlertId]);
 
+  const [approvingOrderId, setApprovingOrderId] = useState('');
+  const handleApproveOrder = async (order: SalesOrder) => {
+    if (!canPerform('SALES_ORDERS', 'approve') || approvingOrderId) return;
+    setApprovingOrderId(order.id);
+    try {
+      await salesOrdersService.update(order.id, { status: 'APPROVED' } as Partial<SalesOrder>);
+      toast.success(`Orden ${order.number} aprobada`);
+      setDetailOrder(null);
+      await onRefresh();
+    } catch (error) {
+      toast.apiFailure(error, 'No se pudo aprobar la orden de venta.');
+    } finally {
+      setApprovingOrderId('');
+    }
+  };
+
   const handleInvoiceOrder = async (order: SalesOrder, toCash = false) => {
     if (!canPerform('SALES_ORDERS', 'convert')) {
       toast.error('No tienes permiso para convertir órdenes en facturas');
@@ -988,11 +1004,11 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                     onClick={() => void handleSaveOrder('DRAFT')}>
                     <><Save className="mr-2 size-4" />Guardar</>
                   </Button>
-                  {canPerform('SALES_ORDERS', 'convert') && <Button data-testid="sales-order-create-invoice" className="w-full rounded-xl bg-primary px-6 font-black uppercase text-[10px] tracking-widest text-primary-foreground shadow-xl shadow-primary/20 hover:bg-primary/90 hover:text-primary-foreground sm:w-auto"
+                  {canPerform('SALES_ORDERS', 'convert') && canPerform('SALES_ORDERS', 'approve') && <Button data-testid="sales-order-create-invoice" className="w-full rounded-xl bg-primary px-6 font-black uppercase text-[10px] tracking-widest text-primary-foreground shadow-xl shadow-primary/20 hover:bg-primary/90 hover:text-primary-foreground sm:w-auto"
                     onClick={() => void handleSaveOrder('DRAFT', { onPersisted: onGenerateInvoice })}>
                     <><Check className="mr-2 size-4" />Crear factura</>
                   </Button>}
-                  {canPerform('SALES_ORDERS', 'convert') && <SalesActionTooltip label={hasOpenCash ? 'Enviar orden de venta a Caja' : 'No hay una caja abierta en esta sucursal'}><Button
+                  {canPerform('SALES_ORDERS', 'convert') && canPerform('SALES_ORDERS', 'approve') && <SalesActionTooltip label={hasOpenCash ? 'Enviar orden de venta a Caja' : 'No hay una caja abierta en esta sucursal'}><Button
                     type="button"
                     data-testid="sales-order-send-cash"
                     variant="outline"
@@ -1648,6 +1664,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                   documentLabel="orden de venta"
                   onSend={() => handleWhatsApp(row)}
                 />
+                {canPerform('SALES_ORDERS', 'approve') && normalizeOrderStatus(row.status) === 'DRAFT' && <SalesActionTooltip label="Aprobar orden de venta"><Button type="button" aria-label={`Aprobar orden ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-emerald-600 hover:bg-emerald-500/10" disabled={approvingOrderId === row.id} onClick={(event) => { event.stopPropagation(); void handleApproveOrder(row); }}><Check className="size-4" /></Button></SalesActionTooltip>}
                 <SalesActionTooltip label="Abrir orden de venta"><Button type="button" aria-label={`Ver orden ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-muted/40 hover:text-muted-foreground transition-colors" onClick={() => setDetailOrder(row)}><Eye className="size-4 text-muted-foreground" /></Button></SalesActionTooltip>
                 {canPerform('SALES_ORDERS', 'cancel') &&
                   normalizeOrderStatus(row.status) === 'DRAFT' &&
@@ -1692,8 +1709,9 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
             onSend={() => handleWhatsApp(detailOrder)}
             showLabel
           />
-          {canPerform('SALES_ORDERS', 'convert') && ['DRAFT', 'APPROVED'].includes(normalizeOrderStatus(detailOrder.status)) && !detailOrder.invoiceId && !detailOrder.invoiceNumber && <Button type="button" className="rounded-xl bg-primary text-primary-foreground" disabled={invoicingOrderId === detailOrder.id} onClick={() => { const order = detailOrder; setDetailOrder(null); void handleInvoiceOrder(order); }}><ArrowRightCircle className="mr-2 size-4" />Facturar</Button>}
-          {canPerform('SALES_ORDERS', 'convert') && ['DRAFT', 'APPROVED'].includes(normalizeOrderStatus(detailOrder.status)) && !detailOrder.invoiceId && !detailOrder.invoiceNumber && <SalesActionTooltip label={hasOpenCash ? 'Enviar orden de venta a Caja' : 'No hay una caja abierta en esta sucursal'}><Button type="button" variant="outline" aria-label="Enviar orden de venta a Caja" className={cn('rounded-xl', !hasOpenCash && 'cursor-not-allowed opacity-50')} disabled={invoicingOrderId === detailOrder.id || !hasOpenCash} onClick={() => { const order = detailOrder; setDetailOrder(null); void handleInvoiceOrder(order, true); }}><Inbox className="mr-2 size-4" />Caja</Button></SalesActionTooltip>}
+          {canPerform('SALES_ORDERS', 'approve') && normalizeOrderStatus(detailOrder.status) === 'DRAFT' && <Button type="button" className="rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" disabled={approvingOrderId === detailOrder.id} onClick={() => void handleApproveOrder(detailOrder)}><Check className="mr-2 size-4" />Aprobar orden</Button>}
+          {canPerform('SALES_ORDERS', 'convert') && (canPerform('SALES_ORDERS', 'approve') ? ['DRAFT', 'APPROVED'] : ['APPROVED']).includes(normalizeOrderStatus(detailOrder.status)) && !detailOrder.invoiceId && !detailOrder.invoiceNumber && <Button type="button" className="rounded-xl bg-primary text-primary-foreground" disabled={invoicingOrderId === detailOrder.id} onClick={() => { const order = detailOrder; setDetailOrder(null); void handleInvoiceOrder(order); }}><ArrowRightCircle className="mr-2 size-4" />Facturar</Button>}
+          {canPerform('SALES_ORDERS', 'convert') && (canPerform('SALES_ORDERS', 'approve') ? ['DRAFT', 'APPROVED'] : ['APPROVED']).includes(normalizeOrderStatus(detailOrder.status)) && !detailOrder.invoiceId && !detailOrder.invoiceNumber && <SalesActionTooltip label={hasOpenCash ? 'Enviar orden de venta a Caja' : 'No hay una caja abierta en esta sucursal'}><Button type="button" variant="outline" aria-label="Enviar orden de venta a Caja" className={cn('rounded-xl', !hasOpenCash && 'cursor-not-allowed opacity-50')} disabled={invoicingOrderId === detailOrder.id || !hasOpenCash} onClick={() => { const order = detailOrder; setDetailOrder(null); void handleInvoiceOrder(order, true); }}><Inbox className="mr-2 size-4" />Caja</Button></SalesActionTooltip>}
           {canPerform('SALES_ORDERS', 'cancel') && normalizeOrderStatus(detailOrder.status) === 'DRAFT' && !detailOrder.invoiceId && !detailOrder.invoiceNumber && <Button type="button" variant="outline" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" onClick={() => { setDetailOrder(null); setPendingCancelId(detailOrder.id); }}><Ban className="mr-2 size-4" />Anular</Button>}
           {normalizeOrderStatus(detailOrder.status) === 'APPROVED' && !detailOrder.invoiceId && !detailOrder.invoiceNumber && <RequestOrderCancellationButton documentType="SALES_ORDER" documentId={detailOrder.id} documentNumber={detailOrder.number} />}
         </> : undefined}

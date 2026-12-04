@@ -2484,7 +2484,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
   const handleSaveDoc = async (newStatus: 'DRAFT' | 'IN_PROCESS' = 'DRAFT') => {
     if (editingId === 'NEW' ? !canPerform('PURCHASES_ORDERS', 'create') : !canPerform('PURCHASES_ORDERS', 'edit')) return;
     if (!localDoc?.supplierId) return toast.error('Debe seleccionar un proveedor');
-    if (!String(localDoc.address || '').trim()) return toast.error('Debe ingresar la dirección');
+    if (!fuelTrace && !String(localDoc.address || '').trim()) return toast.error('Debe ingresar la dirección');
     if ((localDoc.items || []).length === 0) return toast.error('Debe agregar al menos un ítem');
     if ((localDoc.items || []).some((it: any) => !String(it.code || '').trim() || !String(it.name || '').trim())) {
       return toast.error('Cada ítem requiere código y nombre');
