@@ -9,6 +9,7 @@ import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { priceListCustomersService, type PriceList, type PriceListItem, type PriceListMatrixProduct } from '../../services/price-lists.service';
 import { formatSalesAmount } from '../../utils/salesPriceList';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 
 const ALL = 'all';
 const NONE = 'none';
@@ -93,7 +94,8 @@ export function PriceListCustomersDialog({ open, onOpenChange, lists, initialLis
             <tbody>
               {result.data.map((customer) => <tr key={customer.id} className="border-t">
                 <td className="sticky left-0 max-w-[18rem] bg-background px-3 py-1.5">
-                  <p className="truncate font-medium">{customer.name}</p>
+                  <p className="truncate font-medium">{getCustomerDisplayName(customer)}</p>
+                  {getCustomerDisplaySubtitle(customer) && <p className="truncate text-xs text-muted-foreground">{getCustomerDisplaySubtitle(customer)}</p>}
                   <p className="truncate text-xs text-muted-foreground">{customer.priceList ? customer.priceList.name : 'Sin lista asignada'}</p>
                 </td>
                 {columns.map((product) => <td key={product.id} className="whitespace-nowrap border-l px-3 py-1.5 text-right tabular-nums">{priceOf(customer.priceList?.id, product.id)}</td>)}

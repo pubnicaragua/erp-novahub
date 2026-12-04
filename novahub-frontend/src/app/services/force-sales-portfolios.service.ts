@@ -18,6 +18,9 @@ export type PortfolioCustomer = {
     id: string;
     code?: string | null;
     name: string;
+    companyName?: string | null;
+    contactName?: string | null;
+    contacts?: Array<{ name?: string | null }>;
     address?: string | null;
     city?: string | null;
     department?: string | null;
@@ -71,6 +74,8 @@ export type AvailablePortfolioCustomer = {
   code: string;
   name: string;
   companyName?: string | null;
+  contactName?: string | null;
+  contacts?: Array<{ name?: string | null }>;
   taxId?: string | null;
   ruc?: string | null;
   address?: string | null;

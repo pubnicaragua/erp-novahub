@@ -43,6 +43,7 @@ import { fetchAllReportPages, useTenantQuery } from '../../hooks/useTenantQuery'
 import { CustomerCountrySelect, CustomerIdentifierInput, CustomerPhoneInput, useCustomerFormOptions, countryNameForForm } from './CustomerContactFields';
 import { countryCodeFromLegacy, customerRucRequired, formatCustomerPhoneForDisplay, identifierComparisonKey, isCustomerIdentifierValid, isCustomerImportPhoneValid, isCustomerPhoneValid, normalizeCustomerPhone } from '../../utils/customer-data';
 import { normalizeNicaraguanRuc } from '../../utils/nicaraguan-ruc';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import { resolveMissingRucCreditDecision } from '../../utils/customer-credit-confirmation';
 import { aggregateCustomerHistory, mergeCustomerHistoryByIdentifier, prepareCustomerHistoryForImport, type CustomerHistoryImportOptions, type CustomerHistorySourceRow } from '../../utils/customer-history-import';
 import { buildCustomerHistoryTemplateHeaders, DEFAULT_CUSTOMER_HISTORY_PROFILE, normalizeCustomerHistoryProfile, type CustomerHistoryProfile } from '../../utils/customer-history-profile';
@@ -1041,8 +1042,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       const matchingRows = exportCustomersRows.filter((customer) => {
         const customerStatus = String(customer.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
         const customerType = String(customer.type || '').toUpperCase();
-        const matchesSearch = !normalizedSearch || [customer.name, customer.companyName, customer.email, customer.code, customer.phone]
-          .some((value) => String(value || '').toLocaleLowerCase('es').includes(normalizedSearch));
+        const matchesSearch = customerMatchesSearch(customer, normalizedSearch);
         return matchesSearch
           && (statusFilter === 'ALL' || customerStatus === statusFilter)
           && (customerTypeFilter === 'ALL' || customerType === customerTypeFilter);
@@ -1118,14 +1118,8 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     refetchOnWindowFocus: false,
   });
   const fallbackSummaryRows = hasColumnValueFilters ? columnFilterSummaryQuery.data : undefined;
-  const summarySearchRows = (fallbackSummaryRows || []).filter((customer) => {
-    const search = searchTerm.toLowerCase();
-    return String(customer.name || '').toLowerCase().includes(search)
-      || String(customer.companyName || '').toLowerCase().includes(search)
-      || String(customer.email || '').toLowerCase().includes(search)
-      || String(customer.code || '').toLowerCase().includes(search)
-      || String(customer.phone || '').toLowerCase().includes(search);
-  });
+  // El fallback ya filtra en backend e incluye los nombres de contactos relacionados.
+  const summarySearchRows = fallbackSummaryRows || [];
   const summaryRowsWithoutTypeFilter = colFilters.applyTo(summarySearchRows.filter((customer) => {
     const customerStatus = String(customer.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
     return statusFilter === 'ALL' || customerStatus === statusFilter;
@@ -1495,11 +1489,8 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       headerExtra: <ColumnFilterMenu label="Nombre" options={[{ value: '__empty__', label: 'Sin nombre' }]} selected={colFilters.state.name?.values || []} onSelect={(values) => colFilters.setValues('name', values)} sort={colFilters.state.name?.sort || null} onSort={(sort) => colFilters.setSort('name', sort)} sortOptions={[{ value: 'asc', label: 'A → Z (alfabético)' }, { value: 'desc', label: 'Z → A (alfabético inverso)' }]} />,
       render: (val, row) => {
         const isCompany = String(row.type || '').toUpperCase() === 'COMPANY';
-        const companyName = String(row.companyName || '').trim();
-        const mainName = isCompany ? companyName || String(row.name || '').trim() : String(val || '').trim();
-        const contactName = isCompany
-          ? String(row.primaryContact?.name || row.contactName || (companyName ? row.name : '') || '').trim()
-          : '';
+        const mainName = isCompany ? getCustomerDisplayName(row) : String(val || '').trim();
+        const contactName = isCompany ? getCustomerDisplaySubtitle(row) : '';
         const showContact = contactName && contactName.toLocaleLowerCase('es-NI') !== mainName.toLocaleLowerCase('es-NI');
         return <span className="block min-w-0"><span className="block truncate text-[13px] font-medium text-foreground">{mainName || 'Sin nombre'}</span>{showContact && <span className="block truncate text-[11px] text-muted-foreground">{contactName}</span>}</span>;
       }

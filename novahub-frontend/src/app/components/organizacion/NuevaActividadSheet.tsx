@@ -11,6 +11,7 @@ import { cn } from '../ui/utils';
 import { useAuth } from '../../contexts/AuthContext';
 import { eventsService, remindersService, tasksService } from '../../services/actividades.service';
 import { customersService } from '../../services/ventas.service';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import type { OrgUser } from '../../services/organizacion.service';
 import { toast } from '../../services/toast';
 import { Field, NativeSelect, controlClass } from './OrgBits';
@@ -121,7 +122,7 @@ function NuevaActividadForm({ onOpenChange, initialKind, initialDate, timezone, 
           title: title.trim(), description: description.trim() || undefined, dueDate: start.toISOString(), priority,
           assignedTo: [user.id],
           ...(estimate.trim() ? { estimatedMinutes: Number(estimate) } : {}),
-          ...(customer ? { customFields: { cliente: customer.companyName || customer.name, clienteId: customer.id } } : {}),
+          ...(customer ? { customFields: { cliente: getCustomerDisplayName(customer), clienteId: customer.id } } : {}),
         } as never);
         toast.success('Tarea creada. También aparece en Actividades.');
       } else if (kind === 'REMINDER') {
@@ -297,7 +298,7 @@ function NuevaActividadForm({ onOpenChange, initialKind, initialDate, timezone, 
                     <Field label="Cliente (opcional)" htmlFor="org-customer" hint="Asocia la tarea a un cliente existente.">
                       <NativeSelect id="org-customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
                         <option value="">Sin cliente</option>
-                        {customerList.map((c) => <option key={c.id} value={c.id}>{c.companyName || c.name}</option>)}
+                        {customerList.map((c) => <option key={c.id} value={c.id}>{getCustomerDisplayName(c)}{getCustomerDisplaySubtitle(c) ? ` · ${getCustomerDisplaySubtitle(c)}` : ''}</option>)}
                       </NativeSelect>
                     </Field>
                   )}

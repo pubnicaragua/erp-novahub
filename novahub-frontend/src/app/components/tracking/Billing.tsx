@@ -22,6 +22,7 @@ import type { NotificationDomainRefreshDetail } from '../../services/notificatio
 import { beginNotificationAction, completeNotificationAction } from '../../services/notification-action-coordinator';
 import { publicLinkUrl } from '../../services/public-access.service';
 import { customersService } from '../../services/ventas.service';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { buildCustomerWhatsAppUrl } from '../ventas/WhatsAppActionButton';
 import {
   logisticsService,
@@ -81,7 +82,7 @@ export function Billing() {
   const [defaultRate, setDefaultRate] = useState('0');
   const [customerId, setCustomerId] = useState('');
   const [customerName, setCustomerName] = useState('');
-  const [customers, setCustomers] = useState<Array<{ id: string; name: string; code?: string }>>([]);
+  const [customers, setCustomers] = useState<Array<{ id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }>; code?: string }>>([]);
   const [date, setDate] = useState(today());
   const [dueDate, setDueDate] = useState('');
   const [preview, setPreview] = useState<BillingPreviewResult | null>(null);
@@ -164,7 +165,7 @@ export function Billing() {
       .then((response: any) => {
         const payload = response?.data ?? response;
         const list = Array.isArray(payload) ? payload : payload?.items || payload?.rows || [];
-        setCustomers(list.filter((customer: any) => customer?.id && customer?.name).map((customer: any) => ({ id: customer.id, name: customer.name, code: customer.code })));
+        setCustomers(list.filter((customer: any) => customer?.id && customer?.name).map((customer: any) => ({ id: customer.id, name: customer.name, companyName: customer.companyName, contactName: customer.contactName, contacts: customer.contacts, code: customer.code })));
       })
       .catch(() => setCustomers([]));
   }, []);
@@ -428,9 +429,9 @@ export function Billing() {
 
   const summary = data?.summary;
   const customerOptions = useMemo(() => customers.map((customer) => ({
-    label: customer.name,
+    label: getCustomerDisplayName(customer),
     value: customer.id,
-    description: customer.code || 'Cliente registrado',
+    description: getCustomerPickerDescription(customer) || 'Cliente registrado',
   })), [customers]);
   const handleCustomerChange = useCallback((id: string) => {
     const customer = customers.find((item) => item.id === id);

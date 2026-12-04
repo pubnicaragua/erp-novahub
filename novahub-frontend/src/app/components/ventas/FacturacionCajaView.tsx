@@ -23,6 +23,7 @@ import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '../ui/utils';
 import { buildSalesPdfFileName } from '../../utils/exportFileNames';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { formatCivilDateTime, formatDateOnly } from '../../utils/dateFormat';
 import {
   cajaService,
@@ -2421,7 +2422,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                     <Combobox
                       options={[
                         { label: GENERAL_CUSTOMER_NAME, value: GENERAL_CUSTOMER_SELECT_VALUE },
-                        ...customers.map(c => ({ label: c.name, value: c.id, description: undefined }))
+                        ...customers.map(c => ({ label: getCustomerDisplayName(c), value: c.id, description: getCustomerPickerDescription(c) || undefined }))
                       ]}
                       value={selectedCustomerId ?? GENERAL_CUSTOMER_SELECT_VALUE}
                       onChange={handleCustomerChange}
@@ -2463,9 +2464,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
               featureEnabled={quickVoiceEnabled}
               onApply={(lines, metadata) => {
                 if (metadata.customerText) {
-                  const normalizeCustomer = (value: string) => value.toLocaleLowerCase('es-NI').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-                  const customerQuery = normalizeCustomer(metadata.customerText);
-                  const matchedCustomer = customers.find((customer) => normalizeCustomer(customer.name || '').includes(customerQuery) || customerQuery.includes(normalizeCustomer(customer.name || '')));
+                  const matchedCustomer = customers.find((customer) => customerMatchesSearch(customer, metadata.customerText || ''));
                   if (matchedCustomer) handleCustomerChange(matchedCustomer.id);
                   else toast.warning(`No encontré el cliente “${metadata.customerText}”; la venta quedará sin cliente seleccionado.`);
                 }

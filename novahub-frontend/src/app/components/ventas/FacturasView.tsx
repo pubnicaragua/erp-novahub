@@ -26,6 +26,7 @@ import { cn } from '../ui/utils';
 import type { Invoice, Customer, Product, PaymentReceived, SalesPaginationControls } from '../../types';
 import { Badge } from '../ui/badge';
 import { Combobox } from '../ui/Combobox';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
@@ -2793,7 +2794,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                   <Combobox
                     options={customers
                       .filter(c => (c.status || '').toUpperCase() === 'ACTIVE' || c.id === localDoc?.customerId)
-                      .map(c => ({ label: c.name, value: c.id, description: (c.code ? `[${c.code}] ` : '') + (c.phone || 'Sin teléfono') }))}
+                      .map(c => ({ label: getCustomerDisplayName(c), value: c.id, description: getCustomerPickerDescription(c) || 'Sin datos adicionales' }))}
                     value={localDoc?.customerId || ''}
                     onChange={(val) => {
                       const selectedCustomer = customers.find((customer) => customer.id === val);

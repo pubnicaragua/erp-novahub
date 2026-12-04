@@ -26,6 +26,7 @@ import { Switch } from '../ui/switch';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { previewSalesTransactionPDF, printSalesPaymentTicket } from '../../utils/pdfGenerator';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
 import { SalesViewTutorial } from './SalesViewTutorial';
@@ -974,7 +975,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                   <Combobox 
                     options={(customers || [])
                       .filter(c => (c.status || '').toUpperCase() === 'ACTIVE' || c.id === localDoc.customerId)
-                      .map(c => ({ label: c.name, value: c.id, description: [c.code ? `[${c.code}]` : '', c.companyName || '', c.phone || ''].filter(Boolean).join(' · ') || 'Sin teléfono' }))}
+                      .map(c => ({ label: getCustomerDisplayName(c), value: c.id, description: getCustomerPickerDescription(c) || 'Sin datos adicionales' }))}
                     value={localDoc.customerId} 
                     onChange={(val) => { setLocalDoc({ ...localDoc, customerId: val, paymentTarget: 'ADVANCE', balanceApplicationType: '', invoiceId: '', creditNoteId: '', amount: 0 }); setPaymentLines((current) => current.map((line, index) => index === 0 ? { ...line, amount: 0 } : line)); }}
                     placeholder="Seleccionar Cliente" 

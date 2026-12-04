@@ -25,6 +25,7 @@ import { Combobox } from '../ui/Combobox';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { generateEstimatePDF, previewSalesTransactionPDF } from '../../utils/pdfGenerator';
 import { buildSalesPdfFileName } from '../../utils/exportFileNames';
 import { beginPdfBrowserPreview, closePdfBrowserPreview, showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
@@ -1013,7 +1014,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                   <Combobox
                     options={(customers || [])
                       .filter(c => (c.status || '').toUpperCase() === 'ACTIVE' || c.id === localDoc?.customerId)
-                      .map(c => ({ label: c.name, value: c.id, description: (c.code ? `[${c.code}] ` : '') + (c.phone || 'Sin teléfono') }))}
+                      .map(c => ({ label: getCustomerDisplayName(c), value: c.id, description: getCustomerPickerDescription(c) || 'Sin datos adicionales' }))}
                     value={localDoc?.customerId || ''}
                     onChange={(val) => {
                       const customer = customers.find((entry) => entry.id === val);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { customersService } from '../../services/ventas.service';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { Button } from '../ui/button';
 import { Combobox } from '../ui/Combobox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -101,9 +102,9 @@ export function ForceSalesCustomerLinkDialog({ open, point = null, canCreate = f
           <>
             <Combobox
               options={customers.map((customer) => ({
-                label: customer.name,
+                label: getCustomerDisplayName(customer),
                 value: customer.id,
-                description: [customer.code ? `[${customer.code}]` : '', customer.companyName || ''].filter(Boolean).join(' '),
+                description: getCustomerPickerDescription(customer),
               }))}
               value=""
               onSearchChange={searchCustomers}

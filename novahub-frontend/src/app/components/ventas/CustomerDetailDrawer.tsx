@@ -90,6 +90,7 @@ import { getSalesAdditionalCharges, normalizeSalesExtraCharges } from '../../uti
 import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
 import { getCustomerDebtAmount, getCustomerFavorAmount } from '../../utils/customerBalance';
 import { runWithReportRequestLimit } from '../../utils/report-request-limiter';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import { toast } from '@/app/services/toast';
 import type { Customer, Estimate, Invoice } from '../../types';
 import { GoogleMap, buildMapQuery } from '../ui/GoogleMap';
@@ -523,7 +524,7 @@ export function CustomerDetailDrawer({
           ).toFixed(getCurrencyDecimalPlaces())),
           currency: historyExportCurrency,
         })),
-        customerName: customer.name || '',
+        customerName: getCustomerDisplayName(customer),
         customerData: customer ? {
           ...customer,
           balanceDue: customerDebt > 0 ? formatConvertedAmount(customerDebt, baseCurrency) : '',
@@ -629,12 +630,12 @@ export function CustomerDetailDrawer({
           <SheetHeader className="sticky top-0 z-10 bg-background/95 backdrop-blur-md border-b border-border/50 px-6 py-4 space-y-3">
             <div className="flex items-start gap-4 pr-8">
               <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-base border border-primary/20 shrink-0 shadow-inner">
-                {String(customer?.name || '?').charAt(0).toUpperCase()}
+                {String(getCustomerDisplayName(customer) || '?').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <SheetTitle className="text-lg font-black uppercase tracking-tight truncate text-foreground">
-                    {customer?.name || 'Cargando…'}
+                    {getCustomerDisplayName(customer) || 'Cargando…'}
                   </SheetTitle>
                   {customer?.status && (
                     <Badge
@@ -652,6 +653,8 @@ export function CustomerDetailDrawer({
                     {typeInfo.label}
                   </Badge>
                 </div>
+
+                {getCustomerDisplaySubtitle(customer) && <p className="truncate text-xs font-medium text-muted-foreground">{getCustomerDisplaySubtitle(customer)}</p>}
 
                 <div className="flex items-center gap-3 text-xs text-muted-foreground font-mono flex-wrap">
                   <span className="font-bold">{customer?.code || customer?.id?.slice(0, 8) || '—'}</span>
@@ -806,7 +809,7 @@ export function CustomerDetailDrawer({
                   </div>
                   <GoogleMap
                     query={buildMapQuery([customer?.address, customer?.city, customer?.department, customer?.country])}
-                    label={`Ubicación de ${customer?.name || 'cliente'}`}
+                    label={`Ubicación de ${getCustomerDisplayName(customer) || 'cliente'}`}
                     height={200}
                   />
                 </Card>

@@ -28,6 +28,7 @@ import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 import { exportCustomerTransactionsPdf } from '../../utils/customerTransactionsExport';
 import { pdfStatusLabel } from '../../utils/pdfStatus';
 import { formatCivilDateTime } from '../../utils/dateFormat';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 
 interface CustomerDetailsModalProps {
   customer: Customer | null;
@@ -156,10 +157,11 @@ export function CustomerDetailsModal({ customer, open, onOpenChange }: CustomerD
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-5 text-left">
               <div className="size-16 rounded-3xl bg-primary/10 flex items-center justify-center font-black text-primary text-2xl border border-primary/20 shadow-sm">
-                {customer.name.charAt(0).toUpperCase()}
+                {getCustomerDisplayName(customer).charAt(0).toUpperCase()}
               </div>
               <div>
-                <DialogTitle className="text-2xl font-black uppercase tracking-tight text-foreground">{customer.name}</DialogTitle>
+                <DialogTitle className="text-2xl font-black uppercase tracking-tight text-foreground">{getCustomerDisplayName(customer)}</DialogTitle>
+                {getCustomerDisplaySubtitle(customer) && <p className="mt-1 text-sm font-medium text-muted-foreground">{getCustomerDisplaySubtitle(customer)}</p>}
                 <div className="flex flex-wrap items-center gap-3 mt-1.5">
                   <Badge variant="outline" className="text-[10px] font-black uppercase tracking-widest bg-primary/5 text-primary border-primary/20">
                     {customer.code}

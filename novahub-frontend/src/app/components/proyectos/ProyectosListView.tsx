@@ -18,6 +18,7 @@ import { projectsService, type ProjectListItem, type ProjectDetail, type Project
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '@/app/services/toast';
 import { cn } from '../ui/utils';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import { DateField } from '../ui/DateField';
 import { ExportMenu } from '../ui/ExportMenu';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
@@ -653,7 +654,7 @@ function ProjectFormDialog({ open, onOpenChange, editing, users, customers, bran
               <SelectTrigger disabled={Boolean(editing) && !canEdit}><SelectValue placeholder="Seleccionar" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value={EMPTY_SELECT_VALUE}>Sin cliente</SelectItem>
-                {customers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                {customers.map((c: any) => <SelectItem key={c.id} value={c.id}>{getCustomerDisplayName(c)}{getCustomerDisplaySubtitle(c) ? ` · ${getCustomerDisplaySubtitle(c)}` : ''}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

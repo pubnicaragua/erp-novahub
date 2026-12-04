@@ -28,6 +28,7 @@ import { buildDatedDownloadFileName } from '../utils/exportFileNames';
 import { fetchAllPaginatedRows } from '../utils/export-utils';
 import { createReportWorkbook } from '../utils/reportWorkbook';
 import { firstReadable } from '../utils/displayText';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../utils/customer-display';
 
 export function ClientesPage() {
   const { user, canPerform } = useAuth();
@@ -72,12 +73,7 @@ export function ClientesPage() {
     }
   };
 
-  const filtered = clientesData.filter(c =>
-    c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (c.companyName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (c.contactName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (c.email || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = clientesData.filter((customer) => customerMatchesSearch(customer, searchTerm));
 
   const exportCustomers = async (format: 'pdf' | 'xlsx', paperFormat: PdfPaperFormat = 'letter') => {
     if (!canPerform('SALES_CLIENTS', 'export') || exportingCustomers) return;
@@ -96,7 +92,7 @@ export function ClientesPage() {
       const companyCount = customers.filter(customer => String(customer.type || '').toUpperCase() === 'COMPANY').length;
       const rows = customers.map((customer) => ({
         Código: customer.code || customer.id?.slice(0, 8) || '—',
-        Cliente: customer.name || '—',
+        Cliente: getCustomerDisplayName(customer) || '—',
         Tipo: String(customer.type || '').toUpperCase() === 'INDIVIDUAL' ? 'Particular' : 'Empresa',
         Contacto: customer.contactName || '—',
         Correo: customer.email || '—',
@@ -319,8 +315,8 @@ export function ClientesPage() {
                     <TableRow key={c.id} className="hover:bg-muted/20">
                       <TableCell>
                         <div className="flex flex-col">
-                           <span className="font-semibold text-foreground">{c.name}</span>
-                          {String(c.type || '').toUpperCase() === 'COMPANY' && c.companyName && <span className="text-xs text-muted-foreground">{c.companyName}</span>}
+                          <span className="font-semibold text-foreground">{getCustomerDisplayName(c)}</span>
+                          {getCustomerDisplaySubtitle(c) && <span className="text-xs text-muted-foreground">{getCustomerDisplaySubtitle(c)}</span>}
                           <span className="text-xs text-muted-foreground">{firstReadable(c.code)} • {(c.type || '').toUpperCase() === 'COMPANY' ? 'Empresa' : 'Individual'}</span>
                         </div>
                       </TableCell>

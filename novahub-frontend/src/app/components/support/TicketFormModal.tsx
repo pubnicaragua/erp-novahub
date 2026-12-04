@@ -14,6 +14,7 @@ import { invoicesService } from '../../services/ventas.service';
 import { storageService } from '../../services/storage.service';
 import { toast } from '@/app/services/toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 
 interface TicketFormModalProps {
   open: boolean;
@@ -172,11 +173,9 @@ export function TicketFormModal({ open, onOpenChange, ticket, onRefresh, custome
   }, [invoiceItems, productCatalog]);
 
   const filteredCustomers = useMemo(() => {
-    const query = customerSearch.trim().toLowerCase();
+    const query = customerSearch.trim();
     if (!query) return customerCatalog;
-    return customerCatalog.filter((customer: any) => (
-      `${customer.name || ''} ${customer.code || ''} ${customer.email || ''} ${customer.phone || ''}`
-    ).toLowerCase().includes(query));
+    return customerCatalog.filter((customer: any) => customerMatchesSearch(customer, query));
   }, [customerCatalog, customerSearch]);
   const selectedCustomer = customerCatalog.find((customer: any) => customer.id === customerId);
 
@@ -380,7 +379,7 @@ export function TicketFormModal({ open, onOpenChange, ticket, onRefresh, custome
                 <Popover open={customerPickerOpen} onOpenChange={setCustomerPickerOpen}>
                   <PopoverTrigger asChild>
                     <Button type="button" variant="outline" className="h-9 w-full min-w-0 justify-between gap-2 rounded-xl px-3 text-left text-xs font-normal">
-                      <span className="min-w-0 flex-1 truncate">{selectedCustomer?.name || 'Sin cliente asociado'}</span>
+                      <span className="min-w-0 flex-1 truncate">{selectedCustomer ? getCustomerDisplayName(selectedCustomer) : 'Sin cliente asociado'}</span>
                       <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
                     </Button>
                   </PopoverTrigger>
@@ -407,8 +406,8 @@ export function TicketFormModal({ open, onOpenChange, ticket, onRefresh, custome
                           setCustomerSearch('');
                         }}>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-xs font-semibold">{customer.name}</span>
-                            <span className="block truncate text-[10px] text-muted-foreground">{customer.code || customer.email || customer.phone || 'Sin datos adicionales'}</span>
+                            <span className="block truncate text-xs font-semibold">{getCustomerDisplayName(customer)}</span>
+                            <span className="block truncate text-[10px] text-muted-foreground">{getCustomerPickerDescription(customer) || 'Sin datos adicionales'}</span>
                           </span>
                           {customerId === customer.id && <Check className="size-3.5 shrink-0 text-primary" />}
                         </button>

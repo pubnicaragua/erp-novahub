@@ -11,6 +11,7 @@ import { beginNotificationAction, completeNotificationAction } from '../../servi
 import { useAuth } from '../../contexts/AuthContext';
 import { suppliersService } from '../../services/compras.service';
 import { customersService } from '../../services/ventas.service';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import {
   logisticsService,
   WAREHOUSE_STRATEGY_LABELS,
@@ -28,7 +29,7 @@ interface ReceptionRow extends BatchPackageRow {
 }
 
 interface SupplierOption { id: string; name: string; code: string; }
-interface OwnerOption { id: string; name: string; type: 'CUSTOMER' | 'SUBAGENCY'; }
+interface OwnerOption { id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }>; code?: string | null; type: 'CUSTOMER' | 'SUBAGENCY'; }
 type ReceptionColumn = 'select' | 'number' | 'type' | 'item' | 'supplierWeight' | 'physicalWeight' | 'quantity' | 'unitPrice' | 'discount' | 'subtotal' | 'tracking' | 'warehouse' | 'actions';
 
 const RECEPTION_COLUMN_WIDTHS: Record<ReceptionColumn, number> = {
@@ -173,7 +174,7 @@ export function Reception() {
         const subagencyData: any = subagencyPayload?.data ?? subagencyPayload;
         const subagencyList: any[] = Array.isArray(subagencyData) ? subagencyData : subagencyData?.items || subagencyData?.rows || [];
         const ownerOptions: OwnerOption[] = [
-          ...customerList.map((owner) => ({ id: owner.id, name: owner.name, type: 'CUSTOMER' as const })),
+          ...customerList.map((owner) => ({ ...owner, id: owner.id, name: owner.name, type: 'CUSTOMER' as const })),
           ...subagencyList.map((owner) => ({ id: owner.id, name: owner.name, type: 'SUBAGENCY' as const })),
         ]
           .filter((owner) => owner.id && owner.name)
@@ -188,9 +189,9 @@ export function Reception() {
   const warehouse = useMemo(() => ctx?.warehouses.find((item) => item.id === form.warehouseId), [ctx, form.warehouseId]);
   const customerOptions = useMemo(() => customers.filter((owner) => owner.type === 'CUSTOMER'), [customers]);
   const itemCustomerOptions = useMemo(() => customerOptions.map((customer) => ({
-    label: customer.name,
+    label: getCustomerDisplayName(customer),
     value: customer.name,
-    description: 'Cliente registrado',
+    description: getCustomerPickerDescription(customer) || 'Cliente registrado',
   })), [customerOptions]);
   const supplierOptions = useMemo(() => [
     { label: 'Sin proveedor', value: '' },
@@ -201,12 +202,12 @@ export function Reception() {
     })),
   ], [suppliers]);
   const agencyOptions = useMemo(() => customers.map((owner) => ({
-    label: owner.name,
+    label: owner.type === 'CUSTOMER' ? getCustomerDisplayName(owner) : owner.name,
     value: owner.name,
-    description: owner.type === 'SUBAGENCY' ? 'Subagencia' : 'Cliente / agencia',
+    description: owner.type === 'SUBAGENCY' ? 'Subagencia' : getCustomerPickerDescription(owner) || 'Cliente / agencia',
   })), [customers]);
   const finalCustomerOptions = useMemo(() => customerOptions.map((customer) => ({
-    label: customer.name,
+    label: getCustomerDisplayName(customer),
     value: customer.name,
   })), [customerOptions]);
   const canSave = Boolean(

@@ -13,6 +13,7 @@ import { ACCOUNT_STATUS_LABEL, BRIEF_STATUS_LABEL, fmtDate } from './marketing.c
 import { FormSheet, ResourceTable, StatusBadge, type Column } from './MktBits';
 import { options, toInitial, useMktRefresh, useMktUsers, userName, userOptions, type FieldDef } from './mkt.helpers';
 import { cn } from '../ui/utils';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 
 const STRATEGY_FIELDS: Array<[string, string]> = [
   ['problem', 'Problema u oportunidad'], ['objectives', 'Objetivos'], ['audience', 'Público objetivo'],
@@ -38,7 +39,7 @@ export function ClientesView({ openCreate = false }: { openCreate?: boolean }) {
 
   const accountFields: FieldDef[] = useMemo(() => [
     { key: 'name', label: 'Nombre del cliente o cuenta', type: 'text', required: true, span: 2 },
-    ...(canLinkCustomers ? [{ key: 'customerId', label: 'Cliente de Ventas', type: 'select', options: (customers.data ?? []).map((c) => ({ value: c.id, label: c.companyName || c.name })), hint: 'Vincula el registro existente sin duplicar sus datos.', placeholder: 'Sin vincular' } as FieldDef] : []),
+    ...(canLinkCustomers ? [{ key: 'customerId', label: 'Cliente de Ventas', type: 'select', options: (customers.data ?? []).map((c) => ({ value: c.id, label: `${getCustomerDisplayName(c)}${getCustomerDisplaySubtitle(c) ? ` · ${getCustomerDisplaySubtitle(c)}` : ''}` })), hint: 'Vincula el registro existente sin duplicar sus datos.', placeholder: 'Sin vincular' } as FieldDef] : []),
     { key: 'industry', label: 'Industria', type: 'text' },
     { key: 'tier', label: 'Tipo de cuenta', type: 'select', options: [{ value: 'STANDARD', label: 'Estándar' }, { value: 'STRATEGIC', label: 'Estratégica' }] },
     { key: 'status', label: 'Estado', type: 'select', options: options(ACCOUNT_STATUS_LABEL) },

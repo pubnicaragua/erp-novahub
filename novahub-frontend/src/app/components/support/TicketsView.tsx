@@ -42,6 +42,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { SalesKpiCard } from '../ventas/SalesKpiCard';
 import { firstReadable } from '../../utils/displayText';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 
 interface TicketsViewProps {
   data: Ticket[];
@@ -656,7 +657,9 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ data, customerCatalog 
     const matchesDateTo = !dateToFilter || createdAt <= new Date(`${dateToFilter}T23:59:59.999`).getTime();
     if (!matchesStatus || !matchesPriority || !matchesCategory || !matchesAssignee || !matchesCustomer || !matchesInvoice || !matchesDateFrom || !matchesDateTo) return false;
     if (!normalizedSearch) return true;
-    return [t.subject, t.number, t.customer?.name, t.invoice?.number, t.assignedTo?.name, ...ticketProductLinks(t).map((relation) => relation.product?.name)]
+    const ticketCustomer = customerCatalog.find((customer: any) => customer.id === t.customerId) || t.customer || {};
+    return customerMatchesSearch(ticketCustomer, normalizedSearch)
+      || [t.subject, t.number, t.invoice?.number, t.assignedTo?.name, ...ticketProductLinks(t).map((relation) => relation.product?.name)]
       .filter(Boolean)
       .some((value) => String(value).toLowerCase().includes(normalizedSearch));
   });
@@ -740,7 +743,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ data, customerCatalog 
             </Select>
             <Select value={customerFilter} onValueChange={setCustomerFilter}>
               <SelectTrigger className="h-9 rounded-xl bg-background text-xs"><SelectValue placeholder="Todos los clientes" /></SelectTrigger>
-              <SelectContent><SelectItem value="ALL">Todos los clientes</SelectItem>{registeredCustomers.map((customer: any) => <SelectItem key={customer.id} value={customer.id}>{customer.name}</SelectItem>)}</SelectContent>
+              <SelectContent><SelectItem value="ALL">Todos los clientes</SelectItem>{registeredCustomers.map((customer: any) => <SelectItem key={customer.id} value={customer.id}>{getCustomerDisplayName(customer)}{getCustomerDisplaySubtitle(customer) ? ` · ${getCustomerDisplaySubtitle(customer)}` : ''}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={invoiceFilter} onValueChange={setInvoiceFilter}>
               <SelectTrigger className="h-9 rounded-xl bg-background text-xs"><SelectValue placeholder="Todas las facturas" /></SelectTrigger>

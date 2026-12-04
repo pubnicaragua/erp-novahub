@@ -9,6 +9,7 @@ import { Search, RefreshCw, Tags, UserRound } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { inventoryService } from '../../services/inventario.service';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 
 type BrandMapping = {
@@ -16,7 +17,7 @@ type BrandMapping = {
   name: string;
   normalizedName: string;
   customerId?: string | null;
-  customer?: { id: string; name: string; code?: string | null } | null;
+  customer?: { id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }>; code?: string | null } | null;
   _count?: { productDetails?: number };
 };
 
@@ -37,7 +38,7 @@ export function MarcasClienteView() {
       const mappings = await inventoryService.getBrandCustomerMappings(signal);
       return {
         brands: listFrom(mappings?.brands) as BrandMapping[],
-        customers: listFrom(mappings?.customers) as Array<{ id: string; name: string; code?: string | null }>,
+        customers: listFrom(mappings?.customers) as Array<{ id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }>; code?: string | null }>,
       };
     },
     enabled: Boolean(user),
@@ -60,15 +61,15 @@ export function MarcasClienteView() {
 
   const filteredBrands = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
-    return (query.data?.brands || []).filter((brand) => !term || brand.name.toLocaleLowerCase().includes(term) || String(brand.customer?.name || '').toLocaleLowerCase().includes(term));
+    return (query.data?.brands || []).filter((brand) => !term || brand.name.toLocaleLowerCase().includes(term) || customerMatchesSearch(brand.customer || {}, term));
   }, [query.data?.brands, search]);
 
   const customerOptions = useMemo(() => [
     { value: '', label: 'Sin cliente asignado' },
     ...(query.data?.customers || []).map((customer) => ({
       value: customer.id,
-      label: customer.name,
-      description: customer.code || undefined,
+      label: getCustomerDisplayName(customer),
+      description: getCustomerPickerDescription(customer),
     })),
   ], [query.data?.customers]);
 

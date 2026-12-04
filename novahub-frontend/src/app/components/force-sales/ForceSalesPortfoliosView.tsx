@@ -6,6 +6,7 @@ import { getForceSalesImportErrorMessages, validateNicaraguanCustomerTaxId } fro
 import { ForceSalesPortfolioImportPreview, type ForceSalesImportManager, type ForceSalesImportRow } from './ForceSalesPortfolioImportPreview';
 import { toast } from '../../services/toast';
 import { normalizeSearchText } from '../../utils/searchText';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -294,8 +295,8 @@ export function ForceSalesPortfoliosView({
     return portfolios.map((portfolio) => ({
       portfolio,
       customers: query ? portfolio.customers.filter((row) => normalizeSearchText([
-        row.customer.name, row.customer.code, row.customer.address, row.customer.city, row.customer.department, row.customer.phone,
-      ].filter(Boolean).join(' ')).includes(query)) : portfolio.customers,
+        row.customer.code, row.customer.address, row.customer.city, row.customer.department, row.customer.phone,
+      ].filter(Boolean).join(' ')).includes(query) || customerMatchesSearch(row.customer, query)) : portfolio.customers,
     })).filter((item) => !query || item.customers.length > 0);
   }, [portfolioSearch, portfolios]);
   const matchedPortfolioCustomerCount = useMemo(() => filteredPortfolios.reduce((count, item) => count + item.customers.length, 0), [filteredPortfolios]);
@@ -575,11 +576,11 @@ export function ForceSalesPortfoliosView({
     setLocating({
       portfolioId: portfolio.id,
       customerId: customer.id,
-      customerName: customer.name,
+      customerName: getCustomerDisplayName(customer),
       customerAddress: [customer.address, customer.city, customer.department].filter(Boolean).join(', '),
       customerPhone: customer.phone || '',
       ...(row.mapPoint ? { initialPoint: {
-        name: row.mapPoint.name || customer.name,
+        name: row.mapPoint.name || getCustomerDisplayName(customer),
         address: row.mapPoint.address || [customer.address, customer.city, customer.department].filter(Boolean).join(', '),
         phone: row.mapPoint.phone || customer.phone || '',
         category: row.mapPoint.category || 'Cliente',
@@ -715,11 +716,11 @@ export function ForceSalesPortfoliosView({
             <>
               {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 min-w-[9rem] flex-1 shrink-0 sm:flex-none" onClick={() => void openLocateDialog(portfolio, record.row)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
               {record.canOfferTransfer && <div className="flex min-w-0 max-w-full flex-1 items-center gap-1.5 xl:flex-none">
-                <select aria-label={`Cartera destino para ${record.customer.name}`} className="h-9 min-w-0 max-w-[190px] flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground" value={transferTarget[record.customer.id] || ''} onChange={(event) => setTransferTarget((current) => ({ ...current, [record.customer.id]: event.target.value }))}>
+                <select aria-label={`Cartera destino para ${getCustomerDisplayName(record.customer)}`} className="h-9 min-w-0 max-w-[190px] flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground" value={transferTarget[record.customer.id] || ''} onChange={(event) => setTransferTarget((current) => ({ ...current, [record.customer.id]: event.target.value }))}>
                   <option value="">Mover a…</option>
                   {record.targets.map((target) => <option key={target.id} value={target.id}>{target.assignedTo?.name} · {target.name}</option>)}
                 </select>
-                <Button size="sm" variant="outline" className="size-9 shrink-0 p-0" aria-label={`Transferir ${record.customer.name}`} onClick={() => void transferCustomer(portfolio, record.customer.id, record.customer.name)}><ArrowLeftRight className="size-4" /></Button>
+                <Button size="sm" variant="outline" className="size-9 shrink-0 p-0" aria-label={`Transferir ${getCustomerDisplayName(record.customer)}`} onClick={() => void transferCustomer(portfolio, record.customer.id, getCustomerDisplayName(record.customer))}><ArrowLeftRight className="size-4" /></Button>
               </div>}
             </>
           );
@@ -815,7 +816,8 @@ export function ForceSalesPortfoliosView({
                         <div className="flex min-w-0 items-start gap-2.5">
                           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound className="size-4" /></span>
                           <div className="min-w-0 flex-1">
-                            <h3 className="break-words text-sm font-bold leading-snug text-foreground">{record.customer.name}</h3>
+                            <h3 className="break-words text-sm font-bold leading-snug text-foreground">{getCustomerDisplayName(record.customer)}</h3>
+                            {getCustomerDisplaySubtitle(record.customer) && <p className="mt-0.5 break-words text-xs text-muted-foreground">{getCustomerDisplaySubtitle(record.customer)}</p>}
                             <p className="mt-1 break-words text-[11px] text-muted-foreground">{record.customer.code || 'Sin código'}{(record.customer.balanceDue ?? record.customer.balance) !== undefined ? ` · Saldo ${formatBalance(record.customer.balanceDue ?? record.customer.balance)} · moneda base` : ''}</p>
                             {customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}
                           </div>
@@ -834,7 +836,7 @@ export function ForceSalesPortfoliosView({
                           <Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'} className="max-w-full whitespace-normal">{record.statusLabel}</Badge>
                         </div>
 
-                        {(record.canOfferLocate || record.canOfferTransfer) && <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/50 pt-3" aria-label={`Acciones para ${record.customer.name}`}>
+                        {(record.canOfferLocate || record.canOfferTransfer) && <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/50 pt-3" aria-label={`Acciones para ${getCustomerDisplayName(record.customer)}`}>
                           {renderCustomerActions(record)}
                         </div>}
                       </article>
@@ -850,7 +852,7 @@ export function ForceSalesPortfoliosView({
                   </TableHeader>
                   <TableBody>
                     {customerRows.map((record) => <TableRow key={record.row.assignmentId}>
-                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{record.customer.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{(record.customer.balanceDue ?? record.customer.balance) !== undefined ? ` · Saldo ${formatBalance(record.customer.balanceDue ?? record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
+                      <TableCell className="max-w-[260px] whitespace-normal"><p className="break-words font-bold text-foreground">{getCustomerDisplayName(record.customer)}</p>{getCustomerDisplaySubtitle(record.customer) && <p className="break-words text-xs text-muted-foreground">{getCustomerDisplaySubtitle(record.customer)}</p>}<p className="mt-0.5 text-xs text-muted-foreground">{record.customer.code || 'Sin código'}{(record.customer.balanceDue ?? record.customer.balance) !== undefined ? ` · Saldo ${formatBalance(record.customer.balanceDue ?? record.customer.balance)}` : ''}</p>{customerBalanceStatusLabel(record.customer.customerBalanceStatus) && <Badge variant="outline" className={`mt-1 max-w-full whitespace-normal text-[10px] ${customerBalanceStatusClass(record.customer.customerBalanceStatus)}`}>Saldo: {customerBalanceStatusLabel(record.customer.customerBalanceStatus)}</Badge>}</TableCell>
                       <TableCell className="max-w-[250px] whitespace-normal text-xs text-muted-foreground">{record.address}</TableCell>
                       <TableCell><Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'}>{record.statusLabel}</Badge></TableCell>
                       <TableCell className="text-right"><div className="flex min-w-0 flex-wrap justify-end gap-2">{renderCustomerActions(record)}</div></TableCell>
@@ -898,7 +900,7 @@ export function ForceSalesPortfoliosView({
                 const selected = selectedNewCustomerIds.includes(customer.id);
                 return <label key={customer.id} className="flex cursor-pointer items-start gap-3 border-b border-border/60 p-3 last:border-0 hover:bg-muted/30">
                   <input type="checkbox" checked={selected} disabled={!selected && selectedNewCustomerIds.length >= 500} onChange={(event) => setSelectedNewCustomerIds((current) => event.target.checked ? [...current, customer.id] : current.filter((id) => id !== customer.id))} className="mt-1 size-4 shrink-0 accent-primary" />
-                  <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-foreground">{customer.name}{customer.companyName ? ` · ${customer.companyName}` : ''}</span><span className="mt-0.5 block break-words text-xs text-muted-foreground">{customer.code}{customer.taxId || customer.ruc ? ` · ${customer.taxId || customer.ruc}` : ''}{customer.address || customer.city ? ` · ${[customer.address, customer.city].filter(Boolean).join(', ')}` : ''}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-foreground">{getCustomerDisplayName(customer)}</span>{getCustomerDisplaySubtitle(customer) && <span className="mt-0.5 block break-words text-xs text-muted-foreground">{getCustomerDisplaySubtitle(customer)}</span>}<span className="mt-0.5 block break-words text-xs text-muted-foreground">{customer.code}{customer.taxId || customer.ruc ? ` · ${customer.taxId || customer.ruc}` : ''}{customer.address || customer.city ? ` · ${[customer.address, customer.city].filter(Boolean).join(', ')}` : ''}</span></span>
                 </label>;
               })}
               {!availableCustomersLoading && !availableCustomers.length && <p className="p-5 text-center text-sm text-muted-foreground">No hay clientes disponibles que coincidan con la búsqueda.</p>}
@@ -908,7 +910,7 @@ export function ForceSalesPortfoliosView({
           {!!selectedNewCustomerIds.length && <div className="rounded-xl border border-primary/20 bg-primary/[0.035] p-3">
             <p className="mb-2 text-xs font-bold text-foreground">Selección ({selectedNewCustomerIds.length})</p>
             <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-              {selectedNewCustomerIds.map((id) => <button key={id} type="button" onClick={() => setSelectedNewCustomerIds((current) => current.filter((item) => item !== id))} className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-xs text-foreground hover:border-destructive/40 hover:text-destructive" title="Quitar de la selección"><span className="max-w-[220px] truncate">{availableCustomerCache[id]?.name || 'Cliente seleccionado'}</span><X className="size-3 shrink-0" /></button>)}
+              {selectedNewCustomerIds.map((id) => <button key={id} type="button" onClick={() => setSelectedNewCustomerIds((current) => current.filter((item) => item !== id))} className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-xs text-foreground hover:border-destructive/40 hover:text-destructive" title="Quitar de la selección"><span className="max-w-[220px] truncate">{availableCustomerCache[id] ? getCustomerDisplayName(availableCustomerCache[id]) : 'Cliente seleccionado'}</span><X className="size-3 shrink-0" /></button>)}
             </div>
           </div>}
           <DialogFooter className="flex-wrap">

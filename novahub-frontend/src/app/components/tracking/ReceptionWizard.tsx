@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../../services/api';
 import { beginNotificationAction, completeNotificationAction } from '../../services/notification-action-coordinator';
 import { authService } from '../../services/auth.service';
 import { customersService } from '../../services/ventas.service';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { logisticsService, calculateBillableWeight, WAREHOUSE_STRATEGY_LABELS } from '../../services/logistics.service';
 
 type Step = 1 | 2 | 3 | 4 | 'confirm' | 'done';
@@ -436,18 +437,18 @@ export function ReceptionWizard({ onDone, onOpenBatch }: { onDone?: (trackingCod
 }
 
 function CustomerDatalist() {
-  const [customers, setCustomers] = useState<Array<{ id: string; name: string }>>([]);
+  const [customers, setCustomers] = useState<Array<{ id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }> }>>([]);
   useEffect(() => {
     customersService.getAllLookup()
       .then((res: any) => {
         const list = Array.isArray(res) ? res : res?.items || [];
-        setCustomers(list.map((c: any) => ({ id: c.id, name: c.name })));
+        setCustomers(list.map((c: any) => ({ id: c.id, name: c.name, companyName: c.companyName, contactName: c.contactName, contacts: c.contacts })));
       })
       .catch(() => undefined);
   }, []);
   return (
     <datalist id="reception-customers">
-      {customers.map((c) => <option key={c.id} value={c.name} />)}
+      {customers.map((c) => <option key={c.id} value={c.name} label={[getCustomerDisplayName(c), getCustomerPickerDescription(c)].filter(Boolean).join(' · ')} />)}
     </datalist>
   );
 }

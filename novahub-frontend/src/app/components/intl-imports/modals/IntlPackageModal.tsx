@@ -15,6 +15,7 @@ import {
 } from '../../ui/dialog';
 import { intlImportsService, type IntlImportPackage, type ChargeablePreviewResult, type IntlVolumetricFactor } from '../../../services/intl-imports.service';
 import { customersService } from '@/app/services/ventas.service';
+import { customerMatchesSearch, getCustomerDisplayName, getCustomerPickerDescription } from '@/app/utils/customer-display';
 import { suppliersService } from '@/app/services/compras.service';
 
 export interface IntlPackageModalProps {
@@ -44,7 +45,7 @@ export function IntlPackageModal({
   const canSave = isEditing ? canEdit : canCreate;
   const [loading, setLoading] = useState(false);
   const [fetchingCustomers, setFetchingCustomers] = useState(false);
-  const [customers, setCustomers] = useState<Array<{ id: string; name: string; code?: string }>>([]);
+  const [customers, setCustomers] = useState<Array<{ id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }>; code?: string }>>([]);
   const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string; code?: string }>>([]);
 
   const [volumeMethod, setVolumeMethod] = useState<'dimensions' | 'direct'>('dimensions');
@@ -138,8 +139,8 @@ export function IntlPackageModal({
   const customerOptions = useMemo(() => {
     return customers.map((c) => ({
       value: c.name,
-      label: c.name,
-      description: c.code ? `[${c.code}] ${c.name}` : undefined,
+      label: getCustomerDisplayName(c),
+      description: getCustomerPickerDescription(c),
     }));
   }, [customers]);
 
@@ -458,7 +459,7 @@ export function IntlPackageModal({
               value={form.customerName}
               onChange={(val) => {
                 const matched = customers.find(
-                  (c) => c.name.toLowerCase() === val.toLowerCase() || c.code?.toLowerCase() === val.toLowerCase()
+                  (c) => customerMatchesSearch(c, val) || c.code?.toLowerCase() === val.toLowerCase()
                 );
                 setForm((prev) => ({
                   ...prev,

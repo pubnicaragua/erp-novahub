@@ -21,6 +21,7 @@ import type { NotificationDomainRefreshDetail } from '../../services/notificatio
 import { beginNotificationAction, completeNotificationAction } from '../../services/notification-action-coordinator';
 import { suppliersService } from '../../services/compras.service';
 import { customersService } from '../../services/ventas.service';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import {
   logisticsService,
   type BatchDetail,
@@ -108,7 +109,7 @@ export function BatchReception() {
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [subagencies, setSubagencies] = useState<LogisticsSubagency[]>([]);
   const [warehouses, setWarehouses] = useState<LogisticsWarehouse[]>([]);
-  const [customers, setCustomers] = useState<Array<{ id: string; name: string }>>([]);
+  const [customers, setCustomers] = useState<Array<{ id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }> }>>([]);
   const [commonOwner, setCommonOwner] = useState({ subagencyId: '', subagencyName: '', customerId: '', customerName: '' });
 
   useEffect(() => {
@@ -127,7 +128,7 @@ export function BatchReception() {
         setWarehouses(wh.filter((w) => w.isActive));
         const customerPayload: any = (customerResponse as any)?.data ?? customerResponse;
         const customerList: any[] = Array.isArray(customerPayload) ? customerPayload : customerPayload?.items || [];
-        setCustomers(customerList.map((customer) => ({ id: customer.id, name: customer.name })).filter((customer) => customer.name));
+        setCustomers(customerList.map((customer) => ({ id: customer.id, name: customer.name, companyName: customer.companyName, contactName: customer.contactName, contacts: customer.contacts })).filter((customer) => customer.name));
       } catch {
         /* catálogos opcionales */
       }
@@ -482,7 +483,7 @@ export function BatchReception() {
               <div>
                 <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente (opcional, una sola vez)</label>
                 <Input list="batch-reception-customers" value={commonOwner.customerName} onChange={(e) => { const customer = customers.find((item) => item.name === e.target.value); setCommonOwner((owner) => ({ ...owner, customerName: e.target.value, customerId: customer?.id || '' })); }} placeholder="Cliente final (opcional)" className="h-9 rounded-xl text-xs" />
-                <datalist id="batch-reception-customers">{customers.map((customer) => <option key={customer.id} value={customer.name} />)}</datalist>
+                <datalist id="batch-reception-customers">{customers.map((customer) => <option key={customer.id} value={customer.name} label={[getCustomerDisplayName(customer), getCustomerPickerDescription(customer)].filter(Boolean).join(' · ')} />)}</datalist>
               </div>
               <div className="flex items-end rounded-xl bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
                 Bodega de la referencia: <b className="ml-1 text-foreground">{batch.warehouseName || 'se asigna por tracking'}</b>. No se solicita de nuevo por cada paquete.

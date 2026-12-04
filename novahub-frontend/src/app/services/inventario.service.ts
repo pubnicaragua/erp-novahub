@@ -128,7 +128,7 @@ export const inventoryService = {
   }, idempotencyKey?: string) =>
     api.idempotentPost<any>(`/inventory/products/${encodeURIComponent(productId)}/stock-increases`, data, idempotencyKey),
   // ==================== PRODUCTS ====================
-  getBrandCustomerMappings: (signal?: AbortSignal) => api.get<{ brands: any[]; customers: Array<{ id: string; name: string; code?: string | null }> }>('/inventory/brands/customer-mappings', { signal }),
+  getBrandCustomerMappings: (signal?: AbortSignal) => api.get<{ brands: any[]; customers: Array<{ id: string; name: string; companyName?: string | null; contactName?: string | null; contacts?: Array<{ name?: string | null }>; code?: string | null }> }>('/inventory/brands/customer-mappings', { signal }),
   assignBrandCustomer: (brandId: string, customerId: string | null) => api.patch<any>(`/inventory/brands/${brandId}/customer`, { customerId }),
   getProducts: async (filters?: ApiFilters, signal?: AbortSignal) => {
     const products = await api.get<PaginatedResponse<Product>>('/inventory/products', { params: filters as any, signal });

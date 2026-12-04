@@ -20,6 +20,7 @@ import { useCurrency } from '../../contexts/CurrencyContext';
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatCurrencyAmount } from '../../utils/currency';
+import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { formatCivilDateTime, formatDateEs } from '../../utils/dateFormat';
 import type { Customer, CustomerLoan } from '../../types';
 import { toast } from '@/app/services/toast';
@@ -104,14 +105,14 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
   const customerOptions = useMemo(() => {
     const options = (customerLookup.data || []).map((item: any) => ({
       value: String(item.id),
-      label: String(item.name || 'Cliente'),
-      description: [item.code ? `[${item.code}]` : '', item.phone || item.contactPhone].filter(Boolean).join(' · '),
+      label: getCustomerDisplayName(item) || 'Cliente',
+      description: getCustomerPickerDescription(item),
     }));
     if (createCustomer && !options.some((option) => option.value === String(createCustomer.id))) {
       options.unshift({
         value: String(createCustomer.id),
-        label: String(createCustomer.name || 'Cliente'),
-        description: [createCustomer.code ? `[${createCustomer.code}]` : '', createCustomer.phone || createCustomer.contactPhone].filter(Boolean).join(' · '),
+        label: getCustomerDisplayName(createCustomer) || 'Cliente',
+        description: getCustomerPickerDescription(createCustomer),
       });
     }
     return options;
@@ -183,7 +184,7 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
 
   if ((createCustomerOpen || createCustomer) && canCreateLoan) return <CustomerLoansPanel
     customerId={String(createCustomer?.id || '')}
-    customerName={String(createCustomer?.name || '')}
+    customerName={getCustomerDisplayName(createCustomer)}
     customerOptions={customerOptions}
     customerSearchPending={customerLookup.isPending}
     customerSearchError={customerLookup.isError}
@@ -265,7 +266,7 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
                 {['DRAFT', 'APPROVED'].includes(String(detail.status || '').toUpperCase()) && canCancelLoan && <Button type="button" size="sm" variant="outline" className="rounded-lg text-destructive" onClick={() => void runLoanAction('cancel')}><Ban className="mr-2 size-4" />Anular</Button>}
               </div></SalesActionTooltips>
             </Card>
-            <CustomerLoansPanel customerId={detail.customerId} customerName={customer?.name || 'Cliente'} moraTypeId={customer?.moraTypeId} moraType={customer?.moraType} enabled={enabled && Boolean(detail.customerId)} canCreateLoan={false} canCreateMora={canCreateMora} canEditMora={canEditMora} canRegisterPayment={canPay} onRegisterPayment={(loan) => openPayment(loan)} detailMode onUpdated={() => void invalidate()} focusLoanId={detail.id} />
+            <CustomerLoansPanel customerId={detail.customerId} customerName={getCustomerDisplayName(customer) || 'Cliente'} moraTypeId={customer?.moraTypeId} moraType={customer?.moraType} enabled={enabled && Boolean(detail.customerId)} canCreateLoan={false} canCreateMora={canCreateMora} canEditMora={canEditMora} canRegisterPayment={canPay} onRegisterPayment={(loan) => openPayment(loan)} detailMode onUpdated={() => void invalidate()} focusLoanId={detail.id} />
           </div>}
         </div>
       </SheetContent>

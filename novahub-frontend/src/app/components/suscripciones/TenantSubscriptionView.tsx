@@ -31,6 +31,7 @@ import { GuidedTour, type GuidedTourStep } from '../ui/GuidedTour';
 import { ALL_PERM_MODULES, normalizePermissions } from '../ConfiguracionPage';
 import { PERMISSION_ACTION_DEFINITIONS, SENSITIVE_PERMISSION_ACTION_DEFINITIONS, permissionValue } from '../../utils/permissions';
 import { getPasswordError, isValidEmail, normalizeEmail } from '../../utils/accountValidation';
+import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import { useTenantQuery, asList } from '../../hooks/useTenantQuery';
 import { pendingUserCreate, clearPendingUserCreate } from '../../utils/pendingUserCreate';
 import { PasswordRequirements } from '../PasswordRequirements';
@@ -788,7 +789,7 @@ export function TenantSubscriptionView({ tenant, activeSubModule, onSubModuleCha
                       <SelectItem value="__NONE__">Sin configurar</SelectItem>
                       {defaultSalesCustomerOptions.map((customer: any) => (
                         <SelectItem key={customer.id} value={customer.id}>
-                          {customer.code} · {customer.companyName || customer.name}{customer.status !== 'ACTIVE' ? ' (inactivo; seleccionar otro)' : ''}
+                          {customer.code} · {getCustomerDisplayName(customer)}{getCustomerDisplaySubtitle(customer) ? ` · ${getCustomerDisplaySubtitle(customer)}` : ''}{customer.status !== 'ACTIVE' ? ' (inactivo; seleccionar otro)' : ''}
                         </SelectItem>
                       ))}
                     </SelectContent>
