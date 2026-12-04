@@ -1,0 +1,149 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban } from 'lucide-react';
+import { api, getApiErrorMessage } from '../../services/api';
+import { toast } from '@/app/services/toast';
+import { useAuth } from '../../contexts/AuthContext';
+import { Button } from './button';
+import { ConfirmDialog } from './ConfirmDialog';
+import { RequiredReasonField } from './RequiredReasonField';
+
+export type OrderCancellationType = 'SALES_ORDER' | 'PURCHASE_ORDER';
+
+export interface OrderCancellationRequest {
+  id: string;
+  documentId: string;
+  documentNumber: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedByName?: string | null;
+  reviewedByName?: string | null;
+  reviewReason?: string | null;
+  createdAt: string;
+}
+
+const MODULE = { SALES_ORDER: 'SALES_ORDERS', PURCHASE_ORDER: 'PURCHASES_ORDERS' } as const;
+const REQUEST_ACTION = { SALES_ORDER: 'cancel', PURCHASE_ORDER: 'reject' } as const;
+
+export function useOrderCancellations(documentType: OrderCancellationType) {
+  const { user, canPerform } = useAuth();
+  return useQuery({
+    queryKey: ['order-cancellations', documentType, user?.tenantId],
+    queryFn: () => api.get<OrderCancellationRequest[]>('/order-cancellations', { documentType }),
+    enabled: canPerform(MODULE[documentType], 'read'),
+    staleTime: 30_000,
+  });
+}
+
+/** Botón «Solicitar anulación» de una orden aprobada. */
+export function RequestOrderCancellationButton({ documentType, documentId, documentNumber }: {
+  documentType: OrderCancellationType; documentId: string; documentNumber: string;
+}) {
+  const { canPerform } = useAuth();
+  const queryClient = useQueryClient();
+  const { data } = useOrderCancellations(documentType);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  if (!canPerform(MODULE[documentType], REQUEST_ACTION[documentType])) return null;
+  const pending = data?.some((row) => row.documentId === documentId && row.status === 'PENDING');
+
+  return <>
+    <Button type="button" variant="outline" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" disabled={pending} onClick={() => setOpen(true)}>
+      <Ban className="mr-2 size-4" />{pending ? 'Anulación pendiente de aprobación' : 'Solicitar anulación'}
+    </Button>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(next) => { if (!loading) { setOpen(next); if (!next) { setReason(''); setAttempted(false); } } }}
+      title={`Solicitar anulación de ${documentNumber}`}
+      description="La orden sigue activa hasta que una persona autorizada apruebe la solicitud."
+      confirmLabel="Enviar solicitud"
+      variant="destructive"
+      loading={loading}
+      children={<RequiredReasonField id="order-cancellation-reason" label="Motivo de anulación" value={reason} onChange={setReason} attempted={attempted} disabled={loading} />}
+      onConfirm={async () => {
+        if (!reason.trim()) { setAttempted(true); return false; }
+        setLoading(true);
+        try {
+          await api.post('/order-cancellations', { documentType, documentId, reason: reason.trim() });
+          await queryClient.invalidateQueries({ queryKey: ['order-cancellations', documentType] });
+          toast.success('Solicitud enviada. La orden todavía no está anulada.');
+          setReason('');
+          setOpen(false);
+        } catch (error) {
+          toast.error(getApiErrorMessage(error, 'No se pudo enviar la solicitud.'));
+          return false;
+        } finally {
+          setLoading(false);
+        }
+      }}
+    />
+  </>;
+}
+
+/** Solicitudes pendientes y resueltas, encima del listado de órdenes. */
+export function OrderCancellationPanel({ documentType, onChanged }: { documentType: OrderCancellationType; onChanged: () => unknown }) {
+  const { canPerform } = useAuth();
+  const queryClient = useQueryClient();
+  const { data = [] } = useOrderCancellations(documentType);
+  const [decision, setDecision] = useState<{ row: OrderCancellationRequest; action: 'APPROVE' | 'REJECT' } | null>(null);
+  const [reason, setReason] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  if (!data.length) return null;
+
+  const canApprove = canPerform(MODULE[documentType], 'approveCancellation');
+  const canReject = canPerform(MODULE[documentType], 'rejectCancellation');
+  const pending = data.filter((row) => row.status === 'PENDING');
+  const resolved = data.filter((row) => row.status !== 'PENDING');
+  const rejecting = decision?.action === 'REJECT';
+  const close = () => { setDecision(null); setReason(''); setAttempted(false); };
+  const who = (row: OrderCancellationRequest) => `Pidió: ${row.requestedByName || 'usuario'} · Motivo: ${row.reason}`;
+
+  return <section className="space-y-2 rounded-xl border bg-card p-3 text-sm text-foreground" aria-label="Solicitudes de anulación">
+    {pending.length > 0 && <h3 className="font-bold">Anulaciones por aprobar ({pending.length})</h3>}
+    {pending.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+      <p className="min-w-0"><strong>{row.documentNumber}</strong> · {who(row)}</p>
+      <span className="flex gap-2">
+        {canApprove && <Button type="button" size="sm" onClick={() => setDecision({ row, action: 'APPROVE' })}>Aprobar anulación</Button>}
+        {canReject && <Button type="button" size="sm" variant="outline" onClick={() => setDecision({ row, action: 'REJECT' })}>Rechazar</Button>}
+      </span>
+    </div>)}
+    {resolved.length > 0 && <details>
+      <summary className="cursor-pointer font-medium">Anulaciones resueltas ({resolved.length})</summary>
+      <ul className="max-h-60 space-y-1 overflow-auto pt-2">
+        {resolved.map((row) => <li key={row.id}>
+          <strong>{row.documentNumber}</strong> · {row.status === 'APPROVED' ? 'Anulada' : 'Rechazada'} por {row.reviewedByName || 'usuario'} · {who(row)}{row.reviewReason ? ` · Respuesta: ${row.reviewReason}` : ''}
+        </li>)}
+      </ul>
+    </details>}
+    <ConfirmDialog
+      open={decision !== null}
+      onOpenChange={(next) => { if (!next && !loading) close(); }}
+      title={`${rejecting ? 'Rechazar' : 'Aprobar'} anulación de ${decision?.row.documentNumber || ''}`}
+      description={rejecting ? 'La orden queda como está y quien la pidió verá el motivo.' : 'La orden quedará anulada. No se borra: queda en el historial.'}
+      confirmLabel={rejecting ? 'Rechazar solicitud' : 'Anular orden'}
+      variant={rejecting ? undefined : 'destructive'}
+      loading={loading}
+      children={rejecting ? <RequiredReasonField id="order-cancellation-review" label="Motivo del rechazo" value={reason} onChange={setReason} attempted={attempted} disabled={loading} /> : undefined}
+      onConfirm={async () => {
+        if (!decision) return;
+        if (rejecting && !reason.trim()) { setAttempted(true); return false; }
+        setLoading(true);
+        try {
+          await api.patch(`/order-cancellations/${decision.row.id}/review`, { decision: decision.action, reason: reason.trim() });
+          await queryClient.invalidateQueries({ queryKey: ['order-cancellations', documentType] });
+          toast.success(rejecting ? 'Solicitud rechazada' : 'Orden anulada');
+          close();
+          await onChanged();
+        } catch (error) {
+          toast.error(getApiErrorMessage(error, 'No se pudo resolver la solicitud.'));
+          return false;
+        } finally {
+          setLoading(false);
+        }
+      }}
+    />
+  </section>;
+}

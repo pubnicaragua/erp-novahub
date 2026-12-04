@@ -336,7 +336,7 @@ const VIEW_PERMISSION_ACTIONS: Record<string, readonly PermissionMatrixAction[]>
   SALES_CLIENTS: ['read', 'create', 'edit', 'delete', 'deactivate', 'import', 'export'],
   SALES_QUOTES: ['read', 'create', 'edit', 'submit', 'convert', 'cancel', 'export', 'viewOtherLocations'],
   SALES_LEADS: ['read', 'create', 'edit'],
-  SALES_ORDERS: ['read', 'create', 'edit', 'submit', 'approve', 'convert', 'cancel', 'export', 'viewOtherLocations'],
+  SALES_ORDERS: ['read', 'create', 'edit', 'submit', 'approve', 'convert', 'cancel', 'approveCancellation', 'rejectCancellation', 'export', 'viewOtherLocations'],
   SALES_INVOICES: ['read', 'create', 'edit', 'delete', 'submit', 'import', 'pay', 'sendToCredit', 'sendToCash', 'createPaymentLink', 'reconcilePaymentLink', 'cancelPaymentLink', 'createAppToAppPayment', 'reconcileAppToAppPayment', 'cancel', 'export', 'viewOtherLocations'],
   SALES_RECURRING: ['read', 'create', 'edit', 'pause', 'resume', 'cancel', 'export', 'viewOtherLocations'],
   SALES_PAYMENTS: ['read', 'edit', 'pay', 'cancel', 'export'],
@@ -363,7 +363,7 @@ const VIEW_PERMISSION_ACTIONS: Record<string, readonly PermissionMatrixAction[]>
   PURCHASES_PROVIDERS: ['read', 'create', 'edit', 'delete', 'deactivate', 'import', 'export'],
   PURCHASES_EXPENSES: ['read', 'create', 'edit', 'delete', 'submit', 'pay', 'cancel', 'import', 'export'],
   PURCHASES_EXPENSES_REC: ['read', 'create', 'edit', 'delete', 'pause', 'resume', 'cancel', 'export'],
-  PURCHASES_ORDERS: ['read', 'create', 'edit', 'submit', 'approve', 'reject', 'import', 'export'],
+  PURCHASES_ORDERS: ['read', 'create', 'edit', 'submit', 'approve', 'reject', 'approveCancellation', 'rejectCancellation', 'import', 'export'],
   PURCHASES_RECEIPTS: ['read', 'create', 'edit', 'receive', 'cancel', 'cancelInvoice', 'retryInventory', 'registerInvoice', 'export'],
   PURCHASES_INVOICES_REC: ['read', 'create', 'edit', 'delete', 'pause', 'resume', 'cancel', 'export'],
   PURCHASES_PAYMENTS: ['read', 'pay', 'edit', 'cancel', 'export'],
@@ -538,6 +538,10 @@ export function supportsPermissionAction(module: string, action: PermissionMatri
 export function permissionValue(permission: any, action: PermissionMatrixAction, module?: string): boolean {
   if (!permission) return false;
   const permissionModule = String(module || permission.module || '').toUpperCase();
+  // Aprobar la anulación de una orden exige la casilla marcada: no se hereda de «Aprobar».
+  if ((action === 'approveCancellation' || action === 'rejectCancellation') && (permissionModule === 'SALES_ORDERS' || permissionModule === 'PURCHASES_ORDERS')) {
+    return permission[action] === true || permission[action === 'approveCancellation' ? 'canApproveCancellation' : 'canRejectCancellation'] === true;
+  }
   if (action === 'viewCost') return permission.viewCost === true || permission.canViewCost === true;
   if (action === 'read') return permission.read === true || permission.view === true || permission.canView === true;
   if (action === 'deleteManagement' && String(module || permission.module || '').toUpperCase() === 'PURCHASES_REQUESTS') {

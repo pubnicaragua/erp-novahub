@@ -1347,6 +1347,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (intlImportActions[upperModule]?.includes(action)) {
       return approvalActionValue(permission, action, upperModule);
     }
+    // Aprobar la anulación de una orden exige la casilla marcada.
+    if ((action === 'approveCancellation' || action === 'rejectCancellation') && (upperModule === 'SALES_ORDERS' || upperModule === 'PURCHASES_ORDERS')) {
+      return (permission as any)[action] === true || (permission as any)[action === 'approveCancellation' ? 'canApproveCancellation' : 'canRejectCancellation'] === true;
+    }
     const accountingActions: Record<string, string[]> = {
       ACCOUNTING_JOURNAL: ['post', 'void'],
       ACCOUNTING_HR_PAYMENT_REQUESTS: ['reject', 'pay'],

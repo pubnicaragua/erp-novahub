@@ -235,7 +235,6 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
   const tenantKey = user?.tenantId || 'anonymous';
   const [activeItemType, setActiveItemType] = useState<'PRODUCT' | 'SERVICE'>('PRODUCT');
   const [customersDialogOpen, setCustomersDialogOpen] = useState(false);
-  const [classicMatrix, setClassicMatrix] = useState(false);
   const matrixQuery = useQuery({
     queryKey: ['sales', 'price-lists', 'matrix', tenantKey],
     queryFn: ({ signal }) => priceListsService.getMatrix(signal),
@@ -1217,8 +1216,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
     <KpiSummaryNotice loading={loading} error={activeMatrixQuery.isError} />
 
     {/* Con muchas listas (una por cliente) las columnas por lista no se leen: se muestran como filas. */}
-    {activeItemType === 'PRODUCT' && lists.length > 8 && <Button type="button" variant="outline" className="rounded-xl" onClick={() => setClassicMatrix((current) => !current)}>{classicMatrix ? 'Ver por cliente' : 'Ver por producto'}</Button>}
-    {activeItemType === 'PRODUCT' && lists.length > 8 && !classicMatrix
+    {activeItemType === 'PRODUCT' && lists.length > 8
       ? <PriceListRowsTable lists={lists} products={catalogProducts} items={matrixItems} canEdit={canEditPriceList} baseCurrency={baseCurrency} onSaved={refreshMatrix} onHistory={setAuditHistoryList} />
       : <>
     <div className="flex min-w-0 flex-col gap-3" data-tour="price-lists-filters">

@@ -35,6 +35,7 @@ import { cn } from '../ui/utils';
 import { parseSpreadsheetInWorker } from '../../utils/import-spreadsheet';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { OrderCancellationPanel, RequestOrderCancellationButton, useOrderCancellations } from '../ui/OrderCancellation';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { SupplierOrderCodeField } from './SupplierOrderCodeField';
 import { LinkedSalesList } from './LinkedSalesList';
@@ -1059,6 +1060,8 @@ const buildPendingPurchaseCatalogFromRow = (row: PurchaseImportRow, priceCurrenc
 
 export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, supplierCatalog = [], warehouseCatalog = [], selectedBranchId = '', productCatalog = [], productCategories = [], isSidebarCollapsed = true, pagination, onSearchChange, onStatusChange, purchaseAlert, targetId, onClearTargetId, initialStatus, prefillDoc, onPrefillHandled, onApprovedToReceipt }: Props) {
   const { canPerform, user } = useAuth();
+  const { data: cancellationRows } = useOrderCancellations('PURCHASE_ORDER');
+  const annulledOrderIds = new Set((cancellationRows || []).filter((row) => row.status === 'APPROVED').map((row) => row.documentId));
   // Función por empresa: amarra la compra con las ventas mediante el código de pedido que da el proveedor.
   const fuelTrace = useEnabledTenantFeatures().has('SALES_FUEL_TRACE_REPORT');
   const [savedCodeVersion, setSavedCodeVersion] = useState(0);
@@ -2296,7 +2299,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       ) },
     { key: 'status',   header: 'Estado',    width: '120px',
       headerExtra: <ColumnFilterMenu label="Estado" options={statusOptionsForFilter} selected={colFilters.state.status?.values || []} onSelect={(values) => colFilters.setValues('status', values)} sort={colFilters.state.status?.sort || null} onSort={(sort) => colFilters.setSort('status', sort)} />,
-      render: (val) => { const option = getPurchaseOrderStatusOption(val); return <Badge variant="outline" className={cn('text-[9px] font-black uppercase px-2 py-0.5 border-none', option.color)}>{option.label}</Badge>; } },
+      render: (val, row: any) => { const option = getPurchaseOrderStatusOption(val); if (annulledOrderIds.has(String(row?.id))) return <Badge variant="outline" className={cn('text-[9px] font-black uppercase px-2 py-0.5 border-none', option.color)}>Anulada</Badge>; return <Badge variant="outline" className={cn('text-[9px] font-black uppercase px-2 py-0.5 border-none', option.color)}>{option.label}</Badge>; } },
   ];
 
   const handleUpdate = async (id: string | number, updates: Partial<PurchaseOrder>) => {
@@ -2472,6 +2475,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
         {canPerform('PURCHASES_ORDERS', 'read') && canPerform('PURCHASES_ORDERS', 'approve') && isPurchaseOrderInProcess(previewOrder.status) && <Button type="button" className="rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => { setPreviewOrder(null); setPendingApproveOrder(previewOrder); }}><CheckCircle2 className="mr-2 size-4" />Aprobar</Button>}
         {canPerform('PURCHASES_ORDERS', 'edit') && PURCHASE_ORDER_ACTIONABLE_STATUSES.includes(normalizePurchaseOrderStatus(previewOrder.status)) && <Button type="button" variant="outline" className="rounded-xl" onClick={() => { setPreviewOrder(null); setEditingId(String(previewOrder.id)); }}><Pencil className="mr-2 size-4" />Editar</Button>}
         {canPerform('PURCHASES_ORDERS', 'read') && canPerform('PURCHASES_ORDERS', 'reject') && isPurchaseOrderInProcess(previewOrder.status) && <Button type="button" variant="outline" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" onClick={() => { setPreviewOrder(null); setPendingCancelId(String(previewOrder.id)); setCancelReason(''); }}><Ban className="mr-2 size-4" />Rechazar</Button>}
+        {previewOrder.id && normalizePurchaseOrderStatus(previewOrder.status) === 'APPROVED' && <RequestOrderCancellationButton documentType="PURCHASE_ORDER" documentId={String(previewOrder.id)} documentNumber={String(previewOrder.number || '')} />}
       </> : undefined}
       onDownloadPdf={canPerform('PURCHASES_ORDERS', 'export') ? (format) => previewOrder ? void handleDownloadOrderPdf(previewOrder, format) : undefined : undefined}
     />
@@ -3520,6 +3524,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
   return (
     <div className="min-w-0 max-w-full space-y-6 animate-in fade-in duration-500">
       <div><div className="flex min-w-0 items-center gap-2"><h2 className="nh-module-title" data-tour="purchases-list-title">Órdenes de Compra</h2><PurchaseViewTutorial view="orders" /></div></div>
+      <OrderCancellationPanel documentType="PURCHASE_ORDER" onChanged={onRefresh} />
       <div className="space-y-2" data-tour="purchases-list-kpis" aria-busy={Boolean(summaryLoading)}>
         <KpiSummaryNotice loading={summaryLoading} error={summaryError} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
