@@ -1,3 +1,4 @@
+import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
@@ -126,6 +127,7 @@ const getOrderWorkflowIssues = (order: SalesOrder | null | undefined): string[] 
 export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, onGenerateInvoice, targetOrderId, onClearTargetOrderId, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], employees = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, selectedBranchId = '', statusFilter: controlledStatusFilter, onStatusFilterChange, salesAlert }: OrdenesVentaViewProps) {
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, toBaseAmount, formatAmount } = useCurrency();
   const { user, canPerform } = useAuth();
+  const hideSeller = useEnabledTenantFeatures().has('SALES_ORDER_HIDE_SELLER');
   const tenantKey = user?.tenantId || user?.clientTenantId || 'anonymous';
   const { themeConfig } = useTheme();
   const salesDraftStorageKey = getSalesEditorDraftKey('sales-order', user?.tenantId, user?.id);
@@ -1045,6 +1047,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                   required={normalizeOrderStatus(localDoc?.status) === 'APPROVED'}
                   helpText="La orden y la factura usarán esta bodega de salida."
                 /></div>
+                {!hideSeller && <>
                 <div className="order-6">
                   <p className="text-[10px] text-muted-foreground mb-1">Vendedor</p>
                   <Combobox
@@ -1062,6 +1065,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                   </div>
                   <p className="text-[9px] text-muted-foreground">{commissionPendingSave ? 'El porcentaje y monto se calcularán y guardarán al guardar la orden.' : 'Se aplica automáticamente al subtotal neto; no se puede editar en la venta.'}</p>
                 </div>
+                </>}
                 <div className="order-3">
                   <p className="text-[10px] text-muted-foreground mb-1">Fecha Emisión</p>
                   <Input type="date" clearable={false} defaultValue={localDoc?.date ? new Date(localDoc.date).toISOString().split('T')[0] : ''} onBlur={(e) => handleUpdate(localDoc!.id, { date: new Date(e.target.value).toISOString() })} className="h-8 text-xs" />

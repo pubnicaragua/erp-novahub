@@ -370,8 +370,10 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                   {!(full && draft.driverType === 'PAYROLL' && !employees.isError) && (
                     <Field label={draft.driverType === 'SUBCONTRACTED' ? 'Transportista' : 'Conductor'} htmlFor={id('driver')}><Input id={id('driver')} disabled={disabled} value={draft.driverName} onChange={(event) => set({ driverName: event.target.value })} /></Field>
                   )}
+                  {!fuelTrace && <>
                   <Field label="Fecha y hora de salida" htmlFor={id('departure')}><Input id={id('departure')} type="datetime-local" disabled={disabled} value={draft.departureAt} onChange={(event) => set({ departureAt: event.target.value })} /></Field>
                   <Field label="Fecha y hora de llegada" htmlFor={id('arrival')}><Input id={id('arrival')} type="datetime-local" disabled={disabled} value={draft.arrivalAt} onChange={(event) => set({ arrivalAt: event.target.value })} /></Field>
+                  </>}
                 </div>
                 {fuelTrace && (
                   <div className="mt-3">
