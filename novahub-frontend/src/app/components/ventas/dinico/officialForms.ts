@@ -39,6 +39,14 @@ export type InvoicePart = (typeof INVOICE_PARTS)[number]['key'];
 
 export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o US$ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
 
+/** Calibración probada por DINICO sobre la factura preimpresa (mm): vale en cualquier computadora sin ajustar nada. */
+export const DINICO_INVOICE_ADJUST: NonNullable<FormSettings['adjust']> = {
+  payment: { y: -2.1 }, customer: { y: -4 }, issueDate: { y: -3 }, paymentDate: { y: -2.8 },
+  lines: { x: -3.1, y: -2.5 }, subtotal: { y: -2.5 }, tax: { y: -2.5 }, total: { y: -2.5 },
+};
+/** Punto de partida del recibo, con la misma subida que la factura; falta confirmarlo en papel. */
+export const DINICO_RECEIPT_OFFSET_Y_MM = -2.5;
+
 export const DEFAULT_FORM_SETTINGS: FormSettings = {
   mode: 'DATA_ONLY', widthMm: 216, heightMm: 140, offsetXMm: 0, offsetYMm: 0, rotate180: false, bankAccounts: '', promissoryNote: DEFAULT_PROMISSORY_NOTE,
 };
@@ -144,8 +152,8 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
     }
     // Ajuste sobre el formulario preimpreso de DINICO: los datos bajan 1 cm y los totales quedan en su sitio.
     const down = full ? 0 : 10;
-    const dx = (part: InvoicePart) => Number(settings.adjust?.[part]?.x) || 0;
-    const dy = (part: InvoicePart) => Number(settings.adjust?.[part]?.y) || 0;
+    const dx = (part: InvoicePart) => (full ? 0 : Number(settings.adjust?.[part]?.x) || 0);
+    const dy = (part: InvoicePart) => (full ? 0 : Number(settings.adjust?.[part]?.y) || 0);
     const rows = lines.map((row, i) => {
       const y = 57 + down + dy('lines') + i * 5;
       const x = dx('lines');

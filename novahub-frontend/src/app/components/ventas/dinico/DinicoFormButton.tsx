@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { Printer, Settings2 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { Input } from '../../ui/input';
@@ -9,7 +9,7 @@ import { toast } from '@/app/services/toast';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import logoUrl from './dinico-logo.png';
 import {
-  DEFAULT_FORM_SETTINGS, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
+  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
   type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
@@ -17,9 +17,22 @@ export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
 
 type Props = { className?: string } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData } | { kind: 'note'; data: NoteFormData });
 
-const storageKey = (kind: string) => `nh-dinico-form3:${kind}`;
+const storageKey = (kind: string) => `nh-dinico-form4:${kind}`;
+function defaultSettings(kind: string): FormSettings {
+  if (kind === 'invoice') return { ...DEFAULT_FORM_SETTINGS, adjust: DINICO_INVOICE_ADJUST };
+  if (kind === 'receipt') return { ...DEFAULT_FORM_SETTINGS, offsetYMm: DINICO_RECEIPT_OFFSET_Y_MM };
+  return DEFAULT_FORM_SETTINGS;
+}
 function readSettings(kind: string): FormSettings {
-  try { return { ...DEFAULT_FORM_SETTINGS, ...JSON.parse(localStorage.getItem(storageKey(kind)) || '{}') }; } catch { return DEFAULT_FORM_SETTINGS; }
+  const base = defaultSettings(kind);
+  try {
+    const saved = localStorage.getItem(storageKey(kind));
+    if (saved) return { ...base, ...JSON.parse(saved) };
+    // De la versión anterior se conserva papel y giro, pero no los corrimientos sueltos de cada parte.
+    const { adjust: _adjust, ...previous } = JSON.parse(localStorage.getItem(`nh-dinico-form3:${kind}`) || '{}');
+    if (!previous.offsetYMm) delete previous.offsetYMm;
+    return { ...base, ...previous };
+  } catch { return base; }
 }
 
 /** El logo viaja dentro del documento para que la impresión no dependa de la red. */
@@ -122,10 +135,10 @@ export function DinicoFormButton(props: Props) {
     localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
   };
 
-  const print = async () => {
+  const print = async (remember = true) => {
     if (!(settings.widthMm >= 100 && settings.widthMm <= 300 && settings.heightMm >= 80 && settings.heightMm <= 300)) { toast.error('Revisa el tamaño del papel en milímetros.'); return; }
     try {
-      localStorage.setItem(storageKey(props.kind), JSON.stringify(settings));
+      if (remember) localStorage.setItem(storageKey(props.kind), JSON.stringify(settings));
       printHtml(await buildHtml());
       setOpen(false);
     } catch (error) {
@@ -135,9 +148,14 @@ export function DinicoFormButton(props: Props) {
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className={props.className} onClick={() => setOpen(true)} data-no-action-lock>
-        <Printer className="mr-1 size-3.5" aria-hidden="true" /> {title}
-      </Button>
+      <span className="inline-flex items-center gap-1">
+        <Button type="button" variant="outline" size="sm" className={props.className} onClick={() => void print(false)} data-no-action-lock>
+          <Printer className="mr-1 size-3.5" aria-hidden="true" /> Imprimir {title.toLowerCase()}
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setOpen(true)} aria-label={`Ajustar impresión: ${title}`} title="Ajustar impresión" data-no-action-lock>
+          <Settings2 className="size-4" aria-hidden="true" />
+        </Button>
+      </span>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto" data-no-action-lock>
           <DialogHeader>
@@ -202,7 +220,7 @@ export function DinicoFormButton(props: Props) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button type="button" variant="outline" onClick={printTest}>Hoja de prueba</Button>
             <Button type="button" variant="outline" onClick={() => void showPreview()}>Vista previa</Button>
-            <Button type="button" onClick={() => void print()}>Imprimir</Button>
+            <Button type="button" onClick={() => void print()}>Guardar e imprimir</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
