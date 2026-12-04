@@ -128,24 +128,27 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
         + line(30, 134, 55) + label({ x: 30, y: 135, w: 55, size: 8.5, align: 'center' }, 'Recibí Conforme')
         + line(130, 134, 55) + label({ x: 130, y: 135, w: 55, size: 8.5, align: 'center' }, 'Entregué Conforme');
     }
+    // Ajuste sobre el formulario preimpreso de DINICO: los datos bajan 2 cm y los totales solo 1 cm.
+    const down = full ? 0 : 20;
+    const totalsDown = full ? 0 : 10;
     const rows = lines.map((row, i) => {
-      const y = 57 + i * 5;
+      const y = 57 + down + i * 5;
       return value({ x: 15, y, w: 26, align: 'right', size: 8.5 }, `${formatNumber(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`)
         + at({ x: 45, y, w: 106 }, escapeHtml(row.description), 'overflow:hidden;text-overflow:ellipsis;')
         + value({ x: 153, y, w: 33, align: 'right' }, row.unitPrice ? formatNumber(row.unitPrice) : '')
         + value({ x: 188, y, w: 36, align: 'right' }, formatNumber(row.subtotal));
     }).join('');
     const totals = last
-      ? value({ x: 188, y: 107.8, w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`)
-        + value({ x: 188, y: 114.8, w: 36, align: 'right' }, formatNumber(data.tax))
-        + at({ x: 188, y: 121.8, w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`))
-      : value({ x: 188, y: 121.8, w: 36, align: 'right' }, 'Continúa…');
+      ? value({ x: 188, y: 107.8 + totalsDown, w: 36, align: 'right' }, `${symbol(data.currency)} ${formatNumber(data.subtotal)}`)
+        + value({ x: 188, y: 114.8 + totalsDown, w: 36, align: 'right' }, formatNumber(data.tax))
+        + at({ x: 188, y: 121.8 + totalsDown, w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`))
+      : value({ x: 188, y: 121.8 + totalsDown, w: 36, align: 'right' }, 'Continúa…');
     return fixed
       + (full ? at({ x: 188, y: 12, w: 40, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
-      + at({ x: 208, y: data.isCredit ? 27.6 : 19.6, w: 18, size: 11, bold: true, align: 'center' }, 'X')
-      + value({ x: 31, y: 35.8, w: 193, size: 10 }, data.customer)
-      + value({ x: 48, y: 42.3, w: 66 }, shortDate(data.issueDate))
-      + value({ x: 157, y: 42.3, w: 66 }, shortDate(data.paymentDate))
+      + at({ x: 208, y: (data.isCredit ? 27.6 : 19.6) + down, w: 18, size: 11, bold: true, align: 'center' }, 'X')
+      + value({ x: 31, y: 35.8 + down, w: 193, size: 10 }, data.customer)
+      + value({ x: 48, y: 42.3 + down, w: 66 }, shortDate(data.issueDate))
+      + value({ x: 157, y: 42.3 + down, w: 66 }, shortDate(data.paymentDate))
       + rows + totals;
   });
 }
