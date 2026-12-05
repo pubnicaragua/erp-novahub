@@ -478,7 +478,7 @@ export function TeamAccessPanel({ tenantId, tenantName, users, onBack, onRolesCh
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [expandedViews, setExpandedViews] = useState<Record<string, boolean>>({});
   const [warehousesExpanded, setWarehousesExpanded] = useState(false);
-  const [rolesLayout, setRolesLayout] = useState<ViewLayoutMode>('table');
+  const [rolesLayout, setRolesLayout] = useState<ViewLayoutMode>('cards');
   const isCompactRolesViewport = useCardsOnlyBelowTableBreakpoint();
   const effectiveRolesLayout: ViewLayoutMode = isCompactRolesViewport ? 'cards' : rolesLayout;
 
@@ -757,7 +757,8 @@ export function TeamAccessPanel({ tenantId, tenantName, users, onBack, onRolesCh
         ...(Array.isArray(freshRole.warehouseIds) ? { warehouseIds: freshRole.warehouseIds } : {}),
       });
       setViewingRole(null);
-      collapseAll();
+      setExpandedSections(Object.fromEntries(Object.keys(groupedModules).map((group) => [group, true])));
+      setExpandedViews(Object.fromEntries(Object.values(groupedModules).flat().map((module: any) => [module.id, true])));
       setRoleView('editor');
     } catch (error: any) {
       toast.error(error?.message || 'No se pudo cargar la información actualizada del rol');
@@ -958,7 +959,7 @@ export function TeamAccessPanel({ tenantId, tenantName, users, onBack, onRolesCh
                     : 'Eliminar rol';
                 const isRoleCard = effectiveRolesLayout === 'cards';
                 return <div key={role.id || role.name} data-role-id={role.id} className={cn('flex min-w-0 gap-3', isRoleCard ? 'h-full flex-col rounded-2xl border border-border/50 bg-card p-4 shadow-sm transition-colors hover:border-primary/30' : 'flex-col rounded-xl border border-border/50 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between', roleHighlightRequest?.roleId === String(role.id) && 'border-primary bg-primary/10 shadow-lg shadow-primary/20 ring-2 ring-primary/40')}>
-                <div className="min-w-0 flex-1"><p className={cn('text-sm font-bold', isRoleCard ? 'break-words' : 'truncate')}>{role.name}</p><p className={cn('text-xs text-muted-foreground', isRoleCard ? 'break-words' : 'truncate')}>{role.description || 'Sin descripción'}</p></div>
+                <div className={cn('min-w-0 flex-1', canEditRoles && 'cursor-pointer rounded-lg hover:text-primary')} onClick={() => { if (canEditRoles) void openEditRole(role); }} title={canEditRoles ? 'Editar permisos' : undefined}><p className={cn('text-sm font-bold', isRoleCard ? 'break-words' : 'truncate')}>{role.name}</p><p className={cn('text-xs text-muted-foreground', isRoleCard ? 'break-words' : 'truncate')}>{role.description || 'Sin descripción'}</p></div>
                 <div className={cn('flex min-w-0 flex-wrap items-center gap-1.5', isRoleCard && 'mt-auto pt-1')}>
                   <Badge variant="secondary" className="text-[9px]">{normalizePermissions(role.permissions).filter((permission: any) => permission.read).length} vistas</Badge>
                   <Badge variant="outline" className={cn('text-[9px]', linkedUsers > 0 && 'border-amber-500/40 text-amber-600')}>
@@ -1083,20 +1084,20 @@ export function TeamAccessPanel({ tenantId, tenantName, users, onBack, onRolesCh
                    </Button>
                  </div>
                  {expanded && (
-                   <div className="space-y-2 border-t border-border/40 bg-muted/10 p-3 sm:p-4">
+                   <div className="grid items-start gap-2 border-t border-border/40 bg-muted/10 p-3 sm:p-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
                      {modulesToRender.map((module: any) => {
                        const permission = normalizePermissions(editingRole.permissions).find((item: any) => item.module === module.id) || {};
                        const availableActions = availableActionsFor(module.id);
                        const viewExpanded = expandedViews[module.id] ?? false;
                        const viewEnabled = isViewFullyEnabled(module);
                        return (
-                         <div key={module.id} className="rounded-xl border border-border/60 bg-card shadow-sm transition-colors hover:border-primary/30">
-                           <div className="flex min-w-0 flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                         <div key={module.id} className="min-w-0 rounded-xl border border-border/60 bg-card shadow-sm transition-colors hover:border-primary/30">
+                           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">
                              <button type="button" onClick={() => toggleView(module.id)} className="flex min-w-0 items-center gap-3 text-left" aria-expanded={viewExpanded} aria-label={`${viewExpanded ? 'Contraer' : 'Expandir'} permisos de ${module.label}`}>
                                <ChevronDown className={cn('size-4 shrink-0 text-primary transition-transform', viewExpanded && 'rotate-180')} />
-                               <div className="min-w-0"><p className="truncate text-sm font-bold">{module.label}</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{getViewActionDescription(module, 'read')}</p></div>
+                               <div className="min-w-0"><p className="break-words text-sm font-bold">{module.label}</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{getViewActionDescription(module, 'read')}</p></div>
                              </button>
-                             <div className="flex flex-wrap items-center gap-2 pl-7 sm:shrink-0 sm:pl-0">
+                             <div className="flex flex-wrap items-center gap-2 pl-7">
                                <Badge variant="outline" className="text-[9px] uppercase tracking-wider">{availableActions.length} {availableActions.length === 1 ? 'opción' : 'opciones'}</Badge>
                                <Button type="button" variant="ghost" size="sm" onClick={() => toggleViewPermissions(module)} disabled={roleSaving || (!canEditRoles && !canCreateRoles)} className="h-8 gap-1.5 px-2 text-[10px] font-black uppercase tracking-wider">
                                  {viewEnabled ? <CheckCheck className="size-3.5" /> : <ListChecks className="size-3.5" />}
@@ -1105,7 +1106,7 @@ export function TeamAccessPanel({ tenantId, tenantName, users, onBack, onRolesCh
                              </div>
                            </div>
                            {viewExpanded && (
-                             <div className="grid gap-2 border-t border-border/50 px-3 py-3 sm:grid-cols-2 sm:px-4 lg:grid-cols-3">
+                             <div className="grid gap-2 border-t border-border/50 p-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr))]">
                                {availableActions.map(({ key }) => (
                                  <div key={key} className="flex min-w-0 items-start gap-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-2">
                                     <Checkbox checked={permissionValue(permission, key, module.id)} onCheckedChange={() => togglePermission(module.id, key)} aria-label={`${module.label}: ${getActionLabel(key, module.id)}`} className="mt-0.5" />

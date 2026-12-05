@@ -26,7 +26,7 @@ interface EditProductModalProps {
 }
 
 export function EditProductModal({ product, categories, itemType = 'PRODUCT', baseCurrency, exchangeRate, onClose, onRefresh }: EditProductModalProps) {
-  const { canPerform } = useAuth();
+  const { canPerform, user } = useAuth();
   const catalogOptions = useProductCatalogOptions();
   const [draft, setDraft] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -39,6 +39,9 @@ export function EditProductModal({ product, categories, itemType = 'PRODUCT', ba
   const isService = itemType === 'SERVICE' || String(product?.itemType || product?.type || '').toUpperCase() === 'SERVICE';
   const canCreateServiceCategory = canPerform('INVENTORY_ATTRIBUTES', 'create');
   const tenantBaseCurrency = String(baseCurrency || 'NIO').toUpperCase();
+  // El administrador corrige el costo; los demás solo pueden ponerlo cuando el producto aún no tiene.
+  const currentCost = Number(product?.costPrice || 0);
+  const canEditCost = !isService && canPerform('INVENTORY_PRODUCTS', 'viewCost') && (Boolean(user?.isTenantAdmin) || !(currentCost > 0));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -72,6 +75,7 @@ export function EditProductModal({ product, categories, itemType = 'PRODUCT', ba
           itemType: String(product.itemType || product.type || itemType || 'PRODUCT').toUpperCase(),
           salePrice: product.salePriceOriginal ?? product.salePrice ?? 0,
           taxRate: Number(product.taxRate || 0),
+          costPrice: Number(product.costPrice || 0) > 0 ? product.costPrice : '',
           priceCurrency: String(product.priceCurrency || tenantBaseCurrency).toUpperCase(),
           isActive: product.isActive !== false,
           unit: product.unit || 'unidad',
@@ -245,6 +249,13 @@ export function EditProductModal({ product, categories, itemType = 'PRODUCT', ba
       return;
     }
 
+    const nextCost = Number(draft.costPrice);
+    const costChanged = canEditCost && draft.costPrice !== '' && Math.abs(nextCost - currentCost) > 0.000001;
+    if (costChanged && !(nextCost > 0)) {
+      toast.error('El costo debe ser mayor que cero');
+      return;
+    }
+
     setIsSaving(true);
     const actionToken = beginNotificationAction();
     let uploadedImageUri: string | undefined;
@@ -285,6 +296,7 @@ export function EditProductModal({ product, categories, itemType = 'PRODUCT', ba
         ...(!isService ? { brand: draft.brand || '' } : {}),
         trackBatch: Boolean(draft.trackBatch),
         imageUrl: nextImageUrl,
+        ...(costChanged ? { costPrice: nextCost } : {}),
         ...(isService ? {
           salePrice: baseServicePrice,
           salePriceOriginal: servicePrice,
@@ -484,6 +496,13 @@ export function EditProductModal({ product, categories, itemType = 'PRODUCT', ba
                 />
                 Aplica IVA (15%)
               </label>}
+
+              {canEditCost && !draft.isVariable && (
+                <div className="col-span-1">
+                  <label className="text-[10px] uppercase font-bold text-muted-foreground">Costo ({tenantBaseCurrency})</label>
+                  <Input type="number" min={0} step="any" value={draft.costPrice ?? ''} onChange={(event) => handleUpdate('costPrice', event.target.value)} className="h-8 text-xs mt-1" disabled={isSaving} currencyPrecision />
+                </div>
+              )}
 
               {!isService && (
                 <div className="col-span-1">

@@ -185,17 +185,17 @@ const PRODUCT_TABLE_WIDTH_NUMBERS: Record<string, number> = {
 const COLUMN_DEFINITIONS = [
   { key: 'code', label: 'Código / SKU' },
   { key: 'name', label: 'Nombre / Imagen' },
-  { key: 'brand', label: 'Marca', productOnly: true },
-  { key: 'brandCustomer', label: 'Cliente', productOnly: true },
-  { key: 'note', label: 'Nota comercial' },
+  { key: 'stock', label: 'Stock', productOnly: true },
+  { key: 'cost', label: 'Precio Costo', costOnly: true },
+  { key: 'price', label: 'Precio Venta' },
+  { key: 'warehouse', label: 'Bodegas / Estado' },
   { key: 'category', label: 'Categoría' },
   { key: 'unit', label: 'U. Medida', productOnly: true },
   { key: 'min', label: 'Mínimo', productOnly: true },
   { key: 'max', label: 'Máximo', productOnly: true },
-  { key: 'warehouse', label: 'Bodegas / Estado' },
-  { key: 'stock', label: 'Stock', productOnly: true },
-  { key: 'price', label: 'Precio Venta' },
-  { key: 'cost', label: 'Precio Costo', costOnly: true },
+  { key: 'brand', label: 'Marca', productOnly: true },
+  { key: 'brandCustomer', label: 'Cliente', productOnly: true },
+  { key: 'note', label: 'Nota comercial' },
   { key: 'priceUpdatedAt', label: 'Última Act. Precio' },
   { key: 'priceStatus', label: 'Estado del Precio' },
 ] as const;
@@ -2891,28 +2891,118 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
             </div>
           </div>
         </TableCell>}
-        {!isServiceView && visibleColumns.brand !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.brand, minWidth: PRODUCT_TABLE_WIDTHS.brand }}>
-          <span className="block max-w-[144px] truncate text-xs text-muted-foreground" title={(product as any).brand || undefined}>
-            {(product as any).brand || '—'}
-          </span>
+        {!isServiceView && visibleColumns.stock !== false && <TableCell className="align-top pt-3 text-right" style={{ width: PRODUCT_TABLE_WIDTHS.stock, minWidth: PRODUCT_TABLE_WIDTHS.stock }}>
+          {(() => {
+            const allocations = (product.initialAllocations || []).slice(0, 1);
+            const totalAllocated = allocations.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
+            return (
+              <div className="space-y-1.5 min-w-0">
+                {allocations.map((alloc) => (
+                  <div key={alloc.id} className="h-8 flex items-center justify-end bg-muted/30 rounded-lg px-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      value={alloc.quantity}
+                      disabled
+                      aria-label="Stock no editable"
+                      title="El stock se administra mediante movimientos y ajustes de inventario"
+                      className="h-8 text-xs text-right w-full cursor-not-allowed border-none bg-transparent opacity-60 shadow-none"
+                      placeholder="0"
+                    />
+                  </div>
+                ))}
+                <div className="pt-1 flex justify-end">
+                  <Badge className={`text-[10px] tabular-nums h-6 flex items-center ${totalAllocated > 0 ? 'bg-success/10 text-success' : 'bg-muted/20 text-muted-foreground'}`}>
+                    Total: {totalAllocated}
+                  </Badge>
+                </div>
+              </div>
+            );
+          })()}
         </TableCell>}
-        {!isServiceView && visibleColumns.brandCustomer !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.brandCustomer, minWidth: PRODUCT_TABLE_WIDTHS.brandCustomer }}>
-          <span className="block max-w-[176px] truncate text-xs text-muted-foreground" title={(product as any).brandCustomerName || (product as any).brandCustomer?.name || undefined}>
-            {(product as any).brandCustomerName || (product as any).brandCustomer?.name || 'Sin asignar'}
-          </span>
-        </TableCell>}
-        {visibleColumns.note !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.note, minWidth: PRODUCT_TABLE_WIDTHS.note }}>
+        {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>
           <Input
-            value={product.commercialNote || ''}
-            onChange={(e) => handleUpdateField(product.id, 'commercialNote', e.target.value)}
+            type="number"
+            min={0}
+            step="any"
+            value={product.costPrice}
+            onChange={(e) => handleUpdateField(product.id, 'costPrice', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, product.id)}
-            placeholder="Nota comercial"
-            maxLength={100}
-            className="h-8 w-full min-w-0 text-xs"
-            disabled={isSaving}
-          />
-          <span className="mt-1 block text-right text-[9px] text-muted-foreground">{Array.from(String(product.commercialNote || '')).length}/100</span>
+            className="h-8 min-w-0 w-full text-right text-xs"
+            disabled={isSaving} currencyPrecision />
         </TableCell>}
+        {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>
+          <Input
+            type="number"
+            min={0}
+            step="any"
+            value={product.costPrice}
+            onChange={(e) => handleUpdateField(product.id, 'costPrice', e.target.value)}
+            onKeyDown={(e) => handleKeyDown(e, product.id)}
+            className="h-8 min-w-0 w-full text-right text-xs"
+            disabled={isSaving} currencyPrecision />
+        </TableCell>}
+        {isServiceView && visibleColumns.price !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.price, minWidth: PRODUCT_TABLE_WIDTHS.price }}>
+          <div className="space-y-1">
+            <div className="flex gap-1">
+              <Select value={product.priceCurrency || baseCurrency} onValueChange={(value) => handlePriceCurrencyChange(product.id, value)} disabled={isSaving}>
+                <SelectTrigger className="h-8 w-20 min-w-0 px-2 text-[10px]"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="NIO">NIO</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent>
+              </Select>
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={product.salePrice}
+                onChange={(e) => handleUpdateField(product.id, 'salePrice', e.target.value)}
+                onKeyDown={(e) => handleKeyDown(e, product.id)}
+                className="h-8 min-w-0 flex-1 text-right text-xs"
+                disabled={isSaving} currencyPrecision />
+            </div>
+            <span className="block text-[9px] text-muted-foreground">Tasa: {formatExchangeRate(product.priceCurrency === baseCurrency ? 1 : exchangeRate)}</span>
+          </div>
+        </TableCell>}
+        {visibleColumns.warehouse !== false && (isServiceView ? <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.status, minWidth: PRODUCT_TABLE_WIDTHS.status }}>
+          <Select
+            value={product.isActive === false ? 'false' : 'true'}
+            onValueChange={(v) => handleUpdateField(product.id, 'isActive', v === 'true')}
+            disabled={isSaving}
+          >
+            <SelectTrigger className="h-8 w-full text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="true">Disponible</SelectItem>
+              <SelectItem value="false">No disponible</SelectItem>
+            </SelectContent>
+          </Select>
+        </TableCell> : <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.warehouse, minWidth: PRODUCT_TABLE_WIDTHS.warehouse }}>
+          {(() => {
+            const allocations = (product.initialAllocations || []).slice(0, 1);
+            return (
+              <div className="space-y-1.5 min-w-0">
+                {allocations.map((alloc) => (
+                  <div key={alloc.id} className="h-8 flex items-center">
+                    <Select
+                      value={alloc.warehouseId || ''}
+                      onValueChange={(v) => updateInitialAllocation(product.id, alloc.id, { warehouseId: v })}
+                      disabled={isSaving}
+                    >
+                      <SelectTrigger className="h-8 w-full min-w-0 bg-muted/30 text-xs px-2 truncate [&>span]:truncate">
+                        <SelectValue placeholder="Bodega..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {warehouses.map((w: any) => (
+                          <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                        ))}
+              </div>
+            );
+          })()}
+        </TableCell>)}
         {visibleColumns.category !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.category, minWidth: PRODUCT_TABLE_WIDTHS.category }}>
           <div className="space-y-1.5 min-w-0">
             <Select 
@@ -2981,117 +3071,27 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
             disabled={isSaving}
           />
         </TableCell>}
-        {visibleColumns.warehouse !== false && (isServiceView ? <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.status, minWidth: PRODUCT_TABLE_WIDTHS.status }}>
-          <Select
-            value={product.isActive === false ? 'false' : 'true'}
-            onValueChange={(v) => handleUpdateField(product.id, 'isActive', v === 'true')}
+        {!isServiceView && visibleColumns.brand !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.brand, minWidth: PRODUCT_TABLE_WIDTHS.brand }}>
+          <span className="block max-w-[144px] truncate text-xs text-muted-foreground" title={(product as any).brand || undefined}>
+            {(product as any).brand || '—'}
+          </span>
+        </TableCell>}
+        {!isServiceView && visibleColumns.brandCustomer !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.brandCustomer, minWidth: PRODUCT_TABLE_WIDTHS.brandCustomer }}>
+          <span className="block max-w-[176px] truncate text-xs text-muted-foreground" title={(product as any).brandCustomerName || (product as any).brandCustomer?.name || undefined}>
+            {(product as any).brandCustomerName || (product as any).brandCustomer?.name || 'Sin asignar'}
+          </span>
+        </TableCell>}
+        {visibleColumns.note !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.note, minWidth: PRODUCT_TABLE_WIDTHS.note }}>
+          <Input
+            value={product.commercialNote || ''}
+            onChange={(e) => handleUpdateField(product.id, 'commercialNote', e.target.value)}
+            onKeyDown={(e) => handleKeyDown(e, product.id)}
+            placeholder="Nota comercial"
+            maxLength={100}
+            className="h-8 w-full min-w-0 text-xs"
             disabled={isSaving}
-          >
-            <SelectTrigger className="h-8 w-full text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="true">Disponible</SelectItem>
-              <SelectItem value="false">No disponible</SelectItem>
-            </SelectContent>
-          </Select>
-        </TableCell> : <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.warehouse, minWidth: PRODUCT_TABLE_WIDTHS.warehouse }}>
-          {(() => {
-            const allocations = (product.initialAllocations || []).slice(0, 1);
-            return (
-              <div className="space-y-1.5 min-w-0">
-                {allocations.map((alloc) => (
-                  <div key={alloc.id} className="h-8 flex items-center">
-                    <Select
-                      value={alloc.warehouseId || ''}
-                      onValueChange={(v) => updateInitialAllocation(product.id, alloc.id, { warehouseId: v })}
-                      disabled={isSaving}
-                    >
-                      <SelectTrigger className="h-8 w-full min-w-0 bg-muted/30 text-xs px-2 truncate [&>span]:truncate">
-                        <SelectValue placeholder="Bodega..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {warehouses.map((w: any) => (
-                          <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                        ))}
-              </div>
-            );
-          })()}
-        </TableCell>)}
-        {!isServiceView && visibleColumns.stock !== false && <TableCell className="align-top pt-3 text-right" style={{ width: PRODUCT_TABLE_WIDTHS.stock, minWidth: PRODUCT_TABLE_WIDTHS.stock }}>
-          {(() => {
-            const allocations = (product.initialAllocations || []).slice(0, 1);
-            const totalAllocated = allocations.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
-            return (
-              <div className="space-y-1.5 min-w-0">
-                {allocations.map((alloc) => (
-                  <div key={alloc.id} className="h-8 flex items-center justify-end bg-muted/30 rounded-lg px-2">
-                    <Input
-                      type="number"
-                      min={0}
-                      value={alloc.quantity}
-                      disabled
-                      aria-label="Stock no editable"
-                      title="El stock se administra mediante movimientos y ajustes de inventario"
-                      className="h-8 text-xs text-right w-full cursor-not-allowed border-none bg-transparent opacity-60 shadow-none"
-                      placeholder="0"
-                    />
-                  </div>
-                ))}
-                <div className="pt-1 flex justify-end">
-                  <Badge className={`text-[10px] tabular-nums h-6 flex items-center ${totalAllocated > 0 ? 'bg-success/10 text-success' : 'bg-muted/20 text-muted-foreground'}`}>
-                    Total: {totalAllocated}
-                  </Badge>
-                </div>
-              </div>
-            );
-          })()}
-        </TableCell>}
-        {isServiceView && visibleColumns.price !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.price, minWidth: PRODUCT_TABLE_WIDTHS.price }}>
-          <div className="space-y-1">
-            <div className="flex gap-1">
-              <Select value={product.priceCurrency || baseCurrency} onValueChange={(value) => handlePriceCurrencyChange(product.id, value)} disabled={isSaving}>
-                <SelectTrigger className="h-8 w-20 min-w-0 px-2 text-[10px]"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="NIO">NIO</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent>
-              </Select>
-              <Input
-                type="number"
-                min={0}
-                step="any"
-                value={product.salePrice}
-                onChange={(e) => handleUpdateField(product.id, 'salePrice', e.target.value)}
-                onKeyDown={(e) => handleKeyDown(e, product.id)}
-                className="h-8 min-w-0 flex-1 text-right text-xs"
-                disabled={isSaving} currencyPrecision />
-            </div>
-            <span className="block text-[9px] text-muted-foreground">Tasa: {formatExchangeRate(product.priceCurrency === baseCurrency ? 1 : exchangeRate)}</span>
-          </div>
-        </TableCell>}
-        {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>
-          <Input
-            type="number"
-            min={0}
-            step="any"
-            value={product.costPrice}
-            onChange={(e) => handleUpdateField(product.id, 'costPrice', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, product.id)}
-            className="h-8 min-w-0 w-full text-right text-xs"
-            disabled={isSaving} currencyPrecision />
-        </TableCell>}
-        {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="align-top pt-3" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>
-          <Input
-            type="number"
-            min={0}
-            step="any"
-            value={product.costPrice}
-            onChange={(e) => handleUpdateField(product.id, 'costPrice', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, product.id)}
-            className="h-8 min-w-0 w-full text-right text-xs"
-            disabled={isSaving} currencyPrecision />
+          />
+          <span className="mt-1 block text-right text-[9px] text-muted-foreground">{Array.from(String(product.commercialNote || '')).length}/100</span>
         </TableCell>}
         {visibleColumns.priceUpdatedAt !== false && <TableCell className="align-top pt-3 text-xs text-muted-foreground" style={{ width: PRODUCT_TABLE_WIDTHS.priceUpdatedAt, minWidth: PRODUCT_TABLE_WIDTHS.priceUpdatedAt }}>—</TableCell>}
         {visibleColumns.priceStatus !== false && <TableCell className="align-top pt-3 text-xs text-muted-foreground" style={{ width: PRODUCT_TABLE_WIDTHS.priceStatus, minWidth: PRODUCT_TABLE_WIDTHS.priceStatus }}>—</TableCell>}
@@ -4840,18 +4840,18 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
               </TableHead>
                {visibleColumns.code !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.code, minWidth: PRODUCT_TABLE_WIDTHS.code }}><span className="inline-flex items-center gap-1">{isServiceView ? 'Código' : 'Código/Sku'}<ColumnFilterMenu label={isServiceView ? 'Código' : 'Código/Sku'} sort={colFilters.state.code?.sort || null} onSort={(sort) => colFilters.setSort('code', sort)} /></span></TableHead>}
               {visibleColumns.name !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.name, minWidth: PRODUCT_TABLE_WIDTHS.name }}><span className="inline-flex items-center gap-1">{isServiceView ? 'Servicio' : 'Nombre'}<ColumnFilterMenu label={isServiceView ? 'Servicio' : 'Nombre'} sort={colFilters.state.name?.sort || null} onSort={(sort) => colFilters.setSort('name', sort)} sortOptions={[{ value: 'asc', label: 'A → Z (alfabético)' }, { value: 'desc', label: 'Más recientes' }]} /></span></TableHead>}
-              {!isServiceView && visibleColumns.brand !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.brand, minWidth: PRODUCT_TABLE_WIDTHS.brand }}><span className="inline-flex items-center gap-1">Marca<ColumnFilterMenu label="Marca" options={brandOptions} selected={colFilters.state.brand?.values || []} onSelect={(values) => colFilters.setValues('brand', values)} sort={colFilters.state.brand?.sort || null} onSort={(sort) => colFilters.setSort('brand', sort)} /></span></TableHead>}
-              {!isServiceView && visibleColumns.brandCustomer !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.brandCustomer, minWidth: PRODUCT_TABLE_WIDTHS.brandCustomer }}>Cliente</TableHead>}
-              {visibleColumns.note !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.note, minWidth: PRODUCT_TABLE_WIDTHS.note }}>Nota comercial</TableHead>}
+              {!isServiceView && visibleColumns.stock !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.stock, minWidth: PRODUCT_TABLE_WIDTHS.stock }}><span className="inline-flex items-center gap-1">Stock<ColumnFilterMenu label="Stock" sort={colFilters.state.stock?.sort || null} onSort={(sort) => colFilters.setSort('stock', sort)} /></span></TableHead>}
+              {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>Costo servicio</TableHead>}
+              {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>Precio Costo</TableHead>}
+              {isServiceView && visibleColumns.price !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.price, minWidth: PRODUCT_TABLE_WIDTHS.price }}>Precio</TableHead>}
+              {visibleColumns.warehouse !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: isServiceView ? PRODUCT_TABLE_WIDTHS.status : PRODUCT_TABLE_WIDTHS.warehouse, minWidth: isServiceView ? PRODUCT_TABLE_WIDTHS.status : PRODUCT_TABLE_WIDTHS.warehouse }}>{isServiceView ? 'Estado' : 'Bodegas'}</TableHead>}
               {visibleColumns.category !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.category, minWidth: PRODUCT_TABLE_WIDTHS.category }}><span className="inline-flex items-center gap-1">Categoría<ColumnFilterMenu label="Categoría" options={categoryOptions} selected={colFilters.state.category?.values || []} onSelect={(values) => colFilters.setValues('category', values)} sort={colFilters.state.category?.sort || null} onSort={(sort) => colFilters.setSort('category', sort)} /></span></TableHead>}
               {!isServiceView && visibleColumns.unit !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.unit, minWidth: PRODUCT_TABLE_WIDTHS.unit }}>U.Medida</TableHead>}
               {!isServiceView && visibleColumns.min !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.min, minWidth: PRODUCT_TABLE_WIDTHS.min }}>Min</TableHead>}
               {!isServiceView && visibleColumns.max !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.max, minWidth: PRODUCT_TABLE_WIDTHS.max }}>Max</TableHead>}
-              {visibleColumns.warehouse !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: isServiceView ? PRODUCT_TABLE_WIDTHS.status : PRODUCT_TABLE_WIDTHS.warehouse, minWidth: isServiceView ? PRODUCT_TABLE_WIDTHS.status : PRODUCT_TABLE_WIDTHS.warehouse }}>{isServiceView ? 'Estado' : 'Bodegas'}</TableHead>}
-              {!isServiceView && visibleColumns.stock !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.stock, minWidth: PRODUCT_TABLE_WIDTHS.stock }}><span className="inline-flex items-center gap-1">Stock<ColumnFilterMenu label="Stock" sort={colFilters.state.stock?.sort || null} onSort={(sort) => colFilters.setSort('stock', sort)} /></span></TableHead>}
-              {isServiceView && visibleColumns.price !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.price, minWidth: PRODUCT_TABLE_WIDTHS.price }}>Precio</TableHead>}
-              {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>Costo servicio</TableHead>}
-              {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.cost, minWidth: PRODUCT_TABLE_WIDTHS.cost }}>Precio Costo</TableHead>}
+              {!isServiceView && visibleColumns.brand !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.brand, minWidth: PRODUCT_TABLE_WIDTHS.brand }}><span className="inline-flex items-center gap-1">Marca<ColumnFilterMenu label="Marca" options={brandOptions} selected={colFilters.state.brand?.values || []} onSelect={(values) => colFilters.setValues('brand', values)} sort={colFilters.state.brand?.sort || null} onSort={(sort) => colFilters.setSort('brand', sort)} /></span></TableHead>}
+              {!isServiceView && visibleColumns.brandCustomer !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.brandCustomer, minWidth: PRODUCT_TABLE_WIDTHS.brandCustomer }}>Cliente</TableHead>}
+              {visibleColumns.note !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.note, minWidth: PRODUCT_TABLE_WIDTHS.note }}>Nota comercial</TableHead>}
               {visibleColumns.priceUpdatedAt !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.priceUpdatedAt, minWidth: PRODUCT_TABLE_WIDTHS.priceUpdatedAt }}>Última Act. Precio</TableHead>}
               {visibleColumns.priceStatus !== false && <TableHead className="font-black text-[10px] uppercase tracking-widest" style={{ width: PRODUCT_TABLE_WIDTHS.priceStatus, minWidth: PRODUCT_TABLE_WIDTHS.priceStatus }}>Estado del Precio</TableHead>}
               <TableHead data-actions-column="compact" className="font-black text-[10px] uppercase tracking-widest text-right" style={{ width: PRODUCT_TABLE_WIDTHS.actions, minWidth: PRODUCT_TABLE_WIDTHS.actions }}>Acciones</TableHead>
@@ -4965,6 +4965,43 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                         </div>
                       </div>
                     </TableCell>}
+                    {!isServiceView && visibleColumns.stock !== false && <TableCell className={`text-right font-medium tabular-nums ${getStockAlertColor(product)}`}>
+                      {getProductStock(product)}
+                    </TableCell>}
+                    {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="text-right text-muted-foreground"><CurrencyValuationAmount amount={Number(product.costPrice || 0)} sourceCurrency={baseCurrency} sourceExchangeRate={1} className="font-medium" /></TableCell>}
+                    {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="text-right text-muted-foreground"><CurrencyValuationAmount amount={getProductInventoryValuation(product).costPrice} sourceCurrency={(product as any).costCurrency || product.priceCurrency || baseCurrency} sourceExchangeRate={(product as any).costExchangeRate || product.priceExchangeRate} className="font-medium" /></TableCell>}
+                    {isServiceView && visibleColumns.price !== false && <TableCell className="text-right"><CurrencyValuationAmount {...getServicePricePresentation(product)} className="font-medium" /></TableCell>}
+                    {visibleColumns.warehouse !== false && <TableCell>
+                      {isServiceView ? (
+                        <Badge variant="outline" className={product.isActive !== false ? 'bg-success/10 text-success border-success/20' : 'bg-destructive/10 text-destructive border-destructive/20'}>
+                          {product.isActive !== false ? 'Disponible' : 'No disponible'}
+                        </Badge>
+                      ) : (
+                        <div className="flex min-w-0 flex-col items-stretch gap-1">
+                          {warehouseNames.length > 0
+                            ? warehouseNames.map((whName: string) => (
+                              <Badge key={whName} variant="secondary" title={whName} className="w-full min-w-0 max-w-full !whitespace-normal break-words bg-muted/50 text-left text-[9px] font-medium leading-tight">
+                                {whName}
+                              </Badge>
+                            ))
+                            : <span className="text-[10px] text-muted-foreground">-</span>}
+                        </div>
+                      )}
+                    </TableCell>}
+                    {visibleColumns.category !== false && <TableCell>
+                      <span className="text-xs text-muted-foreground">{product.category?.name || '-'}</span>
+                    </TableCell>}
+                    {!isServiceView && visibleColumns.unit !== false && <TableCell>
+                      <span className="text-xs text-muted-foreground capitalize">{product.unit || 'unidad'}</span>
+                    </TableCell>}
+                    {!isServiceView && visibleColumns.min !== false && <TableCell>
+                      <span className="text-xs text-muted-foreground text-right block">{Number(product.minStock || 0)}</span>
+                    </TableCell>}
+                    {!isServiceView && visibleColumns.max !== false && <TableCell>
+                      <span className="text-xs text-muted-foreground text-right block">
+                        {getProductMaxStock(product) > 0 ? getProductMaxStock(product) : '-'}
+                      </span>
+                    </TableCell>}
                     {!isServiceView && visibleColumns.brand !== false && <TableCell>
                       <div className="min-w-0">
                         <span className="block max-w-[144px] truncate text-xs text-muted-foreground" title={product.brand || product.details?.brand || undefined}>
@@ -4986,43 +5023,6 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                         {product.commercialNote || '—'}
                       </span>
                     </TableCell>}
-                    {visibleColumns.category !== false && <TableCell>
-                      <span className="text-xs text-muted-foreground">{product.category?.name || '-'}</span>
-                    </TableCell>}
-                    {!isServiceView && visibleColumns.unit !== false && <TableCell>
-                      <span className="text-xs text-muted-foreground capitalize">{product.unit || 'unidad'}</span>
-                    </TableCell>}
-                    {!isServiceView && visibleColumns.min !== false && <TableCell>
-                      <span className="text-xs text-muted-foreground text-right block">{Number(product.minStock || 0)}</span>
-                    </TableCell>}
-                    {!isServiceView && visibleColumns.max !== false && <TableCell>
-                      <span className="text-xs text-muted-foreground text-right block">
-                        {getProductMaxStock(product) > 0 ? getProductMaxStock(product) : '-'}
-                      </span>
-                    </TableCell>}
-                    {visibleColumns.warehouse !== false && <TableCell>
-                      {isServiceView ? (
-                        <Badge variant="outline" className={product.isActive !== false ? 'bg-success/10 text-success border-success/20' : 'bg-destructive/10 text-destructive border-destructive/20'}>
-                          {product.isActive !== false ? 'Disponible' : 'No disponible'}
-                        </Badge>
-                      ) : (
-                        <div className="flex min-w-0 flex-col items-stretch gap-1">
-                          {warehouseNames.length > 0
-                            ? warehouseNames.map((whName: string) => (
-                              <Badge key={whName} variant="secondary" title={whName} className="w-full min-w-0 max-w-full !whitespace-normal break-words bg-muted/50 text-left text-[9px] font-medium leading-tight">
-                                {whName}
-                              </Badge>
-                            ))
-                            : <span className="text-[10px] text-muted-foreground">-</span>}
-                        </div>
-                      )}
-                    </TableCell>}
-                    {!isServiceView && visibleColumns.stock !== false && <TableCell className={`text-right font-medium tabular-nums ${getStockAlertColor(product)}`}>
-                      {getProductStock(product)}
-                    </TableCell>}
-                    {isServiceView && visibleColumns.price !== false && <TableCell className="text-right"><CurrencyValuationAmount {...getServicePricePresentation(product)} className="font-medium" /></TableCell>}
-                    {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="text-right text-muted-foreground"><CurrencyValuationAmount amount={Number(product.costPrice || 0)} sourceCurrency={baseCurrency} sourceExchangeRate={1} className="font-medium" /></TableCell>}
-                    {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="text-right text-muted-foreground"><CurrencyValuationAmount amount={getProductInventoryValuation(product).costPrice} sourceCurrency={(product as any).costCurrency || product.priceCurrency || baseCurrency} sourceExchangeRate={(product as any).costExchangeRate || product.priceExchangeRate} className="font-medium" /></TableCell>}
                     {visibleColumns.priceUpdatedAt !== false && <TableCell className="!whitespace-nowrap !break-normal text-xs text-muted-foreground">{priceInfo.dateStr}</TableCell>}
                     {visibleColumns.priceStatus !== false && <TableCell>
                       <Badge variant="outline" className={`inline-flex max-w-full flex-wrap items-center gap-x-1 px-2 py-1 text-[10px] font-bold ${priceInfo.badgeClass}`}>
