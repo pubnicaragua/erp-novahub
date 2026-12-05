@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Banknote, Download, Landmark, Loader2, Plus, Star } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../ui/button';
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { toast } from '../../../services/toast';
 import {
-  ACCOUNT_TYPE_LABEL, PAYMENT_KIND_LABEL, employeeProfileService, type PaymentAccount, type PaymentKind,
+  ACCOUNT_TYPE_LABEL, PAYMENT_KIND_LABEL, employeeProfileService, type EmployeePayment, type PaymentAccount, type PaymentKind,
 } from '../../../services/employee-profile.service';
 import { formatCurrencyNumber } from '../../../utils/currency';
 import { employeePaymentMethodLabel, employeePaymentMethodOptions } from '../../../utils/employeePaymentMethod';
@@ -20,6 +20,14 @@ const select = 'h-10 w-full rounded-xl border border-border/60 bg-background px-
 const fmt = (value: number, currency: string) => `${currency} ${formatCurrencyNumber(value)}`;
 const failure = (error: unknown) => (error as any)?.response?.data?.message?.toString?.() || (error as Error)?.message || 'No se pudo guardar.';
 const today = () => new Date().toISOString().slice(0, 10);
+const paymentDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium' }).format(date);
+};
+
+function PaymentDetailField({ label, value }: { label: string; value: ReactNode }) {
+  return <div className="min-w-0 rounded-xl border border-border/40 bg-muted/[0.14] p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}</p><div className="mt-1 break-words text-sm font-semibold [overflow-wrap:anywhere]">{value || '—'}</div></div>;
+}
 
 function AccountDialog({ employeeId, account, onClose, onSaved }: { employeeId: string; account: PaymentAccount | null; onClose: () => void; onSaved: () => void }) {
   const [bankName, setBankName] = useState(account?.bankName ?? '');
@@ -109,6 +117,7 @@ export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, pref
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<PaymentAccount | 'new' | null>(null);
   const [recording, setRecording] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState<EmployeePayment | null>(null);
   const accounts = useTenantQuery(['hr', 'employee-accounts', employeeId], (signal) => employeeProfileService.getAccounts(employeeId, signal), { staleTime: 15_000 });
   const history = useTenantQuery(['hr', 'employee-payments', employeeId, kind, page], (signal) => employeeProfileService.getPayments(employeeId, { kind: kind || undefined, page }, signal), { enabled: canSeePayments, staleTime: 15_000 });
   const refresh = () => void client.invalidateQueries({ queryKey: ['tenant-module'] });
@@ -131,10 +140,10 @@ export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, pref
   };
 
   return (
-    <div className="space-y-5">
-      <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Landmark className="size-4 text-primary" /> Cuentas de pago</h3>
+    <div className="min-w-0 w-full max-w-full space-y-5">
+      <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <h3 className="flex min-w-0 items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Landmark className="size-4 shrink-0 text-primary" /> Cuentas de pago</h3>
           {canEditAccounts && <Button type="button" size="sm" variant="outline" onClick={() => setEditing('new')}><Plus className="mr-1.5 size-4" /> Agregar cuenta</Button>}
         </div>
         <div className="min-w-0 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-sm">
@@ -151,7 +160,7 @@ export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, pref
                 <li key={account.id} className={`min-w-0 rounded-xl border p-3 ${account.isActive ? 'border-border/60' : 'border-dashed border-border/40 opacity-60'}`}>
                   <div className="flex flex-wrap items-center gap-2"><span className="font-bold">{account.bankName}</span>{account.isPrimary && <Badge className="gap-1 text-[10px]"><Star className="size-3" aria-hidden /> Principal</Badge>}{!account.isActive && <Badge variant="outline" className="text-[10px]">Inactiva</Badge>}</div>
                   <p className="mt-1 font-mono text-sm tabular-nums">{account.accountNumber}</p>
-                  <p className="text-xs text-muted-foreground">{ACCOUNT_TYPE_LABEL[account.accountType] ?? account.accountType} · {account.currency}{account.holderName ? ` · Titular: ${account.holderName}` : ''}</p>
+                  <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{ACCOUNT_TYPE_LABEL[account.accountType] ?? account.accountType} · {account.currency}{account.holderName ? ` · Titular: ${account.holderName}` : ''}</p>
                   {canEditAccounts && (
                     <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
                       <button type="button" className="text-primary underline dark:text-accent" onClick={() => setEditing(account)}>Editar</button>
@@ -167,13 +176,13 @@ export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, pref
       </Card>
 
       {canSeePayments && (
-        <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Banknote className="size-4 text-primary" /> Historial de pagos</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Filtrar por tipo" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}><option value="">Todos los tipos</option>{Object.entries(PAYMENT_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-              <Button type="button" size="sm" variant="outline" onClick={() => void exportCsv()} disabled={!history.data?.total}><Download className="mr-1.5 size-4" /> Exportar</Button>
-              {canRecordPayments && <Button type="button" size="sm" onClick={() => setRecording(true)}><Plus className="mr-1.5 size-4" /> Registrar pago</Button>}
+        <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h3 className="flex min-w-0 items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Banknote className="size-4 shrink-0 text-primary" /> Historial de pagos</h3>
+            <div className="flex min-w-0 w-full max-w-full flex-wrap items-center gap-2 sm:w-auto">
+              <select aria-label="Filtrar por tipo" className="h-8 min-w-0 max-w-full flex-1 rounded-md border border-input bg-background px-2 text-xs sm:flex-none" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}><option value="">Todos los tipos</option>{Object.entries(PAYMENT_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              <Button type="button" size="sm" variant="outline" className="max-w-full" onClick={() => void exportCsv()} disabled={!history.data?.total}><Download className="mr-1.5 size-4 shrink-0" /> Exportar</Button>
+              {canRecordPayments && <Button type="button" size="sm" className="max-w-full" onClick={() => setRecording(true)}><Plus className="mr-1.5 size-4 shrink-0" /> Registrar pago</Button>}
             </div>
           </div>
           {history.isLoading ? <Skeleton className="h-24 w-full" aria-busy="true" />
@@ -182,13 +191,15 @@ export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, pref
             : (
               <>
                 <div className="flex flex-wrap gap-2">{history.data.totals.map((total) => <Badge key={total.currency} variant="outline" className="text-xs font-bold">Total {fmt(total.amount, total.currency)}</Badge>)}</div>
-                <div className="overflow-x-auto rounded-xl border border-border/50">
-                  <table className="w-full min-w-[720px] text-sm">
-                    <thead className="bg-muted/40 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Método</th><th className="px-3 py-2 text-right">Monto</th><th className="px-3 py-2">Cuenta</th><th className="px-3 py-2">Referencia</th></tr></thead>
-                    <tbody>{history.data.items.map((item) => (
-                      <tr key={item.id} className="border-t border-border/40"><td className="whitespace-nowrap px-3 py-2">{new Date(item.paidAt).toLocaleDateString('es-NI', { dateStyle: 'medium' })}</td><td className="px-3 py-2">{PAYMENT_KIND_LABEL[item.kind] ?? item.kind}</td><td className="px-3 py-2">{employeePaymentMethodLabel(item.paymentMethod)}{item.paymentDetails && <span className="block max-w-48 break-words text-[11px] text-muted-foreground">{item.paymentDetails}</span>}</td><td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums">{fmt(item.amount, item.currency)}</td><td className="px-3 py-2">{item.bankName ? `${item.bankName} ****${item.accountLast4}` : 'Sin cuenta'}</td><td className="px-3 py-2 text-muted-foreground">{item.reference ?? '—'}{item.notes ? ` · ${item.notes}` : ''}</td></tr>
-                    ))}</tbody>
-                  </table>
+                <div className="min-w-0 space-y-2">
+                  {history.data.items.map((item) => (
+                    <button key={item.id} type="button" onClick={() => setSelectedPayment(item)} aria-label={`Ver detalle del pago de ${PAYMENT_KIND_LABEL[item.kind] ?? item.kind}, ${fmt(item.amount, item.currency)}, ${paymentDate(item.paidAt)}`} className="w-full min-w-0 rounded-xl border border-border/50 bg-background/50 p-3 text-left transition-colors hover:border-primary/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      <span className="flex min-w-0 flex-wrap items-start justify-between gap-2"><span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{paymentDate(item.paidAt)}</span><span className="mt-1 block break-words text-sm font-bold">{PAYMENT_KIND_LABEL[item.kind] ?? item.kind}</span></span><span className="shrink-0 text-right text-sm font-black tabular-nums">{fmt(item.amount, item.currency)}</span></span>
+                      <span className="mt-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1 border-t border-border/40 pt-2 text-xs text-muted-foreground"><span className="break-words">{employeePaymentMethodLabel(item.paymentMethod)}{item.paymentDetails ? ` · ${item.paymentDetails}` : ''}</span><span className="break-words">{item.bankName ? `${item.bankName} ****${item.accountLast4 || '••••'}` : 'Sin cuenta'}</span></span>
+                      <span className="mt-1 block break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">Referencia: {item.reference || '—'}</span>
+                      <span className="mt-2 block text-[11px] font-semibold text-primary">Ver detalle del pago</span>
+                    </button>
+                  ))}
                 </div>
                 {history.data.total > history.data.pageSize && (
                   <div className="flex items-center justify-end gap-2 text-xs"><Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</Button><span>Página {page}</span><Button type="button" size="sm" variant="outline" disabled={page * history.data.pageSize >= history.data.total} onClick={() => setPage(page + 1)}>Siguiente</Button></div>
@@ -200,6 +211,20 @@ export function EmployeePaymentsPanel({ employeeId, preferredPaymentMethod, pref
 
       {editing && <AccountDialog employeeId={employeeId} account={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
       {recording && <PaymentDialog employeeId={employeeId} accounts={accounts.data ?? []} preferredPaymentMethod={preferredPaymentMethod} preferredPaymentMethodOtherDetails={preferredPaymentMethodOtherDetails} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); refresh(); }} />}
+      {selectedPayment && <Dialog open onOpenChange={(open) => { if (!open) setSelectedPayment(null); }}>
+        <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-xl overflow-hidden p-0">
+          <DialogHeader className="shrink-0 border-b border-border/50 p-4 pr-12 sm:p-6 sm:pr-14"><DialogTitle>Detalle del pago</DialogTitle><DialogDescription>{`${PAYMENT_KIND_LABEL[selectedPayment.kind] ?? selectedPayment.kind} · ${paymentDate(selectedPayment.paidAt)}`}</DialogDescription></DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><div className="grid min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+            <PaymentDetailField label="Tipo" value={PAYMENT_KIND_LABEL[selectedPayment.kind] ?? selectedPayment.kind} />
+            <PaymentDetailField label="Fecha" value={paymentDate(selectedPayment.paidAt)} />
+            <PaymentDetailField label="Monto" value={fmt(selectedPayment.amount, selectedPayment.currency)} />
+            <PaymentDetailField label="Método" value={employeePaymentMethodLabel(selectedPayment.paymentMethod)} />
+            {selectedPayment.paymentDetails && <PaymentDetailField label="Detalle del método" value={selectedPayment.paymentDetails} />}
+            <PaymentDetailField label="Cuenta" value={selectedPayment.bankName ? `${selectedPayment.bankName} ****${selectedPayment.accountLast4 || '••••'}` : 'Sin cuenta registrada'} />
+            <PaymentDetailField label="Referencia" value={selectedPayment.reference || '—'} />
+          </div>{selectedPayment.notes && <div className="mt-2"><PaymentDetailField label="Notas" value={selectedPayment.notes} /></div>}</div>
+        </DialogContent>
+      </Dialog>}
     </div>
   );
 }

@@ -21,7 +21,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
 
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
+    <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
       <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground">{icon}{title}</h3>
       {children}
     </Card>
@@ -36,7 +36,7 @@ export function EmployeeSummaryPanel({ employeeId }: { employeeId: string }) {
   const { tenure, vacations, leaves, performance, policy, currency } = query.data;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 max-w-full space-y-5">
       <Section icon={<Hourglass className="size-4 text-primary" />} title="Antigüedad">
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="Tiempo en la empresa" value={`${tenure.years} a, ${tenure.months} m, ${tenure.days} d`} hint={`Desde el ${new Date(query.data.hireDate).toLocaleDateString('es-NI', { dateStyle: 'long', timeZone: 'UTC' })}`} />

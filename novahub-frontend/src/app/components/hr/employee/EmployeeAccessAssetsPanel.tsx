@@ -29,11 +29,11 @@ export function EmployeeAccessAssetsPanel({ employeeId, canEdit }: { employeeId:
   const { access, assets } = query.data;
 
   return (
-    <div className="space-y-5">
-      <Card className="space-y-3 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
+    <div className="min-w-0 max-w-full space-y-5">
+      <Card className="min-w-0 max-w-full space-y-3 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
         <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><KeyRound className="size-4 text-primary" aria-hidden /> Acceso al sistema</h3>
         {!access.hasUser ? <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">Este empleado no tiene un usuario del sistema. Sin usuario no entra a NovaHub ni se le pueden asignar equipos.</p> : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Usuario</p><p className="break-all text-sm font-semibold">{access.email}</p></div>
             <div><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Rol</p><p className="text-sm font-semibold">{access.customRole ?? access.role}</p></div>
             <div><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</p><Badge variant={access.isActive ? 'default' : 'outline'}>{access.isActive ? 'Activo' : 'Desactivado'}</Badge></div>
@@ -44,7 +44,7 @@ export function EmployeeAccessAssetsPanel({ employeeId, canEdit }: { employeeId:
         <p className="text-[11px] text-muted-foreground">Los accesos se cambian en Configuración › Usuarios y roles.</p>
       </Card>
 
-      <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
+      <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
         <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Laptop className="size-4 text-primary" aria-hidden /> Equipos asignados ({assets.length})</h3>
         {assets.length === 0 ? <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">No tiene equipos asignados.</p> : (
           <ul className="grid gap-3 sm:grid-cols-2">

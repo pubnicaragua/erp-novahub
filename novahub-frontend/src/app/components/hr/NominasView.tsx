@@ -71,6 +71,7 @@ const PAYROLL_REVIEW_CONCEPTS = [
   { key: 'INDEMNITY', label: 'Indemnización', group: 'Provisiones' },
 ] as const;
 
+const DEFAULT_PROCESS_CONCEPT_KEYS = PAYROLL_REVIEW_CONCEPTS.map((concept) => concept.key);
 const DEFAULT_REVIEW_CONCEPTS = ['INSS_LABORAL', 'IR', 'DEDUCTIONS', 'INSS_PATRONAL', 'INATEC'];
 
 const payrollFrequencyLabel = (frequency?: string) => ({
@@ -153,7 +154,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   const [includePerformanceBonuses, setIncludePerformanceBonuses] = useState(false);
   const [includeRecurringBonuses, setIncludeRecurringBonuses] = useState(false);
   const [processDateRange, setProcessDateRange] = useState({ from: '', to: '' });
-  const [processConceptKeys, setProcessConceptKeys] = useState<string[]>([]);
+  const [processConceptKeys, setProcessConceptKeys] = useState<string[]>([...DEFAULT_PROCESS_CONCEPT_KEYS]);
   const [processEmployeeIds, setProcessEmployeeIds] = useState<string[]>([]);
   const [processEmployeeSearch, setProcessEmployeeSearch] = useState('');
   const [processEmployeeAdjustments, setProcessEmployeeAdjustments] = useState<Record<string, { bonuses: string; deductions: string; overtime: string }>>({});
@@ -402,7 +403,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
     setProcessEmployeeSearch('');
     setProcessEmployeeAdjustments({});
     setProcessCommonAdjustments({ bonuses: '', deductions: '', overtime: '' });
-    setProcessConceptKeys([]);
+    setProcessConceptKeys([...DEFAULT_PROCESS_CONCEPT_KEYS]);
     setIncludeCommissions(false);
     setIncludePerformanceBonuses(false);
     setIncludeRecurringBonuses(false);
@@ -1571,15 +1572,21 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                 {!processPeriodCandidatesQuery.isLoading && filteredProcessCandidates.length === 0 && <p className="py-3 text-center text-xs text-muted-foreground">No hay períodos cerrados pendientes para este rango y búsqueda.</p>}
               </div>
             </div>
-            {selectedProcessEmployeeIds.length > 0 && <div className="space-y-2 rounded-xl border border-border/70 p-3">
-              <div><p className="text-sm font-bold">Importes comunes del lote</p><p className="text-xs text-muted-foreground">Se aplican a todas las nóminas seleccionadas. Puedes cambiar cada importe por empleado debajo.</p></div>
-              <div className="grid gap-2 sm:grid-cols-3">{(['bonuses', 'deductions', 'overtime'] as const).map((field) => <label key={field} className="text-xs font-medium">{{ bonuses: 'Bono común', deductions: 'Deducción común', overtime: 'Horas extra comunes' }[field]}<Input type="number" min="0" step="0.01" value={processCommonAdjustments[field]} onChange={(event) => setProcessCommonAdjustments((current) => ({ ...current, [field]: event.target.value }))} className="mt-1 h-9" /></label>)}</div>
-              <p className="border-t border-border/40 pt-2 text-sm font-bold">Excepciones por empleado <span className="text-xs font-normal text-muted-foreground">(deja vacío para usar el importe común)</span></p>
-              {processCandidates.filter((employee) => selectedProcessEmployeeIds.includes(employee.id)).map((employee: any) => <div key={employee.id} className="grid min-w-0 gap-2 border-t border-border/40 pt-2 sm:grid-cols-[1fr_repeat(3,100px)] sm:items-end">
-                <p className="min-w-0 truncate text-xs font-semibold">{employee.firstName} {employee.lastName}</p>
-                {(['bonuses', 'deductions', 'overtime'] as const).map((field) => <label key={field} className="text-[10px] text-muted-foreground">{{ bonuses: 'Bono', deductions: 'Deducción', overtime: 'Horas extra' }[field]}<Input type="number" min="0" step="0.01" placeholder={processCommonAdjustments[field] || '0'} value={processEmployeeAdjustments[employee.id]?.[field] || ''} onChange={(event) => setProcessEmployeeAdjustments((current) => ({ ...current, [employee.id]: { bonuses: '', deductions: '', overtime: '', ...current[employee.id], [field]: event.target.value } }))} className="mt-1 h-8 text-xs" /></label>)}
-              </div>)}
-            </div>}
+            {selectedProcessEmployeeIds.length > 0 && <details className="group rounded-xl border border-border/70 p-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0"><span className="block text-sm font-bold">Importes comunes del lote</span><span className="mt-0.5 block text-xs text-muted-foreground">Opcional · abrir para aplicar importes a todos o definir excepciones</span></span>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="mt-3 space-y-2 border-t border-border/40 pt-3">
+                <p className="text-xs text-muted-foreground">Se aplican a todas las nóminas seleccionadas. Puedes cambiar cada importe por empleado debajo.</p>
+                <div className="grid gap-2 sm:grid-cols-3">{(['bonuses', 'deductions', 'overtime'] as const).map((field) => <label key={field} className="text-xs font-medium">{{ bonuses: 'Bono común', deductions: 'Deducción común', overtime: 'Horas extra comunes' }[field]}<Input type="number" min="0" step="0.01" value={processCommonAdjustments[field]} onChange={(event) => setProcessCommonAdjustments((current) => ({ ...current, [field]: event.target.value }))} className="mt-1 h-9" /></label>)}</div>
+                <p className="border-t border-border/40 pt-2 text-sm font-bold">Excepciones por empleado <span className="text-xs font-normal text-muted-foreground">(deja vacío para usar el importe común)</span></p>
+                {processCandidates.filter((employee) => selectedProcessEmployeeIds.includes(employee.id)).map((employee: any) => <div key={employee.id} className="grid min-w-0 gap-2 border-t border-border/40 pt-2 sm:grid-cols-[1fr_repeat(3,100px)] sm:items-end">
+                  <p className="min-w-0 truncate text-xs font-semibold">{employee.firstName} {employee.lastName}</p>
+                  {(['bonuses', 'deductions', 'overtime'] as const).map((field) => <label key={field} className="text-[10px] text-muted-foreground">{{ bonuses: 'Bono', deductions: 'Deducción', overtime: 'Horas extra' }[field]}<Input type="number" min="0" step="0.01" placeholder={processCommonAdjustments[field] || '0'} value={processEmployeeAdjustments[employee.id]?.[field] || ''} onChange={(event) => setProcessEmployeeAdjustments((current) => ({ ...current, [employee.id]: { bonuses: '', deductions: '', overtime: '', ...current[employee.id], [field]: event.target.value } }))} className="mt-1 h-8 text-xs" /></label>)}
+                </div>)}
+              </div>
+            </details>}
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 sm:col-span-2"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Frecuencia y cierre</p><p className="mt-1 text-sm font-bold">Cada nómina conserva la frecuencia del empleado y usa su período cerrado correspondiente.</p><p className="mt-1 text-[11px] text-muted-foreground">Los períodos se incluyen una sola vez según su fecha de cierre, aunque haya semanas, quincenas y meses en el mismo rango.</p></div>
             </div>

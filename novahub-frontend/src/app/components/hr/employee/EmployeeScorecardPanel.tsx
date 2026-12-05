@@ -42,7 +42,7 @@ export function EmployeeScorecardPanel({ employeeId, mine = false, canCreateRevi
   };
 
   return (
-    <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm" data-testid="scorecard">
+    <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5" data-testid="scorecard">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Gauge className="size-4 text-primary" aria-hidden /> Puntuación de desempeño</h3>
         <Input type="month" aria-label="Mes a evaluar" value={month} max={currentMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-8 w-auto rounded-md px-2 text-xs" />

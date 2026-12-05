@@ -126,7 +126,7 @@ export function EmployeeContractPanel({ employeeId, canEdit }: { employeeId: str
   const list = useTenantQuery(['hr', 'employee-contracts', employeeId], (signal) => employeeProfileService.getContracts(employeeId, signal), { staleTime: 15_000 });
   const refresh = () => void client.invalidateQueries({ queryKey: ['tenant-module'] });
   return (
-    <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
+    <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><FileSignature className="size-4 text-primary" /> Contrato laboral</h3>
         {canEdit && <Button type="button" size="sm" onClick={() => setGenerating(true)}><FileSignature className="mr-1.5 size-4" /> Generar contrato</Button>}
@@ -137,7 +137,7 @@ export function EmployeeContractPanel({ employeeId, canEdit }: { employeeId: str
         : (
           <ul className="space-y-2">
             {list.data.map((contract) => (
-              <li key={contract.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 p-3">
+              <li key={contract.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 p-3">
                 <div className="min-w-0"><p className="break-words font-bold">{contract.title}</p><p className="text-xs text-muted-foreground">Creado {when(contract.createdAt)}{contract.signedAt ? ` · Firmado ${when(contract.signedAt)}` : ''}</p></div>
                 <div className="flex items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[contract.status]}`}>{contract.status === 'SIGNED' && <CheckCircle2 className="mr-1 inline size-3" aria-hidden />}{CONTRACT_STATUS_LABEL[contract.status]}</span><Button type="button" size="sm" variant="outline" onClick={() => setOpen(contract.id)}>Abrir</Button></div>
               </li>

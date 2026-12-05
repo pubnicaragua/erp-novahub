@@ -79,7 +79,7 @@ export function EmployeeBonusPanel({ employeeId, currency, canEdit }: { employee
   const plans = useTenantQuery(['hr', 'employee-bonus-plans', employeeId], (signal) => employeeProfileService.getBonusPlans(employeeId, signal), { staleTime: 15_000 });
   const refresh = () => void client.invalidateQueries({ queryKey: ['tenant-module'] });
   return (
-    <Card className="space-y-4 rounded-2xl border-border/60 bg-card p-5 shadow-sm">
+    <Card className="min-w-0 max-w-full space-y-4 rounded-2xl border-border/60 bg-card p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Gift className="size-4 text-primary" /> Bonos del empleado</h3>
         {canEdit && <Button type="button" size="sm" onClick={() => setCreating(true)}><Plus className="mr-1.5 size-4" /> Nuevo bono</Button>}
@@ -90,12 +90,12 @@ export function EmployeeBonusPanel({ employeeId, currency, canEdit }: { employee
         : (
           <ul className="space-y-2">
             {plans.data.map((plan) => (
-              <li key={plan.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${plan.isActive ? 'border-border/60' : 'border-dashed border-border/40 opacity-60'}`}>
+              <li key={plan.id} className={`flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${plan.isActive ? 'border-border/60' : 'border-dashed border-border/40 opacity-60'}`}>
                 <div className="min-w-0">
                   <p className="break-words font-bold">{plan.name} <Badge variant="outline" className="ml-1 text-[10px]">{BONUS_TYPE_LABEL[plan.bonusType] ?? plan.bonusType}</Badge></p>
                   <p className="text-xs text-muted-foreground">{describe(plan)} · desde el {new Date(plan.startDate).toLocaleDateString('es-NI', { dateStyle: 'medium', timeZone: 'UTC' })}{plan.endDate ? ` hasta el ${new Date(plan.endDate).toLocaleDateString('es-NI', { dateStyle: 'medium', timeZone: 'UTC' })}` : ''}{plan.minScore !== null && plan.minScore !== undefined ? ` · solo si su puntuación llega a ${plan.minScore}` : ''}{plan.notes ? ` · ${plan.notes}` : ''}</p>
                 </div>
-                <div className="flex items-center gap-3"><span className="font-black tabular-nums">{plan.currency} {new Intl.NumberFormat('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() }).format(plan.amount)}</span>{canEdit && <button type="button" className="text-xs font-semibold text-primary underline dark:text-accent" onClick={() => void employeeProfileService.updateBonusPlan(employeeId, plan.id, { isActive: !plan.isActive }).then(refresh).catch((error) => toast.error(failure(error)))}>{plan.isActive ? 'Pausar' : 'Reactivar'}</button>}</div>
+                <div className="flex min-w-0 flex-wrap items-center gap-3"><span className="break-words font-black tabular-nums">{plan.currency} {new Intl.NumberFormat('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() }).format(plan.amount)}</span>{canEdit && <button type="button" className="text-xs font-semibold text-primary underline dark:text-accent" onClick={() => void employeeProfileService.updateBonusPlan(employeeId, plan.id, { isActive: !plan.isActive }).then(refresh).catch((error) => toast.error(failure(error)))}>{plan.isActive ? 'Pausar' : 'Reactivar'}</button>}</div>
               </li>
             ))}
           </ul>
