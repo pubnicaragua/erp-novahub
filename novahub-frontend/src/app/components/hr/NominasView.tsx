@@ -24,7 +24,6 @@ import { StatCard } from './StatCard';
 import { HistoricalPayrollDialog } from './HistoricalPayrollDialog';
 import { History } from 'lucide-react';
 import { formatDateEs } from '../../utils/dateFormat';
-import { HRViewTutorial } from './HRViewTutorial';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { pdfStatusLabel } from '../../utils/pdfStatus';
 import { beginPdfBrowserPreview, showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
@@ -33,7 +32,6 @@ import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { Checkbox } from '../ui/checkbox';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
 import { EmployeeDetailDrawer } from './EmployeeDetailDrawer';
 
@@ -113,6 +111,13 @@ const payrollGroupingPeriod = (value: string, grouping: 'WEEKLY' | 'BIWEEKLY' | 
 };
 
 const toLocalDateInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const payrollCivilDateKey = (value: string | number | Date | null | undefined) => {
+  if (!value) return '';
+  const datePart = typeof value === 'string' ? value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] : undefined;
+  if (datePart) return datePart;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : toLocalDateInput(date);
+};
 
 export function NominasView({ payrolls, employees, onRefresh, scopeControl }: any) {
   const { displayCurrency, baseCurrency, valuationMode, formatCurrentAmount, formatExplicitAmount, convertAmount, convertCurrentAmount } = useCurrency();
@@ -138,9 +143,11 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterFrequency, setFilterFrequency] = useState<PayrollFrequency>('ALL');
   const [filterPeriod, setFilterPeriod] = useState('all');
+  const [periodFilterMode, setPeriodFilterMode] = useState<'all' | 'month' | 'range'>('all');
   const [viewMode, setViewMode] = useState<'table' | 'grouped' | 'calendar'>('table');
   const [groupMode, setGroupMode] = useState<'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'>('BIWEEKLY');
   const [calendarMonthOffset, setCalendarMonthOffset] = useState(0);
+  const [calendarRange, setCalendarRange] = useState({ from: '', to: '' });
   const [customDateRange, setCustomDateRange] = useState({ from: '', to: '' });
   const [includeCommissions, setIncludeCommissions] = useState(false);
   const [includePerformanceBonuses, setIncludePerformanceBonuses] = useState(false);
@@ -178,10 +185,8 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   const [openingBalanceOpen, setOpeningBalanceOpen] = useState(false);
   const [openingBalanceSaving, setOpeningBalanceSaving] = useState(false);
   const [openingBalanceForm, setOpeningBalanceForm] = useState({ employeeId: '', frequency: 'MONTHLY', periodStart: '', periodEnd: '', currency: baseCurrency || 'NIO', amounts: {} as Record<string, string> });
-  const payrollPeriodOptions = [...new Set(payrolls.map((payroll: any) => {
-    const date = new Date(payroll.periodEnd || payroll.periodStart);
-    return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 7);
-  }).filter(Boolean) as string[])].sort((a, b) => b.localeCompare(a));
+  const currentMonthKey = toLocalDateInput(new Date()).slice(0, 7);
+  const payrollPeriodOptions = [...new Set([currentMonthKey, ...payrolls.map((payroll: any) => payrollCivilDateKey(payroll.periodEnd || payroll.periodStart).slice(0, 7)).filter(Boolean)])].sort((a, b) => b.localeCompare(a));
   const [historicalOpen, setHistoricalOpen] = useState(false);
   const [processLoading, setProcessLoading] = useState(false);
   const employeeOptions = [
@@ -198,12 +203,12 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
     const matchesEmployee = filterEmployee === 'all' || p.employeeId === filterEmployee;
     const frequency = String(p.frequency || p.employee?.payFrequency || '').toUpperCase();
     const matchesFrequency = filterFrequency === 'ALL' || frequency === filterFrequency;
-    const period = p.periodEnd ? new Date(p.periodEnd).toISOString().slice(0, 7) : '';
-    const matchesPeriod = filterPeriod === 'all' || period === filterPeriod;
-    const periodEnd = p.periodEnd ? new Date(p.periodEnd) : null;
-    const rangeStart = customDateRange.from ? new Date(`${customDateRange.from}T00:00:00`) : null;
-    const rangeEnd = customDateRange.to ? new Date(`${customDateRange.to}T23:59:59.999`) : null;
-    const matchesDateRange = (!rangeStart || (periodEnd && periodEnd >= rangeStart)) && (!rangeEnd || (periodEnd && periodEnd <= rangeEnd));
+    const closingDate = payrollCivilDateKey(p.periodEnd);
+    const period = closingDate.slice(0, 7);
+    const activePeriodFilterMode = viewMode === 'calendar' ? 'all' : periodFilterMode;
+    const matchesPeriod = activePeriodFilterMode !== 'month' || period === filterPeriod;
+    const matchesDateRange = activePeriodFilterMode !== 'range'
+      || ((!customDateRange.from || closingDate >= customDateRange.from) && (!customDateRange.to || closingDate <= customDateRange.to));
     return matchesEmployee && matchesFrequency && matchesPeriod && matchesDateRange;
   });
   const filteredPayrolls = employeeFilteredPayrolls.filter((p: any) => {
@@ -255,10 +260,10 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE_OPTIONS = [10, 15, 25, 30, 35, 40, 45, 50];
 
-  const [prevFilters, setPrevFilters] = useState({ filterEmployee, filterStatus, filterFrequency, filterPeriod, pageSize });
+  const [prevFilters, setPrevFilters] = useState({ filterEmployee, filterStatus, filterFrequency, filterPeriod, periodFilterMode, rangeFrom: customDateRange.from, rangeTo: customDateRange.to, pageSize });
   const [prevFilteredCount, setPrevFilteredCount] = useState(0);
-  if (filterEmployee !== prevFilters.filterEmployee || filterStatus !== prevFilters.filterStatus || filterFrequency !== prevFilters.filterFrequency || filterPeriod !== prevFilters.filterPeriod || pageSize !== prevFilters.pageSize) {
-    setPrevFilters({ filterEmployee, filterStatus, filterFrequency, filterPeriod, pageSize });
+  if (filterEmployee !== prevFilters.filterEmployee || filterStatus !== prevFilters.filterStatus || filterFrequency !== prevFilters.filterFrequency || filterPeriod !== prevFilters.filterPeriod || periodFilterMode !== prevFilters.periodFilterMode || customDateRange.from !== prevFilters.rangeFrom || customDateRange.to !== prevFilters.rangeTo || pageSize !== prevFilters.pageSize) {
+    setPrevFilters({ filterEmployee, filterStatus, filterFrequency, filterPeriod, periodFilterMode, rangeFrom: customDateRange.from, rangeTo: customDateRange.to, pageSize });
     setCurrentPage(1);
   }
   if (colFilteredPayrolls.length !== prevFilteredCount) {
@@ -811,12 +816,42 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
     groups[period.key].payrolls.push(payroll);
     return groups;
   }, {});
-  const monthAnchor = customDateRange.from ? new Date(`${customDateRange.from}T12:00:00`) : new Date();
-  const calendarMonthStart = new Date(monthAnchor.getFullYear(), monthAnchor.getMonth(), 1);
-  calendarMonthStart.setMonth(calendarMonthStart.getMonth() + calendarMonthOffset);
+  const today = new Date();
+  const calendarMonthStart = new Date(today.getFullYear(), today.getMonth() + calendarMonthOffset, 1);
   const calendarGridStart = new Date(calendarMonthStart);
   calendarGridStart.setDate(calendarGridStart.getDate() - ((calendarGridStart.getDay() + 6) % 7));
   const calendarDays = Array.from({ length: 42 }, (_, index) => new Date(calendarGridStart.getFullYear(), calendarGridStart.getMonth(), calendarGridStart.getDate() + index));
+  const calendarMonthEnd = new Date(calendarMonthStart.getFullYear(), calendarMonthStart.getMonth() + 1, 0);
+  const calendarRangeStart = calendarRange.from || toLocalDateInput(calendarMonthStart);
+  const calendarRangeEnd = calendarRange.to || calendarRange.from || toLocalDateInput(calendarMonthEnd);
+  const calendarPayrollsInRange = colFilteredPayrolls.filter((payroll: any) => {
+    const closingDate = payrollCivilDateKey(payroll.periodEnd);
+    return closingDate && closingDate >= calendarRangeStart && closingDate <= calendarRangeEnd;
+  });
+  const calendarRelatedPayrolls = calendarPayrollsInRange.flatMap((payroll: any) => {
+    const closingDate = payrollCivilDateKey(payroll.periodEnd);
+    const frequency = String(payroll.frequency || payroll.employee?.payFrequency || '').toUpperCase();
+    if (!closingDate) return [];
+    const previousCycle = colFilteredPayrolls
+      .filter((candidate: any) => candidate.employeeId === payroll.employeeId
+        && String(candidate.frequency || candidate.employee?.payFrequency || '').toUpperCase() === frequency
+        && payrollCivilDateKey(candidate.periodEnd) < closingDate)
+      .sort((a: any, b: any) => payrollCivilDateKey(b.periodEnd).localeCompare(payrollCivilDateKey(a.periodEnd)))[0];
+    return previousCycle ? [previousCycle] : [];
+  });
+  const calendarDetailsRows = Array.from(new Map([...calendarPayrollsInRange, ...calendarRelatedPayrolls].map((payroll: any) => [String(payroll.id), payroll])).values())
+    .sort((a: any, b: any) => payrollCivilDateKey(b.periodEnd).localeCompare(payrollCivilDateKey(a.periodEnd)));
+  const handleCalendarDaySelect = (day: Date) => {
+    const selectedDay = toLocalDateInput(day);
+    setCalendarRange((current) => {
+      if (!current.from || current.to) return { from: selectedDay, to: '' };
+      return selectedDay >= current.from
+        ? { from: current.from, to: selectedDay }
+        : { from: selectedDay, to: current.from };
+    });
+    const now = new Date();
+    setCalendarMonthOffset((day.getFullYear() - now.getFullYear()) * 12 + day.getMonth() - now.getMonth());
+  };
   const kpiModalOption = PAYROLL_KPI_OPTIONS.find((option) => option.key === activeKpiKey);
   const kpiModalPayrolls = summaryPayrolls.filter((payroll: any) => {
     const status = payrollEffectiveStatus(payroll);
@@ -838,7 +873,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   };
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-3 overflow-x-hidden" data-tour="hr-payroll-title">
+    <div className="w-full min-w-0 max-w-full space-y-3 overflow-x-hidden">
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         {displayedKpiOptions.map((option) => {
           const Icon = option.icon;
@@ -861,7 +896,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
 
       {/* Toolbar */}
       <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-muted/10 px-3 py-2 xl:flex-row xl:items-center">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 xl:flex-nowrap xl:overflow-x-auto">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 2xl:flex-nowrap">
           <div className="shrink-0">{scopeControl}</div>
           <div className="w-full min-w-0 sm:w-[190px] sm:shrink-0">
             <Combobox
@@ -889,21 +924,41 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
           <select value={filterFrequency} onChange={(event) => setFilterFrequency(event.target.value as PayrollFrequency)} className="h-9 w-[112px] max-w-full shrink-0 rounded-md border border-input bg-background px-3 text-xs font-medium">
             {PAYROLL_FREQUENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1 sm:flex-nowrap sm:shrink-0">
-            <Input aria-label="Fecha inicial del rango de nóminas" type="date" value={customDateRange.from} onChange={(event) => setCustomDateRange((current) => ({ ...current, from: event.target.value }))} className="h-7 w-[126px] shrink-0 border-0 px-2 text-xs" />
-            <span className="text-muted-foreground">–</span>
-            <Input aria-label="Fecha final del rango de nóminas" type="date" value={customDateRange.to} onChange={(event) => setCustomDateRange((current) => ({ ...current, to: event.target.value }))} className="h-7 w-[126px] shrink-0 border-0 px-2 text-xs" />
-            {(customDateRange.from || customDateRange.to) && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setCustomDateRange({ from: '', to: '' })}>Limpiar rango</Button>}
-          </div>
-          <Select value={filterPeriod} onValueChange={setFilterPeriod}>
-            <SelectTrigger aria-label="Filtrar por período" className="h-9 w-full text-xs font-medium sm:w-[170px] sm:shrink-0">
-              <SelectValue placeholder="Todos los períodos" />
-            </SelectTrigger>
-            <SelectContent className="max-h-72 overflow-y-auto">
-              <SelectItem value="all">Todos los períodos</SelectItem>
-              {payrollPeriodOptions.map((period) => <SelectItem key={period} value={period}>{new Date(`${period}-01T12:00:00`).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          {viewMode !== 'calendar' && <>
+            <Select value={periodFilterMode} onValueChange={(value) => {
+              const mode = value as typeof periodFilterMode;
+              setPeriodFilterMode(mode);
+              if (mode === 'all') {
+                setFilterPeriod('all');
+                setCustomDateRange({ from: '', to: '' });
+              } else if (mode === 'month' && (filterPeriod === 'all' || !payrollPeriodOptions.includes(filterPeriod))) {
+                setFilterPeriod(currentMonthKey);
+              }
+            }}>
+              <SelectTrigger aria-label="Filtrar por fecha" className="h-9 w-[138px] shrink-0 text-xs font-medium">
+                <SelectValue placeholder="Filtrar fecha" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="month">Por mes</SelectItem>
+                <SelectItem value="range">Rango de fechas</SelectItem>
+              </SelectContent>
+            </Select>
+            {periodFilterMode === 'month' && <Select value={filterPeriod} onValueChange={setFilterPeriod}>
+              <SelectTrigger aria-label="Seleccionar mes" className="h-9 w-full text-xs font-medium sm:w-[160px] sm:shrink-0">
+                <SelectValue placeholder="Seleccionar mes" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72 overflow-y-auto">
+                {payrollPeriodOptions.map((period) => <SelectItem key={period} value={period}>{new Date(`${period}-01T12:00:00`).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })}</SelectItem>)}
+              </SelectContent>
+            </Select>}
+            {periodFilterMode === 'range' && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-background p-1 sm:flex-nowrap sm:shrink-0">
+              <Input aria-label="Fecha inicial del rango de nóminas" type="date" value={customDateRange.from} onChange={(event) => setCustomDateRange((current) => ({ ...current, from: event.target.value }))} className="h-7 w-[126px] shrink-0 border-0 px-2 text-xs" />
+              <span className="text-muted-foreground">–</span>
+              <Input aria-label="Fecha final del rango de nóminas" type="date" value={customDateRange.to} onChange={(event) => setCustomDateRange((current) => ({ ...current, to: event.target.value }))} className="h-7 w-[126px] shrink-0 border-0 px-2 text-xs" />
+              {(customDateRange.from || customDateRange.to) && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" aria-label="Limpiar rango de fechas" onClick={() => setCustomDateRange({ from: '', to: '' })}>Limpiar</Button>}
+            </div>}
+          </>}
         </div>
         <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 md:justify-end xl:shrink-0 xl:flex-nowrap" data-tour="hr-payroll-actions">
           {canPerform('HR_PAYROLL', 'delete') && eligiblePayrollIds.length > 0 && (
@@ -967,7 +1022,6 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
               Generar nóminas
             </Button>
           )}
-          <HRViewTutorial label="Cómo procesar nómina" targetPrefix="hr-payroll" stepKeys={['title', 'data', 'actions']} copy={{ data: { title: 'Listado de nóminas', description: 'Consulta empleados, períodos, montos, estados y el desglose de cada nómina.' }, actions: { description: 'Filtra, descarga el reporte, paga pendientes o procesa el período actual incluyendo comisiones y recompensas de metas aprobadas.' } }} />
         </div>
       </div>
 
@@ -1331,21 +1385,85 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
 
       {viewMode === 'calendar' && (
         <section className="overflow-hidden rounded-xl border border-border/60 bg-card">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
-            <div className="flex items-center gap-2"><Button type="button" size="icon" variant="outline" aria-label="Mes anterior" onClick={() => setCalendarMonthOffset((offset) => offset - 1)}><ChevronLeft className="size-4" /></Button><div><h3 className="text-sm font-bold capitalize">{calendarMonthStart.toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })}</h3><p className="text-xs text-muted-foreground">Las nóminas aparecen en su fecha de cierre.</p></div><Button type="button" size="icon" variant="outline" aria-label="Mes siguiente" onClick={() => setCalendarMonthOffset((offset) => offset + 1)}><ChevronRight className="size-4" /></Button></div>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 px-3 py-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <Button type="button" size="icon" variant="outline" aria-label="Mes anterior" onClick={() => { setCalendarRange({ from: '', to: '' }); setCalendarMonthOffset((offset) => offset - 1); }}><ChevronLeft className="size-4" /></Button>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold capitalize">{calendarMonthStart.toLocaleDateString('es-NI', { month: 'long', year: 'numeric' })}</h3>
+                <p className="text-xs text-muted-foreground">Marca una fecha inicial y otra final; los cierres aparecen en su día.</p>
+              </div>
+              <Button type="button" size="icon" variant="outline" aria-label="Mes siguiente" onClick={() => { setCalendarRange({ from: '', to: '' }); setCalendarMonthOffset((offset) => offset + 1); }}><ChevronRight className="size-4" /></Button>
+            </div>
+            {calendarRange.from && <Button type="button" size="sm" variant="ghost" onClick={() => setCalendarRange({ from: '', to: '' })}>Limpiar rango</Button>}
           </header>
-          <div className="grid grid-cols-7 border-b border-border/50 bg-muted/20 text-center text-[10px] font-semibold uppercase text-muted-foreground">{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((day) => <div key={day} className="py-2">{day}</div>)}</div>
-          <div className="grid grid-cols-7">
-            {calendarDays.map((day) => {
-              const closingRows = colFilteredPayrolls.filter((payroll: any) => {
-                const end = new Date(payroll.periodEnd);
-                return end.getFullYear() === day.getFullYear() && end.getMonth() === day.getMonth() && end.getDate() === day.getDate();
-              });
-              return <div key={day.toISOString()} className={`min-h-24 min-w-0 border-b border-r border-border/40 p-1.5 sm:min-h-28 sm:p-2 ${day.getMonth() === calendarMonthStart.getMonth() ? '' : 'bg-muted/10 text-muted-foreground/50'}`}>
-                <span className="text-xs font-semibold">{day.getDate()}</span>
-                <div className="mt-1 space-y-1">{closingRows.map((payroll: any) => <button key={payroll.id} type="button" onClick={() => setPayrollDetail(payroll)} className="block w-full truncate rounded-md border border-primary/20 bg-primary/10 px-1.5 py-1 text-left text-[10px] font-medium text-primary hover:bg-primary/20">{payrollEmployeeName(payroll)} · {payrollFrequencyLabel(payroll.frequency || payroll.employee?.payFrequency)}</button>)}</div>
-              </div>;
-            })}
+          <div className="grid min-w-0 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.55fr)]">
+            <div className="min-w-0 border-b border-border/50 xl:border-b-0 xl:border-r">
+              <div className="grid grid-cols-7 border-b border-border/50 bg-muted/20 text-center text-[10px] font-semibold uppercase text-muted-foreground">{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((day) => <div key={day} className="py-2">{day}</div>)}</div>
+              <div className="grid grid-cols-7">
+                {calendarDays.map((day) => {
+                  const dayKey = toLocalDateInput(day);
+                  const closingRows = calendarDetailsRows.filter((payroll: any) => payrollCivilDateKey(payroll.periodEnd) === dayKey);
+                  const inSelectedRange = Boolean(calendarRange.from && dayKey >= calendarRange.from && dayKey <= (calendarRange.to || calendarRange.from));
+                  const isRangeEdge = dayKey === calendarRange.from || Boolean(calendarRange.to && dayKey === calendarRange.to);
+                  const rangeAction = calendarRange.from && !calendarRange.to ? 'fecha final' : 'fecha inicial';
+                  const monthIsCurrent = day.getMonth() === calendarMonthStart.getMonth();
+                  return <button
+                    key={dayKey}
+                    type="button"
+                    aria-pressed={inSelectedRange}
+                    aria-label={`${formatDateEs(dayKey)}${closingRows.length ? `, ${closingRows.length} nóminas relacionadas cierran este día` : ''}. Seleccionar como ${rangeAction} del rango.`}
+                    onClick={() => handleCalendarDaySelect(day)}
+                    className={`group flex min-h-[52px] min-w-0 flex-col items-center justify-start border-b border-r border-border/40 px-1 py-1.5 text-xs transition-colors hover:bg-primary/10 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${monthIsCurrent ? '' : 'text-muted-foreground/50'} ${inSelectedRange ? 'bg-primary/10' : ''}`}
+                  >
+                    <span className={`grid size-7 place-items-center rounded-full ${isRangeEdge ? 'bg-primary font-bold text-primary-foreground' : 'font-semibold group-hover:bg-primary/10'}`}>{day.getDate()}</span>
+                    <span className="mt-0.5 flex h-2 items-center justify-center">
+                      {closingRows.length > 0 && <span className="size-1.5 rounded-full bg-primary" />}
+                      {closingRows.length > 1 && <span className="ml-1 text-[9px] leading-none">{closingRows.length}</span>}
+                    </span>
+                  </button>;
+                })}
+              </div>
+            </div>
+            <aside className="min-w-0 p-3 sm:p-4">
+              <header className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold">Ciclos de nómina ({calendarDetailsRows.length})</h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Cierres del rango y el ciclo anterior relacionado por empleado.</p>
+                </div>
+                <Badge variant="outline" className="max-w-full shrink-0">{calendarRange.from
+                  ? `${formatDateEs(calendarRange.from)}${calendarRange.to ? ` – ${formatDateEs(calendarRange.to)}` : ' · elige fecha final'}`
+                  : `${formatDateEs(calendarRangeStart)} – ${formatDateEs(calendarRangeEnd)}`}</Badge>
+              </header>
+              {calendarRange.from && !calendarRange.to && <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">Seleccionaste el inicio. Haz clic en otra fecha para completar el rango.</p>}
+              <div className="mt-3 space-y-2">
+                {calendarDetailsRows.map((payroll: any) => (
+                  <button
+                    key={payroll.id}
+                    type="button"
+                    onClick={() => setPayrollDetail(payroll)}
+                    aria-label={`Ver desglose de nómina de ${payrollEmployeeName(payroll)}, ${formatDateEs(payroll.periodStart)} a ${formatDateEs(payroll.periodEnd)}`}
+                    className="grid min-w-0 w-full grid-cols-1 items-center gap-2 rounded-xl border border-border/60 bg-card p-3 text-left transition-colors hover:border-primary/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto]"
+                  >
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-semibold">{payrollEmployeeName(payroll)}</p>
+                      <p className="text-[10px] text-muted-foreground">{payroll.employee?.employeeNumber || 'Sin código'}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium">{formatDateEs(payroll.periodStart)} – {formatDateEs(payroll.periodEnd)}</p>
+                      <p className="text-[10px] text-muted-foreground">{payrollFrequencyLabel(payroll.frequency || payroll.employee?.payFrequency)}</p>
+                    </div>
+                    <div className="flex min-w-0 items-center justify-between gap-2 sm:block sm:text-right">
+                      <span className="text-[10px] text-muted-foreground sm:hidden">Neto a pagar</span>
+                      <span className="text-sm font-bold">{payrollDisplay(payroll, 'netPay', 'netPayBase')}</span>
+                      <Badge variant="outline" className="mt-1 hidden max-w-full sm:inline-flex">{pdfStatusLabel(payrollEffectiveStatus(payroll))}</Badge>
+                    </div>
+                    <ChevronRight className="hidden size-4 text-muted-foreground sm:block" />
+                    <div className="sm:hidden"><Badge variant="outline">{pdfStatusLabel(payrollEffectiveStatus(payroll))}</Badge></div>
+                  </button>
+                ))}
+                {calendarDetailsRows.length === 0 && <div className="rounded-xl border border-dashed border-border/70 px-4 py-8 text-center text-sm text-muted-foreground">No hay nóminas con fecha de cierre en este rango.</div>}
+              </div>
+            </aside>
           </div>
         </section>
       )}

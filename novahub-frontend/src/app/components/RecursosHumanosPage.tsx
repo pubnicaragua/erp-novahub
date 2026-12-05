@@ -28,6 +28,7 @@ import { DashboardHRView } from './hr/DashboardHRView';
 import { EmpleadosView } from './hr/EmpleadosView';
 import { DepartamentosView } from './hr/DepartamentosView';
 import { NominasView } from './hr/NominasView';
+import { HRViewTutorial } from './hr/HRViewTutorial';
 import { PrestacionesSection } from './hr/PrestacionesSection';
 import { AsistenciaHub } from './hr/AsistenciaHub';
 import { AusenciasHub } from './hr/AusenciasHub';
@@ -507,7 +508,10 @@ export function RecursosHumanosPage({ activeSubModule, onSubModuleChange, isSide
 
       {/* Navegación principal compartida con el resto de módulos */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="nh-module-title" data-tour="hr-page-title">{visibleHrTabs.find((tab) => tab.id === resolvedActiveTab)?.label || 'Recursos humanos'}</h2>
+        <div className="flex min-w-0 items-center gap-1" data-tour={resolvedActiveTab === 'nominas' ? 'hr-payroll-title' : undefined}>
+          <h2 className="nh-module-title" data-tour="hr-page-title">{visibleHrTabs.find((tab) => tab.id === resolvedActiveTab)?.label || 'Recursos humanos'}</h2>
+          {resolvedActiveTab === 'nominas' && <HRViewTutorial label="Cómo procesar nómina" targetPrefix="hr-payroll" stepKeys={['title', 'data', 'actions']} copy={{ data: { title: 'Listado de nóminas', description: 'Consulta empleados, períodos, montos, estados y el desglose de cada nómina.' }, actions: { description: 'Filtra, exporta, solicita pagos o genera nóminas de períodos cerrados.' } }} />}
+        </div>
         {canExportActiveHr && (
             <ExportMenu
               onPdf={(paperFormat) => void exportHr('pdf', paperFormat)}
