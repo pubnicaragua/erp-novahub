@@ -1299,7 +1299,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                           />
                              )}
                      {showPriceListColumn && (
-                       item.productId ? <SalesLinePriceListSelect
+                       item.productId ? <SalesLinePriceListSelect lockToCustomerList
                        className="sales-line-price-list sales-quote-line-price-column"
                        labelLayout="stacked"
                        labelText="Lista de precios"

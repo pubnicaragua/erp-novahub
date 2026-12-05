@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { priceListsService, type PriceList } from '../../services/price-lists.service';
 import { cn } from '../ui/utils';
 import { useAuth } from '../../contexts/AuthContext';
+import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { filterAllowedPriceLists } from '../../utils/permissions';
 import { getCatalogUnitPrice, getSalesLinePriceListId, getSalesUnitPrice, hasConfiguredSalesPriceListPrice, hasSalesProductPriceListConflict, resolveVariantPrice, sameSalesId, unwrapSalesPriceListMatrix } from '../../utils/salesPriceList';
 
@@ -28,12 +29,15 @@ interface SalesLinePriceListSelectProps {
   /** Líneas del documento para impedir repetir producto+lista desde cualquier orden de selección. */
   lineItems?: Array<{ productId?: string | null; variantId?: string | null; priceListId?: string | null; itemType?: string | null }>;
   lineIndex?: number;
+  /** Documentos nuevos de venta: permite fijar la lista del cliente cuando la empresa lo tiene activo. */
+  lockToCustomerList?: boolean;
   onChange: (priceListId: string, result: { unitPrice?: number; priceMissing: boolean }, source?: 'initial' | 'user') => void;
 }
 
 /** Selector compacto para elegir la tarifa comercial de una línea y devolver su precio bloqueado. */
-export function SalesLinePriceListSelect({ productId, variantId, productCode, productName, itemType, value, defaultPriceListId, fallbackPrice, currency = 'NIO', exchangeRate = 1, disabled, lineItems = [], lineIndex = -1, className, labelLayout = 'inline', labelText = 'Tipo de precio', onChange }: SalesLinePriceListSelectProps) {
+export function SalesLinePriceListSelect({ productId, variantId, productCode, productName, itemType, value, defaultPriceListId, fallbackPrice, currency = 'NIO', exchangeRate = 1, disabled, lineItems = [], lineIndex = -1, lockToCustomerList = false, className, labelLayout = 'inline', labelText = 'Tipo de precio', onChange }: SalesLinePriceListSelectProps) {
   const { user, canPerform } = useAuth();
+  const lockFeature = useEnabledTenantFeatures().has('SALES_LOCK_CUSTOMER_PRICE_LIST');
   const isService = String(itemType || '').toUpperCase() === 'SERVICE';
   const query = useQuery({
     queryKey: ['sales', 'price-lists', 'matrix', user?.tenantId || 'anonymous'],
@@ -101,7 +105,14 @@ export function SalesLinePriceListSelect({ productId, variantId, productCode, pr
     && lists.some((list: any) => sameSalesId(list.id, value))
     && !blockedPriceListIds.has(String(value)),
   );
-  const resolvedListId = keepsExistingValue
+  // Lista fija del cliente: solo si tiene precio para el producto y no repite una línea.
+  const lockedListId = lockFeature && lockToCustomerList && !disabled && defaultPriceListId
+    && lists.some((list: any) => sameSalesId(list.id, defaultPriceListId))
+    && !blockedPriceListIds.has(String(defaultPriceListId))
+    && hasConfiguredSalesPriceListPrice(matrixItems, String(defaultPriceListId), [productId, matrixProduct?.id], variantId)
+    ? String(defaultPriceListId)
+    : '';
+  const resolvedListId = lockedListId ? lockedListId : keepsExistingValue
     ? String(value)
     : !blockedPriceListIds.has(String(preferredListId))
       ? preferredListId
@@ -193,7 +204,7 @@ export function SalesLinePriceListSelect({ productId, variantId, productCode, pr
   return (
     <div className={cn(isStacked ? 'w-full min-w-0 space-y-1' : 'w-[7rem] min-w-0 shrink-0 space-y-1', className)}>
       {isStacked && <span className="block truncate text-[9px] font-black uppercase tracking-[0.14em] text-muted-foreground">{labelText}</span>}
-      <Select value={resolvedListId || ''} onValueChange={handleUserSelect} disabled={disabled || (isService ? serviceQuery.isLoading : query.isLoading) || !lists.length}>
+      <Select value={resolvedListId || ''} onValueChange={handleUserSelect} disabled={disabled || Boolean(lockedListId) || (isService ? serviceQuery.isLoading : query.isLoading) || !lists.length}>
         <SelectTrigger className={cn('min-w-0 truncate px-2 text-[9px]', isStacked ? 'h-8 w-full' : 'h-7 w-[7rem]')} aria-label={labelText}>
           <SelectValue placeholder={labelText} />
         </SelectTrigger>

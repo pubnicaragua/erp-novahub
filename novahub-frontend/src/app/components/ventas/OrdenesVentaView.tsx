@@ -1331,7 +1331,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                         />
                       )}
                       {item.productId && (
-                        <SalesLinePriceListSelect
+                        <SalesLinePriceListSelect lockToCustomerList
                           className="sales-line-price-list sales-quote-line-price-column"
                           labelLayout="stacked"
                           labelText="Lista de precios"

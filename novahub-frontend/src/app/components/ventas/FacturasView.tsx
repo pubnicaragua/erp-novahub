@@ -3109,7 +3109,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                           if (!isCreating) void handleUpdate(localDoc!.id, { items: nextItems } as any);
                         }}
                       />}
-                      {item.productId && <SalesLinePriceListSelect
+                      {item.productId && <SalesLinePriceListSelect lockToCustomerList
                         className="sales-line-price-list sales-quote-line-price-column"
                         labelLayout="stacked"
                         labelText="Lista de precios"
