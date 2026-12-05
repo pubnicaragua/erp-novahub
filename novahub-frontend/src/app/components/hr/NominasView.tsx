@@ -895,8 +895,8 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       </div>
 
       {/* Toolbar */}
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-muted/10 px-3 py-2 xl:flex-row xl:items-center">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 2xl:flex-nowrap">
+      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-muted/10 px-3 py-2 2xl:flex-row 2xl:items-center">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="shrink-0">{scopeControl}</div>
           <div className="w-full min-w-0 sm:w-[190px] sm:shrink-0">
             <Combobox
@@ -960,7 +960,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             </div>}
           </>}
         </div>
-        <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 md:justify-end xl:shrink-0 xl:flex-nowrap" data-tour="hr-payroll-actions">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:justify-end 2xl:w-auto 2xl:shrink-0 2xl:flex-nowrap" data-tour="hr-payroll-actions">
           {canPerform('HR_PAYROLL', 'delete') && eligiblePayrollIds.length > 0 && (
             <label className="flex min-h-9 max-w-full items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium md:hidden">
               <Checkbox
