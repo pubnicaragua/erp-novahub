@@ -167,6 +167,18 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   const [payrollDetail, setPayrollDetail] = useState<any | null>(null);
   const [employeeDetailId, setEmployeeDetailId] = useState<string | null>(null);
   const [activeKpiKey, setActiveKpiKey] = useState<string | null>(null);
+  const payrollPaymentDetailsQuery = useQuery({
+    queryKey: ['hr', user?.clientTenantId || user?.tenantId, 'payroll', 'payment-details', payrollDetail?.id],
+    queryFn: async ({ signal }) => {
+      if (!payrollDetail?.id) return [];
+      const response: any = await hrService.getPayrollPaymentDetails(payrollDetail.id, signal);
+      const payload = response?.data ?? response;
+      return Array.isArray(payload) ? payload : payload?.items ?? [];
+    },
+    enabled: Boolean(payrollDetail?.id && payrollDetail?.hasPaymentRequest),
+    staleTime: 30_000,
+  });
+  const payrollPaymentRequests = payrollPaymentDetailsQuery.data ?? [];
   const processPeriodCandidatesQuery = useQuery({
     queryKey: ['hr', 'payroll', 'pending-periods', processDateRange.from, processDateRange.to],
     queryFn: async ({ signal }) => {
@@ -1070,7 +1082,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                           {payroll.employee?.firstName?.[0]}{payroll.employee?.lastName?.[0]}
                         </div>
                         <div>
-                          <button type="button" onClick={(event) => { event.stopPropagation(); setEmployeeDetailId(payroll.employeeId); }} className="break-words text-left text-sm font-medium text-primary underline-offset-2 hover:underline">
+                          <button type="button" onClick={(event) => { event.stopPropagation(); setPayrollDetail(payroll); }} className="break-words text-left text-sm font-medium text-primary underline-offset-2 hover:underline">
                             {payroll.employee?.firstName} {payroll.employee?.lastName}
                           </button>
                           <p className="text-xs text-muted-foreground">
@@ -1233,7 +1245,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                       {payroll.employee?.firstName?.[0]}{payroll.employee?.lastName?.[0]}
                     </div>
                     <div className="min-w-0">
-                      <button type="button" onClick={() => setEmployeeDetailId(payroll.employeeId)} className="break-words text-left text-sm font-bold tracking-tight text-primary underline-offset-2 hover:underline">{payroll.employee?.firstName} {payroll.employee?.lastName}</button>
+                      <button type="button" onClick={() => setPayrollDetail(payroll)} className="break-words text-left text-sm font-bold tracking-tight text-primary underline-offset-2 hover:underline">{payroll.employee?.firstName} {payroll.employee?.lastName}</button>
                       <p className="text-[10px] text-muted-foreground uppercase">{payroll.employee?.employeeNumber}</p>
                       <p className="mt-0.5 max-w-full break-words text-[10px] text-muted-foreground">{employeePaymentMethodLabel(payroll.employee?.preferredPaymentMethod)}{employeePaymentAccount ? ` · ${employeePaymentAccount.bankName} · ${employeePaymentAccount.accountNumber} · ${employeePaymentAccount.currency}` : payroll.employee?.preferredPaymentMethod === 'TRANSFER' ? ' · Falta cuenta destino' : ''}</p>
                     </div>
@@ -1350,33 +1362,48 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       {viewMode === 'grouped' && (
         <div className="space-y-3">
           {Object.entries(groupedPayrollRows).sort(([a], [b]) => b.localeCompare(a)).map(([, group]) => (
-            <section key={group.title} className="overflow-hidden rounded-xl border border-border/60 bg-card">
+            <section key={group.title} className="h-fit min-w-0 overflow-hidden rounded-xl border border-border/60 bg-card">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-muted/20 px-4 py-3">
                 <div><h3 className="text-sm font-bold">Período de cierre · {group.title}</h3><p className="text-xs text-muted-foreground">{group.payrolls.length} nóminas</p></div>
                 <span className="text-sm font-bold">{formatExplicitAmount(group.payrolls.reduce((sum, payroll) => sum + payrollBase(payroll, 'netPay', 'netPayBase'), 0), displayCurrency)}</span>
               </header>
-              <div className="sales-responsive-table overflow-x-auto">
-                <table className="w-full min-w-[850px] text-left text-xs">
-                  <thead className="bg-muted/30 text-[10px] font-bold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">Empleado</th><th className="px-4 py-3">Frecuencia</th><th className="px-4 py-3">Período</th><th className="px-4 py-3">Estado</th><th className="px-4 py-3 text-right">Neto</th><th className="px-4 py-3 text-right">Acciones</th></tr></thead>
-                  <tbody className="divide-y divide-border/50">{group.payrolls.map((payroll) => {
-                    const status = payrollEffectiveStatus(payroll);
-                    return <tr key={payroll.id}>
-                      <td className="px-4 py-3"><button type="button" onClick={() => setEmployeeDetailId(payroll.employeeId)} className="font-semibold text-primary underline-offset-2 hover:underline">{payrollEmployeeName(payroll)}</button><p className="mt-0.5 text-[10px] text-muted-foreground">Cierre {formatDateEs(payroll.periodEnd)}</p></td>
-                      <td className="px-4 py-3">{payrollFrequencyLabel(payroll.frequency || payroll.employee?.payFrequency)}</td>
-                      <td className="px-4 py-3">{formatDateEs(payroll.periodStart)} – {formatDateEs(payroll.periodEnd)}</td>
-                      <td className="px-4 py-3"><Badge variant="outline">{pdfStatusLabel(status)}</Badge></td>
-                      <td className="px-4 py-3 text-right font-bold">{payrollDisplay(payroll, 'netPay', 'netPayBase')}</td>
-                      <td className="px-4 py-3"><div className="flex justify-end gap-1.5">
-                        <Button type="button" size="sm" variant="outline" onClick={() => setPayrollDetail(payroll)}>Desglose</Button>
-                        {status === 'REVIEW' && canPerform('HR_PAYROLL', 'process') && <Button type="button" size="sm" onClick={() => openPayrollReview(payroll)}>Revisar</Button>}
-                        {status === 'PENDING' && canPerform('HR_PAYROLL', 'requestPayment') && <Button type="button" size="sm" onClick={() => handleRequestPayment(payroll.id)}>Solicitar pago</Button>}
-                        {status === 'PENDING' && !payroll.hasPaymentRequest && canPerform('HR_PAYROLL', 'edit') && <Button type="button" size="sm" variant="outline" aria-label="Reabrir nómina" onClick={() => void handleReopenPayroll(payroll)}><RotateCcw className="size-3.5" /></Button>}
-                        {status !== 'PAID' && canPerform('HR_PAYROLL', 'edit') && <Button type="button" size="sm" variant="outline" aria-label="Editar nómina" onClick={() => handleOpenEditPayroll(payroll)}><Pencil className="size-3.5" /></Button>}
-                        {isBulkDeleteEligible(payroll) && canPerform('HR_PAYROLL', 'delete') && <Button type="button" size="sm" variant="outline" aria-label="Eliminar nómina" onClick={() => setPendingDeleteId(payroll.id)}><Trash2 className="size-3.5" /></Button>}
-                      </div></td>
-                    </tr>;
-                  })}</tbody>
-                </table>
+              <div className="grid min-w-0 grid-cols-1 items-start gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">
+                {group.payrolls.map((payroll) => {
+                  const status = payrollEffectiveStatus(payroll);
+                  return <article key={payroll.id} className="h-fit min-w-0 self-start rounded-xl border border-border/60 bg-background/70 p-3 transition-colors hover:border-primary/30">
+                    <button type="button" onClick={() => setPayrollDetail(payroll)} aria-label={`Ver detalle del pago de ${payrollEmployeeName(payroll)}, ${formatDateEs(payroll.periodStart)} a ${formatDateEs(payroll.periodEnd)}`} className="block w-full min-w-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      <span className="flex min-w-0 items-start justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="block break-words text-sm font-bold">{payrollEmployeeName(payroll)}</span>
+                          <span className="mt-0.5 block text-[11px] text-muted-foreground">{payroll.employee?.employeeNumber || 'Sin código'}</span>
+                        </span>
+                        <Badge variant="outline" className="max-w-[45%] shrink-0">{pdfStatusLabel(status)}</Badge>
+                      </span>
+                      <span className="mt-3 grid min-w-0 grid-cols-2 gap-2 border-t border-border/50 pt-3">
+                        <span className="min-w-0">
+                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Período</span>
+                          <span className="mt-1 block break-words text-xs font-medium">{formatDateEs(payroll.periodStart)} – {formatDateEs(payroll.periodEnd)}</span>
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Frecuencia</span>
+                          <span className="mt-1 block break-words text-xs font-medium">{payrollFrequencyLabel(payroll.frequency || payroll.employee?.payFrequency)}</span>
+                        </span>
+                      </span>
+                      <span className="mt-3 flex min-w-0 flex-wrap items-end justify-between gap-2 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-primary">Neto de nómina</span>
+                        <span className="text-right text-sm font-black tabular-nums text-primary">{payrollDisplay(payroll, 'netPay', 'netPayBase')}</span>
+                      </span>
+                      <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary"><Receipt className="size-3.5" />Ver detalle del pago</span>
+                    </button>
+                    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 border-t border-border/50 pt-3">
+                      {status === 'REVIEW' && canPerform('HR_PAYROLL', 'process') && <Button type="button" size="sm" onClick={() => openPayrollReview(payroll)}>Revisar</Button>}
+                      {status === 'PENDING' && canPerform('HR_PAYROLL', 'requestPayment') && <Button type="button" size="sm" onClick={() => handleRequestPayment(payroll.id)}>Solicitar pago</Button>}
+                      {status === 'PENDING' && !payroll.hasPaymentRequest && canPerform('HR_PAYROLL', 'edit') && <Button type="button" size="icon" variant="outline" aria-label="Reabrir nómina" onClick={() => void handleReopenPayroll(payroll)}><RotateCcw className="size-3.5" /></Button>}
+                      {status !== 'PAID' && canPerform('HR_PAYROLL', 'edit') && <Button type="button" size="icon" variant="outline" aria-label="Editar nómina" onClick={() => handleOpenEditPayroll(payroll)}><Pencil className="size-3.5" /></Button>}
+                      {isBulkDeleteEligible(payroll) && canPerform('HR_PAYROLL', 'delete') && <Button type="button" size="icon" variant="outline" aria-label="Eliminar nómina" onClick={() => setPendingDeleteId(payroll.id)}><Trash2 className="size-3.5" /></Button>}
+                    </div>
+                  </article>;
+                })}
               </div>
             </section>
           ))}
@@ -1521,21 +1548,119 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       </Dialog>
 
       <Sheet open={Boolean(payrollDetail)} onOpenChange={(open) => { if (!open) setPayrollDetail(null); }}>
-        <SheetContent side="right" className="erp-detail-panel w-full overflow-y-auto sm:max-w-xl">
-          <SheetHeader><SheetTitle>Desglose de nómina</SheetTitle><SheetDescription>{payrollDetail ? `${payrollEmployeeName(payrollDetail)} · ${formatDateEs(payrollDetail.periodStart)} – ${formatDateEs(payrollDetail.periodEnd)}` : ''}</SheetDescription></SheetHeader>
-          {payrollDetail && <div className="mt-5 space-y-3">
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              {[['Frecuencia', payrollFrequencyLabel(payrollDetail.frequency || payrollDetail.employee?.payFrequency)], ['Estado', pdfStatusLabel(payrollEffectiveStatus(payrollDetail))], ['Salario base', payrollDisplay(payrollDetail, 'baseSalary', 'baseSalaryBase')], ['Bonos', payrollDisplay(payrollDetail, 'bonuses', 'bonusesBase')], ['Horas extra', payrollDisplay(payrollDetail, 'overtime', 'overtimeBase')], ['Comisiones', payrollDisplay(payrollDetail, 'commissionsSales', 'commissionsSalesBase')], ['Salario bruto', payrollDisplay(payrollDetail, 'grossPay', 'grossPayBase')], ['Deducciones a terceros', payrollDisplay(payrollDetail, 'deductions', 'deductionsBase')], ['INSS laboral', payrollDisplay(payrollDetail, 'inssLaboral', 'inssLaboralBase')], ['IR', payrollDisplay(payrollDetail, 'ir', 'irBase')], ['Neto del período', payrollDisplay(payrollDetail, 'netPay', 'netPayBase')], ['INSS patronal', payrollDisplay(payrollDetail, 'inssPatronal', 'inssPatronalBase')], ['INATEC', payrollDisplay(payrollDetail, 'inatec', 'inatecBase')], ['Décimo tercer mes', payrollDisplay(payrollDetail, 'trecenoMes', 'trecenoMesBase')], ['Provisión de vacaciones', payrollDisplay(payrollDetail, 'vacacionesProv', 'vacacionesProvBase')], ['Indemnización', payrollDisplay(payrollDetail, 'indemnizacion', 'indemnizacionBase')], ['Costo total empresa', payrollDisplay(payrollDetail, 'costoTotalEmpresa', 'costoTotalEmpresaBase')]].map(([label, value]) => <div key={label} className="rounded-lg border border-border/50 p-3"><p className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</p><p className="mt-1 break-words font-bold">{value}</p></div>)}
-            </div>
-            <Button type="button" variant="outline" className="w-full" onClick={() => { const employeeId = payrollDetail.employeeId; setPayrollDetail(null); setEmployeeDetailId(employeeId); }}>Ver expediente del empleado</Button>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {payrollEffectiveStatus(payrollDetail) === 'REVIEW' && canPerform('HR_PAYROLL', 'process') && <Button type="button" onClick={() => { const selected = payrollDetail; setPayrollDetail(null); openPayrollReview(selected); }}>Revisar nómina</Button>}
-              {payrollEffectiveStatus(payrollDetail) === 'PENDING' && canPerform('HR_PAYROLL', 'requestPayment') && <Button type="button" onClick={() => { const id = payrollDetail.id; setPayrollDetail(null); void handleRequestPayment(id); }}>Solicitar pago</Button>}
-              {payrollEffectiveStatus(payrollDetail) === 'PENDING' && !payrollDetail.hasPaymentRequest && canPerform('HR_PAYROLL', 'edit') && <Button type="button" variant="outline" onClick={() => { const selected = payrollDetail; setPayrollDetail(null); void handleReopenPayroll(selected); }}>Reabrir para revisar</Button>}
-              {payrollEffectiveStatus(payrollDetail) !== 'PAID' && canPerform('HR_PAYROLL', 'edit') && <Button type="button" variant="outline" onClick={() => { const selected = payrollDetail; setPayrollDetail(null); handleOpenEditPayroll(selected); }}>Editar nómina</Button>}
-              {isBulkDeleteEligible(payrollDetail) && canPerform('HR_PAYROLL', 'delete') && <Button type="button" variant="destructive" onClick={() => { setPendingDeleteId(payrollDetail.id); setPayrollDetail(null); }}>Eliminar nómina</Button>}
-            </div>
-          </div>}
+        <SheetContent side="right" className="erp-detail-panel--medium !top-1/2 !bottom-auto !h-fit !max-h-[calc(100dvh-1rem)] !-translate-y-1/2 rounded-2xl border bg-background/95 p-0 shadow-2xl">
+          {payrollDetail && (() => {
+            const paymentAccount = payrollDetail.employee?.primaryPaymentAccount;
+            const paymentStatus = payrollEffectiveStatus(payrollDetail);
+            const amountRows = (rows: Array<[string, string, string]>) => rows.map(([label, field, baseField]) => (
+              <div key={field} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/40 py-2 last:border-b-0">
+                <span className="min-w-0 break-words text-sm text-muted-foreground">{label}</span>
+                <span className="shrink-0 text-right text-sm font-semibold tabular-nums">{payrollDisplay(payrollDetail, field, baseField)}</span>
+              </div>
+            ));
+            return <>
+              <SheetHeader className="shrink-0 border-b border-border/50 bg-muted/20 p-4 pr-14 sm:p-6 sm:pr-16">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Wallet className="size-5" /></span>
+                  <div className="min-w-0">
+                    <SheetTitle className="text-left">Detalle de pago de nómina</SheetTitle>
+                    <SheetDescription className="mt-1 break-words text-left">{payrollEmployeeName(payrollDetail)} · {formatDateEs(payrollDetail.periodStart)} – {formatDateEs(payrollDetail.periodEnd)}</SheetDescription>
+                  </div>
+                </div>
+              </SheetHeader>
+              <div className="space-y-4 p-4 sm:p-6">
+                <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-primary/5 to-background p-4 sm:p-5">
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Neto del período</p>
+                      <p className="mt-1 break-words text-2xl font-black tracking-tight text-primary sm:text-3xl">{payrollDisplay(payrollDetail, 'netPay', 'netPayBase')}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{payrollFrequencyLabel(payrollDetail.frequency || payrollDetail.employee?.payFrequency)} · cierre {formatDateEs(payrollDetail.periodEnd)}</p>
+                    </div>
+                    <Badge variant="outline" className="shrink-0 bg-background/60">{pdfStatusLabel(paymentStatus)}</Badge>
+                  </div>
+                  <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+                    {[
+                      ['Salario bruto', payrollDisplay(payrollDetail, 'grossPay', 'grossPayBase')],
+                      ['Fecha de pago', payrollDetail.paymentDate ? formatDateEs(payrollDetail.paymentDate) : 'Sin fecha registrada'],
+                      ['Costo empresa', payrollDisplay(payrollDetail, 'costoTotalEmpresa', 'costoTotalEmpresaBase')],
+                    ].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border border-border/50 bg-background/65 px-3 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+                      <p className="mt-1 break-words text-sm font-bold tabular-nums">{value}</p>
+                    </div>)}
+                  </div>
+                </section>
+
+                <section className="rounded-xl border border-border/60 bg-card p-3 sm:p-4">
+                  <div className="mb-2 flex items-center gap-2"><Receipt className="size-4 text-primary" /><h3 className="text-sm font-bold">Información del pago</h3></div>
+                  {payrollPaymentDetailsQuery.isLoading && <p className="rounded-lg bg-muted/30 px-3 py-3 text-sm text-muted-foreground">Cargando movimientos de pago…</p>}
+                  {payrollPaymentDetailsQuery.isError && <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-3 text-sm text-destructive">No se pudieron cargar los movimientos de pago.</p>}
+                  {!payrollDetail.hasPaymentRequest && <div className="grid min-w-0 grid-cols-1 gap-x-4 min-[420px]:grid-cols-2">
+                    <div className="min-w-0 py-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Método preferido</p><p className="mt-1 break-words text-sm font-medium">{employeePaymentMethodLabel(payrollDetail.employee?.preferredPaymentMethod)}</p></div>
+                    <div className="min-w-0 py-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Cuenta destino registrada</p><p className="mt-1 break-words text-sm font-medium">{paymentAccount ? `${paymentAccount.bankName || 'Cuenta registrada'} · ${paymentAccount.accountNumber || 'Sin número'} · ${paymentAccount.currency || ''}` : 'Sin cuenta registrada'}</p></div>
+                    <div className="min-w-0 border-t border-border/40 py-2 min-[420px]:col-span-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Referencia registrada</p><p className="mt-1 break-words text-sm font-medium [overflow-wrap:anywhere]">{payrollDetail.paymentReference || 'Sin referencia registrada'}</p></div>
+                  </div>}
+                  {payrollDetail.hasPaymentRequest && !payrollPaymentDetailsQuery.isLoading && !payrollPaymentDetailsQuery.isError && payrollPaymentRequests.length === 0 && <p className="rounded-lg border border-dashed border-border/60 px-3 py-4 text-center text-sm text-muted-foreground">Esta nómina tiene solicitud de pago, pero todavía no registra movimientos.</p>}
+                  <div className="mt-3 space-y-3">
+                    {payrollPaymentRequests.map((request: any) => <article key={request.id} className="min-w-0 rounded-xl border border-border/50 bg-background/60 p-3">
+                      <header className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-b border-border/40 pb-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold">Solicitud de pago</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">Solicitada {formatDateEs(request.requestedAt)}{request.paidAt ? ` · pagada ${formatDateEs(request.paidAt)}` : ''}</p>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">{pdfStatusLabel(request.status)}</Badge>
+                      </header>
+                      {request.payments?.length ? <div className="mt-2 space-y-2">
+                        {request.payments.map((payment: any) => <div key={payment.id} className="min-w-0 rounded-lg border border-border/40 bg-card px-3 py-2.5">
+                          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-semibold">{employeePaymentMethodLabel(payment.method)}</p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">Registrado {formatDateEs(payment.createdAt)}{payment.otherPaymentDetails ? ` · ${payment.otherPaymentDetails}` : ''}</p>
+                            </div>
+                            <p className="shrink-0 text-right text-sm font-black tabular-nums">{formatExplicitAmount(Number(payment.amount || 0), payment.currency || request.currency || displayCurrency)}</p>
+                          </div>
+                          <div className="mt-2 grid min-w-0 grid-cols-1 gap-x-4 border-t border-border/40 pt-2 min-[420px]:grid-cols-2">
+                            <p className="min-w-0 break-words text-xs text-muted-foreground">Cuenta destino: {payment.employeePaymentAccount ? `${payment.employeePaymentAccount.bankName || 'Cuenta registrada'} · ${payment.employeePaymentAccount.accountNumber || 'Sin número'} · ${payment.employeePaymentAccount.currency || ''}` : 'No indicada'}</p>
+                            <p className="min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">Referencia: {payment.reference || '—'}</p>
+                            {payment.account?.name && <p className="min-w-0 break-words text-xs text-muted-foreground min-[420px]:col-span-2">Cuenta contable: {payment.account.name}</p>}
+                            {payment.notes && <p className="min-w-0 break-words text-xs text-muted-foreground min-[420px]:col-span-2">Nota: {payment.notes}</p>}
+                          </div>
+                        </div>)}
+                      </div> : <p className="pt-2 text-xs text-muted-foreground">La solicitud todavía no tiene líneas de pago registradas.</p>}
+                    </article>)}
+                  </div>
+                </section>
+
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <section className="min-w-0 rounded-xl border border-border/60 bg-card p-3 sm:p-4">
+                    <h3 className="mb-1 flex items-center gap-2 text-sm font-bold"><CircleDollarSign className="size-4 text-success" />Ingresos</h3>
+                    {amountRows([['Salario base', 'baseSalary', 'baseSalaryBase'], ['Bonos', 'bonuses', 'bonusesBase'], ['Horas extra', 'overtime', 'overtimeBase'], ['Comisiones', 'commissionsSales', 'commissionsSalesBase'], ['Salario bruto', 'grossPay', 'grossPayBase']])}
+                  </section>
+                  <section className="min-w-0 rounded-xl border border-border/60 bg-card p-3 sm:p-4">
+                    <h3 className="mb-1 flex items-center gap-2 text-sm font-bold"><Receipt className="size-4 text-destructive" />Deducciones del empleado</h3>
+                    {amountRows([['Deducciones a terceros', 'deductions', 'deductionsBase'], ['INSS laboral', 'inssLaboral', 'inssLaboralBase'], ['IR', 'ir', 'irBase'], ['Neto del período', 'netPay', 'netPayBase']])}
+                  </section>
+                  <section className="min-w-0 rounded-xl border border-border/60 bg-card p-3 sm:p-4">
+                    <h3 className="mb-1 flex items-center gap-2 text-sm font-bold"><Landmark className="size-4 text-warning" />Aportes patronales</h3>
+                    {amountRows([['INSS patronal', 'inssPatronal', 'inssPatronalBase'], ['INATEC', 'inatec', 'inatecBase']])}
+                  </section>
+                  <section className="min-w-0 rounded-xl border border-border/60 bg-card p-3 sm:p-4">
+                    <h3 className="mb-1 flex items-center gap-2 text-sm font-bold"><CalendarDays className="size-4 text-info" />Provisiones</h3>
+                    {amountRows([['Décimo tercer mes', 'trecenoMes', 'trecenoMesBase'], ['Provisión de vacaciones', 'vacacionesProv', 'vacacionesProvBase'], ['Indemnización', 'indemnizacion', 'indemnizacionBase']])}
+                  </section>
+                </div>
+
+                {payrollDetail.notes && <section className="rounded-xl border border-border/60 bg-card p-3 sm:p-4"><h3 className="text-sm font-bold">Notas de la nómina</h3><p className="mt-1 break-words text-sm text-muted-foreground">{payrollDetail.notes}</p></section>}
+                <Button type="button" variant="outline" className="w-full" onClick={() => { const employeeId = payrollDetail.employeeId; setPayrollDetail(null); setEmployeeDetailId(employeeId); }}>Ver expediente del empleado</Button>
+              </div>
+              <div className="grid shrink-0 gap-2 border-t border-border/50 bg-background/90 p-3 sm:grid-cols-2 sm:p-4">
+                {payrollEffectiveStatus(payrollDetail) === 'REVIEW' && canPerform('HR_PAYROLL', 'process') && <Button type="button" onClick={() => { const selected = payrollDetail; setPayrollDetail(null); openPayrollReview(selected); }}>Revisar nómina</Button>}
+                {payrollEffectiveStatus(payrollDetail) === 'PENDING' && canPerform('HR_PAYROLL', 'requestPayment') && <Button type="button" onClick={() => { const id = payrollDetail.id; setPayrollDetail(null); void handleRequestPayment(id); }}>Solicitar pago</Button>}
+                {payrollEffectiveStatus(payrollDetail) === 'PENDING' && !payrollDetail.hasPaymentRequest && canPerform('HR_PAYROLL', 'edit') && <Button type="button" variant="outline" onClick={() => { const selected = payrollDetail; setPayrollDetail(null); void handleReopenPayroll(selected); }}>Reabrir para revisar</Button>}
+                {payrollEffectiveStatus(payrollDetail) !== 'PAID' && canPerform('HR_PAYROLL', 'edit') && <Button type="button" variant="outline" onClick={() => { const selected = payrollDetail; setPayrollDetail(null); handleOpenEditPayroll(selected); }}>Editar nómina</Button>}
+                {isBulkDeleteEligible(payrollDetail) && canPerform('HR_PAYROLL', 'delete') && <Button type="button" variant="destructive" onClick={() => { setPendingDeleteId(payrollDetail.id); setPayrollDetail(null); }}>Eliminar nómina</Button>}
+              </div>
+            </>;
+          })()}
         </SheetContent>
       </Sheet>
 

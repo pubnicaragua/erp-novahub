@@ -70,6 +70,7 @@ export const hrService = {
 
   // ===== PAYROLL =====
   getPayrolls: (filters?: any, signal?: AbortSignal) => api.get('/hr/payroll', withSignal(filters, signal)),
+  getPayrollPaymentDetails: (id: string, signal?: AbortSignal) => api.get(`/hr/payroll/${id}/payment-details`, withSignal(undefined, signal)),
   createPayroll: (data: any) => api.post('/hr/payroll', data),
   updatePayroll: (id: string, data: any) => api.patch(`/hr/payroll/${id}`, data),
   recalculatePayroll: (id: string, data?: { includeCommissions?: boolean }) => api.post(`/hr/payroll/${id}/recalculate`, data || {}),
