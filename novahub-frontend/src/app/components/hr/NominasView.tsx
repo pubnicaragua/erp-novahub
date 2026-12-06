@@ -1704,7 +1704,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
           <DialogHeader className="shrink-0 pr-10">
             <DialogTitle className="flex items-center gap-2"><CalendarDays className="size-5 text-primary" /> Generar nóminas</DialogTitle>
             <DialogDescription>
-      {processStep === 'selection' ? 'Elige un rango y los empleados con períodos cerrados pendientes. Los importes se calcularán antes de crear las nóminas.' : 'Revisa los cálculos por empleado y período antes de confirmar.'}
+      {processStep === 'selection' ? 'Elige un rango y los empleados con períodos cerrados pendientes o períodos en curso que ya comenzaron hace al menos un día. Revisa los importes antes de generar las nóminas.' : 'Revisa los cálculos por empleado y período antes de confirmar.'}
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
@@ -1713,7 +1713,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             <div className="grid min-w-0 gap-2 rounded-xl border border-border/70 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(14rem,1.2fr)] md:items-end">
               <label className="space-y-1 text-xs font-medium">Desde<Input type="date" value={processDateRange.from} disabled={processLoading} onChange={(event) => { setProcessDateRange((range) => ({ ...range, from: event.target.value })); setProcessEmployeeIds([]); setPreviewPayrollRows([]); setProcessStep('selection'); }} /></label>
               <label className="space-y-1 text-xs font-medium">Hasta<Input type="date" value={processDateRange.to} disabled={processLoading} onChange={(event) => { setProcessDateRange((range) => ({ ...range, to: event.target.value })); setProcessEmployeeIds([]); setPreviewPayrollRows([]); setProcessStep('selection'); }} /></label>
-              <div className="text-xs text-muted-foreground sm:pb-2">Solo períodos cerrados cuya fecha de cierre esté dentro del rango.</div>
+              <div className="text-xs text-muted-foreground sm:pb-2">Cierres dentro del rango; períodos en curso desde el día siguiente a su inicio. Se calcula el monto completo del período.</div>
             </div>
             <div className="space-y-2 rounded-xl border border-border/70 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Empleados seleccionados ({selectedProcessEmployeeIds.length})</p><Button type="button" size="sm" variant="outline" disabled={processCandidates.length === 0 || processLoading || processPeriodCandidatesQuery.isLoading} onClick={() => setProcessEmployeeIds(processCandidates.map((employee) => employee.id))}>Seleccionar todas las pendientes ({processCandidates.length})</Button></div>
@@ -1725,7 +1725,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                   <span className="min-w-0 flex-1 truncate">{employee.firstName} {employee.lastName} <span className="text-xs text-muted-foreground">{employee.employeeNumber}</span></span>
                   <span className="shrink-0 text-right text-xs text-muted-foreground">{payrollFrequencyLabel(employee.payFrequency)} · {employee.pendingPeriodCount} períodos</span>
                 </label>)}
-                {!processPeriodCandidatesQuery.isLoading && filteredProcessCandidates.length === 0 && <p className="py-3 text-center text-xs text-muted-foreground">No hay períodos cerrados pendientes para este rango y búsqueda.</p>}
+                {!processPeriodCandidatesQuery.isLoading && filteredProcessCandidates.length === 0 && <p className="py-3 text-center text-xs text-muted-foreground">No hay períodos disponibles para este rango y búsqueda.</p>}
               </div>
             </div>
             {selectedProcessEmployeeIds.length > 0 && <details className="group rounded-xl border border-border/70 p-3">
