@@ -71,6 +71,17 @@ const PAYROLL_REVIEW_CONCEPTS = [
   { key: 'INDEMNITY', label: 'Indemnización', group: 'Provisiones' },
 ] as const;
 
+const PAYROLL_CONCEPT_AMOUNT_FIELDS = {
+  INSS_LABORAL: ['inssLaboral', 'inssLaboralBase'],
+  IR: ['ir', 'irBase'],
+  DEDUCTIONS: ['deductions', 'deductionsBase'],
+  INSS_PATRONAL: ['inssPatronal', 'inssPatronalBase'],
+  INATEC: ['inatec', 'inatecBase'],
+  THIRTEENTH_MONTH: ['trecenoMes', 'trecenoMesBase'],
+  VACATION_PROVISION: ['vacacionesProv', 'vacacionesProvBase'],
+  INDEMNITY: ['indemnizacion', 'indemnizacionBase'],
+} as const;
+
 const DEFAULT_PROCESS_CONCEPT_KEYS = PAYROLL_REVIEW_CONCEPTS.map((concept) => concept.key);
 const DEFAULT_REVIEW_CONCEPTS = ['INSS_LABORAL', 'IR', 'DEDUCTIONS', 'INSS_PATRONAL', 'INATEC'];
 
@@ -88,6 +99,13 @@ const payrollEffectiveStatus = (payroll: any) => {
   if (paymentStatus === 'REQUESTED') return 'REQUESTED';
   return String(payroll?.status || 'PENDING').toUpperCase();
 };
+
+const canEditPayrollConceptSelection = (payroll: any) => Boolean(
+  payroll
+  && !payroll.hasPaymentRequest
+  && ['REVIEW', 'PENDING'].includes(String(payroll.status || '').toUpperCase())
+  && String(payroll.paymentStatus || 'PENDING').toUpperCase() === 'PENDING',
+);
 
 const isOverdue = (payroll: any) => {
   const status = payrollEffectiveStatus(payroll);
@@ -291,7 +309,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
   const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = useState<string[] | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [editingPayroll, setEditingPayroll] = useState<any | null>(null);
-  const [payrollForm, setPayrollForm] = useState({ periodStart: '', periodEnd: '', notes: '', bonuses: '', overtime: '', deductions: '' });
+  const [payrollForm, setPayrollForm] = useState({ periodStart: '', periodEnd: '', notes: '', bonuses: '', overtime: '', deductions: '', conceptsToPay: [] as string[] });
   const [payrollSaveLoading, setPayrollSaveLoading] = useState(false);
   const [payrollRecalculateLoading, setPayrollRecalculateLoading] = useState(false);
 
@@ -344,6 +362,9 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       bonuses: String(Number(payroll.bonuses || 0)),
       overtime: String(Number(payroll.overtime || 0)),
       deductions: String(Number(payroll.deductions || 0)),
+      conceptsToPay: Array.isArray(payroll.conceptsToPay)
+        ? payroll.conceptsToPay.filter((key: string) => PAYROLL_REVIEW_CONCEPTS.some((concept) => concept.key === key))
+        : [...DEFAULT_REVIEW_CONCEPTS],
     });
   };
 
@@ -366,6 +387,13 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       return;
     }
     const amountsChanged = (['bonuses', 'overtime', 'deductions'] as const).some((key) => amounts[key] !== Number(editingPayroll[key] || 0));
+    const canChangeConcepts = canEditPayrollConceptSelection(editingPayroll);
+    const previousConcepts = Array.isArray(editingPayroll.conceptsToPay)
+      ? editingPayroll.conceptsToPay.filter((key: string) => PAYROLL_REVIEW_CONCEPTS.some((concept) => concept.key === key))
+      : [...DEFAULT_REVIEW_CONCEPTS];
+    const nextConcepts = payrollForm.conceptsToPay.filter((key) => PAYROLL_REVIEW_CONCEPTS.some((concept) => concept.key === key));
+    const conceptsChanged = canChangeConcepts
+      && JSON.stringify([...previousConcepts].sort()) !== JSON.stringify([...nextConcepts].sort());
     const actionToken = beginNotificationAction();
     try {
       setPayrollSaveLoading(true);
@@ -374,10 +402,13 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
         periodEnd: new Date(`${payrollForm.periodEnd}T23:59:59.999`).toISOString(),
         notes: payrollForm.notes || null,
         ...(amountsChanged ? amounts : {}),
+        ...(conceptsChanged ? { conceptsToPay: nextConcepts } : {}),
       });
       // Al cambiar el bono, las horas extra o las deducciones se recalculan bruto, INSS, IR y neto.
       if (amountsChanged) await hrService.recalculatePayroll(editingPayroll.id);
-      toast.success(amountsChanged ? 'Nómina actualizada y recalculada' : 'Nómina actualizada');
+      toast.success(amountsChanged
+        ? conceptsChanged ? 'Nómina recalculada y selección de cargos actualizada' : 'Nómina actualizada y recalculada'
+        : conceptsChanged ? 'Selección actualizada; los cargos desmarcados quedan pendientes' : 'Nómina actualizada');
       completeNotificationAction(actionToken);
       setEditingPayroll(null);
       onRefresh();
@@ -1875,11 +1906,11 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       </Dialog>
 
       <Dialog open={editingPayroll !== null} onOpenChange={(open) => { if (!open && !payrollSaveLoading) setEditingPayroll(null); }}>
-        <DialogContent className="sm:max-w-[520px]">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Editar nómina</DialogTitle>
             <DialogDescription>
-              Actualiza el período, el bono, las horas extra, las deducciones y las notas de una nómina pendiente. Si cambias un monto, se recalculan el bruto, las retenciones y el neto.
+              Ajusta los montos y elige qué cargos incluir en el próximo pago. Los cargos desmarcados se conservan como saldo pendiente.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4 sm:grid-cols-2">
@@ -1903,6 +1934,37 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
               <label htmlFor="payroll-deductions" className="text-sm font-medium">Otras deducciones</label>
               <Input id="payroll-deductions" type="number" min="0" step="0.01" value={payrollForm.deductions} onChange={(e) => setPayrollForm((current) => ({ ...current, deductions: e.target.value }))} placeholder="0.00" currencyPrecision />
             </div>
+            <section className="min-w-0 space-y-3 rounded-xl border border-border/60 p-3 sm:col-span-2 sm:p-4">
+              <div>
+                <h3 className="text-sm font-bold">Cargos para incluir en el próximo pago</h3>
+                <p className="mt-1 text-xs text-muted-foreground">El neto del empleado no cambia al desmarcarlos. Esos importes no se eliminan: quedan acumulados para una solicitud posterior.</p>
+              </div>
+              <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                {editingPayroll && PAYROLL_REVIEW_CONCEPTS.map((concept) => {
+                  const [amountField, baseField] = PAYROLL_CONCEPT_AMOUNT_FIELDS[concept.key];
+                  const checked = payrollForm.conceptsToPay.includes(concept.key);
+                  return <label key={concept.key} className={`flex min-w-0 items-start gap-2 rounded-lg border border-border/50 p-2.5 ${canEditPayrollConceptSelection(editingPayroll) ? 'cursor-pointer hover:bg-muted/30' : 'cursor-not-allowed opacity-60'}`}>
+                    <Checkbox
+                      checked={checked}
+                      disabled={!canEditPayrollConceptSelection(editingPayroll) || payrollSaveLoading}
+                      onCheckedChange={(value) => setPayrollForm((current) => ({
+                        ...current,
+                        conceptsToPay: value
+                          ? [...new Set([...current.conceptsToPay, concept.key])]
+                          : current.conceptsToPay.filter((key) => key !== concept.key),
+                      }))}
+                      aria-label={`Incluir ${concept.label} en el próximo pago`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-xs font-semibold">{concept.label}</span>
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground">{concept.group}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-xs font-bold tabular-nums">{payrollDisplay(editingPayroll, amountField, baseField)}</span>
+                  </label>;
+                })}
+              </div>
+              {editingPayroll && !canEditPayrollConceptSelection(editingPayroll) && <p className="text-xs text-muted-foreground">La selección queda bloqueada porque esta nómina ya tiene una solicitud de pago o pagos registrados.</p>}
+            </section>
             <div className="space-y-2 sm:col-span-2">
               <label htmlFor="payroll-notes" className="text-sm font-medium">Notas</label>
               <Input id="payroll-notes" value={payrollForm.notes} onChange={(e) => setPayrollForm((current) => ({ ...current, notes: e.target.value }))} placeholder="Observaciones opcionales" />
