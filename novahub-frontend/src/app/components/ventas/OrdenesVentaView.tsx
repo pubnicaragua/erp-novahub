@@ -126,6 +126,21 @@ const getOrderWorkflowIssues = (order: SalesOrder | null | undefined): string[] 
   return issues;
 };
 
+/** Remisiones y órdenes de compra amarradas a la venta (las envía el servidor desde los datos del viaje). */
+const purchaseLinkDetails = (order: any): Array<{ label: string; value: string }> => [
+  { label: 'Orden de compra', value: (order.purchaseOrderNumbers || []).join(', ') },
+  { label: 'Pedido proveedor', value: (order.supplierOrderNumbers || []).join(', ') },
+  { label: 'Remisión', value: (order.remisionNumbers || []).join(', ') },
+].filter((detail) => detail.value);
+
+const orderMatchesSearch = (order: any, search: string) => [
+  order.number,
+  order.customer?.name,
+  ...(order.purchaseOrderNumbers || []),
+  ...(order.supplierOrderNumbers || []),
+  ...(order.remisionNumbers || []),
+].some((value) => String(value || '').toLowerCase().includes(search));
+
 export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, onGenerateInvoice, targetOrderId, onClearTargetOrderId, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], employees = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, selectedBranchId = '', statusFilter: controlledStatusFilter, onStatusFilterChange, salesAlert }: OrdenesVentaViewProps) {
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, toBaseAmount, formatAmount } = useCurrency();
   const { user, canPerform } = useAuth();
@@ -465,6 +480,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
       { label: 'Fecha', value: formatCivilDateTime(order.date, order.createdAt) },
       { label: 'Entrega estimada', value: order.expectedDelivery ? formatDateEs(order.expectedDelivery) : 'No definida' },
       ...(order.invoiceNumber ? [{ label: 'Factura relacionada', value: order.invoiceNumber }] : []),
+      ...purchaseLinkDetails(order),
     ],
     lines: (order.items || []).map((item) => ({
       id: item.id,
@@ -493,9 +509,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
     const status = normalizeOrderStatus(order.status);
     const matchesStatus = statusFilter === 'ALL' || status === statusFilter;
     const search = searchTerm.trim().toLowerCase();
-    const matchesSearch = !search
-      || String(order.number || '').toLowerCase().includes(search)
-      || String(order.customer?.name || '').toLowerCase().includes(search);
+    const matchesSearch = !search || orderMatchesSearch(order, search);
     return matchesStatus && matchesSearch;
   });
 
@@ -533,7 +547,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
   const fallbackSummaryRows = hasColumnValueFilters ? columnFilterSummaryQuery.data : undefined;
   const summarySearchRows = (fallbackSummaryRows || []).filter((order) => {
     const search = searchTerm.trim().toLowerCase();
-    return !search || String(order.number || '').toLowerCase().includes(search) || String(order.customer?.name || '').toLowerCase().includes(search);
+    return !search || orderMatchesSearch(order, search);
   });
   const summaryRowsWithoutStatusFilter = colFilters.applyTo([...summarySearchRows].sort((a, b) => {
     const numberDifference = getDocumentNumber(b.number) - getDocumentNumber(a.number);
@@ -869,6 +883,9 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
           >
             {val}
           </span>
+          {purchaseLinkDetails(row).map((detail) => (
+            <span key={detail.label} className="max-w-full break-words text-[10px] leading-tight text-muted-foreground">{detail.label}: {detail.value}</span>
+          ))}
           {(() => {
             const source = getSalesOrderOriginBadge(row);
             return source ? <Badge className={cn('max-w-full rounded-md whitespace-normal break-words text-left leading-tight border-none px-1.5 py-0 text-[8px] font-black', source.className)}>{source.label}</Badge> : null;
@@ -1622,7 +1639,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
               <Input 
-                placeholder="Buscar orden..." 
+                placeholder="Buscar orden, cliente o remisión..." 
                 className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest sm:w-80"
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}

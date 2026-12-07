@@ -2088,6 +2088,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     if (!normalizedSearchTerm) return true;
     const haystack = [
       o.number,
+      o.supplierOrderCode,
+      ...(o.remisionNumbers || []),
       o.supplier?.name,
       o.address,
       o.requestedBy,
@@ -2146,7 +2148,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
   });
   const itemCountFallbackRows = (itemCountFallbackQuery.data || []).filter((order) => {
     if (!normalizedSearchTerm) return true;
-    const haystack = [order.number, order.supplier?.name, order.address, order.requestedBy, order.notes, ...(order.items || []).flatMap((item: any) => [item.code, item.name, item.category, item.description])].filter(Boolean).join(' ').toLowerCase();
+    const haystack = [order.number, order.supplierOrderCode, ...(order.remisionNumbers || []), order.supplier?.name, order.address, order.requestedBy, order.notes, ...(order.items || []).flatMap((item: any) => [item.code, item.name, item.category, item.description])].filter(Boolean).join(' ').toLowerCase();
     return haystack.includes(normalizedSearchTerm);
   });
   const summaryRowsWithItemCountFilter = hasItemCountFilter
@@ -2199,6 +2201,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
         if (!normalizedSearchTerm) return true;
         const haystack = [
           order.number,
+          order.supplierOrderCode,
+          ...(order.remisionNumbers || []),
           order.supplier?.name,
           order.address,
           order.requestedBy,
@@ -2257,7 +2261,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
         if (statusFilter === 'TO_APPROVE' && !isPurchaseOrderInProcess(orderStatus)) return false;
         if (statusFilter !== 'ALL' && statusFilter !== 'TO_APPROVE' && normalizePurchaseOrderStatus(statusFilter) !== orderStatus) return false;
         if (!normalizedSearchTerm) return true;
-        const haystack = [order.number, order.supplier?.name, order.address, order.requestedBy, order.notes, ...(order.items || []).flatMap((item: any) => [item.code, item.name, item.category, item.description])].filter(Boolean).join(' ').toLowerCase();
+        const haystack = [order.number, order.supplierOrderCode, ...(order.remisionNumbers || []), order.supplier?.name, order.address, order.requestedBy, order.notes, ...(order.items || []).flatMap((item: any) => [item.code, item.name, item.category, item.description])].filter(Boolean).join(' ').toLowerCase();
         return haystack.includes(normalizedSearchTerm);
       }), filterGetters);
       createReportWorkbook({
@@ -2283,6 +2287,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       render: (val, row) => (
         <div className="flex flex-col items-start gap-1">
           <span className="font-black font-mono text-primary text-xs">{val}</span>
+          {((row as any).remisionNumbers || []).length > 0 && <span className="max-w-[220px] whitespace-normal break-words text-[10px] text-muted-foreground">Remisión: {(row as any).remisionNumbers.join(', ')}</span>}
           {(() => {
             const source = getPurchaseOrderOriginBadge(row);
             return source ? <Badge className={cn('border-none px-1.5 py-0 text-[8px] font-black', source.className)}>{source.label}</Badge> : null;
@@ -2454,6 +2459,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     metadata: [
       { label: 'Proveedor', value: order.supplier?.name || 'No disponible' },
       ...(fuelTrace ? [{ label: 'Pedido del proveedor Nº', value: (order as any).supplierOrderCode || 'Sin código' }] : []),
+      ...(fuelTrace ? [{ label: 'Remisiones', value: ((order as any).remisionNumbers || []).join(', ') || 'Sin remisión' }] : []),
       { label: 'Fecha', value: order.date ? formatDateEs(order.date) : 'No disponible' },
       ...(fuelTrace ? [] : [{ label: 'Dirección', value: order.address || 'No disponible' }]),
     ],
