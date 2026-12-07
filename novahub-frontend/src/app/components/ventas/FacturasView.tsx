@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
-import {
+import { Copy,
   FileText, Plus, Search, TrendingUp, CheckCircle2, AlertCircle, CreditCard, Eye, Trash2, Ban, ChevronLeft, Send, Inbox, Link2, Smartphone, Upload, Printer, Save
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
@@ -1374,6 +1374,55 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     };
     commitLocalDoc(newInvoiceDraft);
     setLocalRates({ dRate: 0, tRate: 15 });
+  };
+
+  /** Copia una factura anulada como factura nueva, para corregirla y emitirla de nuevo. */
+  const duplicateInvoice = async (invoice: Invoice) => {
+    let source: any = invoice;
+    try {
+      source = await invoicesService.getById(invoice.id);
+    } catch {
+      toast.error('No se pudo cargar la factura para duplicarla');
+      return;
+    }
+    setDetailInvoice(null);
+    startNewInvoice();
+    const items = (source.items || []).map(({ id: _id, invoiceId: _invoiceId, createdAt: _createdAt, updatedAt: _updatedAt, ...item }: any) => ({
+      ...item,
+      warehouseId: item.warehouseId || source.warehouseId || undefined,
+    }));
+    commitLocalDoc({
+      ...localDocRef.current,
+      customerId: source.customerId,
+      customer: source.customer,
+      currency: source.currency,
+      exchangeRate: source.exchangeRate,
+      warehouseId: source.warehouseId || getDefaultWarehouseId(),
+      items,
+      subtotal: Number(source.subtotal || 0),
+      taxAmount: Number(source.taxAmount || 0),
+      discountAmount: Number(source.discountAmount || 0),
+      total: Number(source.total || 0),
+      extraCostDescription: source.extraCostDescription || null,
+      extraCostAmount: Number(source.extraCostAmount || 0),
+      extraCharges: normalizeExtraCharges(source),
+      deliveryDescription: source.deliveryDescription || null,
+      deliveryAmount: Number(source.deliveryAmount || 0),
+      notes: String(source.notes || '').split('
+').filter((text) => !text.startsWith('Anulado:')).join('
+'),
+      sellerEmployeeId: source.sellerEmployeeId || getLoggedInSellerEmployeeId(user) || '',
+      commissionType: source.commissionType || 'PERCENTAGE',
+      commissionRate: Number(source.commissionRate || 0),
+      commissionAmount: Number(source.commissionAmount || 0),
+    } as any);
+    setPricingMode(inferPricingMode(source));
+    const base = Number(source.subtotal || 0);
+    setLocalRates({
+      dRate: base > 0 ? roundDecimal((Number(source.discountAmount || 0) / base) * 100, 2) : 0,
+      tRate: Number(source.taxAmount || 0) > 0 ? 15 : 0,
+    });
+    toast.success(`Copia de ${source.number}. Revísela y guárdela.`);
   };
 
   const handleSaveInvoice = async (
@@ -3488,6 +3537,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                 documentLabel="factura"
                 onSend={() => handleWhatsApp(row)}
               />
+              {canPerform('SALES_INVOICES', 'create') && String(row.status).toUpperCase() === 'CANCELLED' && <SalesActionTooltip label="Duplicar factura anulada"><Button type="button" aria-label={`Duplicar ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-primary hover:bg-primary/10" onClick={(event) => { event.stopPropagation(); void duplicateInvoice(row); }}><Copy className="size-4" /></Button></SalesActionTooltip>}
               {canPerform('SALES_INVOICES', 'cancel') && isInvoiceCancellableFromList(row) && (
               <SalesActionTooltip label="Anular factura"><Button type="button" aria-label={`Solicitar anulación de ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors" onClick={() => { setPendingCancelIds([row.id]); setCancelReason(''); setCancelReasonAttempted(false); }}>
                   <Ban className="size-4" />
@@ -3539,6 +3589,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
           {canPerform('SALES_INVOICES', 'pay') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoicePaymentBalance(detailInvoice, getInvoiceBalance(detailInvoice)) > 0 && <Button type="button" variant="outline" aria-label="Registrar pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" disabled={paymentLoading && paymentInvoice?.id === detailInvoice.id} onClick={() => openInvoicePayment(detailInvoice)}><CreditCard className="mr-2 size-4" />Pagar</Button>}
           {(canPerform('SALES_INVOICES', 'createPaymentLink') || canPerform('SALES_INVOICES', 'reconcilePaymentLink') || canPerform('SALES_INVOICES', 'cancelPaymentLink')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Links de pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPaylinkInvoice(detailInvoice)}><Link2 className="mr-2 size-4" />Links</Button>}
           {(canPerform('SALES_INVOICES', 'createAppToAppPayment') || canPerform('SALES_INVOICES', 'reconcileAppToAppPayment')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Cobros con Poket" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPoketAppInvoice(detailInvoice)}><Smartphone className="mr-2 size-4" />Poket</Button>}
+              {canPerform('SALES_INVOICES', 'create') && String(detailInvoice.status).toUpperCase() === 'CANCELLED' && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void duplicateInvoice(detailInvoice)}><Copy className="mr-2 size-4" />Duplicar</Button>}
               <EditInvoiceNumberButton invoiceId={detailInvoice.id} number={detailInvoice.number} onSaved={() => { setDetailInvoice(null); void onRefresh(); }} />
               {canPerform('SALES_INVOICES', 'cancel') && isInvoiceCancellableFromList(detailInvoice) && <SalesActionTooltip label="Solicitar anulación a Contabilidad"><Button type="button" variant="outline" aria-label="Solicitar anulación" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" onClick={() => { setDetailInvoice(null); setPendingCancelIds([detailInvoice.id]); setCancelReason(''); setCancelReasonAttempted(false); }}><Ban className="mr-2 size-4" />Anular</Button></SalesActionTooltip>}
           {canPerform('SALES_INVOICES', 'cancel') && String(detailInvoice.status).toUpperCase() === 'DRAFT' && <Button type="button" variant="outline" aria-label="Cancelar factura en borrador" className="rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => { setDetailInvoice(null); setPendingDraftCancelInvoiceId(detailInvoice.id); setDraftCancelReason(''); setDraftCancelReasonAttempted(false); }}><Ban className="mr-2 size-4" />Cancelar</Button>}
