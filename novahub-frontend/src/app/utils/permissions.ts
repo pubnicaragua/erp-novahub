@@ -156,6 +156,7 @@ export const PERMISSION_ACTION_DEFINITIONS = [
   { key: 'closeByException', label: 'Cerrar por excepci\u00f3n', description: 'Permite cerrar un contenedor que no cumple los m\u00ednimos, con motivo obligatorio. No se hereda de Aprobar ni de Editar.' },
   { key: 'reopenContainer', label: 'Reabrir contenedor', description: 'Permite reabrir un contenedor cerrado, con motivo obligatorio y registro de auditor\u00eda. No se hereda de Aprobar ni de Editar.' },
   { key: 'send', label: 'Enviar', description: 'Permite iniciar envíos manuales o pruebas desde la vista.' },
+  { key: 'editNumber', label: 'Cambiar número', description: 'Permite corregir el número de facturas y recibos ya registrados.' },
   { key: 'sendToCredit', label: 'Enviar a crédito', description: 'Permite trasladar el saldo pendiente al crédito del cliente.' },
   { key: 'sendToCash', label: 'Enviar a caja', description: 'Permite enviar el documento a la cola de caja.' },
   { key: 'assignPackages', label: 'Asignar paquetes', description: 'Permite asignar paquetes recibidos a un contenedor.' },
@@ -219,13 +220,14 @@ export function supportsInventoryCostPermission(module: string): boolean {
 }
 
 export type PermissionMatrixAction =
+  | 'editNumber'
   | typeof PERMISSION_ACTION_DEFINITIONS[number]['key']
   | typeof SENSITIVE_PERMISSION_ACTION_DEFINITIONS[number]['key'];
 
 const GRANULAR_PERMISSION_ACTIONS = new Set<PermissionMatrixAction>([
   'deleteManagement', 'import', 'authorize', 'approvePayment', 'rejectPayment', 'registerPayment',
   'deactivate', 'archive', 'terminateEmployee', 'deleteEmployeeDocument', 'deleteBudgetLine', 'deleteCost', 'deleteCostingLine', 'submit', 'requestPayment', 'pay', 'createPaymentLink', 'reconcilePaymentLink', 'cancelPaymentLink', 'createAppToAppPayment', 'reconcileAppToAppPayment', 'assign', 'enroll', 'cancel', 'cancelInvoice', 'reject', 'convert', 'receive', 'retryInventory', 'confirm', 'completeEnrollment',
-  'registerInvoice', 'issue', 'apply', 'void', 'pause', 'resume', 'send', 'sendToCredit', 'sendToCash',
+  'registerInvoice', 'issue', 'apply', 'void', 'pause', 'resume', 'send', 'sendToCredit', 'sendToCash', 'editNumber',
   'claim', 'release', 'deliver', 'open', 'start', 'close', 'reopen', 'movement', 'count', 'resolve', 'configure', 'process',
   'lookup', 'sync', 'registerEvent', 'bill', 'assignPackages', 'unassignPackages', 'movePackages', 'consolidate', 'dispatch', 'sendToCustoms', 'addExpense', 'reverse',
   'post', 'saveRun', 'createJournal', 'createReversal', 'generateProjection', 'processDepreciation', 'updateBalance', 'autoMatch',
@@ -337,7 +339,7 @@ const VIEW_PERMISSION_ACTIONS: Record<string, readonly PermissionMatrixAction[]>
   SALES_QUOTES: ['read', 'create', 'edit', 'submit', 'convert', 'cancel', 'export', 'viewOtherLocations'],
   SALES_LEADS: ['read', 'create', 'edit'],
   SALES_ORDERS: ['read', 'create', 'edit', 'submit', 'approve', 'convert', 'cancel', 'approveCancellation', 'rejectCancellation', 'export', 'viewOtherLocations'],
-  SALES_INVOICES: ['read', 'create', 'edit', 'delete', 'submit', 'import', 'pay', 'sendToCredit', 'sendToCash', 'createPaymentLink', 'reconcilePaymentLink', 'cancelPaymentLink', 'createAppToAppPayment', 'reconcileAppToAppPayment', 'cancel', 'export', 'viewOtherLocations'],
+  SALES_INVOICES: ['read', 'create', 'edit', 'delete', 'submit', 'import', 'pay', 'editNumber', 'sendToCredit', 'sendToCash', 'createPaymentLink', 'reconcilePaymentLink', 'cancelPaymentLink', 'createAppToAppPayment', 'reconcileAppToAppPayment', 'cancel', 'export', 'viewOtherLocations'],
   SALES_RECURRING: ['read', 'create', 'edit', 'pause', 'resume', 'cancel', 'export', 'viewOtherLocations'],
   SALES_PAYMENTS: ['read', 'edit', 'pay', 'cancel', 'export'],
   SALES_COMMISSIONS: ['read', 'create', 'edit', 'approve', 'pay', 'cancel', 'export'],

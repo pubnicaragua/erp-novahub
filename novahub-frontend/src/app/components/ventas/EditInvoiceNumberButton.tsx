@@ -8,14 +8,14 @@ import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Input } from '../ui/input';
 
-/** Ajuste temporal de arranque: solo el administrador, con la numeración habilitada para la empresa. */
+/** Ajuste temporal de arranque: el administrador o quien tenga «Cambiar número», con la numeración habilitada para la empresa. */
 export function EditInvoiceNumberButton({ invoiceId, number, onSaved }: { invoiceId: string; number: string; onSaved: (number: string) => unknown }) {
-  const { user } = useAuth();
+  const { user, canPerform } = useAuth();
   const enabled = useEnabledTenantFeatures().has('SALES_EDIT_NEXT_INVOICE');
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(number);
   const [saving, setSaving] = useState(false);
-  if (!enabled || !user?.isTenantAdmin) return null;
+  if (!enabled || !(user?.isTenantAdmin || canPerform('SALES_INVOICES', 'editNumber'))) return null;
 
   return <>
     <Button type="button" variant="outline" className="rounded-xl" onClick={() => { setValue(number); setOpen(true); }}>

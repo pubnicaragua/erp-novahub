@@ -6,18 +6,18 @@ import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { Input } from '../ui/input';
 
 /**
- * Número de factura o de recibo que el administrador corrige con un clic en la tabla.
+ * Número de factura o de recibo que el administrador (o quien él autorice) corrige con un clic en la tabla.
  * Ajuste temporal de arranque: sin la función habilitada se ve igual que siempre.
  */
 export function EditableDocumentNumber({ kind, id, number, onSaved, children }: { kind: 'invoices' | 'payments'; id: string; number: string; onSaved: () => unknown; children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, canPerform } = useAuth();
   const enabled = useEnabledTenantFeatures().has('SALES_EDIT_NEXT_INVOICE');
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(number);
   const [saving, setSaving] = useState(false);
   /** Escape cierra sin que la pérdida de foco guarde. */
   const cancelled = useRef(false);
-  if (!enabled || !user?.isTenantAdmin) return <>{children}</>;
+  if (!enabled || !(user?.isTenantAdmin || canPerform('SALES_INVOICES', 'editNumber'))) return <>{children}</>;
 
   const save = async () => {
     const next = value.trim();
