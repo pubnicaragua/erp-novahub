@@ -54,11 +54,14 @@ export type ForceSalesPortfolioReceivablesSummary = {
 export type PortfolioCustomerHistoryVisit = {
   id: string;
   visitedAt: string;
+  createdAt?: string;
   outcome?: string | null;
   notes?: string | null;
   visitedBy?: { id: string; name: string } | null;
   prospect?: { id: string; name?: string | null; address?: string | null } | null;
 };
+
+export type PortfolioCustomerHistoryVisitOption = Pick<PortfolioCustomerHistoryVisit, 'id' | 'visitedAt' | 'outcome'>;
 
 export type PortfolioCustomerHistoryPayment = {
   id: string;
@@ -89,6 +92,15 @@ export type PortfolioCustomerHistory = {
   customerId: string;
   visits: PortfolioCustomerHistoryVisit[];
   payments: PortfolioCustomerHistoryPayment[];
+  visitOptions: PortfolioCustomerHistoryVisitOption[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    totalVisits: number;
+    totalPayments: number;
+  };
 };
 
 export type ForceSalesRouteSummary = {
@@ -178,8 +190,9 @@ export type PortfolioPointDetails = {
 export const forceSalesPortfoliosService = {
   list: (includeHistory = true) => api.get<ForceSalesPortfolio[]>('/force-sales/portfolios', { params: { includeHistory } }),
   receivablesSummary: () => api.get<ForceSalesPortfolioReceivablesSummary>('/force-sales/portfolios/receivables-summary'),
-  customerHistory: (customerId: string) => api.get<PortfolioCustomerHistory>(
+  customerHistory: (customerId: string, page = 1, pageSize = 10) => api.get<PortfolioCustomerHistory>(
     `/force-sales/portfolios/customers/${encodeURIComponent(customerId)}/history`,
+    { params: { page, pageSize } },
   ),
   linkPaymentToVisit: (visitId: string, paymentId: string) => api.post<{ linked: boolean; alreadyLinked: boolean }>(
     `/force-sales/visits/${encodeURIComponent(visitId)}/payments/${encodeURIComponent(paymentId)}/link`, {},

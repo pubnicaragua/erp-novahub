@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Banknote, CalendarClock, Check, ClipboardList, History, Link2, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
+import { AlertCircle, Banknote, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, History, Link2, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
 import { forceSalesPortfoliosService, type PortfolioCustomerHistory, type PortfolioCustomerHistoryPayment } from '../../services/force-sales-portfolios.service';
 import { toast } from '../../services/toast';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,13 +28,17 @@ export function ForceSalesPortfolioCustomerHistoryDialog({ customerId, customerN
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [linkingPaymentId, setLinkingPaymentId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<10 | 20 | 50>(10);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedPage: number, requestedPageSize: number) => {
     if (!customerId) return;
     setLoading(true);
     setError('');
     try {
-      setHistory(await forceSalesPortfoliosService.customerHistory(customerId));
+      const nextHistory = await forceSalesPortfoliosService.customerHistory(customerId, requestedPage, requestedPageSize);
+      setHistory(nextHistory);
+      setPage(nextHistory.pagination.page);
     } catch {
       setError('No se pudo cargar el historial del cliente. Verifica tu acceso e inténtalo de nuevo.');
     } finally {
@@ -43,22 +47,52 @@ export function ForceSalesPortfolioCustomerHistoryDialog({ customerId, customerN
   }, [customerId]);
 
   useEffect(() => {
-    if (open && customerId) void load();
-    else if (!open) setHistory(null);
-  }, [customerId, load, open]);
+    if (open && customerId) {
+      setHistory(null);
+      setPage(1);
+      void load(1, pageSize);
+    } else if (!open) {
+      setHistory(null);
+      setPage(1);
+    }
+  }, [customerId, load, open, pageSize]);
 
   const timeline = useMemo(() => [
     ...(history?.visits || []).map((visit) => ({ kind: 'visit' as const, date: visit.visitedAt, visit })),
     ...(history?.payments || []).map((payment) => ({ kind: 'payment' as const, date: payment.date || payment.createdAt, payment })),
-  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [history]);
+  ].sort((a, b) => {
+    const dateOrder = new Date(b.date).getTime() - new Date(a.date).getTime();
+    if (Number.isFinite(dateOrder) && dateOrder !== 0) return dateOrder;
+    const createdAt = (item: typeof a) => item.kind === 'visit' ? item.visit.createdAt || item.date : item.payment.createdAt || item.date;
+    const createdAtOrder = new Date(createdAt(b)).getTime() - new Date(createdAt(a)).getTime();
+    if (Number.isFinite(createdAtOrder) && createdAtOrder !== 0) return createdAtOrder;
+    const id = (item: typeof a) => item.kind === 'visit' ? item.visit.id : item.payment.id;
+    return id(b).localeCompare(id(a));
+  }), [history]);
   const currentHistory = history;
+  const totalItems = currentHistory?.pagination.total ?? 0;
+  const totalPages = currentHistory?.pagination.totalPages ?? 1;
+  const firstItem = totalItems ? (page - 1) * pageSize + 1 : 0;
+  const lastItem = Math.min(page * pageSize, totalItems);
+
+  const changePage = (nextPage: number) => {
+    if (loading || nextPage < 1 || nextPage > totalPages) return;
+    void load(nextPage, pageSize);
+  };
+
+  const changePageSize = (nextValue: string) => {
+    const nextPageSize = Number(nextValue) as 10 | 20 | 50;
+    if (![10, 20, 50].includes(nextPageSize)) return;
+    setPageSize(nextPageSize);
+    setPage(1);
+  };
 
   const linkPayment = async (payment: PortfolioCustomerHistoryPayment, visitId: string) => {
     setLinkingPaymentId(payment.id);
     try {
       await forceSalesPortfoliosService.linkPaymentToVisit(visitId, payment.id);
       toast.success('Abono vinculado con la visita.');
-      await load();
+      await load(page, pageSize);
     } catch {
       toast.error('No se pudo vincular el abono. Puede que ya esté asociado con otra visita.');
     } finally {
@@ -68,24 +102,24 @@ export function ForceSalesPortfolioCustomerHistoryDialog({ customerId, customerN
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-3xl p-0 sm:w-[calc(100vw-2rem)]">
-        <div className="border-b border-border/70 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 py-4 sm:px-6 sm:py-5">
+      <DialogContent className="h-[min(92dvh,56rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-4xl gap-0 overflow-hidden rounded-2xl p-0 sm:h-[min(88dvh,56rem)] sm:w-[calc(100vw-2rem)]">
+        <div className="sticky top-0 z-10 shrink-0 border-b border-border/70 bg-background/95 px-3 py-3 backdrop-blur sm:bg-gradient-to-r sm:from-primary/[0.08] sm:via-card sm:to-card sm:px-6 sm:py-5">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-left nh-module-title"><History className="size-5 text-primary" />Historial del cliente</DialogTitle>
+            <DialogTitle className="flex min-w-0 items-center gap-2 pr-10 text-left nh-module-title"><History className="size-5 shrink-0 text-primary" /><span className="min-w-0 break-words">Historial del cliente</span></DialogTitle>
             <DialogDescription className="break-words text-left">{customerName} · Abonos registrados y visitas de Fuerza Comercial.</DialogDescription>
           </DialogHeader>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div className="rounded-xl border border-border/70 bg-background/70 p-3"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Visitas</p><p className="mt-1 text-xl font-black">{history?.visits.length ?? '—'}</p></div>
-            <div className="rounded-xl border border-border/70 bg-background/70 p-3"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Abonos</p><p className="mt-1 text-xl font-black">{canReadPayments ? history?.payments.length ?? '—' : '—'}</p></div>
+            <div className="rounded-xl border border-border/70 bg-background/70 p-2.5 sm:p-3"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Visitas</p><p className="mt-1 text-xl font-black">{history?.pagination.totalVisits ?? '—'}</p></div>
+            <div className="rounded-xl border border-border/70 bg-background/70 p-2.5 sm:p-3"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Abonos</p><p className="mt-1 text-xl font-black">{canReadPayments ? history?.pagination.totalPayments ?? '—' : '—'}</p></div>
             <div className="col-span-2 rounded-xl border border-primary/20 bg-primary/[0.04] p-3 sm:col-span-1"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Estado del historial</p><p className="mt-1 text-sm font-bold text-primary">{loading ? 'Actualizando…' : 'Cronológico'}</p></div>
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-5">
           {loading && <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Cargando historial…</div>}
           {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</div>}
-          {!loading && !error && currentHistory && timeline.length === 0 && <div className="rounded-2xl border border-dashed border-border px-4 py-12 text-center"><ClipboardList className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 font-semibold">Todavía no hay visitas ni abonos registrados.</p></div>}
-          {!loading && !error && currentHistory && timeline.length > 0 && <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[15px] before:top-4 before:w-px before:bg-border/80 sm:before:left-[17px]">
+          {!loading && !error && currentHistory && totalItems === 0 && <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-4 py-10 text-center sm:min-h-64"><ClipboardList className="size-8 text-muted-foreground" /><p className="mt-3 font-semibold">Todavía no hay visitas ni abonos registrados.</p></div>}
+          {!loading && !error && currentHistory && timeline.length > 0 && <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[14px] before:top-4 before:w-px before:bg-border/80 sm:before:left-[17px]">
             {timeline.map((item) => item.kind === 'visit' ? (
               <li key={`visit-${item.visit.id}`} className="relative pl-10 sm:pl-12">
                 <span className="absolute left-0 top-3 flex size-8 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary sm:size-9"><CalendarClock className="size-4" /></span>
@@ -115,7 +149,7 @@ export function ForceSalesPortfolioCustomerHistoryDialog({ customerId, customerN
                       {item.payment.notes && <p className="whitespace-pre-wrap break-words sm:col-span-2"><span className="text-muted-foreground">Notas:</span> {item.payment.notes}</p>}
                     </div>
                   </details>
-                  {!item.payment.forceSalesVisitId && canLinkPayments && currentHistory.visits.length > 0 && <label className="mt-3 flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted-foreground sm:flex-row sm:items-center"><span className="flex shrink-0 items-center gap-1.5"><Link2 className="size-3.5" />Vincular con visita</span><select disabled={linkingPaymentId === item.payment.id} defaultValue="" onChange={(event) => { if (event.target.value) void linkPayment(item.payment, event.target.value); }} className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm text-foreground"><option value="">{linkingPaymentId === item.payment.id ? 'Vinculando…' : 'Seleccionar visita'}</option>{currentHistory.visits.map((visit) => <option key={visit.id} value={visit.id}>{dateText(visit.visitedAt)}{visit.outcome ? ` · ${readableLabel(visit.outcome)}` : ''}</option>)}</select></label>}
+                  {!item.payment.forceSalesVisitId && canLinkPayments && currentHistory.visitOptions.length > 0 && <label className="mt-3 flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted-foreground sm:flex-row sm:items-center"><span className="flex shrink-0 items-center gap-1.5"><Link2 className="size-3.5" />Vincular con visita</span><select disabled={linkingPaymentId === item.payment.id} defaultValue="" onChange={(event) => { if (event.target.value) void linkPayment(item.payment, event.target.value); }} className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm text-foreground"><option value="">{linkingPaymentId === item.payment.id ? 'Vinculando…' : 'Seleccionar visita'}</option>{currentHistory.visitOptions.map((visit) => <option key={visit.id} value={visit.id}>{dateText(visit.visitedAt)}{visit.outcome ? ` · ${readableLabel(visit.outcome)}` : ''}</option>)}</select></label>}
                 </article>
               </li>
             ))}
@@ -123,7 +157,16 @@ export function ForceSalesPortfolioCustomerHistoryDialog({ customerId, customerN
           {!loading && !error && !canReadPayments && <p className="mt-4 rounded-xl border border-border bg-muted/25 p-3 text-xs text-muted-foreground">Tu rol permite ver las visitas, pero no tiene permiso para ver pagos recibidos.</p>}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-border/70 px-4 py-3 sm:px-6"><Button type="button" variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-2 size-4 ${loading ? 'animate-spin' : ''}`} />Actualizar</Button><Button type="button" onClick={() => onOpenChange(false)}><Wallet className="mr-2 size-4" />Cerrar</Button></div>
+        <div className="sticky bottom-0 z-10 shrink-0 space-y-3 border-t border-border/70 bg-background/95 px-3 py-3 backdrop-blur sm:px-6">
+          {history && totalItems > 0 && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground" aria-live="polite">{totalItems ? `Movimientos ${firstItem}–${lastItem} de ${totalItems}` : 'Sin movimientos'}</p>
+            <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-end">
+              <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">Por página<select aria-label="Movimientos por página" className="h-9 rounded-lg border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" value={pageSize} onChange={(event) => changePageSize(event.target.value)}><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label>
+              <div className="flex min-w-0 items-center gap-1.5"><Button type="button" variant="outline" size="icon" className="size-9 shrink-0" onClick={() => changePage(page - 1)} disabled={loading || page <= 1} aria-label="Página anterior"><ChevronLeft className="size-4" /></Button><span className="min-w-[5rem] text-center text-xs font-semibold tabular-nums" aria-live="polite">{page} / {totalPages}</span><Button type="button" variant="outline" size="icon" className="size-9 shrink-0" onClick={() => changePage(page + 1)} disabled={loading || page >= totalPages} aria-label="Página siguiente"><ChevronRight className="size-4" /></Button></div>
+            </div>
+          </div>}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end"><Button type="button" variant="outline" className="min-w-0" onClick={() => void load(page, pageSize)} disabled={loading}><RefreshCw className={`mr-2 size-4 shrink-0 ${loading ? 'animate-spin' : ''}`} />Actualizar</Button><Button type="button" className="min-w-0" onClick={() => onOpenChange(false)}><Wallet className="mr-2 size-4 shrink-0" />Cerrar</Button></div>
+        </div>
       </DialogContent>
     </Dialog>
   );
