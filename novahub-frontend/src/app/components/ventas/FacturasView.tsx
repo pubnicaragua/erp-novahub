@@ -1425,7 +1425,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       customerId: '',
       number: '',
       date: new Date().toISOString().split('T')[0],
-      dueDate: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+      // DINICO: la factura vence el mismo día salvo que el cliente tenga días de crédito.
+      dueDate: new Date(Date.now() + (raisesCreditEnabled ? 0 : 30) * 86400000).toISOString().split('T')[0],
       currency: displayCurrency as any,
       exchangeRate: initialDocumentExchangeRate(displayCurrency, baseCurrency, globalRate),
       warehouseId: getDefaultWarehouseId(),
@@ -1469,6 +1470,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       ...localDocRef.current,
       customerId: source.customerId,
       customer: source.customer,
+      ...(raisesCreditEnabled ? { dueDate: getCreditTermDeadline(localDocRef.current?.date, source.customer?.creditDays ?? 0) } : {}),
       currency: source.currency,
       exchangeRate: source.exchangeRate,
       warehouseId: source.warehouseId || getDefaultWarehouseId(),
@@ -2990,7 +2992,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                         return;
                       }
                       const suggestedDueDate = isCreating
-                        ? getCreditTermDeadline(localDoc.date, selectedCustomer?.creditDays)
+                        ? getCreditTermDeadline(localDoc.date, selectedCustomer?.creditDays ?? (raisesCreditEnabled ? 0 : null))
                         : null;
                       setLocalDoc({
                         ...localDoc,
@@ -3041,7 +3043,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     onChange={(e) => {
                       const date = e.target.value;
                       const customer = customers.find((item) => item.id === localDoc?.customerId);
-                      const suggestedDueDate = isCreating ? getCreditTermDeadline(date, customer?.creditDays) : null;
+                      const suggestedDueDate = isCreating ? getCreditTermDeadline(date, customer?.creditDays ?? (raisesCreditEnabled ? 0 : null)) : null;
                       setLocalDoc({ ...localDoc, date, ...(suggestedDueDate ? { dueDate: suggestedDueDate } : {}), creditTermOverrideConfirmed: false });
                     }} className="h-8 text-xs" disabled={isInvoiceLocked} />
                 </div>
