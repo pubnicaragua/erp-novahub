@@ -90,6 +90,7 @@ import { TripCostBlock } from '../flota/TripCostBlock';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
 import { EditInvoiceNumberButton } from './EditInvoiceNumberButton';
+import { EditInvoiceDatesButton } from './EditInvoiceDatesButton';
 import { EditableDocumentNumber } from './EditableDocumentNumber';
 import { VoidInvoiceNumbersButton } from './VoidInvoiceNumbersButton';
 
@@ -3717,6 +3718,18 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
           {(canPerform('SALES_INVOICES', 'createPaymentLink') || canPerform('SALES_INVOICES', 'reconcilePaymentLink') || canPerform('SALES_INVOICES', 'cancelPaymentLink')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Links de pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPaylinkInvoice(detailInvoice)}><Link2 className="mr-2 size-4" />Links</Button>}
           {(canPerform('SALES_INVOICES', 'createAppToAppPayment') || canPerform('SALES_INVOICES', 'reconcileAppToAppPayment')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Cobros con Poket" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPoketAppInvoice(detailInvoice)}><Smartphone className="mr-2 size-4" />Poket</Button>}
               {canPerform('SALES_INVOICES', 'create') && String(detailInvoice.status).toUpperCase() === 'CANCELLED' && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void duplicateInvoice(detailInvoice)}><Copy className="mr-2 size-4" />Duplicar</Button>}
+              {String(detailInvoice.status).toUpperCase() === 'DRAFT' && canPerform('SALES_INVOICES', 'submit') && <Button type="button" variant="outline" className="rounded-xl" onClick={async () => {
+                const toastId = toast.loading(`Dejando ${detailInvoice.number} pendiente de cobro...`);
+                try {
+                  await invoicesService.submit(detailInvoice.id);
+                  toast.success(`${detailInvoice.number} quedó pendiente de cobro`, { id: toastId });
+                  setDetailInvoice(null);
+                  void onRefresh?.();
+                } catch (error: any) {
+                  toast.error(error?.response?.data?.message || error?.message || 'No se pudo pasar a pendiente', { id: toastId });
+                }
+              }}>Pasar a pendiente de cobro</Button>}
+              <EditInvoiceDatesButton invoice={detailInvoice} onSaved={() => { setDetailInvoice(null); void onRefresh(); }} />
               <EditInvoiceNumberButton invoiceId={detailInvoice.id} number={detailInvoice.number} onSaved={() => { setDetailInvoice(null); void onRefresh(); }} />
               {canPerform('SALES_INVOICES', 'cancel') && isInvoiceCancellableFromList(detailInvoice) && <SalesActionTooltip label="Solicitar anulación a Contabilidad"><Button type="button" variant="outline" aria-label="Solicitar anulación" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" onClick={() => { setDetailInvoice(null); setPendingCancelIds([detailInvoice.id]); setCancelReason(''); setCancelReasonAttempted(false); }}><Ban className="mr-2 size-4" />Anular</Button></SalesActionTooltip>}
           {canPerform('SALES_INVOICES', 'cancel') && String(detailInvoice.status).toUpperCase() === 'DRAFT' && <Button type="button" variant="outline" aria-label="Cancelar factura en borrador" className="rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => { setDetailInvoice(null); setPendingDraftCancelInvoiceId(detailInvoice.id); setDraftCancelReason(''); setDraftCancelReasonAttempted(false); }}><Ban className="mr-2 size-4" />Cancelar</Button>}

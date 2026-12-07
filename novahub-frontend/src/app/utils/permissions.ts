@@ -156,7 +156,7 @@ export const PERMISSION_ACTION_DEFINITIONS = [
   { key: 'closeByException', label: 'Cerrar por excepci\u00f3n', description: 'Permite cerrar un contenedor que no cumple los m\u00ednimos, con motivo obligatorio. No se hereda de Aprobar ni de Editar.' },
   { key: 'reopenContainer', label: 'Reabrir contenedor', description: 'Permite reabrir un contenedor cerrado, con motivo obligatorio y registro de auditor\u00eda. No se hereda de Aprobar ni de Editar.' },
   { key: 'send', label: 'Enviar', description: 'Permite iniciar envíos manuales o pruebas desde la vista.' },
-  { key: 'editNumber', label: 'Cambiar número', description: 'Permite corregir el número de facturas y recibos ya registrados.' },
+  { key: 'editNumber', label: 'Cambiar número y fechas', description: 'Permite corregir el número de facturas y recibos, y las fechas de emisión y pago.' },
   { key: 'sendToCredit', label: 'Enviar a crédito', description: 'Permite trasladar el saldo pendiente al crédito del cliente.' },
   { key: 'sendToCash', label: 'Enviar a caja', description: 'Permite enviar el documento a la cola de caja.' },
   { key: 'assignPackages', label: 'Asignar paquetes', description: 'Permite asignar paquetes recibidos a un contenedor.' },

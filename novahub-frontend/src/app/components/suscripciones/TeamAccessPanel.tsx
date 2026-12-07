@@ -108,7 +108,7 @@ const getActionLabel = (key: PermissionMatrixAction, moduleId?: string) => {
     FINANCING_APPLICATIONS: { addNote: 'Agregar nota del revisor', addDocument: 'Adjuntar documento' },
     SALES_QUOTES: { submit: 'Enviar a proceso', convert: 'Enviar a orden', cancel: 'Cancelar cotización' },
     SALES_ORDERS: { submit: 'Enviar a proceso', approve: 'Aprobar orden', convert: 'Enviar a factura', cancel: 'Cancelar o pedir anulación', approveCancellation: 'Aprobar anulación', rejectCancellation: 'Rechazar anulación' },
-    SALES_INVOICES: { delete: 'Eliminar factura en borrador', submit: 'Emitir factura', pay: 'Registrar pago', sendToCredit: 'Enviar a crédito', sendToCash: 'Enviar a caja', cancel: 'Solicitar anulación', editNumber: 'Cambiar número de factura y recibo' },
+    SALES_INVOICES: { delete: 'Eliminar factura en borrador', submit: 'Emitir factura', pay: 'Registrar pago', sendToCredit: 'Enviar a crédito', sendToCash: 'Enviar a caja', cancel: 'Solicitar anulación', editNumber: 'Cambiar número y fechas de factura y recibo' },
     SALES_PAYMENTS: { pay: 'Registrar cobro', cancel: 'Pedir anulación del recibo' },
     SALES_RECURRING: { pause: 'Pausar programación', resume: 'Reanudar programación', cancel: 'Finalizar programación' },
     SALES_RETURNS: { approve: 'Aprobar devolución', process: 'Aplicar saldo e inventario', reject: 'Rechazar devolución' },
