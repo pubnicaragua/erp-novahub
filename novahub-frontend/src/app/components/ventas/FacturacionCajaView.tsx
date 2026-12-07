@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   Calculator, Plus, Trash2, Loader2, Receipt, Search,
   CreditCard, Clock, CircleHelp, ShoppingCart, List, LayoutGrid,
-  AlertCircle, Coins, Settings2, Store, MapPin, BellRing, RefreshCw, CheckCircle2, ChevronDown, ChevronUp, Download, FileText, Upload,
+  AlertCircle, Bluetooth, Coins, Settings2, Store, MapPin, BellRing, RefreshCw, CheckCircle2, ChevronDown, ChevronUp, Download, FileText, Upload,
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -17,6 +17,7 @@ import { GuidedTour, type GuidedTourStep } from '../ui/GuidedTour';
 import { ProductThumbnail } from '../ui/ProductImage';
 import { Combobox } from '../ui/Combobox';
 import { useCurrency } from '../../contexts/CurrencyContext';
+import { printThermalPaymentTicket } from '../../utils/thermalPaymentTicket';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotificationDomainRefresh } from '../../hooks/useNotificationDomainRefresh';
 import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy';
@@ -515,6 +516,42 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
     }
   };
 
+  const handlePrintCreatedTicketBluetooth = async () => {
+    if (!createdInvoice || !createdPaymentLines.length) return;
+    setCreatedTicketPrinting(true);
+    setCreatedTicketError('');
+    const rate = Math.max(1, Number(createdExchangeRate) || 1);
+    const rows = createdPaymentLines.map((payment) => {
+      const sourceCurrency = payment.currency || createdPaymentCurrency;
+      const amount = Number(payment.amount || 0);
+      const normalizedAmount = sourceCurrency === createdPaymentCurrency ? amount : sourceCurrency === 'USD' ? amount * rate : amount / rate;
+      const method = payment.method === 'CASH' ? 'Efectivo' : payment.method === 'CARD' ? 'Tarjeta' : payment.method === 'CHECK' ? 'Cheque' : payment.method === 'CUSTOMER_BALANCE' ? 'Saldo a favor' : 'Transferencia';
+      return { method, amount: normalizedAmount };
+    });
+    const receivedBase = createdPaymentLines.reduce((sum, payment) => sum + Number(payment.amount || 0) * ((payment.currency || createdPaymentCurrency) === 'USD' ? rate : 1), 0);
+    const totalBase = Number(createdInvoice.total || 0) * (createdPaymentCurrency === 'USD' ? rate : 1);
+    try {
+      await printThermalPaymentTicket({
+        number: createdInvoice.number,
+        date: formatInvoiceDate(createdInvoice.date, createdInvoice.createdAt),
+        customerName: getInvoiceCustomerName(createdInvoice),
+        documentLabel: `Factura ${createdInvoice.number}`,
+        amount: rows.reduce((sum, row) => sum + row.amount, 0),
+        currency: createdPaymentCurrency,
+        method: rows.map((row) => row.method).join(' / '),
+        notes: [Number(createdInvoice.balance || 0) > 0.01 ? `Saldo a crédito: ${formatCurrency(Number(createdInvoice.balance), createdInvoice.currency)}` : '', `Total factura: ${formatCurrency(Number(createdInvoice.total))}`, receivedBase > totalBase ? `Cambio: ${formatCurrency((receivedBase - totalBase) / (createdPaymentCurrency === 'USD' ? rate : 1), createdPaymentCurrency)}` : ''].filter(Boolean).join(' · '),
+        payments: rows,
+      }, Number(createdTicketCopies));
+      toast.success('Ticket enviado a la impresora Bluetooth.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No se pudo conectar con la impresora Bluetooth. Puedes reintentar o imprimir desde PDF.';
+      setCreatedTicketError(message);
+      toast.error(message);
+    } finally {
+      setCreatedTicketPrinting(false);
+    }
+  };
+
   const [selectedRegisterId, setSelectedRegisterId] = useState('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | undefined>(undefined);
@@ -554,6 +591,9 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
   const [createdPaymentLines, setCreatedPaymentLines] = useState<PosPaymentLine[]>([]);
   const [createdExchangeRate, setCreatedExchangeRate] = useState(1);
   const [createdPaymentCurrency, setCreatedPaymentCurrency] = useState<PaymentCurrency>(displayCurrency);
+  const [createdTicketCopies, setCreatedTicketCopies] = useState('1');
+  const [createdTicketPrinting, setCreatedTicketPrinting] = useState(false);
+  const [createdTicketError, setCreatedTicketError] = useState('');
   const [createdOperationLabel, setCreatedOperationLabel] = useState('Factura emitida correctamente');
   const [companyName, setCompanyName] = useState('Empresa');
   const [companyLogo, setCompanyLogo] = useState('');
@@ -3352,8 +3392,18 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
               </div>
             </div>
 
+            {createdTicketError && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{createdTicketError}</p>}
+            {canPrintPos && createdPaymentLines.length > 0 && <div className="mt-4 flex min-w-0 flex-col gap-2 rounded-2xl border border-border/60 bg-muted/15 p-3 sm:flex-row sm:items-end">
+              <label className="w-full space-y-1 text-xs font-bold text-muted-foreground sm:w-28">Copias de ticket<Input aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={createdTicketCopies} onChange={(event) => setCreatedTicketCopies(event.target.value)} /></label>
+              <p className="min-w-0 flex-1 text-xs text-muted-foreground">Selecciona la impresora Bluetooth cada vez. Si Chrome no expone su canal imprimible, abre la versión PDF.</p>
+            </div>}
+
             <div className="nh-modal-footer mt-6 flex flex-col-reverse justify-end gap-2 pt-4 sm:flex-row">
               <Button variant="outline" onClick={() => setCreatedInvoice(null)} className="rounded-xl font-black">Cerrar</Button>
+              {canPrintPos && createdPaymentLines.length > 0 && <>
+                <Button type="button" variant="outline" disabled={createdTicketPrinting} onClick={() => void printPosTicket(createdInvoice, createdTicketCart, createdPaymentLines, createdPaymentCurrency, createdExchangeRate, companyName, companyLogo)} className="rounded-xl"><FileText className="mr-2 size-4" />Imprimir desde PDF</Button>
+                <Button type="button" disabled={createdTicketPrinting} onClick={() => void handlePrintCreatedTicketBluetooth()} className="rounded-xl font-black"><Bluetooth className="mr-2 size-4" />{createdTicketPrinting ? 'Conectando…' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(createdTicketCopies) || 1))) === 1 ? 'ticket' : `${Math.max(1, Math.min(99, Math.floor(Number(createdTicketCopies) || 1)))} tickets`}`}</Button>
+              </>}
               {canPrintPos && (
                 <PdfDownloadButton
                   label="Exportar / Imprimir"

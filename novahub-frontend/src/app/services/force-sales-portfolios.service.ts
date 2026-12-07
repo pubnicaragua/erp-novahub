@@ -45,6 +45,52 @@ export type ForceSalesPortfolio = {
   customers: PortfolioCustomer[];
 };
 
+export type ForceSalesPortfolioReceivablesSummary = {
+  totalPending: number;
+  currency: string;
+  customerCount: number;
+};
+
+export type PortfolioCustomerHistoryVisit = {
+  id: string;
+  visitedAt: string;
+  outcome?: string | null;
+  notes?: string | null;
+  visitedBy?: { id: string; name: string } | null;
+  prospect?: { id: string; name?: string | null; address?: string | null } | null;
+};
+
+export type PortfolioCustomerHistoryPayment = {
+  id: string;
+  number: string;
+  date: string;
+  createdAt: string;
+  amount: number | string;
+  currency: string;
+  exchangeRate?: number | string;
+  method: string;
+  reference?: string | null;
+  notes?: string | null;
+  forceSalesVisitId?: string | null;
+  forceSalesVisit?: { id: string; visitedAt: string; outcome?: string | null; notes?: string | null } | null;
+  invoice?: { id: string; number: string; customerLoan?: { number: string } | null } | null;
+  creditNote?: { id: string; number: string; invoice?: { number: string } | null } | null;
+  bankAccount?: { id: string; bankName?: string | null; accountNumber?: string | null } | null;
+  account?: { id: string; name: string } | null;
+  installmentAllocations?: Array<{
+    id: string;
+    principalAmount: number | string;
+    interestAmount: number | string;
+    installment?: { installmentNumber: number; dueDate: string } | null;
+  }>;
+};
+
+export type PortfolioCustomerHistory = {
+  customerId: string;
+  visits: PortfolioCustomerHistoryVisit[];
+  payments: PortfolioCustomerHistoryPayment[];
+};
+
 export type ForceSalesRouteSummary = {
   id: string;
   name: string;
@@ -131,6 +177,13 @@ export type PortfolioPointDetails = {
 
 export const forceSalesPortfoliosService = {
   list: (includeHistory = true) => api.get<ForceSalesPortfolio[]>('/force-sales/portfolios', { params: { includeHistory } }),
+  receivablesSummary: () => api.get<ForceSalesPortfolioReceivablesSummary>('/force-sales/portfolios/receivables-summary'),
+  customerHistory: (customerId: string) => api.get<PortfolioCustomerHistory>(
+    `/force-sales/portfolios/customers/${encodeURIComponent(customerId)}/history`,
+  ),
+  linkPaymentToVisit: (visitId: string, paymentId: string) => api.post<{ linked: boolean; alreadyLinked: boolean }>(
+    `/force-sales/visits/${encodeURIComponent(visitId)}/payments/${encodeURIComponent(paymentId)}/link`, {},
+  ),
   routes: () => api.get<ForceSalesRouteSummary[]>('/force-sales/routes'),
   assignees: () => api.get<Array<{ id: string; name: string; activeRouteCount: number }>>('/force-sales/assignees'),
   availableCustomers: (search = '', skip = 0, take = 50) => api.get<AvailablePortfolioCustomersPage>('/force-sales/portfolios/available-customers', { params: { search, skip, take } }),

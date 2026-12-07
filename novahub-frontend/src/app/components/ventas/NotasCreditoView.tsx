@@ -1120,7 +1120,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
     }
   };
 
-  const handlePrintPaymentTicket = async (payment: PaymentReceived) => {
+  const handlePrintPaymentTicket = async (payment: PaymentReceived, copies = 1) => {
     const printToastId = toast.loading('Preparando el ticket de pago...');
     try {
       await printSalesPaymentTicket({
@@ -1129,6 +1129,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
         formatAmount: formatConvertedAmount as any,
         tenantLogo: themeConfig?.logo,
         baseCurrency,
+        copies,
       });
       toast.success('Ticket abierto para imprimir.', { id: printToastId });
     } catch (error: any) {
@@ -2028,7 +2029,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
         open={Boolean(paymentReceipt)}
         onOpenChange={(open) => !open && setPaymentReceipt(null)}
         formatAmount={formatConvertedAmount}
-        onPrint={() => paymentReceipt && handlePrintPaymentTicket(paymentReceipt)}
+        onPrint={(copies) => paymentReceipt && handlePrintPaymentTicket(paymentReceipt, copies)}
         title="Pago del crédito registrado"
       />
       <CustomerCreditReminderDialog

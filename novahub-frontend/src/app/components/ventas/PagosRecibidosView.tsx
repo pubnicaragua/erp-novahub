@@ -30,6 +30,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getCustomerDisplayName, getCustomerPickerDescription } from '../../utils/customer-display';
 import { previewSalesTransactionPDF, printSalesPaymentTicket } from '../../utils/pdfGenerator';
+import { isCustomerLoanPartialPayment, suggestCustomerLoanPayment } from '../../utils/customerLoanPayment';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
@@ -764,7 +765,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     } catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'No se pudo abrir la previsualización', { id: previewToastId }); }
   };
 
-  const handlePrintPaymentTicket = async (payment: PaymentReceived) => {
+  const handlePrintPaymentTicket = async (payment: PaymentReceived, copies = 1) => {
     const printToastId = toast.loading('Preparando el ticket de pago...');
     try {
       await printSalesPaymentTicket({
@@ -773,6 +774,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         formatAmount: formatConvertedAmount,
         tenantLogo: themeConfig?.logo,
         baseCurrency,
+        copies,
       });
       toast.success('Ticket abierto para imprimir.', { id: printToastId });
     } catch (error: any) {
@@ -788,8 +790,12 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       ? invoices.find((invoice) => invoice.id === id)
       : paymentCredits.find((credit) => credit.id === id);
     const currentLine = paymentLines[0] || paymentLine('CASH');
+    const documentBalance = Number((document as any)?.balance ?? (document as any)?.total ?? 0);
+    const isLoanPayment = kind === 'invoice' && localDoc.paymentTarget === 'LOAN';
     const sourceAmount = document
-      ? Number((document as any).balance ?? (document as any).total ?? 0)
+      ? isLoanPayment
+        ? suggestCustomerLoanPayment(documentBalance, (document as Invoice).customerLoan?.nextInstallment)
+        : documentBalance
       : 0;
     const amount = document
       ? Number(convertBetweenCurrencies(
@@ -821,7 +827,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         ? existingDueDate
         : today;
     setPaymentLines(nextLines);
-    setPartialPaymentEnabled(false);
+    setPartialPaymentEnabled(Boolean(isLoanPayment && isCustomerLoanPartialPayment(documentBalance, sourceAmount)));
     setCreditTermOverrideConfirmed(false);
     setLocalDoc({
       ...localDoc,
@@ -1021,6 +1027,10 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                     placeholder={localDoc.paymentTarget === 'LOAN' ? 'Selecciona un préstamo' : 'Selecciona una factura'}
                     disabled={!localDoc.customerId || paymentInvoicesQuery.isLoading}
                     emptyMessage={paymentInvoicesQuery.isError ? 'No se pudieron cargar los saldos pendientes.' : 'El cliente no tiene saldos pendientes de este tipo.'} /></div>}
+                {linkedLoanId && (linkedPaymentDocument as Invoice)?.customerLoan?.nextInstallment && <div className="rounded-xl border border-primary/15 bg-primary/[0.04] p-3 text-xs sm:col-span-2">
+                  <p className="font-bold text-foreground">Próxima cuota sugerida: #{(linkedPaymentDocument as Invoice).customerLoan?.nextInstallment?.installmentNumber} · {formatConvertedAmount(Number((linkedPaymentDocument as Invoice).customerLoan?.nextInstallment?.remainingAmount || 0), (linkedPaymentDocument as any).currency, (linkedPaymentDocument as any).exchangeRate)}</p>
+                  <p className="mt-1 text-muted-foreground">Vence el {(linkedPaymentDocument as Invoice).customerLoan?.nextInstallment?.dueDate}. El monto inicia con esta cuota y puedes cambiarlo. Saldo total pendiente: {formatConvertedAmount(Number((linkedPaymentDocument as any).balance || 0), (linkedPaymentDocument as any).currency, (linkedPaymentDocument as any).exchangeRate)}.</p>
+                </div>}
                 {localDoc.paymentTarget === 'CREDIT' && <div><p className="text-[10px] text-muted-foreground mb-1">Crédito pendiente</p>
                   <Combobox options={paymentCredits.filter((credit) => credit.customerId === localDoc.customerId && ['ACTIVE', 'ISSUED', 'PARTIAL', 'APPLIED'].includes(String(credit.status || '').toUpperCase()) && Number(credit.balance ?? credit.total ?? 0) > 0).map((credit) => ({
                     label: `${credit.number} — ${formatConvertedAmount(Number(credit.balance ?? credit.total ?? 0), credit.currency, credit.exchangeRate)} pend.`,
@@ -1309,7 +1319,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         open={Boolean(paymentReceipt)}
         onOpenChange={(open) => !open && setPaymentReceipt(null)}
         formatAmount={formatConvertedAmount}
-        onPrint={() => paymentReceipt && handlePrintPaymentTicket(paymentReceipt)}
+        onPrint={(copies) => paymentReceipt && handlePrintPaymentTicket(paymentReceipt, copies)}
       />
     </div>
   );

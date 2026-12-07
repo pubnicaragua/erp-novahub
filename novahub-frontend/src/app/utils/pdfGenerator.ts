@@ -21,6 +21,7 @@ import { isEstimateCustomFieldExpired, normalizeEstimateImages, type EstimateCus
 import { resolvePdfDesignAppearance, type PdfAppearanceProfile, type PdfCuratedTemplateSelection } from '../services/pdf-appearance';
 import { normalizePdfHeaderContentSpacing } from '../services/pdf-header-spacing';
 import { closePdfBrowserPreview, ensurePdfBrowserPreview, showPdfInBrowserPreview } from './pdfBrowserPreview';
+import { appendPdfPageCopies } from './pdfPageCopies';
 
 type PdfRgb = [number, number, number];
 
@@ -1966,6 +1967,7 @@ async function generateSalesPaymentVoucherPDF({
   format,
   settings,
   save = true,
+  copies = 1,
 }: {
   document: any;
   tenantName: string;
@@ -1974,6 +1976,7 @@ async function generateSalesPaymentVoucherPDF({
   format: PdfDownloadFormat;
   settings: Record<string, any>;
   save?: boolean;
+  copies?: number;
 }) {
   if (save) ensurePdfBrowserPreview(SALES_TRANSACTION_TITLES.payment);
   const rows = getPaymentVoucherRows(transaction);
@@ -2180,6 +2183,7 @@ async function generateSalesPaymentVoucherPDF({
     doc.setFontSize(6);
     doc.setTextColor(textColor[0], textColor[1], textColor[2]);
     doc.text(doc.splitTextToSize(String(settings.footerText || `Documento generado por ${tenantName}`), contentWidth), width / 2, y, { align: 'center' });
+    appendPdfPageCopies(doc, copies);
     const blob = doc.output('blob');
     if (save) savePdfBlob(blob, buildSalesPdfFileName('payment', transaction?.number, format));
     return { doc, blob };
@@ -2344,6 +2348,7 @@ async function generateSalesPaymentVoucherPDF({
   doc.setFont(fontName, 'bold');
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
   doc.text(`Estado: ${statusLabel}`, rightEdge, pageHeight - 14, { align: 'right' });
+  appendPdfPageCopies(doc, copies);
   const blob = doc.output('blob');
   if (save) savePdfBlob(blob, buildSalesPdfFileName('payment', transaction?.number, format));
   return { doc, blob };
@@ -2543,6 +2548,7 @@ export async function previewSalesTransactionPDF({
   format = 'configured',
   withImages = true,
   autoPrint = false,
+  copies = 1,
 }: {
   document: any | Promise<any>;
   tenantName: string;
@@ -2552,6 +2558,7 @@ export async function previewSalesTransactionPDF({
   format?: PdfDownloadFormat;
   withImages?: boolean;
   autoPrint?: boolean;
+  copies?: number;
 }) {
   const title = SALES_TRANSACTION_TITLES[documentType];
   const previewSession = ensurePdfBrowserPreview(title);
@@ -2568,6 +2575,7 @@ export async function previewSalesTransactionPDF({
       format,
       save: false,
       withImages,
+      copies,
     });
     const fileName = buildSalesPdfFileName(documentType, transaction?.number, format);
     // El PDF ya fue generado en el navegador. Subirlo otra vez al backend
@@ -2603,12 +2611,14 @@ export async function printSalesPaymentTicket({
   formatAmount,
   tenantLogo,
   baseCurrency = 'NIO',
+  copies = 1,
 }: {
   payment: any;
   tenantName: string;
   formatAmount: (amount: number, currency?: string, rate?: number) => string;
   tenantLogo?: string;
   baseCurrency?: string;
+  copies?: number;
 }) {
   const paymentRows = Array.isArray(payment?.payments) && payment.payments.length > 0
     ? payment.payments
@@ -2649,6 +2659,7 @@ export async function printSalesPaymentTicket({
     documentType: 'payment',
     format: 'roll-80',
     autoPrint: true,
+    copies: Math.max(1, Math.min(99, Math.floor(Number(copies) || 1))),
   });
 }
 
@@ -2662,6 +2673,7 @@ export async function generateSalesTransactionPDF({
   save = true,
   designOverride,
   withImages = true,
+  copies = 1,
 }: {
   document: any;
   tenantName: string;
@@ -2672,6 +2684,7 @@ export async function generateSalesTransactionPDF({
   save?: boolean;
   designOverride?: any;
   withImages?: boolean;
+  copies?: number;
 }) {
   if (save) ensurePdfBrowserPreview(SALES_TRANSACTION_TITLES[documentType]);
   const invoiceHasInstallmentCredit = documentType === 'invoice'
@@ -2735,6 +2748,7 @@ export async function generateSalesTransactionPDF({
       format: renderFormat,
       settings: paymentDesign?.settings || {},
       save,
+        copies,
     });
   }
   if (renderFormat === 'roll-58' || renderFormat === 'roll-80') {

@@ -518,7 +518,12 @@ export interface SalesOrderItem {
 
 // ---- Invoices ----
 export interface Invoice {
-  customerLoan?: { id?: string; number: string } | null;
+  customerLoan?: {
+    id?: string;
+    number: string;
+    planEnabled?: boolean;
+    nextInstallment?: { id: string; installmentNumber: number; dueDate: string; remainingAmount: number } | null;
+  } | null;
   id: string;
   tenantId: string;
   number: string;

@@ -87,6 +87,8 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
   const portfolioLocationSaveInFlightRef = useRef(false);
   const pendingPortfolioRouteRef = useRef<{ portfolioId: string; portfolioName: string; assignedToId: string | null; prospectIds: string[] } | null>(null);
   const pendingPortfolioOpenRouteRef = useRef<{ routeId: string; start: boolean } | null>(null);
+  const pendingPortfolioRouteRefreshRef = useRef<string | null>(null);
+  const mapFrameReadyRef = useRef(false);
   const streamStatusRef = useRef<'connected' | 'reconnecting'>('reconnecting');
   const searchQueryRef = useRef('');
   const [previousSubModule, setPreviousSubModule] = useState(activeSubModule);
@@ -146,6 +148,19 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
   const sendToMap = useCallback((type: string, detail: Record<string, unknown> = {}) => {
     iframeRef.current?.contentWindow?.postMessage({ source: 'novahub-force-sales', type, ...detail }, window.location.origin);
   }, []);
+
+  const refreshPortfolioRouteOnMap = useCallback((routeId: string) => {
+    const normalizedRouteId = String(routeId || '').trim();
+    if (!normalizedRouteId) return;
+    pendingPortfolioRouteRefreshRef.current = normalizedRouteId;
+    if (!mapFrameReadyRef.current) return;
+    sendToMap('force-sales-refresh', { event: { resource: 'route', entityId: normalizedRouteId } });
+    pendingPortfolioRouteRefreshRef.current = null;
+  }, [sendToMap]);
+
+  useEffect(() => {
+    mapFrameReadyRef.current = false;
+  }, [activeSubModule, activeMode, mapFrameLoadVersion]);
 
   const sendPendingPortfolioLocationToMap = useCallback(() => {
     const pendingLocation = pendingPortfolioLocationRef.current;
@@ -257,6 +272,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
     pendingRouteTargetRef,
     onFrameError: setMapFrameError,
     onFrameReady: () => {
+      mapFrameReadyRef.current = true;
       if (searchQueryRef.current) sendToMap('force-sales-search', { query: searchQueryRef.current });
       sendPendingPortfolioLocationToMap();
       const pendingPortfolioRoute = pendingPortfolioRouteRef.current;
@@ -268,6 +284,11 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
       if (pendingPortfolioOpenRoute) {
         sendToMap('force-sales-open-route', pendingPortfolioOpenRoute);
         pendingPortfolioOpenRouteRef.current = null;
+      }
+      const pendingRouteRefreshId = pendingPortfolioRouteRefreshRef.current;
+      if (pendingRouteRefreshId) {
+        sendToMap('force-sales-refresh', { event: { resource: 'route', entityId: pendingRouteRefreshId } });
+        pendingPortfolioRouteRefreshRef.current = null;
       }
     },
   });
@@ -529,6 +550,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
             pendingPortfolioOpenRouteRef.current = { routeId, start };
             onSubModuleChange?.('fuerza-comercial');
           }}
+          onRefreshRouteMap={refreshPortfolioRouteOnMap}
           onPickLocation={startPortfolioLocation}
         />
       </section>

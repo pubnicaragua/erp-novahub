@@ -169,7 +169,7 @@ export function CustomerGeneralBalancePaymentDialog({ target, open, onOpenChange
       open={Boolean(receipt)}
       onOpenChange={(next) => { if (!next) setReceipt(null); }}
       formatAmount={formatAmount}
-      onPrint={() => receipt ? printSalesPaymentTicket({ payment: receipt, tenantName, formatAmount, tenantLogo, baseCurrency }) : undefined}
+      onPrint={(copies) => receipt ? printSalesPaymentTicket({ payment: receipt, tenantName, formatAmount, tenantLogo, baseCurrency, copies }) : undefined}
       title="Abono registrado"
     />
   </>;

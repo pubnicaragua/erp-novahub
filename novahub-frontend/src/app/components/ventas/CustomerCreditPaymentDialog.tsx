@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CircleDollarSign } from 'lucide-react';
+import type { PaymentReceived } from '../../types';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -14,7 +15,10 @@ import { creditNotesService, customerLoansService } from '../../services/ventas.
 import { createIdempotencyKey } from '../../services/api';
 import { isBankPaymentMethod, requiresPaymentReference } from '../../utils/paymentMethods';
 import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
+import { suggestCustomerLoanPayment } from '../../utils/customerLoanPayment';
+import { printSalesPaymentTicket } from '../../utils/pdfGenerator';
 import { toast } from '@/app/services/toast';
+import { SalesPaymentReceiptDialog } from './SalesPaymentReceiptDialog';
 
 export type CustomerPaymentTarget = {
   id: string;
@@ -32,11 +36,11 @@ export type CustomerPaymentTarget = {
   nextInstallment?: { remainingAmount?: number | string; installmentNumber?: number; dueDate?: string } | null;
 };
 
-function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaid }: {
+function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaymentRegistered }: {
   target: CustomerPaymentTarget | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPaid?: () => void;
+  onPaymentRegistered: (payment: PaymentReceived) => void;
 }) {
   const { canPerform } = useAuth();
   const { baseCurrency, exchangeRate: globalRate } = useCurrency();
@@ -48,7 +52,9 @@ function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaid }:
   const balance = Math.max(0, Number(target?.balance ?? target?.invoice?.balance ?? Number(target?.total || 0) - Number(target?.amountPaid || 0)));
   const installmentBalance = Number(target?.nextInstallment?.remainingAmount || 0);
   const [method, setMethod] = useState<'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'>('CASH');
-  const [amount, setAmount] = useState('0');
+  const [amount, setAmount] = useState(() => String(target?.kind === 'CUSTOMER_LOAN'
+    ? suggestCustomerLoanPayment(balance, target.nextInstallment)
+    : balance));
   const [reference, setReference] = useState(String(target?.number || target?.invoice?.number || ''));
   const [bankAccountId, setBankAccountId] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -72,14 +78,47 @@ function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaid }:
     };
     setSaving(true);
     try {
+      let result: any;
       if (target.kind === 'CUSTOMER_LOAN') {
-        await customerLoansService.applyPayment(target.id, { amount: numericAmount, currency, paymentMethod: method, bankAccountId: payment.bankAccountId, reference: payment.reference, payments: [payment] }, createIdempotencyKey('customer-loan-payment'));
+        result = await customerLoansService.applyPayment(target.id, { amount: numericAmount, currency, paymentMethod: method, bankAccountId: payment.bankAccountId, reference: payment.reference, payments: [payment] }, createIdempotencyKey('customer-loan-payment'));
       } else {
-        await creditNotesService.apply(target.id, { amount: numericAmount, currency, paymentMethod: method, bankAccountId: payment.bankAccountId, reference: payment.reference, payments: [payment] }, createIdempotencyKey('credit-note-payment'));
+        result = await creditNotesService.apply(target.id, { amount: numericAmount, currency, paymentMethod: method, bankAccountId: payment.bankAccountId, reference: payment.reference, payments: [payment] }, createIdempotencyKey('credit-note-payment'));
       }
+      const responsePayments = Array.isArray(result?.payments) ? result.payments : [];
+      const paymentRecord = target.kind === 'CUSTOMER_LOAN'
+        ? result
+        : responsePayments.find((row: any) => Number(row.amount) === numericAmount
+          && String(row.method || '').toUpperCase() === method
+          && String(row.reference || '') === String(payment.reference || '')) || responsePayments[responsePayments.length - 1] || {};
+      const now = new Date().toISOString();
+      const receiptPayment = {
+        ...paymentRecord,
+        id: paymentRecord.id || `${target.id}:${now}`,
+        number: paymentRecord.number || '',
+        tenantId: paymentRecord.tenantId || '',
+        customerId: paymentRecord.customerId || target.customerId || '',
+        customer: paymentRecord.customer || target.customer || undefined,
+        invoice: target.kind === 'CUSTOMER_LOAN'
+          ? paymentRecord.invoice || { number: target.number || target.invoice?.number || '' }
+          : paymentRecord.invoice,
+        creditNote: target.kind === 'CREDIT_NOTE'
+          ? paymentRecord.creditNote || { number: target.number || '' }
+          : paymentRecord.creditNote,
+        sourceType: target.kind === 'CUSTOMER_LOAN' ? 'CUSTOMER_LOAN' : 'CREDIT_NOTE',
+        date: paymentRecord.date || now,
+        amount: Number(paymentRecord.amount ?? numericAmount),
+        total: Number(paymentRecord.total ?? numericAmount),
+        currency: paymentRecord.currency || currency,
+        exchangeRate: Number(paymentRecord.exchangeRate || paymentExchangeRate),
+        method: paymentRecord.method || method,
+        reference: paymentRecord.reference || payment.reference,
+        createdAt: paymentRecord.createdAt || now,
+        updatedAt: paymentRecord.updatedAt || now,
+        payments: [{ ...paymentRecord, ...payment, amount: numericAmount, exchangeRate: paymentExchangeRate }],
+      } as PaymentReceived & { total: number };
       toast.success(target.kind === 'CUSTOMER_LOAN' ? 'Abono registrado y enviado a Pagos Recibidos.' : 'Pago registrado y enviado a Pagos Recibidos.');
       onOpenChange(false);
-      onPaid?.();
+      onPaymentRegistered(receiptPayment);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error?.message || 'No se pudo registrar el pago.');
     } finally { setSaving(false); }
@@ -89,7 +128,7 @@ function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPaid }:
     <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl sm:max-w-xl">
       <DialogHeader><DialogTitle className="flex items-center gap-2"><CircleDollarSign className="size-5 text-primary" /> {target?.kind === 'CUSTOMER_LOAN' ? 'Abonar préstamo' : 'Pagar crédito'}</DialogTitle><DialogDescription>El registro conserva el flujo contable y el historial del contrato.</DialogDescription></DialogHeader>
       {target && <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4"><div className="min-w-0"><p className="break-words text-xs font-bold text-muted-foreground">{target.number || target.invoice?.number || 'Contrato'} · {target.customer?.name || 'Cliente'}</p><p className="mt-1 text-xl font-black text-primary">Saldo {formatCurrencyAmount(balance, currency)}</p>{target.nextInstallment && <p className="mt-1 text-xs text-muted-foreground">Próxima cuota #{target.nextInstallment.installmentNumber || '—'} · {formatCurrencyAmount(installmentBalance, currency)}</p>}</div><Badge variant="outline">{target.kind === 'CUSTOMER_LOAN' ? 'Préstamo' : 'Crédito'}</Badge></div>
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4"><div className="min-w-0"><p className="break-words text-xs font-bold text-muted-foreground">{target.number || target.invoice?.number || 'Contrato'} · {target.customer?.name || 'Cliente'}</p><p className="mt-1 text-xl font-black text-primary">Saldo total {formatCurrencyAmount(balance, currency)}</p>{target.nextInstallment && <p className="mt-1 text-xs text-muted-foreground">Próxima cuota #{target.nextInstallment.installmentNumber || '—'} · {formatCurrencyAmount(installmentBalance, currency)}{target.nextInstallment.dueDate ? ` · vence ${target.nextInstallment.dueDate}` : ''}</p>}</div><Badge variant="outline">{target.kind === 'CUSTOMER_LOAN' ? 'Préstamo' : 'Crédito'}</Badge></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5"><Label htmlFor="visit-payment-method">Método de pago</Label><Select value={method} onValueChange={(value) => { setMethod(value as typeof method); setBankAccountId(undefined); }}><SelectTrigger id="visit-payment-method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CASH">Efectivo</SelectItem><SelectItem value="TRANSFER">Transferencia</SelectItem><SelectItem value="CARD">Tarjeta</SelectItem><SelectItem value="CHECK">Cheque</SelectItem></SelectContent></Select></div>
           <div className="space-y-1.5"><Label htmlFor="visit-payment-amount">Monto ({currency})</Label><Input id="visit-payment-amount" type="number" min="0.01" max={balance} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
@@ -106,7 +145,29 @@ export function CustomerCreditPaymentDialog(props: {
   target: CustomerPaymentTarget | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPaid?: () => void;
+  onPaid?: (payment: PaymentReceived) => void;
 }) {
-  return <CustomerCreditPaymentDialogForm key={`${props.open ? 'open' : 'closed'}:${props.target?.id || 'none'}`} {...props} />;
+  const [receipt, setReceipt] = useState<PaymentReceived | null>(null);
+  const { user } = useAuth();
+  const { baseCurrency, formatAmount } = useCurrency();
+  const tenantName = user?.sessionBranding?.name || user?.tenantName || 'Empresa';
+  const tenantLogo = user?.sessionBranding?.logo || user?.clientTenant?.logo || undefined;
+
+  return <>
+    <CustomerCreditPaymentDialogForm
+      key={`${props.open ? 'open' : 'closed'}:${props.target?.id || 'none'}`}
+      target={props.target}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      onPaymentRegistered={(payment) => { setReceipt(payment); props.onPaid?.(payment); }}
+    />
+    <SalesPaymentReceiptDialog
+      payment={receipt}
+      open={Boolean(receipt)}
+      onOpenChange={(open) => !open && setReceipt(null)}
+      formatAmount={formatAmount}
+      onPrint={(copies) => receipt ? printSalesPaymentTicket({ payment: receipt, tenantName, formatAmount, tenantLogo, baseCurrency, copies }) : undefined}
+      title={receipt?.sourceType === 'CUSTOMER_LOAN' ? 'Abono del préstamo registrado' : 'Pago registrado'}
+    />
+  </>;
 }

@@ -1,16 +1,20 @@
-import { CheckCircle2, Printer } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { AlertCircle, Bluetooth, CheckCircle2, FileText } from 'lucide-react';
 import type { PaymentReceived } from '../../types';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { paymentMethodLabel } from '../../utils/paymentMethods';
 import { formatCivilDateTime } from '../../utils/dateFormat';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { printThermalPaymentTicket } from '../../utils/thermalPaymentTicket';
 
 interface SalesPaymentReceiptDialogProps {
   payment: PaymentReceived | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   formatAmount: (amount: number, currency?: string, rate?: number) => string;
-  onPrint: () => void | Promise<void>;
+  onPrint: (copies: number) => void | Promise<void>;
   title?: string;
 }
 
@@ -22,7 +26,23 @@ export function SalesPaymentReceiptDialog({
   onPrint,
   title = 'Pago registrado',
 }: SalesPaymentReceiptDialogProps) {
+  const copiesInputId = useId();
+  const [copies, setCopies] = useState('1');
+  const [printAttempted, setPrintAttempted] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState('');
+  const [printSuccess, setPrintSuccess] = useState('');
+  useEffect(() => {
+    if (open) {
+      setCopies('1');
+      setPrintAttempted(false);
+      setPrinting(false);
+      setPrintError('');
+      setPrintSuccess('');
+    }
+  }, [open, payment?.id]);
   if (!payment) return null;
+  const copyCount = Math.max(1, Math.min(99, Math.floor(Number(copies) || 1)));
 
   const rows = payment.payments?.length ? payment.payments : [payment];
   const documentNumber = payment.invoice?.number || payment.invoiceNumber || payment.creditNote?.number;
@@ -35,6 +55,48 @@ export function SalesPaymentReceiptDialog({
         : payment.balanceApplicationType === 'GENERAL_BALANCE'
           ? 'Saldo general del cliente'
           : 'Anticipo';
+  const printBluetooth = async () => {
+    setPrintAttempted(true);
+    setPrinting(true);
+    setPrintError('');
+    setPrintSuccess('');
+    try {
+      await printThermalPaymentTicket({
+        number: payment.number,
+        date: formatCivilDateTime(payment.date, payment.createdAt) || payment.date,
+        customerName: payment.customer?.name || 'Cliente',
+        documentLabel: documentNumber ? `${documentLabel}: ${documentNumber}` : documentLabel,
+        amount: Number((payment as any).total ?? payment.amount ?? 0),
+        currency: String(payment.currency || 'NIO'),
+        method: paymentMethodLabel(String(payment.method || '').toUpperCase()),
+        reference: payment.reference,
+        notes: payment.notes,
+        payments: rows.map((row) => ({
+          method: paymentMethodLabel(String(row.method || payment.method || '').toUpperCase()),
+          amount: Number(row.amount || 0),
+          reference: row.reference,
+        })),
+      }, copyCount);
+      setPrintSuccess(`${copyCount} ${copyCount === 1 ? 'ticket enviado' : 'tickets enviados'} a la impresora.`);
+    } catch (error) {
+      setPrintError(error instanceof Error ? error.message : 'No se pudo imprimir en la impresora Bluetooth. Puedes reintentar o imprimir desde PDF.');
+    } finally {
+      setPrinting(false);
+    }
+  };
+  const printPdf = async () => {
+    setPrinting(true);
+    setPrintError('');
+    setPrintSuccess('');
+    try {
+      await onPrint(copyCount);
+      setPrintSuccess('Se abrió la impresión desde PDF.');
+    } catch (error) {
+      setPrintError(error instanceof Error ? error.message : 'No se pudo abrir la impresión desde PDF.');
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -94,10 +156,22 @@ export function SalesPaymentReceiptDialog({
           </div>
         </div>
 
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <DialogFooter className="flex-col-reverse gap-3 sm:flex-row sm:items-end sm:justify-end">
+          <div className="flex min-w-0 flex-1 items-end gap-3 sm:mr-auto">
+            <div className="w-24 space-y-1.5">
+              <Label htmlFor={copiesInputId} className="text-xs">Copias</Label>
+              <Input id={copiesInputId} aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={copies} onChange={(event) => setCopies(event.target.value)} />
+            </div>
+            <p className="pb-1 text-xs text-muted-foreground">Elige la impresora cada vez. La conexión directa depende de que Chrome exponga un canal Bluetooth LE o Serial imprimible; si no, usa PDF.</p>
+          </div>
+          {printError && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-left text-xs text-destructive sm:col-span-3"><AlertCircle className="mt-0.5 size-4 shrink-0" />{printError}</p>}
+          {printSuccess && <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-left text-xs text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="size-4 shrink-0" />{printSuccess}</p>}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
-          <Button type="button" onClick={() => void onPrint()} className="gap-2 font-black">
-            <Printer className="size-4" /> Imprimir ticket
+          <Button type="button" variant="outline" onClick={() => void printPdf()} disabled={printing} className="gap-2">
+            <FileText className="size-4" /> Imprimir desde PDF
+          </Button>
+          <Button type="button" onClick={() => void printBluetooth()} disabled={printing} className="gap-2 font-black">
+            <Bluetooth className="size-4" /> {printing ? 'Conectando…' : printAttempted ? `Reintentar · ${copyCount} ${copyCount === 1 ? 'ticket' : 'tickets'}` : `Imprimir ${copyCount === 1 ? 'ticket' : `${copyCount} tickets`}`}
           </Button>
         </DialogFooter>
       </DialogContent>

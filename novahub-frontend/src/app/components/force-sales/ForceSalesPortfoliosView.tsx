@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { ArrowLeftRight, Check, ChevronDown, Download, FileSpreadsheet, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RefreshCw, Route, Search, Upload, UserRound, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, Download, FileSpreadsheet, History, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RefreshCw, Route, Search, Upload, UserRound, X } from 'lucide-react';
 import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type ForceSalesPortfolio, type ForceSalesPortfolioImportResult, type ForceSalesRouteSummary, type PortfolioCustomer, type PortfolioCustomerCandidate, type PortfolioLocationRequest, type UnlinkedForceSalesProspect } from '../../services/force-sales-portfolios.service';
 import { getForceSalesImportErrorMessages, validateNicaraguanCustomerTaxId } from '../../utils/forceSalesPortfolioImportValidation';
 import { ForceSalesPortfolioImportPreview, type ForceSalesImportManager, type ForceSalesImportRow } from './ForceSalesPortfolioImportPreview';
+import { ForceSalesPortfolioCustomerHistoryDialog } from './ForceSalesPortfolioCustomerHistoryDialog';
 import { toast } from '../../services/toast';
 import { normalizeSearchText } from '../../utils/searchText';
 import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
+import { useAuth } from '../../contexts/AuthContext';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -142,6 +144,7 @@ export function ForceSalesPortfoliosView({
   canCreateRoute,
   onBuildRoute,
   onOpenRoute,
+  onRefreshRouteMap,
   onPickLocation,
   isSidebarCollapsed = false,
 }: {
@@ -153,10 +156,15 @@ export function ForceSalesPortfoliosView({
   canCreateRoute: boolean;
   onBuildRoute: (request: { portfolioId: string; portfolioName: string; assignedToId: string | null; prospectIds: string[] }) => void;
   onOpenRoute: (routeId: string, start: boolean) => void;
+  onRefreshRouteMap: (routeId: string) => void;
   onPickLocation: (request: PortfolioLocationRequest) => boolean | void;
   isSidebarCollapsed?: boolean;
 }) {
+  const { canPerform } = useAuth();
+  const canReadCustomerBalances = canPerform('SALES_CLIENTS', 'view');
   const [portfolios, setPortfolios] = useState<ForceSalesPortfolio[]>([]);
+  const [customerHistoryTarget, setCustomerHistoryTarget] = useState<{ id: string; name: string } | null>(null);
+  const [receivablesSummary, setReceivablesSummary] = useState<{ totalPending: number; currency: string; customerCount: number } | null>(null);
   const [routes, setRoutes] = useState<ForceSalesRouteSummary[]>([]);
   const [routeLoadError, setRouteLoadError] = useState(false);
   const [managers, setManagers] = useState<ForceSalesImportManager[]>([]);
@@ -211,34 +219,38 @@ export function ForceSalesPortfoliosView({
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const [portfolioResult, managerResult, routeResult] = await Promise.all([
+      const [portfolioResult, managerResult, routeResult, balanceResult] = await Promise.all([
         forceSalesPortfoliosService.list(true),
         canImport || canTransfer || canManage ? forceSalesPortfoliosService.assignees() : Promise.resolve([]),
         forceSalesPortfoliosService.routes().then((value) => ({ value: Array.isArray(value) ? value : [], error: false })).catch(() => ({ value: [], error: true })),
+        canReadCustomerBalances ? forceSalesPortfoliosService.receivablesSummary().catch(() => null) : Promise.resolve(null),
       ]);
       setPortfolios(Array.isArray(portfolioResult) ? portfolioResult : []);
       setManagers(Array.isArray(managerResult) ? managerResult : []);
       setRoutes(routeResult.value);
       setRouteLoadError(routeResult.error);
+      setReceivablesSummary(balanceResult);
     } catch (error: unknown) {
       toast.error(errorMessage(error, 'No se pudieron cargar las carteras.'));
     } finally { setLoading(false); }
-  }, [canImport, canManage, canTransfer]);
+  }, [canImport, canManage, canReadCustomerBalances, canTransfer]);
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       try {
-        const [portfolioResult, managerResult, routeResult] = await Promise.all([
+        const [portfolioResult, managerResult, routeResult, balanceResult] = await Promise.all([
           forceSalesPortfoliosService.list(true),
           canImport || canTransfer || canManage ? forceSalesPortfoliosService.assignees() : Promise.resolve([]),
           forceSalesPortfoliosService.routes().then((value) => ({ value: Array.isArray(value) ? value : [], error: false })).catch(() => ({ value: [], error: true })),
+          canReadCustomerBalances ? forceSalesPortfoliosService.receivablesSummary().catch(() => null) : Promise.resolve(null),
         ]);
         if (!cancelled) {
           setPortfolios(Array.isArray(portfolioResult) ? portfolioResult : []);
           setManagers(Array.isArray(managerResult) ? managerResult : []);
           setRoutes(routeResult.value);
           setRouteLoadError(routeResult.error);
+          setReceivablesSummary(balanceResult);
         }
       } catch (error: unknown) {
         if (!cancelled) toast.error(errorMessage(error, 'No se pudieron cargar las carteras.'));
@@ -248,7 +260,7 @@ export function ForceSalesPortfoliosView({
     };
     void load();
     return () => { cancelled = true; };
-  }, [canImport, canManage, canTransfer]);
+  }, [canImport, canManage, canReadCustomerBalances, canTransfer]);
 
   useEffect(() => {
     if (!createPortfolioOpen) return undefined;
@@ -616,6 +628,7 @@ export function ForceSalesPortfoliosView({
     setAddingRouteCustomerId(customerId);
     try {
       const result = await forceSalesPortfoliosService.addLocatedCustomerToRoute(portfolioId, customerId, routeId);
+      onRefreshRouteMap(routeId);
       toast.success(result.added ? 'Cliente agregado como parada pendiente.' : 'El cliente ya está en la ruta.');
       await reload();
     } catch (error: unknown) {
@@ -629,6 +642,7 @@ export function ForceSalesPortfoliosView({
     setRefreshingRouteId(routeId);
     try {
       const { added, skipped, pendingLocation } = await forceSalesPortfoliosService.refreshRoute(portfolioId, routeId);
+      onRefreshRouteMap(routeId);
       if (skipped.length) {
         toast.warning(`Se agregaron ${added} paradas. Quedaron ${skipped.length} sin agregar.`, {
           description: skipped.slice(0, 3).map(({ name, reason }) => `${name}: ${reason}`).join(' '),
@@ -693,9 +707,10 @@ export function ForceSalesPortfoliosView({
           {portfolioSearch && <p className="mt-2 text-xs text-muted-foreground">{matchedPortfolioCustomerCount} clientes coinciden en {filteredPortfolios.length} carteras.</p>}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Carteras activas</p><p className="mt-2 text-2xl font-black text-foreground">{activePortfolios.length}</p></div>
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes asignados</p><p className="mt-2 text-2xl font-black text-foreground">{activeCustomers}</p></div>
+          {canReadCustomerBalances && <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total pendiente</p><p className="mt-2 text-2xl font-black tabular-nums text-primary">{receivablesSummary ? `${formatBalance(receivablesSummary.totalPending).replace(' · moneda base', '')} ${receivablesSummary.currency}` : loading ? 'Calculando…' : 'No disponible'}</p><p className="mt-1 text-xs text-muted-foreground">{receivablesSummary ? `${receivablesSummary.customerCount} clientes · según tus carteras asignadas` : 'Revisa tu permiso de lectura de clientes para ver los saldos.'}</p></div>}
         </div>
 
         {loading && <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Cargando carteras…</div>}
@@ -758,6 +773,7 @@ export function ForceSalesPortfoliosView({
           });
           const renderCustomerActions = (record: (typeof customerRows)[number]) => (
             <>
+              {record.active && canReadCustomerBalances && <Button size="sm" variant="outline" className="h-9 min-w-0 flex-1 shrink-0 sm:flex-none" aria-label={`Ver historial de ${getCustomerDisplayName(record.customer)}`} onClick={() => setCustomerHistoryTarget({ id: record.customer.id, name: getCustomerDisplayName(record.customer) })}><History className="mr-1.5 size-4" />Historial</Button>}
               {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 min-w-[9rem] flex-1 shrink-0 sm:flex-none" onClick={() => void openLocateDialog(portfolio, record.row, openRouteId)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
               {openRouteId && canUpdateRoute && record.active && record.row.hasMapLocation && record.row.mapPointId && !routeStopIds.has(String(record.row.mapPointId)) && (
                 <Button size="sm" variant="outline" className="h-9 flex-1 shrink-0 sm:flex-none" disabled={addingRouteCustomerId !== null || refreshingRouteId !== null}
@@ -891,7 +907,7 @@ export function ForceSalesPortfoliosView({
                           <Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'} className="max-w-full whitespace-normal">{record.statusLabel}</Badge>
                         </div>
 
-                        {(record.canOfferLocate || record.canOfferTransfer) && <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/50 pt-3" aria-label={`Acciones para ${getCustomerDisplayName(record.customer)}`}>
+                        {(record.canOfferLocate || record.canOfferTransfer || (record.active && canReadCustomerBalances)) && <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/50 pt-3" aria-label={`Acciones para ${getCustomerDisplayName(record.customer)}`}>
                           {renderCustomerActions(record)}
                         </div>}
                       </article>
@@ -1098,6 +1114,13 @@ export function ForceSalesPortfoliosView({
           <DialogFooter><Button type="button" variant="outline" onClick={() => setPointPickerOpen(false)}>Cerrar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ForceSalesPortfolioCustomerHistoryDialog
+        customerId={customerHistoryTarget?.id || null}
+        customerName={customerHistoryTarget?.name || ''}
+        open={Boolean(customerHistoryTarget)}
+        onOpenChange={(open) => { if (!open) setCustomerHistoryTarget(null); }}
+      />
     </div>
   );
 }

@@ -15,11 +15,13 @@ const [service, view, bridge, routeMap, planner, navigation, savedRoutes, genera
 
 assert.match(service, /customer-candidates/);
 assert.match(service, /addCustomer:\s*\(/);
+assert.match(view, /onRefreshRouteMap\(routeId\)/);
 assert.match(view, /OTHER_ACTIVE_PORTFOLIO/);
 assert.match(view, /window\.confirm\(`“\$\{candidate\.name\}” ya está en/);
 assert.match(view, /route\.portfolioId === portfolio\.id/);
 assert.match(view, /Pendiente de ubicación/);
 assert.match(bridge, /force-sales-start-portfolio-route/);
+assert.match(bridge, /sendToMap\('force-sales-refresh', \{ event: \{ resource: 'route', entityId: [A-Za-z]+ \} \}\)/);
 assert.match(routeMap, /payload\.portfolioId=activePortfolioRouteId/);
 assert.match(savedRoutes, /remoteRoutes=rows/);
 assert.match(planner, /pendingPortfolioCustomers/);

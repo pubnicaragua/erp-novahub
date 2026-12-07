@@ -31,6 +31,8 @@
     "test:force-sales-import-validation": "node --experimental-strip-types --test scripts/test-force-sales-import-validation.mjs",
     "test:global-invalid-fields": "node --test scripts/test-global-invalid-fields.mjs",
     "test:customer-credit-manual-plan": "node scripts/test-customer-credit-manual-plan.mjs",
+    "test:customer-loan-payment-suggestion": "node --experimental-strip-types --test scripts/test-customer-loan-payment-suggestion.mjs",
+    "test:payment-ticket-copies": "node --experimental-strip-types --test scripts/test-payment-ticket-copies.mjs",
     "test:customer-credit-approval-and-statement": "node scripts/test-customer-credit-approval-and-statement.mjs",
     "test:module-subnavigation": "node scripts/test-module-subnavigation.mjs",
     "test:force-sales-map-location": "node scripts/test-force-sales-map-location.mjs",
