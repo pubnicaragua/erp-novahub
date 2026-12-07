@@ -185,6 +185,7 @@ export function Combobox({
                 <CommandItem
                   value={`__custom__${customValue}`}
                   onPointerDown={(event) => {
+                    if (event.pointerType !== 'mouse') return
                     if (event.button === 2) return
                     pointerSelection.current = '__custom__'
                     commitCustomValue()
@@ -211,6 +212,7 @@ export function Combobox({
                   disabled={option.disabled}
                   value={`${option.label} ${option.description || ''}`}
                   onPointerDown={(event) => {
+                    if (event.pointerType !== 'mouse') return
                     if (option.disabled) return
                     if (event.button === 2) return
                     pointerSelection.current = option.value
