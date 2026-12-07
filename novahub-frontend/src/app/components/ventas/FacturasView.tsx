@@ -87,6 +87,7 @@ import { TripCostBlock } from '../flota/TripCostBlock';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
 import { EditInvoiceNumberButton } from './EditInvoiceNumberButton';
+import { EditableDocumentNumber } from './EditableDocumentNumber';
 
 interface FacturasViewProps {
   data: Invoice[];
@@ -2104,7 +2105,9 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         const source = getSalesInvoiceOriginBadge(row);
         return (
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <span className="text-xs font-black font-mono text-primary cursor-pointer hover:underline" onClick={(event) => { event.stopPropagation(); void openInvoiceDetail(row); }}>{val}</span>
+            <EditableDocumentNumber kind="invoices" id={row.id} number={String(val || '')} onSaved={() => onRefresh()}>
+              <span className="text-xs font-black font-mono text-primary cursor-pointer hover:underline" onClick={(event) => { event.stopPropagation(); void openInvoiceDetail(row); }}>{val}</span>
+            </EditableDocumentNumber>
             {source && <Badge className={cn('max-w-full rounded-md whitespace-normal break-words text-left leading-tight border-none px-1.5 py-0 text-[8px] font-black', source.className)}>{source.label}</Badge>}
           </div>
         );
