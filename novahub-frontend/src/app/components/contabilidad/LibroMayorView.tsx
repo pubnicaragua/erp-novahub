@@ -16,7 +16,7 @@ import { Combobox } from '../ui/Combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../ui/sheet';
-import { referenceTypeLabel } from '../../utils/accountingLabels';
+import { journalPartyLabel, journalPartyTypeLabel, referenceTypeLabel, withJournalParty } from '../../utils/accountingLabels';
 import { DateField } from '../ui/DateField';
 import { useAuth } from '../../contexts/AuthContext';
 import { generateLedgerPDF } from '../../utils/pdfGenerator';
@@ -44,6 +44,8 @@ interface LedgerEntry {
   balance: number;
   journalId?: string | null;
   journalNumber?: string | null;
+  partyType?: 'CUSTOMER' | 'SUPPLIER';
+  partyName?: string;
   branches?: Array<{ id: string; code?: string; name: string }>;
 }
 
@@ -147,7 +149,7 @@ export function LibroMayorView() {
       if (filterMovement === 'DEBIT' && !(entry.debit > 0)) return false;
       if (filterMovement === 'CREDIT' && !(entry.credit > 0)) return false;
       if (!normalizedSearch) return true;
-      return [entry.accountCode, entry.accountName, entry.description, entry.reference]
+      return [entry.accountCode, entry.accountName, entry.description, entry.reference, entry.partyName]
         .some(value => String(value || '').toLowerCase().includes(normalizedSearch));
     });
   }, [entries, filterMovement, filterSearch]);
@@ -212,7 +214,7 @@ export function LibroMayorView() {
         accountCode: e.accountCode,
         accountName: e.accountName,
         accountType: accountTypeLabel(e.accountType),
-        description: e.description || '-',
+        description: withJournalParty(e.description || '-', e),
         reference: e.reference || '-',
         debit: toReportAmount(e.debit || 0),
         credit: toReportAmount(e.credit || 0),
@@ -268,6 +270,7 @@ export function LibroMayorView() {
         Cuenta: e.accountName,
         Tipo: accountTypeLabel(e.accountType),
         Descripción: e.description || '-',
+        'Cliente / Proveedor': e.partyName || '-',
         Referencia: e.reference || '-',
         [`Débito (${reportCurrency})`]: toReportAmount(e.debit || 0),
         [`Crédito (${reportCurrency})`]: toReportAmount(e.credit || 0),
@@ -282,6 +285,7 @@ export function LibroMayorView() {
         { wch: 30 },
         { wch: 14 },
         { wch: 40 },
+        { wch: 30 },
         { wch: 20 },
         { wch: 16 },
         { wch: 16 },
@@ -504,7 +508,10 @@ export function LibroMayorView() {
                       <TableCell>
                         <Badge variant="outline" className="accounting-keep-inline text-[9px] font-bold uppercase tracking-wider">{accountTypeLabel(entry.accountType)}</Badge>
                       </TableCell>
-                      <TableCell className="accounting-wrap-cell max-w-[340px] whitespace-normal text-xs text-muted-foreground">{entry.description}</TableCell>
+                      <TableCell className="accounting-wrap-cell max-w-[340px] whitespace-normal text-xs text-muted-foreground">
+                        {entry.description}
+                        {entry.partyName && <span className="mt-0.5 block font-semibold text-primary">{journalPartyLabel(entry)}</span>}
+                      </TableCell>
                       <TableCell className="accounting-keep-inline text-xs text-muted-foreground">{entry.reference || '-'}</TableCell>
                       <TableCell className={cn("accounting-keep-inline text-right font-mono text-xs", entry.debit > 0 && "text-emerald-600")}>
                         {entry.debit > 0 ? formatCurrency(entry.debit) : '-'}
@@ -531,6 +538,7 @@ export function LibroMayorView() {
                       </div>
                       <p className="mt-0.5 break-words text-sm font-bold" title={entry.accountName}>{entry.accountName}</p>
                       <p className="mt-1 break-words text-xs text-muted-foreground" title={entry.description}>{entry.description}</p>
+                      {entry.partyName && <p className="mt-1 break-words text-xs font-semibold text-primary">{journalPartyLabel(entry)}</p>}
                       <Badge variant="outline" className="accounting-keep-inline mt-1.5 text-[9px] font-bold uppercase tracking-wider">{accountTypeLabel(entry.accountType)}</Badge>
                     </div>
                     <span className={cn("shrink-0 font-mono text-sm font-black", entry.balance >= 0 ? "text-emerald-600" : "text-red-600")}>
@@ -666,6 +674,7 @@ export function LibroMayorView() {
                   <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Operación de origen</p>
                   <p className="mt-1 text-sm font-bold">{referenceTypeLabel(selectedJournal.referenceType)}</p>
                   <p className="mt-1 break-words font-mono text-xs text-muted-foreground">Documento: {selectedJournal.referenceNumber || 'Sin número de documento'}</p>
+                  {selectedJournal.partyName && <p className="mt-1 break-words text-sm font-semibold">{journalPartyTypeLabel(selectedJournal)}: {selectedJournal.partyName}</p>}
                   <p className="mt-3 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Sucursal de origen</p>
                   <p className="mt-1 text-sm font-semibold">
                     {selectedJournal.branchLinks?.length

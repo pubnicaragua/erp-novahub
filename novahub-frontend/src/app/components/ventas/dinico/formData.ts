@@ -1,5 +1,5 @@
 import type { Invoice, PaymentReceived } from '../../../types';
-import type { InvoiceFormData, NoteFormData, ReceiptFormData } from './officialForms';
+import { methodGroup, type InvoiceFormData, type NoteFormData, type ReceiptFormData } from './officialForms';
 
 const dateOnly = (value: unknown) => String(value || '').slice(0, 10);
 
@@ -55,6 +55,12 @@ export function noteFormData(kind: NoteFormData['kind'], note: { number: string;
 export function receiptFormData(payment: PaymentReceived, customerName: string, baseCurrency: string): ReceiptFormData {
   const invoiceNumber = payment.invoice?.number || payment.invoiceNumber;
   const rate = Number(payment.exchangeRate) || 0;
+  // Un pago mixto llega agrupado: cada línea trae su método, banco y referencia.
+  const active = (payment.payments || []).filter((row) => row.isActive !== false);
+  const rows = active.length ? active : [payment];
+  const join = (values: Array<string | null | undefined>) => [...new Set(values.map((text) => String(text || '').trim()).filter(Boolean))].join(' / ');
+  // En efectivo no se imprime banco ni número; el número del cheque va en su propia casilla.
+  const banked = rows.filter((row) => methodGroup(String(row.method)) !== 'CASH');
   return {
     number: payment.number,
     customer: customerName,
@@ -64,7 +70,9 @@ export function receiptFormData(payment: PaymentReceived, customerName: string, 
     exchangeRate: rate > 1 ? rate : null,
     concept: payment.notes?.trim() || (invoiceNumber ? `Pago de factura ${invoiceNumber}` : payment.creditNote?.number ? `Abono al crédito ${payment.creditNote.number}` : 'Abono a cuenta'),
     method: String(payment.method || ''),
-    bankName: payment.bankAccount?.bankName || '',
-    reference: payment.reference || '',
+    methods: rows.map((row) => String(row.method || '')),
+    bankName: join(banked.map((row) => row.bankAccount?.bankName)),
+    reference: join(banked.filter((row) => methodGroup(String(row.method)) !== 'CHECK').map((row) => row.reference)),
+    checkNumber: join(rows.filter((row) => methodGroup(String(row.method)) === 'CHECK').map((row) => row.reference)),
   };
 }

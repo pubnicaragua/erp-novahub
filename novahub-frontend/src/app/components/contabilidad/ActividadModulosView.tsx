@@ -12,6 +12,7 @@ import { useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { formatDateOnly } from '../../utils/dateFormat';
 import { formatCurrencyNumber } from '../../utils/currency';
 import { normalizeSearchText } from '../../utils/searchText';
+import { journalPartyLabel } from '../../utils/accountingLabels';
 
 interface ActivityLine {
   accountId: string | null;
@@ -34,6 +35,8 @@ interface ActivityItem {
   module: string;
   typeLabel: string;
   documentLabel: string | null;
+  partyType?: 'CUSTOMER' | 'SUPPLIER';
+  partyName?: string;
   debitTotal: number;
   creditTotal: number;
   lines: ActivityLine[];
@@ -81,6 +84,7 @@ export function ActividadModulosView() {
         item.typeLabel,
         item.number,
         item.documentLabel || '',
+        item.partyName || '',
         ...item.lines.flatMap((line) => [line.accountName, line.accountCode]),
       ].join(' '));
       return searchableText.includes(term);
@@ -179,6 +183,7 @@ export function ActividadModulosView() {
                             <TableCell className="py-2 px-2">
                               <p className="text-sm font-semibold leading-tight">{item.typeLabel}</p>
                               {item.documentLabel && <p className="text-[10px] text-muted-foreground">{item.documentLabel}</p>}
+                              {item.partyName && <p className="text-[11px] font-semibold text-primary">{journalPartyLabel(item)}</p>}
                             </TableCell>
                             <TableCell className="py-2 px-2 hidden md:table-cell text-xs whitespace-nowrap">
                               {formatDateOnly(item.date, 'es')}

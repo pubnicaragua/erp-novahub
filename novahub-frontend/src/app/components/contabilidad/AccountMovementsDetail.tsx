@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { cn } from '../ui/utils';
 import { contabilidadService } from '../../services/contabilidad.service';
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery';
-import { referenceTypeLabel } from '../../utils/accountingLabels';
+import { journalPartyLabel, referenceTypeLabel } from '../../utils/accountingLabels';
 import { formatDateOnly, formatInstant } from '../../utils/dateFormat';
 import { useAuth } from '../../contexts/AuthContext';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
@@ -30,6 +30,8 @@ interface MovementRow {
   referenceId?: string | null;
   referenceNumber?: string | null;
   sourceDocument?: SourceDocument | null;
+  partyType?: string | null;
+  partyName?: string | null;
   debit: number;
   credit: number;
   balance: number;
@@ -98,6 +100,8 @@ export function AccountMovementsDetail({ accountId, codigo, cuenta, tipo, dateFr
         referenceType: row.referenceType || null,
         referenceId: row.referenceId || null,
         referenceNumber: row.referenceNumber || null,
+        partyType: row.partyType || null,
+        partyName: row.partyName || null,
         sourceDocument: row.sourceDocument
           ? {
             ...row.sourceDocument,
@@ -197,6 +201,7 @@ export function AccountMovementsDetail({ accountId, codigo, cuenta, tipo, dateFr
                         <p className="truncate font-mono text-[10px] text-muted-foreground" title={row.referenceNumber || 'Referencia sin número'}>
                           {row.referenceNumber || 'Referencia sin número'}
                         </p>
+                        {row.partyName && <p className="whitespace-normal break-words text-[11px] font-semibold text-primary">{journalPartyLabel(row)}</p>}
                       </div>
                     ) : '—'}
                   </TableCell>

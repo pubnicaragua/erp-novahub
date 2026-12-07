@@ -18,6 +18,7 @@ import { useDetailOpeningFeedback } from '../../hooks/useDetailOpeningFeedback';
 import { buildDateFilteredDownloadFileName } from '../../utils/exportFileNames';
 import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { useAuth } from '../../contexts/AuthContext';
+import { MovementCostEditor } from './MovementCostEditor';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import { roundDecimal } from '../../utils/currency';
 
@@ -27,6 +28,7 @@ export type MovementExportOptions = {
 };
 
 interface MovimientosViewProps {
+  onRefresh?: () => void;
   movements: any[];
   warehouses: any[];
   pagination?: SalesPaginationControls;
@@ -113,7 +115,7 @@ const MOVEMENTS_TOUR_STEPS: GuidedTourStep[] = [
   { target: '[data-tour="movements-pagination"]', title: 'Paginación', description: 'Selecciona la cantidad de registros por página y utiliza los controles para revisar todo el historial.', placement: 'top' },
 ];
 
-function MovementDetailsPanel({ movement, onClose, canViewInventoryCost }: { movement: any; onClose: () => void; canViewInventoryCost: boolean }) {
+function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostSaved }: { movement: any; onClose: () => void; canViewInventoryCost: boolean; onCostSaved: () => void }) {
   const transferDetails = movement.transferDetails;
   const quantity = Number(movement.quantity || 0);
   const unitCost = Number(movement.baseCost ?? movement.unitCost ?? 0);
@@ -155,6 +157,8 @@ function MovementDetailsPanel({ movement, onClose, canViewInventoryCost }: { mov
           </>}
         </div>
 
+        {canViewInventoryCost && <MovementCostEditor key={movement.id} movement={movement} onSaved={onCostSaved} />}
+
         <div className="space-y-2 rounded-xl border border-border/50 px-3 py-3 text-xs">
           <p className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground"><UserRound className="size-3" /> Usuario</p>
           <p className="font-semibold">{movement.user?.name || movement.userName || 'Movimiento automático'}</p>
@@ -187,7 +191,7 @@ function MovementDetailsPanel({ movement, onClose, canViewInventoryCost }: { mov
   );
 }
 
-export function MovimientosView({ movements, warehouses, pagination, onExportData, onSearchChange, onTypeChange, onWarehouseChange, onDateChange }: MovimientosViewProps) {
+export function MovimientosView({ movements, warehouses, pagination, onExportData, onSearchChange, onTypeChange, onWarehouseChange, onDateChange, onRefresh }: MovimientosViewProps) {
   const { canPerform } = useAuth();
   const canExportMovements = canPerform('INVENTORY_MOVEMENTS', 'export');
   const canViewInventoryCost = canPerform('INVENTORY_MOVEMENTS', 'viewCost');
@@ -448,6 +452,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
               <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Producto<ColumnFilterMenu label="Producto" options={productOptions} selected={colFilters.state.product?.values || []} onSelect={(values) => colFilters.setValues('product', values)} sort={colFilters.state.product?.sort || null} onSort={(sort) => colFilters.setSort('product', sort)} /></span></TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest"><span className="inline-flex items-center gap-1">Almacén<ColumnFilterMenu label="Almacén" options={warehouseOptions} selected={colFilters.state.warehouse?.values || []} onSelect={(values) => colFilters.setValues('warehouse', values)} sort={colFilters.state.warehouse?.sort || null} onSort={(sort) => colFilters.setSort('warehouse', sort)} /></span></TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest text-right w-20">Cantidad</TableHead>
+              {canViewInventoryCost && <TableHead className="font-black text-[10px] uppercase tracking-widest text-right w-24">Costo unit.</TableHead>}
               <TableHead className="font-black text-[10px] uppercase tracking-widest text-right w-20">Stock Ant.</TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest text-right w-20">Stock Res.</TableHead>
               <TableHead className="font-black text-[10px] uppercase tracking-widest">Usuario</TableHead>
@@ -457,7 +462,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
           <TableBody>
             {filteredData.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={canViewInventoryCost ? 10 : 9} className="text-center py-12 text-muted-foreground">
                   <History className="size-10 mx-auto mb-2 opacity-20" />
                   <p className="font-medium">No hay movimientos</p>
                 </TableCell>
@@ -481,6 +486,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
                       {move.type === 'OUT' ? '-' : '+'}{move.quantity}
                     </span>
                   </TableCell>
+                  {canViewInventoryCost && <TableCell className="text-right text-xs tabular-nums">{Number(move.unitCost || 0) > 0 ? Number(move.unitCost).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : <span className="font-bold text-destructive">Sin costo</span>}</TableCell>}
                   <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
                     {move.previousQty != null ? Number(move.previousQty) : '—'}
                   </TableCell>
@@ -510,7 +516,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
         </span>}
       </div>
         </div>
-        {selectedMovement && <MovementDetailsPanel movement={selectedMovement} canViewInventoryCost={canViewInventoryCost} onClose={() => setSelectedMovement(null)} />}
+        {selectedMovement && <MovementDetailsPanel movement={selectedMovement} canViewInventoryCost={canViewInventoryCost} onClose={() => setSelectedMovement(null)} onCostSaved={() => { setSelectedMovement(null); onRefresh?.(); }} />}
       </div>
       <Dialog open={exportDialogOpen} onOpenChange={(open) => { if (!isExporting) setExportDialogOpen(open); }}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-lg">

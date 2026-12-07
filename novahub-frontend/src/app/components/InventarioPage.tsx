@@ -960,6 +960,7 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
                     warehouses={scopedWarehouses}
                     pagination={movementsPagination}
                     onExportData={exportMovements}
+                    onRefresh={() => { void movementsQuery.refetch(); }}
                     onSearchChange={(value) => updateSearch('movimientos', value)}
                     onTypeChange={(value) => updateMovementFilter('type', value)}
                     onWarehouseChange={(value) => updateMovementFilter('warehouseId', value)}

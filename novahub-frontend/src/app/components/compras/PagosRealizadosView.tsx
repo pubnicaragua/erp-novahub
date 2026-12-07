@@ -23,6 +23,7 @@ import { RequiredReasonField } from '../ui/RequiredReasonField';
 import { toast } from '@/app/services/toast';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSuggestedCheckNumbers } from './useSuggestedCheckNumbers';
 import { usePurchasesIntegrationPolicy } from '../../hooks/usePurchasesIntegrationPolicy';
 import { PurchaseKpiCard } from './PurchaseKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
@@ -166,6 +167,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
   const [cancelReasonAttempted, setCancelReasonAttempted] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [paymentLines, setPaymentLines] = useState<PurchasePaymentLine[]>([{ method: 'CASH', amount: 0, currency: displayCurrency, exchangeRate: displayCurrency === baseCurrency ? 1 : globalRate }]);
+  useSuggestedCheckNumbers(paymentLines, setPaymentLines);
   const [partialPaymentEnabled, setPartialPaymentEnabled] = useState(false);
   const [detailPayment, setDetailPayment] = useState<PaymentMade | null>(null);
   const [paymentEvidenceFiles, setPaymentEvidenceFiles] = useState<File[]>([]);

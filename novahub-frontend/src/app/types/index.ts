@@ -1515,6 +1515,8 @@ export interface JournalEntry {
   branchLinks?: Array<{ branch?: { id: string; code?: string; name: string } }>;
   createdBy?: { id: string; name: string; email?: string | null } | null;
   referenceNumber?: string | null;
+  partyType?: 'CUSTOMER' | 'SUPPLIER';
+  partyName?: string;
   createdAt: string;
   postedAt?: string | null;
   voidedAt?: string | null;

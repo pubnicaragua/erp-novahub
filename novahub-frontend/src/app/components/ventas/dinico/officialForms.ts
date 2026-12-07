@@ -79,8 +79,12 @@ export interface ReceiptFormData {
   exchangeRate: number | null;
   concept: string;
   method: string;
+  /** En un pago mixto, todos los métodos usados: se marca cada casilla. */
+  methods?: string[];
   bankName: string;
   reference: string;
+  /** Va junto a la casilla «CK N°». */
+  checkNumber?: string;
 }
 
 const COMPANY = {
@@ -199,7 +203,7 @@ export function methodGroup(method: string) {
 
 export function buildReceiptPages(data: ReceiptFormData, full: boolean, settings: FormSettings, logo: string): string[] {
   const date = splitDate(data.date);
-  const group = methodGroup(data.method);
+  const groups = new Set((data.methods?.length ? data.methods : [data.method]).map(methodGroup));
   const dollars = String(data.currency).toUpperCase() === 'USD';
   let fixed = '';
   if (full) {
@@ -230,7 +234,8 @@ export function buildReceiptPages(data: ReceiptFormData, full: boolean, settings
     + part('customer', value({ x: 48, y: 56, w: 174, size: 10.5 }, data.customer))
     + part('words', value({ x: 48, y: 66, w: 174, size: 10 }, amountInWords(data.amount, data.currency)))
     + part('concept', at({ x: 50, y: 76, w: 172, h: 12, size: 10, wrap: true }, escapeHtml(data.concept), 'overflow:hidden;'))
-    + part('method', METHOD_BOXES.filter((box) => box.key === group).map((box) => at({ x: box.x, y: 93.8, w: 4.2, size: 11, bold: true, align: 'center' }, 'X')).join(''))
+    + part('method', METHOD_BOXES.filter((box) => groups.has(box.key)).map((box) => at({ x: box.x, y: 93.8, w: 4.2, size: 11, bold: true, align: 'center' }, 'X')).join(''))
+    + part('checkNumber', value({ x: 161, y: 94, w: 33, size: 10 }, data.checkNumber || ''))
     + part('bank', value({ x: 38, y: 105, w: 68, size: 10 }, data.bankName))
     + part('reference', value({ x: 38, y: 115, w: 68, size: 10 }, data.reference))
     + part('rate', value({ x: 112, y: 114, w: 18, size: 10 }, data.exchangeRate ? data.exchangeRate.toFixed(4) : ''))];

@@ -23,7 +23,7 @@ import type { ChartAccount } from '../../types/accounting';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery';
-import { REFERENCE_TYPES, accountingDescriptionLabel, accountingModuleOriginLabel, referenceTypeLabel } from '../../utils/accountingLabels';
+import { REFERENCE_TYPES, accountingDescriptionLabel, accountingModuleOriginLabel, journalPartyLabel, journalPartyTypeLabel, referenceTypeLabel, withJournalParty } from '../../utils/accountingLabels';
 import { generateJournalPDF } from '../../utils/pdfGenerator';
 import { PdfDownloadButton } from '../ui/PdfDownloadButton';
 import type { PdfDownloadFormat, PdfExportScope } from '../../utils/pdfDownloadFormats';
@@ -233,7 +233,7 @@ export function DiarioView() {
         return {
           number: j.number,
           date: formatAccountingDate(j.date),
-          description: accountingDescriptionLabel(j.description),
+          description: withJournalParty(accountingDescriptionLabel(j.description), j),
           status: j.status,
           debit: toReportAmount(totalDeb),
           credit: toReportAmount(totalCred),
@@ -286,6 +286,7 @@ export function DiarioView() {
           '# Asiento': j.number,
           Fecha: formatAccountingDate(j.date),
           Descripción: accountingDescriptionLabel(j.description),
+          'Cliente / Proveedor': j.partyName || '-',
           Estado: journalStatusLabel(j.status),
           [`Débito Total (${reportCurrency})`]: toReportAmount(totalDeb),
           [`Crédito Total (${reportCurrency})`]: toReportAmount(totalCred),
@@ -300,6 +301,7 @@ export function DiarioView() {
               '# Asiento': `  ↳ ${j.number}`,
               Fecha: formatAccountingDate(j.date),
               Descripción: `    Línea: ${l.account?.code ? `${l.account.code} - ${l.account.name}` : l.description || '-'}`,
+              'Cliente / Proveedor': j.partyName || '-',
               Estado: journalStatusLabel(j.status),
               [`Débito Total (${reportCurrency})`]: toReportAmount(Number(l.debit || 0)),
               [`Crédito Total (${reportCurrency})`]: toReportAmount(Number(l.credit || 0)),
@@ -320,6 +322,7 @@ export function DiarioView() {
         { wch: 16 },
         { wch: 14 },
         { wch: 45 },
+        { wch: 30 },
         { wch: 14 },
         { wch: 16 },
         { wch: 16 },
@@ -903,7 +906,10 @@ export function DiarioView() {
                     <div key={j.id} className="grid min-w-0 cursor-pointer items-center gap-0 px-3 py-2 transition-colors hover:bg-muted/40" style={{ gridTemplateColumns: journalGridCols }} onClick={() => handleView(j)}>
                       <span className="truncate px-1 font-mono text-xs font-bold">{j.number}</span>
                       <span className="truncate px-1 text-xs">{formatAccountingDate(j.date)}</span>
-                      <span className="min-w-0 truncate px-1 text-xs" title={accountingDescriptionLabel(j.description)}>{accountingDescriptionLabel(j.description)}</span>
+                      <span className="min-w-0 px-1 text-xs">
+                        <span className="block truncate" title={accountingDescriptionLabel(j.description)}>{accountingDescriptionLabel(j.description)}</span>
+                        {j.partyName && <span className="block truncate text-[11px] font-semibold text-primary" title={journalPartyLabel(j)}>{journalPartyLabel(j)}</span>}
+                      </span>
                       <span className="px-1">
                         <Badge variant={STATUS_COLORS[statusKey] || 'outline'} className="text-[10px] font-black uppercase tracking-wider">
                           {journalStatusLabel(j.status)}
@@ -939,6 +945,7 @@ export function DiarioView() {
                             </Badge>
                           </div>
                           <p className="mt-1.5 whitespace-normal break-words text-sm font-bold" title={accountingDescriptionLabel(j.description)}>{accountingDescriptionLabel(j.description)}</p>
+                          {j.partyName && <p className="mt-1 break-words text-xs font-semibold text-primary">{journalPartyLabel(j)}</p>}
                           <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                             {formatAccountingDate(j.date)}
                           </p>
@@ -1039,6 +1046,12 @@ export function DiarioView() {
                       <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Referencia</p>
                       <p className="break-words font-mono text-xs font-bold" title={viewJournal.referenceNumber || 'Sin número de documento'}>{referenceDisplay(viewJournal)}</p>
                     </div>
+                    {viewJournal.partyName && (
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{journalPartyTypeLabel(viewJournal)}</p>
+                        <p className="break-words text-sm font-semibold">{viewJournal.partyName}</p>
+                      </div>
+                    )}
                     <div className="min-w-0 space-y-1">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Asientos</p>
                       <p className="text-sm font-semibold tabular-nums">{viewJournal.lines?.length ?? 0}</p>

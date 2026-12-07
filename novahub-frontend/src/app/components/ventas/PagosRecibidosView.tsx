@@ -1248,6 +1248,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                           <span>Referencia: {child.reference || 'Sin referencia'}</span>
                           {child.bankAccount?.bankName && <span>{child.bankAccount.bankName}</span>}
                         </div>
+                        {child.isActive !== false && canPerform('SALES_PAYMENTS', 'export') && <div className="mt-2"><DinicoFormButton kind="receipt" data={receiptFormData({ ...child, invoice: child.invoice || detailPayment.invoice }, detailPayment.customer?.name || customers.find((customer) => customer.id === detailPayment.customerId)?.name || '', baseCurrency)} /></div>}
                       </div>
                     ))}
                   </div>

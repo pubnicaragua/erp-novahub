@@ -166,3 +166,16 @@ export function accountingDescriptionLabel(value?: unknown): string {
     return ACCOUNTING_DESCRIPTION_LABELS[token.toUpperCase()] || token;
   });
 }
+
+/** Tercero del documento origen que el backend adjunta a asientos y movimientos. */
+type JournalPartyFields = { partyType?: string | null; partyName?: string | null };
+
+export const journalPartyTypeLabel = (row?: JournalPartyFields | null) =>
+  row?.partyType === 'SUPPLIER' ? 'Proveedor' : 'Cliente';
+
+export const journalPartyLabel = (row?: JournalPartyFields | null) =>
+  row?.partyName ? `${journalPartyTypeLabel(row)}: ${row.partyName}` : '';
+
+/** Para exportaciones: agrega el tercero a la descripción si aún no lo menciona. */
+export const withJournalParty = (description: string, row?: JournalPartyFields | null) =>
+  !row?.partyName || description.includes(row.partyName) ? description : `${description} · ${journalPartyLabel(row)}`;
