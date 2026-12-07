@@ -48,6 +48,8 @@ export default defineConfig({
   build: {
     // Solo generar mapas cuando Sentry está habilitado para consumirlos.
     sourcemap: sentryEnabled,
+    // Calcular el tamaño comprimido de cada archivo solo alarga la compilación.
+    reportCompressedSize: false,
     rollupOptions: {
       output: {
         manualChunks: {

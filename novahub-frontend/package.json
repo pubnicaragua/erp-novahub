@@ -26,7 +26,7 @@
     "build:force-sales-map": "node scripts/build-force-sales-map.mjs",
     "check:force-sales-map": "node scripts/build-force-sales-map.mjs --check",
     "test:force-sales-portfolio-route-sync": "node scripts/test-force-sales-portfolio-route-sync.mjs",
-    "build": "npm run build:force-sales-map && npm run check:names && npm run check:init && node --max-old-space-size=4096 ./node_modules/vite/bin/vite.js build",
+    "build": "node scripts/build.mjs",
     "test:api-error-normalization": "node --experimental-strip-types --test scripts/test-api-error-normalization.mjs",
     "test:force-sales-import-validation": "node --experimental-strip-types --test scripts/test-force-sales-import-validation.mjs",
     "test:global-invalid-fields": "node --test scripts/test-global-invalid-fields.mjs",
