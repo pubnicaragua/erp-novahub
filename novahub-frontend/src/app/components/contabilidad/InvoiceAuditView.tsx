@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
+import { OrderCancellationPanel } from '../ui/OrderCancellation';
 import { toast } from '@/app/services/toast';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { contabilidadService } from '../../services/contabilidad.service';
@@ -357,6 +358,8 @@ export function InvoiceAuditView() {
           </div>
         </div>
       </div>
+
+      <OrderCancellationPanel documentType="PAYMENT_RECEIVED" onChanged={() => queryClient.invalidateQueries()} />
 
       {tab === 'invoices' && (
         <>

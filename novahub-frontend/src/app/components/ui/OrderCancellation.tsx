@@ -8,7 +8,7 @@ import { Button } from './button';
 import { ConfirmDialog } from './ConfirmDialog';
 import { RequiredReasonField } from './RequiredReasonField';
 
-export type OrderCancellationType = 'SALES_ORDER' | 'PURCHASE_ORDER';
+export type OrderCancellationType = 'SALES_ORDER' | 'PURCHASE_ORDER' | 'PAYMENT_RECEIVED';
 
 export interface OrderCancellationRequest {
   id: string;
@@ -22,15 +22,17 @@ export interface OrderCancellationRequest {
   createdAt: string;
 }
 
-const MODULE = { SALES_ORDER: 'SALES_ORDERS', PURCHASE_ORDER: 'PURCHASES_ORDERS' } as const;
-const REQUEST_ACTION = { SALES_ORDER: 'cancel', PURCHASE_ORDER: 'reject' } as const;
+const MODULE = { SALES_ORDER: 'SALES_ORDERS', PURCHASE_ORDER: 'PURCHASES_ORDERS', PAYMENT_RECEIVED: 'SALES_PAYMENTS' } as const;
+const REQUEST_ACTION = { SALES_ORDER: 'cancel', PURCHASE_ORDER: 'reject', PAYMENT_RECEIVED: 'cancel' } as const;
+/** Los recibos los aprueba quien aprueba anulaciones de factura. */
+const REVIEW_MODULE = { SALES_ORDER: 'SALES_ORDERS', PURCHASE_ORDER: 'PURCHASES_ORDERS', PAYMENT_RECEIVED: 'ACCOUNTING_INVOICE_AUDIT' } as const;
 
 export function useOrderCancellations(documentType: OrderCancellationType) {
   const { user, canPerform } = useAuth();
   return useQuery({
     queryKey: ['order-cancellations', documentType, user?.tenantId],
     queryFn: () => api.get<OrderCancellationRequest[]>('/order-cancellations', { documentType }),
-    enabled: canPerform(MODULE[documentType], 'read'),
+    enabled: canPerform(MODULE[documentType], 'read') || canPerform(REVIEW_MODULE[documentType], 'read'),
     staleTime: 30_000,
   });
 }
@@ -51,13 +53,13 @@ export function RequestOrderCancellationButton({ documentType, documentId, docum
 
   return <>
     <Button type="button" variant="outline" className="rounded-xl border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400" disabled={pending} onClick={() => setOpen(true)}>
-      <Ban className="mr-2 size-4" />{pending ? 'Anulación pendiente de aprobación' : 'Solicitar anulación'}
+      <Ban className="mr-2 size-4" />{pending ? 'Anulación pendiente de aprobación' : documentType === 'PAYMENT_RECEIVED' ? 'Solicitar anulación del recibo' : 'Solicitar anulación'}
     </Button>
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => { if (!loading) { setOpen(next); if (!next) { setReason(''); setAttempted(false); } } }}
       title={`Solicitar anulación de ${documentNumber}`}
-      description="La orden sigue activa hasta que se apruebe. Al aprobarse también se anulan su factura sin cobros o su recepción, y se devuelve el inventario."
+      description={documentType === 'PAYMENT_RECEIVED' ? 'El recibo sigue vigente hasta que se apruebe. Al aprobarse se reversa el cobro y su asiento; el número no se reutiliza.' : 'La orden sigue activa hasta que se apruebe. Al aprobarse también se anulan su factura sin cobros o su recepción, y se devuelve el inventario.'}
       confirmLabel="Enviar solicitud"
       variant="destructive"
       loading={loading}
@@ -68,7 +70,7 @@ export function RequestOrderCancellationButton({ documentType, documentId, docum
         try {
           await api.post('/order-cancellations', { documentType, documentId, reason: reason.trim() });
           await queryClient.invalidateQueries({ queryKey: ['order-cancellations', documentType] });
-          toast.success('Solicitud enviada. La orden todavía no está anulada.');
+          toast.success('Solicitud enviada. Todavía no está anulado.');
           setReason('');
           setOpen(false);
         } catch (error) {
@@ -93,8 +95,8 @@ export function OrderCancellationPanel({ documentType, onChanged }: { documentTy
   const [loading, setLoading] = useState(false);
   if (!data.length) return null;
 
-  const canApprove = canPerform(MODULE[documentType], 'approveCancellation');
-  const canReject = canPerform(MODULE[documentType], 'rejectCancellation');
+  const canApprove = canPerform(REVIEW_MODULE[documentType], 'approveCancellation');
+  const canReject = canPerform(REVIEW_MODULE[documentType], 'rejectCancellation');
   const pending = data.filter((row) => row.status === 'PENDING');
   const resolved = data.filter((row) => row.status !== 'PENDING');
   const rejecting = decision?.action === 'REJECT';
@@ -102,7 +104,7 @@ export function OrderCancellationPanel({ documentType, onChanged }: { documentTy
   const who = (row: OrderCancellationRequest) => `Pidió: ${row.requestedByName || 'usuario'} · Motivo: ${row.reason}`;
 
   return <section className="space-y-2 rounded-xl border bg-card p-3 text-sm text-foreground" aria-label="Solicitudes de anulación">
-    {pending.length > 0 && <h3 className="font-bold">Anulaciones por aprobar ({pending.length})</h3>}
+    {pending.length > 0 && <h3 className="font-bold">{documentType === 'PAYMENT_RECEIVED' ? 'Recibos de caja por anular' : 'Anulaciones por aprobar'} ({pending.length})</h3>}
     {pending.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
       <p className="min-w-0"><strong>{row.documentNumber}</strong> · {who(row)}</p>
       <span className="flex gap-2">
@@ -122,8 +124,8 @@ export function OrderCancellationPanel({ documentType, onChanged }: { documentTy
       open={decision !== null}
       onOpenChange={(next) => { if (!next && !loading) close(); }}
       title={`${rejecting ? 'Rechazar' : 'Aprobar'} anulación de ${decision?.row.documentNumber || ''}`}
-      description={rejecting ? 'La orden queda como está y quien la pidió verá el motivo.' : 'La orden quedará anulada. No se borra: queda en el historial.'}
-      confirmLabel={rejecting ? 'Rechazar solicitud' : 'Anular orden'}
+      description={rejecting ? 'Queda como está y quien lo pidió verá el motivo.' : 'Quedará anulado. No se borra: queda en el historial.'}
+      confirmLabel={rejecting ? 'Rechazar solicitud' : documentType === 'PAYMENT_RECEIVED' ? 'Anular recibo' : 'Anular orden'}
       variant={rejecting ? undefined : 'destructive'}
       loading={loading}
       children={rejecting ? <RequiredReasonField id="order-cancellation-review" label="Motivo del rechazo" value={reason} onChange={setReason} attempted={attempted} disabled={loading} /> : undefined}
@@ -134,7 +136,7 @@ export function OrderCancellationPanel({ documentType, onChanged }: { documentTy
         try {
           await api.patch(`/order-cancellations/${decision.row.id}/review`, { decision: decision.action, reason: reason.trim() });
           await queryClient.invalidateQueries({ queryKey: ['order-cancellations', documentType] });
-          toast.success(rejecting ? 'Solicitud rechazada' : 'Orden anulada');
+          toast.success(rejecting ? 'Solicitud rechazada' : documentType === 'PAYMENT_RECEIVED' ? 'Recibo anulado' : 'Orden anulada');
           close();
           await onChanged();
         } catch (error) {

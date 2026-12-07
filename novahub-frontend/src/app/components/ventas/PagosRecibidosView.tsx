@@ -1,5 +1,6 @@
 import { DinicoFormButton } from './dinico/DinicoFormButton';
 import { receiptFormData } from './dinico/formData';
+import { RequestOrderCancellationButton } from '../ui/OrderCancellation';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1225,6 +1226,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                   <span>Moneda: {currencyLabels[String(detailPayment.currency || baseCurrency).toUpperCase()] || 'No especificada'}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {!(detailPayment.payments && detailPayment.payments.length > 1) && Number(detailPayment.amount || 0) > 0 && <RequestOrderCancellationButton documentType="PAYMENT_RECEIVED" documentId={detailPayment.id} documentNumber={detailPayment.number} />}
                   {canPerform('SALES_PAYMENTS', 'export') && <DinicoFormButton kind="receipt" data={receiptFormData(detailPayment, detailPayment.customer?.name || customers.find((customer) => customer.id === detailPayment.customerId)?.name || '', baseCurrency)} />}
                   {canPerform('SALES_PAYMENTS', 'export') && <SalesActionTooltip label={`Imprimir comprobante del pago ${detailPayment.number}`}><span className="inline-flex"><PdfDownloadButton onDownload={(format) => { void handleExportPDF(detailPayment, format); }} includePageSizes includeRoll label="Imprimir" action="print" /></span></SalesActionTooltip>}
                 </div>
@@ -1248,6 +1250,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                           <span>Referencia: {child.reference || 'Sin referencia'}</span>
                           {child.bankAccount?.bankName && <span>{child.bankAccount.bankName}</span>}
                         </div>
+                        {Number(child.amount || 0) > 0 && <div className="mt-2"><RequestOrderCancellationButton documentType="PAYMENT_RECEIVED" documentId={child.id} documentNumber={child.number} /></div>}
                         {child.isActive !== false && canPerform('SALES_PAYMENTS', 'export') && <div className="mt-2"><DinicoFormButton kind="receipt" data={receiptFormData({ ...child, invoice: child.invoice || detailPayment.invoice }, detailPayment.customer?.name || customers.find((customer) => customer.id === detailPayment.customerId)?.name || '', baseCurrency)} /></div>}
                       </div>
                     ))}

@@ -109,7 +109,7 @@ const getActionLabel = (key: PermissionMatrixAction, moduleId?: string) => {
     SALES_QUOTES: { submit: 'Enviar a proceso', convert: 'Enviar a orden', cancel: 'Cancelar cotización' },
     SALES_ORDERS: { submit: 'Enviar a proceso', approve: 'Aprobar orden', convert: 'Enviar a factura', cancel: 'Cancelar o pedir anulación', approveCancellation: 'Aprobar anulación', rejectCancellation: 'Rechazar anulación' },
     SALES_INVOICES: { delete: 'Eliminar factura en borrador', submit: 'Emitir factura', pay: 'Registrar pago', sendToCredit: 'Enviar a crédito', sendToCash: 'Enviar a caja', cancel: 'Solicitar anulación' },
-    SALES_PAYMENTS: { pay: 'Registrar cobro', cancel: 'Anular cobro' },
+    SALES_PAYMENTS: { pay: 'Registrar cobro', cancel: 'Pedir anulación del recibo' },
     SALES_RECURRING: { pause: 'Pausar programación', resume: 'Reanudar programación', cancel: 'Finalizar programación' },
     SALES_RETURNS: { approve: 'Aprobar devolución', process: 'Aplicar saldo e inventario', reject: 'Rechazar devolución' },
     SALES_CREDIT_NOTES: { issue: 'Emitir crédito', send: 'Enviar a caja', pay: 'Registrar devolución', cancel: 'Cancelar crédito' },
@@ -192,7 +192,7 @@ const getViewActionDescription = (module: any, action: PermissionMatrixAction) =
       sendToCash: 'Envía la factura pendiente a la cola de caja.',
       cancel: 'Envía una solicitud de anulación al flujo contable.',
     },
-    SALES_PAYMENTS: { pay: 'Registra un cobro y actualiza el saldo de la factura.', cancel: 'Anula un cobro y conserva su trazabilidad.' },
+    SALES_PAYMENTS: { pay: 'Registra un cobro y actualiza el saldo de la factura.', cancel: 'Pide anular un recibo; lo aprueba quien aprueba las anulaciones de factura.' },
     SALES_RECURRING: { pause: 'Pausa la programación de facturas recurrentes.', resume: 'Reanuda una programación pausada.', cancel: 'Finaliza la programación sin borrar su historial.' },
     SALES_RETURNS: {
       approve: 'Aprueba una devolución pendiente.',
