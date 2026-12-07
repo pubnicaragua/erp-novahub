@@ -88,6 +88,7 @@ import { initialDocumentExchangeRate } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
 import { EditInvoiceNumberButton } from './EditInvoiceNumberButton';
 import { EditableDocumentNumber } from './EditableDocumentNumber';
+import { VoidInvoiceNumbersButton } from './VoidInvoiceNumbersButton';
 
 interface FacturasViewProps {
   data: Invoice[];
@@ -1408,9 +1409,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       extraCharges: normalizeExtraCharges(source),
       deliveryDescription: source.deliveryDescription || null,
       deliveryAmount: Number(source.deliveryAmount || 0),
-      notes: String(source.notes || '').split('
-').filter((text) => !text.startsWith('Anulado:')).join('
-'),
+      notes: String(source.notes || '').split(String.fromCharCode(10)).filter((text) => !text.startsWith('Anulado:')).join(String.fromCharCode(10)),
       sellerEmployeeId: source.sellerEmployeeId || getLoggedInSellerEmployeeId(user) || '',
       commissionType: source.commissionType || 'PERCENTAGE',
       commissionRate: Number(source.commissionRate || 0),
@@ -3491,6 +3490,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                 <Upload className="size-4" /> Importar Excel
               </Button>
             )}
+            <VoidInvoiceNumbersButton onSaved={() => onRefresh()} />
             {canPerform('SALES_INVOICES', 'create') && (
               <Button onClick={startNewInvoice} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
                 <Plus className="size-4" /> Nueva Factura
