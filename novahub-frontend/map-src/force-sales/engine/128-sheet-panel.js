@@ -9,7 +9,9 @@ if(canForceSales('updatePresence')&&presenceSharingEnabled){
 }
 let sheetDrag=null;
 let lastSheetDragMoved=false;
+let previousToggleHidden=null;
 function updateToggle(){
+  const previousRect=toggle.getBoundingClientRect();
   const expanded=!sheet.classList.contains('collapsed');
   const hidden=innerWidth<=820&&(!expanded||document.body.classList.contains('route-map-focused'));
   toggle.textContent=hidden?'Mostrar panel':'Panel';
@@ -17,6 +19,20 @@ function updateToggle(){
   toggle.setAttribute('aria-label',hidden?'Mostrar panel':'Ocultar panel');
   toggle.setAttribute('aria-expanded',String(!hidden));
   toggle.classList.toggle('mobile-sheet-reopen',hidden);
+  const nextRect=toggle.getBoundingClientRect();
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(previousToggleHidden!==null&&previousToggleHidden!==hidden&&!reducedMotion&&typeof toggle.animate==='function'&&previousRect.width&&nextRect.width){
+    const dx=previousRect.left-nextRect.left;
+    const dy=previousRect.top-nextRect.top;
+    const targetTransform=getComputedStyle(toggle).transform;
+    const startTransform=targetTransform==='none'?`translate(${dx}px,${dy}px)`:`translate(${dx}px,${dy}px) ${targetTransform}`;
+    toggle.getAnimations().forEach((animation)=>animation.cancel());
+    toggle.animate([
+      {width:`${previousRect.width}px`,height:`${previousRect.height}px`,transform:startTransform,opacity:.9},
+      {width:`${nextRect.width}px`,height:`${nextRect.height}px`,transform:targetTransform,opacity:1},
+    ],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'});
+  }
+  previousToggleHidden=hidden;
 }
 const sheetToggleObserver=new MutationObserver(updateToggle);
 sheetToggleObserver.observe(sheet,{attributes:true,attributeFilter:['class']});
