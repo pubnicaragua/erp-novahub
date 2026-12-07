@@ -26,7 +26,8 @@ export function invoiceFormData(invoice: Invoice, customerName: string): Invoice
     number: invoice.number,
     customer: customerName,
     issueDate: dateOnly(invoice.date),
-    paymentDate: dateOnly(invoice.creditTermDeadline || invoice.dueDate),
+    // Manda la fecha pactada; el límite de plazo del cliente solo si la factura no tiene fecha.
+    paymentDate: dateOnly(invoice.dueDate || invoice.creditTermDeadline),
     isCredit: String(invoice.status).toUpperCase() === 'CREDIT' || /CREDIT|CR[EÉ]DITO/i.test(String(invoice.paymentMethod || '')),
     currency: invoice.currency,
     lines: [...lines, ...extras],
