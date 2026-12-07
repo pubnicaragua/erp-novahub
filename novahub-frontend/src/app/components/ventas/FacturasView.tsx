@@ -1023,7 +1023,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     const today = new Date().toISOString().split('T')[0];
     const existingDueDate = invoice.dueDate ? String(invoice.dueDate).split('T')[0] : '';
     const { deadline } = getInvoiceCreditTerm(actionInvoice);
-    const suggestedDueDate = deadline && deadline >= today
+    // DINICO registra facturas atrasadas: se respeta el plazo desde la emisión aunque ya haya pasado.
+    const suggestedDueDate = deadline && (raisesCreditEnabled || deadline >= today)
       ? deadline
       : existingDueDate && existingDueDate >= today
         ? existingDueDate
@@ -2475,7 +2476,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                 overrideConfirmed={creditTermOverrideConfirmed || canRaiseCredit}
                 onOverrideConfirmedChange={setCreditTermOverrideConfirmed}
                 label={creditPlanEnabled ? (creditPlanCalculationMode === 'AMOUNT' ? 'Vencimiento estimado' : creditPlanCalculationMode === 'MANUAL' ? 'Vencimiento final' : 'Fecha final de vencimiento *') : 'Fecha de pago *'}
-                minDate={new Date().toISOString().split('T')[0]}
+                minDate={raisesCreditEnabled ? undefined : new Date().toISOString().split('T')[0]}
                 readOnly={creditPlanEnabled}
               />
               <div className="space-y-3 rounded-2xl border border-border/50 p-4">
@@ -2787,7 +2788,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                   label={paymentCreditPlanEnabled
                     ? (paymentCreditPlanCalculationMode === 'AMOUNT' ? 'Vencimiento estimado' : paymentCreditPlanCalculationMode === 'MANUAL' ? 'Vencimiento final' : 'Fecha final de vencimiento *')
                     : 'Fecha del saldo pendiente *'}
-                  minDate={new Date().toISOString().split('T')[0]}
+                  minDate={raisesCreditEnabled ? undefined : new Date().toISOString().split('T')[0]}
                   readOnly={paymentCreditPlanEnabled}
                 />
               )}
@@ -3056,7 +3057,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     overrideConfirmed={Boolean((localDoc as any)?.creditTermOverrideConfirmed)}
                     onOverrideConfirmedChange={(confirmed) => setLocalDoc((current: any) => ({ ...current, creditTermOverrideConfirmed: confirmed }))}
                     label="Vencimiento"
-                    minDate={new Date().toISOString().split('T')[0]}
+                    minDate={raisesCreditEnabled ? undefined : new Date().toISOString().split('T')[0]}
                     disabled={isInvoiceLocked}
                   />;
                 })()}
