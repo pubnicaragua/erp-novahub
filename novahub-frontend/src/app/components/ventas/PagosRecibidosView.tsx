@@ -2,7 +2,7 @@ import { DinicoFormButton } from './dinico/DinicoFormButton';
 import { receiptFormData } from './dinico/formData';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Plus, Search, TrendingUp, Clock, CheckCircle2, Wallet, Eye, ChevronLeft, Trash2
 } from 'lucide-react';
@@ -13,10 +13,10 @@ import { Label } from '../ui/label';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
 import { useLocalStorageState } from '../../hooks/useLocalStorageState';
-import { paymentsService, type PaymentKpiSummary } from '../../services/ventas.service';
+import { customerLoansService, paymentsService, type PaymentKpiSummary } from '../../services/ventas.service';
 import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy';
 import { toast } from '@/app/services/toast';
-import type { PaymentReceived, Customer, Invoice, CreditNote, SalesPaginationControls } from '../../types';
+import type { PaymentReceived, PaymentSourceFilter, Customer, Invoice, CreditNote, SalesPaginationControls } from '../../types';
 import { Badge } from '../ui/badge';
 import { Combobox } from '../ui/Combobox';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
@@ -61,8 +61,10 @@ interface PagosRecibidosViewProps {
   loading: boolean;
   onRefresh: () => void;
   customers?: Customer[];
-  invoices?: Invoice[];
   credits?: CreditNote[];
+  loansEnabled: boolean;
+  paymentSource: PaymentSourceFilter;
+  onPaymentSourceChange: (source: PaymentSourceFilter) => void;
   pagination?: SalesPaginationControls;
   onSearchChange?: (value: string) => void;
   dateFrom?: string;
@@ -168,10 +170,26 @@ function groupReceivedPayments(
   });
 }
 
-export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, customers = [], invoices = [], credits = [], pagination, onSearchChange, dateFrom = '', dateTo = '', selectedBranchId, onDateRangeChange, salesAlert }: PagosRecibidosViewProps) {
+type PaymentTarget = 'ADVANCE' | 'GENERAL_BALANCE' | 'INVOICE' | 'CREDIT' | 'LOAN';
+const paymentSources: Array<{ value: PaymentSourceFilter; label: string }> = [
+  { value: 'ALL', label: 'Todos los pagos' }, { value: 'DOCUMENT', label: 'Con documento' },
+  { value: 'INVOICE', label: 'Facturas' }, { value: 'CREDIT', label: 'Créditos' },
+  { value: 'LOAN', label: 'Préstamos' }, { value: 'GENERAL_BALANCE', label: 'Saldo general' },
+  { value: 'ADVANCE', label: 'Anticipos' },
+];
+
+const isLoanPayment = (payment: PaymentReceived) => payment.sourceType === 'LOAN'
+  || Boolean(payment.invoice?.customerLoan) || payment.invoice?.paymentMethod === 'CUSTOMER_LOAN';
+const paymentDocumentNumber = (payment: PaymentReceived) =>
+  payment.invoice?.customerLoan?.number || payment.invoice?.number || payment.creditNote?.number;
+
+export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, customers = [], credits = [], loansEnabled, paymentSource, onPaymentSourceChange, pagination, onSearchChange, dateFrom = '', dateTo = '', selectedBranchId, onDateRangeChange, salesAlert }: PagosRecibidosViewProps) {
   const customerAdvances = useEnabledTenantFeatures().has('SALES_CUSTOMER_ADVANCES');
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, convertBetweenCurrencies, toBaseAmount } = useCurrency();
   const { user, canPerform } = useAuth();
+  const queryClient = useQueryClient();
+  const canCollectLoans = loansEnabled && canPerform('SALES_CUSTOMER_LOANS', 'read')
+    && canPerform('SALES_CREDIT_NOTES', 'read') && canPerform('SALES_CREDIT_NOTES', 'pay');
   const salesIntegrationQuery = useSalesIntegrationPolicy();
   const salesAccountingRequired = salesIntegrationQuery.data?.accountingRequired ?? true;
   const salesFinanceEnabled = salesIntegrationQuery.data?.financeEnabled ?? true;
@@ -179,7 +197,6 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   const salesDraftStorageKey = getSalesEditorDraftKey('payment', user?.tenantId, user?.id);
   const [searchTerm, setSearchTerm] = useState('');
   const [layoutMode, setLayoutMode] = useState<'table' | 'cards'>('table');
-  const [invoiceFilter, setInvoiceFilter] = useState<'ALL' | 'WITH_INVOICE'>('ALL');
   const [isCreating, setIsCreating] = useState(false);
   const [localDoc, setLocalDoc] = useState<any>(null);
   const [paymentLines, setPaymentLines] = useState<ReceivedPaymentLine[]>([]);
@@ -197,6 +214,12 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   const hydratedDraftKeyRef = useRef<string | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
 
+  const paymentInvoicesQuery = useQuery({
+    queryKey: ['sales', 'payment-eligible-invoices', user?.tenantId, selectedBranchId, localDoc?.customerId, loansEnabled],
+    queryFn: ({ signal }) => paymentsService.getEligibleInvoices(String(localDoc.customerId), selectedBranchId || undefined, signal),
+    enabled: Boolean(localDoc?.customerId) && canPerform('SALES_PAYMENTS', 'read'),
+  });
+  const invoices = paymentInvoicesQuery.data ?? [];
   const paymentCreditsQuery = useQuery({
     queryKey: ['sales', 'payment-eligible-credits', user?.tenantId, selectedBranchId, localDoc?.customerId],
     queryFn: ({ signal }) => paymentsService.getEligibleCredits(String(localDoc.customerId), selectedBranchId || undefined, signal),
@@ -328,6 +351,9 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     : localDoc?.creditNoteId
       ? paymentCredits.find((credit) => credit.id === localDoc.creditNoteId) || (localDoc as any).creditNote
       : undefined;
+  const linkedLoanId = localDoc?.paymentTarget === 'LOAN'
+    ? invoices.find((invoice) => invoice.id === localDoc.invoiceId)?.customerLoan?.id
+    : undefined;
   const linkedInvoiceForTerm = localDoc?.invoiceId
     ? invoices.find((invoice) => invoice.id === localDoc.invoiceId)
     : localDoc?.creditNoteId
@@ -400,6 +426,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     : 0;
   const paymentPartialCreditFits = !linkedPaymentDocument
     || !localDoc?.invoiceId
+    || Boolean(linkedLoanId)
     || paymentHasActiveCredit
     || paymentRemainingBase <= paymentCreditAvailableBase + 0.01;
   const paymentPartialActive = partialPaymentEnabled && paymentPartialCreditFits;
@@ -444,12 +471,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     return () => window.clearTimeout(timeout);
   }, [highlightedAlertId]);
 
-  const filtered = groupedPayments.filter(p =>
-    (invoiceFilter === 'ALL' || Boolean(p.invoice?.number || p.creditNote?.number)) &&
-    (p.number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (p.customer?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (p.invoice?.number || '').toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filtered = groupedPayments;
 
   const colFilters = useColumnFilters();
   const filterGetters = {
@@ -460,10 +482,10 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   const filteredData = colFilters.applyTo(filtered, filterGetters);
   const hasColumnValueFilters = Object.values(colFilters.state).some((filter) => Boolean(filter.values?.length));
   const columnFilterSummaryQuery = useQuery({
-    queryKey: ['sales', 'payments-kpi-filtered-rows', user?.tenantId, searchTerm, dateFrom, dateTo, selectedBranchId],
+    queryKey: ['sales', 'payments-kpi-filtered-rows', user?.tenantId, searchTerm, dateFrom, dateTo, selectedBranchId, paymentSource],
     queryFn: ({ signal }) => fetchAllReportPages<PaymentReceived>(
       (filters) => paymentsService.getAll(filters, signal),
-      { pageSize: 5000, report: true, search: searchTerm, dateFrom, dateTo, branchId: selectedBranchId || undefined },
+      { pageSize: 5000, report: true, search: searchTerm, dateFrom, dateTo, branchId: selectedBranchId || undefined, paymentSource },
       signal,
     ),
     enabled: hasColumnValueFilters,
@@ -475,21 +497,13 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     () => groupReceivedPayments(fallbackSummaryRows || [], baseCurrency, globalRate, toBaseAmount),
     [fallbackSummaryRows, baseCurrency, globalRate, toBaseAmount],
   );
-  const summaryRowsWithoutInvoiceFilter = colFilters.applyTo(summaryGroupedPayments.filter((payment) => {
-    const search = searchTerm.toLowerCase();
-    return String(payment.number || '').toLowerCase().includes(search)
-      || (payment.customer?.name || '').toLowerCase().includes(search)
-      || (payment.invoice?.number || '').toLowerCase().includes(search);
-  }), filterGetters);
-  const fallbackFilteredSummaryRows = colFilters.applyTo(summaryRowsWithoutInvoiceFilter.filter((payment) =>
-    invoiceFilter === 'ALL' || Boolean(payment.invoice?.number || payment.creditNote?.number),
-  ), filterGetters);
+  const fallbackFilteredSummaryRows = colFilters.applyTo(summaryGroupedPayments, filterGetters);
   const isKpiSummaryLoading = hasColumnValueFilters
     ? columnFilterSummaryQuery.isPending || columnFilterSummaryQuery.isFetching
     : summaryLoading;
   const isKpiSummaryError = hasColumnValueFilters ? columnFilterSummaryQuery.isError : summaryError;
   const summaryAvailable = hasColumnValueFilters ? fallbackSummaryRows !== undefined : summaryData !== undefined;
-  const activeSummary = invoiceFilter === 'WITH_INVOICE' ? summaryData?.documented : summaryData?.all;
+  const activeSummary = summaryData?.all;
   const distinctCustomers = [...new Map(filtered.map((p) => [p.customer?.name || 'Cliente', p.customer?.name || 'Cliente'])).entries()]
     .map(([, label]) => ({ value: label, label, count: filtered.filter((p) => (p.customer?.name || 'Cliente') === label).length }));
 
@@ -535,6 +549,14 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     if (isCreating && !canPerform('SALES_PAYMENTS', 'pay')) return;
     if (!localDoc) return;
     if (!localDoc.customerId) { toast.error('Selecciona un cliente'); return; }
+    if (['INVOICE', 'CREDIT', 'LOAN'].includes(localDoc.paymentTarget) && !linkedPaymentDocument) {
+      toast.error('Selecciona un documento con saldo pendiente.');
+      return;
+    }
+    if (localDoc.paymentTarget === 'LOAN' && (!linkedLoanId || !canCollectLoans)) {
+      toast.error('Selecciona un préstamo habilitado para recibir abonos.');
+      return;
+    }
     const effectiveLines = paymentLines
       .map((line) => ({ ...line, amount: Number(line.amount || 0), reference: String(line.reference || '').trim() }))
       .filter((line) => line.amount > 0);
@@ -579,7 +601,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       toast.error('El saldo restante supera el crédito disponible del cliente. Reduce el monto del pago para habilitar Pago parcial.');
       return;
     }
-    if (linkedDocument && remainingToApplyBase > 0.01 && !localDoc.dueDate) {
+    if (linkedDocument && !linkedLoanId && remainingToApplyBase > 0.01 && !localDoc.dueDate) {
       toast.error('Indica la fecha límite para el saldo restante.');
       return;
     }
@@ -595,6 +617,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         line.currency === baseCurrency ? 1 : Number(line.exchangeRate || globalRate),
       ), 0);
     if (customerFavorAppliedBase > paymentCustomerFavorBase + 0.01) { toast.error(`El saldo a favor disponible es de ${formatConvertedAmount(paymentCustomerFavorBase, baseCurrency)}`); return; }
+    if (linkedLoanId && customerFavorAppliedBase > 0) { toast.error('Los préstamos solo admiten abonos desde Caja o Banco.'); return; }
     if (customerFavorAppliedBase > 0.01 && !localDoc.invoiceId && !localDoc.creditNoteId) { toast.error('Selecciona una factura o crédito pendiente para aplicar el saldo a favor'); return; }
     if (isGeneralBalancePayment && paymentOpeningBalanceDue <= 0.01) { toast.error('El cliente no tiene saldo general pendiente para abonar.'); return; }
     if (paymentGeneralBalanceExceeded) { toast.error(`El abono supera el saldo general pendiente de ${formatConvertedAmount(paymentOpeningBalanceDue, baseCurrency)}.`); return; }
@@ -619,7 +642,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         bankAccountId: (salesAccountingRequired || salesFinanceEnabled) && isBankPaymentMethod(firstLine.method, true) ? firstLine.bankAccountId : undefined,
         reference: hasPaymentReferenceField(firstLine.method) ? firstLine.reference : undefined,
         notes: localDoc.notes || undefined,
-        dueDate: remainingToApplyBase > 0.01 ? new Date(`${localDoc.dueDate}T12:00:00`).toISOString() : undefined,
+        dueDate: !linkedLoanId && remainingToApplyBase > 0.01 ? new Date(`${localDoc.dueDate}T12:00:00`).toISOString() : undefined,
         creditTermOverrideConfirmed: remainingToApplyBase > 0.01 ? creditTermOverrideConfirmed : undefined,
         cashRegisterId: cashRegisterId || undefined,
         cashSessionId: cashSession?.id || undefined,
@@ -627,11 +650,9 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         cardCommissionAmount: isCardPaymentMethod(firstLine.method) ? firstLine.cardCommissionAmount || undefined : undefined,
         cardCommissionAccountId: isCardPaymentMethod(firstLine.method) ? firstLine.cardCommissionAccountId || undefined : undefined,
       } as any;
-      let savedPayment: PaymentReceived;
-      if (submittedLines.length > 1) {
-        savedPayment = await paymentsService.createMixed({
-          ...payload,
-          payments: submittedLines.map((line) => ({
+      const submittedPayment = {
+        ...payload,
+        payments: submittedLines.map((line) => ({
             method: line.method,
             amount: line.amount,
             currency: line.currency,
@@ -643,11 +664,13 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
             cardCommissionPercent: !salesAccountingRequired && isCardPaymentMethod(line.method) ? line.cardCommissionPercent || undefined : undefined,
             cardCommissionAmount: isCardPaymentMethod(line.method) ? line.cardCommissionAmount || undefined : undefined,
             cardCommissionAccountId: isCardPaymentMethod(line.method) ? line.cardCommissionAccountId || undefined : undefined,
-          })),
-        } as any);
-      } else {
-        savedPayment = await paymentsService.create(payload as any);
-      }
+        })),
+      };
+      const savedPayment: PaymentReceived = linkedLoanId
+        ? await customerLoansService.applyPayment(linkedLoanId, submittedPayment)
+        : submittedLines.length > 1
+          ? await paymentsService.createMixed(submittedPayment)
+          : await paymentsService.create(payload);
       const savedRows = savedPayment.payments?.length
         ? savedPayment.payments
         : submittedLines.map((line, index) => ({
@@ -691,6 +714,8 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         payments: savedRows,
       } as PaymentReceived);
       toast.success('Pago registrado', { id: saveToastId });
+      void queryClient.invalidateQueries({ queryKey: ['sales', 'payment-eligible-invoices', user?.tenantId] });
+      void queryClient.invalidateQueries({ queryKey: ['sales', 'payment-eligible-credits', user?.tenantId] });
       clearSalesEditorDraft(salesDraftStorageKey);
       localDocRef.current = null;
       setIsCreating(false); commitLocalDoc(null); setPaymentLines([]); setMixedPaymentEnabled(false); setPartialPaymentEnabled(false); onRefresh();
@@ -702,7 +727,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     try {
       const tenantName = user?.sessionBranding?.name || user?.tenantName || 'Mi Empresa';
       const paymentRows = row.payments?.length ? row.payments : [row];
-      const documentReference = row.invoice?.number || row.creditNote?.number || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Saldo general del cliente' : 'Anticipo');
+      const documentReference = paymentDocumentNumber(row) || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Saldo general del cliente' : 'Anticipo');
       const sameCurrency = paymentRows.every((payment) => String(payment.currency || '').toUpperCase() === String(paymentRows[0]?.currency || '').toUpperCase());
       const voucherCurrency = sameCurrency ? paymentRows[0]?.currency || row.currency : baseCurrency;
       const voucherRate = sameCurrency ? Number(paymentRows[0]?.exchangeRate || 1) : 1;
@@ -753,10 +778,8 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     }
   };
 
-  // Invoices filtered by selected customer
-  const customerInvoices = localDoc?.customerId
-    ? invoices.filter(i => i.customerId === localDoc.customerId && ['PENDING', 'PARTIAL', 'OVERDUE', 'CREDIT'].includes((i.status || '').toUpperCase()))
-    : [];
+  const customerInvoices = invoices.filter((invoice) => !invoice.customerLoan);
+  const customerLoans = invoices.filter((invoice) => invoice.customerLoan?.id);
 
   const setPaymentDocument = (kind: 'invoice' | 'creditNote', id: string) => {
     const document = kind === 'invoice'
@@ -800,7 +823,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     setCreditTermOverrideConfirmed(false);
     setLocalDoc({
       ...localDoc,
-      paymentTarget: id ? kind === 'invoice' ? 'INVOICE' : 'CREDIT' : 'ADVANCE',
+      paymentTarget: kind === 'creditNote' ? 'CREDIT' : localDoc.paymentTarget === 'LOAN' ? 'LOAN' : 'INVOICE',
       balanceApplicationType: '',
       invoiceId: kind === 'invoice' ? id : '',
       creditNoteId: kind === 'creditNote' ? id : '',
@@ -811,7 +834,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     });
   };
 
-  const setPaymentTarget = (target: 'ADVANCE' | 'GENERAL_BALANCE' | 'INVOICE' | 'CREDIT') => {
+  const setPaymentTarget = (target: PaymentTarget) => {
     const nextIsGeneral = target === 'GENERAL_BALANCE';
     const currentLine = paymentLines[0] || paymentLine('CASH');
     const nextMethod = currentLine.method === 'CUSTOMER_BALANCE' ? 'CASH' : currentLine.method;
@@ -857,9 +880,10 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           {formatConvertedAmount(Number(val || 0), row.currency, row.exchangeRate)}
         </span>)
     },
-    { key: 'reference', header: 'Referencia / Documento', render: (val, row) => <span className="text-xs font-bold text-primary">{row.invoice?.number || row.creditNote?.number || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : val || 'Anticipo')}</span> },
+    { key: 'reference', header: 'Referencia / Documento', render: (val, row) => <span className="text-xs font-bold text-primary">{paymentDocumentNumber(row) || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : val || 'Anticipo')}</span> },
     {
       key: 'sourceType', header: 'Origen', width: '180px', render: (_val, row) => {
+        if (isLoanPayment(row)) return <Badge variant="secondary">Préstamo</Badge>;
         if (row.creditNote?.number) return <Badge className="border-none bg-primary/10 px-2 py-0.5 text-[9px] font-black text-primary">Crédito</Badge>;
         if (!row.invoice?.number) return <span className="text-xs text-muted-foreground">{row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Saldo general' : 'Sin documento'}</span>;
           const isCashSale = String(row.invoice?.sourceType ?? row.sourceType ?? '').toUpperCase() === 'CASH_SALE'
@@ -959,7 +983,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           <SalesActionTooltips documentLabel="pago recibido"><div className="flex items-center gap-3" data-tour="sales-form-actions">
             <SalesViewTutorial view="payments" context="form" />
             {canPerform('SALES_PAYMENTS', 'pay') && (
-            <Button className="rounded-xl bg-primary shadow-xl shadow-primary/20 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-6" onClick={handleSave} disabled={paymentCustomerFavorExceeded || paymentGeneralBalanceExceeded || paymentChangeUnsupported || Boolean(cashRegisterId && (cashLoading || !cashSession)) || (paymentTermOverrideRequired && !creditTermOverrideConfirmed) || (Boolean(linkedPaymentDocument) && paymentRemainingBase > 0.01 && (!partialPaymentEnabled || !paymentPartialCreditFits || !localDoc.dueDate)) || !paymentLines.some((line) => Number(line.amount || 0) > 0) || paymentLines.some((line) => requiresPaymentReference(line.method) && !String(line.reference || '').trim()) || (salesAccountingRequired && paymentLines.some((line) => requiresManualPaymentAccount(line.method) && !line.accountId)) || (salesAccountingRequired && paymentLines.some((line) => isBankPaymentMethod(line.method, true) && !line.bankAccountId))}>
+            <Button className="rounded-xl bg-primary shadow-xl shadow-primary/20 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-6" onClick={handleSave} disabled={paymentCustomerFavorExceeded || paymentGeneralBalanceExceeded || paymentChangeUnsupported || Boolean(cashRegisterId && (cashLoading || !cashSession)) || (paymentTermOverrideRequired && !creditTermOverrideConfirmed) || (Boolean(linkedPaymentDocument) && paymentRemainingBase > 0.01 && (!partialPaymentEnabled || !paymentPartialCreditFits || (!linkedLoanId && !localDoc.dueDate))) || !paymentLines.some((line) => Number(line.amount || 0) > 0) || paymentLines.some((line) => requiresPaymentReference(line.method) && !String(line.reference || '').trim()) || (salesAccountingRequired && paymentLines.some((line) => requiresManualPaymentAccount(line.method) && !line.accountId)) || (salesAccountingRequired && paymentLines.some((line) => isBankPaymentMethod(line.method, true) && !line.bankAccountId))}>
               Confirmar Pago
             </Button>
             )}
@@ -981,23 +1005,28 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                     placeholder="Seleccionar Cliente" 
                   /></div>
                 <div><p className="text-[10px] text-muted-foreground mb-1">Destino del pago</p>
-                  <Select value={localDoc.paymentTarget || (localDoc.invoiceId ? 'INVOICE' : localDoc.creditNoteId ? 'CREDIT' : isGeneralBalancePayment ? 'GENERAL_BALANCE' : 'ADVANCE')} onValueChange={(value) => setPaymentTarget(value as 'ADVANCE' | 'GENERAL_BALANCE' | 'INVOICE' | 'CREDIT')}>
+                  <Select value={localDoc.paymentTarget || (localDoc.invoiceId ? 'INVOICE' : localDoc.creditNoteId ? 'CREDIT' : isGeneralBalancePayment ? 'GENERAL_BALANCE' : 'ADVANCE')} onValueChange={(value) => setPaymentTarget(value as PaymentTarget)}>
                     <SelectTrigger className="h-9 w-full min-w-0 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="ADVANCE">Anticipo del cliente</SelectItem><SelectItem value="GENERAL_BALANCE">Abono al saldo general</SelectItem><SelectItem value="INVOICE">Factura</SelectItem><SelectItem value="CREDIT">Crédito</SelectItem></SelectContent>
+                    <SelectContent><SelectItem value="ADVANCE">Anticipo del cliente</SelectItem><SelectItem value="GENERAL_BALANCE">Abono al saldo general</SelectItem><SelectItem value="INVOICE">Factura</SelectItem><SelectItem value="CREDIT">Crédito</SelectItem>{canCollectLoans && <SelectItem value="LOAN">Préstamo</SelectItem>}</SelectContent>
                   </Select>
                 </div>
-                {localDoc.paymentTarget === 'INVOICE' && <div><p className="text-[10px] text-muted-foreground mb-1">Factura pendiente</p>
-                  <Combobox options={customerInvoices.map(i => ({
-                    label: `${i.number} — ${formatConvertedAmount(Number(i.balance || 0), i.currency, i.exchangeRate)} pend.`,
+                {(localDoc.paymentTarget === 'INVOICE' || localDoc.paymentTarget === 'LOAN') && <div><p className="text-[10px] text-muted-foreground mb-1">{localDoc.paymentTarget === 'LOAN' ? 'Préstamo pendiente' : 'Factura pendiente'}</p>
+                  <Combobox options={(localDoc.paymentTarget === 'LOAN' && canCollectLoans ? customerLoans : localDoc.paymentTarget === 'INVOICE' ? customerInvoices : []).map(i => ({
+                    label: `${i.customerLoan?.number || i.number} — ${formatConvertedAmount(Number(i.balance || 0), i.currency, i.exchangeRate)} pend.`,
                     value: i.id,
                   }))}
-                    value={localDoc.invoiceId} onChange={(val) => setPaymentDocument('invoice', val)} placeholder="Selecciona una factura" /></div>}
+                    value={localDoc.invoiceId} onChange={(val) => setPaymentDocument('invoice', val)}
+                    placeholder={localDoc.paymentTarget === 'LOAN' ? 'Selecciona un préstamo' : 'Selecciona una factura'}
+                    disabled={!localDoc.customerId || paymentInvoicesQuery.isLoading}
+                    emptyMessage={paymentInvoicesQuery.isError ? 'No se pudieron cargar los saldos pendientes.' : 'El cliente no tiene saldos pendientes de este tipo.'} /></div>}
                 {localDoc.paymentTarget === 'CREDIT' && <div><p className="text-[10px] text-muted-foreground mb-1">Crédito pendiente</p>
                   <Combobox options={paymentCredits.filter((credit) => credit.customerId === localDoc.customerId && ['ACTIVE', 'ISSUED', 'PARTIAL', 'APPLIED'].includes(String(credit.status || '').toUpperCase()) && Number(credit.balance ?? credit.total ?? 0) > 0).map((credit) => ({
                     label: `${credit.number} — ${formatConvertedAmount(Number(credit.balance ?? credit.total ?? 0), credit.currency, credit.exchangeRate)} pend.`,
                     value: credit.id,
                   }))}
-                    value={localDoc.creditNoteId} onChange={(val) => setPaymentDocument('creditNote', val)} placeholder="Selecciona un crédito" /></div>}
+                    value={localDoc.creditNoteId} onChange={(val) => setPaymentDocument('creditNote', val)} placeholder="Selecciona un crédito"
+                    disabled={!localDoc.customerId || paymentCreditsQuery.isLoading}
+                    emptyMessage={paymentCreditsQuery.isError ? 'No se pudieron cargar los créditos pendientes.' : 'El cliente no tiene créditos pendientes.'} /></div>}
                 {isGeneralBalancePayment && <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.05] p-3 sm:col-span-2">
                   <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">Saldo general pendiente</p>
                   <p className="mt-1 text-sm font-black tabular-nums text-foreground">{formatConvertedAmount(paymentOpeningBalanceDue, baseCurrency)}</p>
@@ -1013,7 +1042,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">Liquidación del documento</p><p className="mt-1 text-xs text-muted-foreground">Puedes registrar solo una parte y completar el saldo después.</p></div>
                   </div>
-                  {partialPaymentEnabled && paymentRemainingBase > 0.01 && <div className="mt-3 max-w-lg"><CreditTermDateField
+                  {!linkedLoanId && partialPaymentEnabled && paymentRemainingBase > 0.01 && <div className="mt-3 max-w-lg"><CreditTermDateField
                     issueDate={linkedInvoiceForTerm?.date}
                     creditDays={linkedInvoiceCustomer?.creditDays}
                     savedDeadline={(linkedInvoiceForTerm as any)?.creditTermDeadline}
@@ -1064,7 +1093,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                   {paymentLines.map((line, index) => (
                     <div key={`${index}-${line.method}`} className="rounded-xl border border-border/60 bg-background/70 p-3">
                       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,10rem)_minmax(7rem,10rem)_auto] sm:items-start">
-                        <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p><Select value={line.method} onValueChange={(nextMethod) => handlePaymentMethodChange(index, nextMethod as ReceivedPaymentLine['method'])}><SelectTrigger size="sm" className="h-9 w-full rounded-lg border-input bg-background px-2 text-xs font-bold uppercase"><SelectValue /></SelectTrigger><SelectContent>{methodOptions.filter((method) => method.value !== 'CUSTOMER_BALANCE' || (!isGeneralBalancePayment && paymentCustomerFavorBase > 0.01 && Boolean(localDoc.invoiceId || localDoc.creditNoteId))).map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}</SelectContent></Select></div>
+                        <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p><Select value={line.method} onValueChange={(nextMethod) => handlePaymentMethodChange(index, nextMethod as ReceivedPaymentLine['method'])}><SelectTrigger size="sm" className="h-9 w-full rounded-lg border-input bg-background px-2 text-xs font-bold uppercase"><SelectValue /></SelectTrigger><SelectContent>{methodOptions.filter((method) => method.value !== 'CUSTOMER_BALANCE' || (!linkedLoanId && !isGeneralBalancePayment && paymentCustomerFavorBase > 0.01 && Boolean(localDoc.invoiceId || localDoc.creditNoteId))).map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}</SelectContent></Select></div>
                         <CurrencySelector value={line.currency} baseCurrency={baseCurrency} exchangeRate={globalRate} label="Moneda" disabled={line.method === 'CUSTOMER_BALANCE'} onChange={(nextCurrency) => setPaymentLines((current) => current.map((item, itemIndex) => {
                           if (itemIndex !== index) return item;
                           const previousRate = item.currency === baseCurrency ? 1 : Number(item.exchangeRate || globalRate);
@@ -1134,7 +1163,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           ? originalCollectedAmounts.map((summary) => <SalesKpiCard key={`collected-${summary.currency}`} title={`Total Recaudado (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} icon={TrendingUp} color="text-primary" bg="bg-primary/10" />)
           : <SalesKpiCard title={`Total Recaudado (${displayCurrency})`} value={formatConvertedAmount(totalCollectedInDisplayCurrency, baseCurrency)} icon={TrendingUp} color="text-primary" bg="bg-primary/10" />}
         <SalesKpiCard title="Pagos" value={summaryAvailable ? hasColumnValueFilters ? fallbackFilteredSummaryRows.length : Number(activeSummary?.count || 0) : '—'} icon={CheckCircle2} color="text-primary" bg="bg-primary/10" />
-        <SalesKpiCard title="Con documento" value={summaryAvailable ? hasColumnValueFilters ? summaryRowsWithoutInvoiceFilter.filter(p => p.invoice?.number || p.creditNote?.number).length : Number(summaryData?.documented.count || 0) : '—'} icon={Clock} color="text-primary" bg="bg-primary/10" active={invoiceFilter === 'WITH_INVOICE'} onClick={() => setInvoiceFilter(invoiceFilter === 'WITH_INVOICE' ? 'ALL' : 'WITH_INVOICE')} />
+        <SalesKpiCard title="Con documento" value={summaryAvailable ? hasColumnValueFilters ? fallbackFilteredSummaryRows.filter(p => p.invoiceId || p.creditNoteId).length : Number(summaryData?.documented.count || 0) : '—'} icon={Clock} color="text-primary" bg="bg-primary/10" active={paymentSource === 'DOCUMENT'} onClick={() => onPaymentSourceChange(paymentSource === 'DOCUMENT' ? 'ALL' : 'DOCUMENT')} />
         <SalesKpiCard title="Método Principal" value={summaryAvailable ? mainMethod : '—'} icon={Wallet} color="text-primary" bg="bg-primary/10" />
         </div>
       </div>
@@ -1143,6 +1172,12 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
             <ViewLayoutSelect preferenceKey="sales.received-payments" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de pagos recibidos" />
             <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
+            <Select value={paymentSource} onValueChange={(value) => onPaymentSourceChange(value as PaymentSourceFilter)}>
+              <SelectTrigger aria-label="Filtrar pagos por origen" className="h-10 w-full sm:w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>{paymentSources.filter(({ value }) => value !== 'LOAN' || loansEnabled).map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}</SelectContent>
+            </Select>
             <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
               <Input placeholder="Buscar pago..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest w-full sm:w-80" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
             {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} />}
@@ -1242,13 +1277,13 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                 <div className="rounded-xl border border-border/50 bg-muted/10 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente</p><p className="mt-1 break-words text-sm font-bold">{detailPayment.customer?.name || 'Cliente'}</p></div>
                 <div className="rounded-xl border border-border/50 bg-muted/10 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha</p><p className="mt-1 text-sm font-bold">{formatCivilDateTime(detailPayment.date, detailPayment.createdAt) || '—'}</p></div>
                 <div className="rounded-xl border border-border/50 bg-muted/10 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Método</p><p className="mt-1 text-sm font-bold">{paymentMethodLabel(String(detailPayment.method || '').toUpperCase())}</p></div>
-                <div className="rounded-xl border border-border/50 bg-muted/10 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Documento / destino</p><p className="mt-1 break-words text-sm font-bold text-primary">{detailPayment.invoice?.number || detailPayment.creditNote?.number || (detailPayment.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general del cliente' : detailPayment.reference || 'Anticipo')}</p></div>
+                <div className="rounded-xl border border-border/50 bg-muted/10 p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Documento / destino</p><p className="mt-1 break-words text-sm font-bold text-primary">{paymentDocumentNumber(detailPayment) || (detailPayment.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general del cliente' : detailPayment.reference || 'Anticipo')}</p></div>
               </div>
 
               <div className="space-y-3 rounded-2xl border border-border/50 p-4">
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Información de conciliación</p>
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
-                  <div><p className="text-[10px] text-muted-foreground">Origen</p><p className="mt-1 font-semibold">{detailPayment.sourceLabel || (detailPayment.invoice?.number ? 'Factura' : detailPayment.creditNote?.number ? 'Crédito' : detailPayment.balanceApplicationType === 'GENERAL_BALANCE' ? 'Saldo general del cliente' : 'Anticipo')}</p></div>
+                  <div><p className="text-[10px] text-muted-foreground">Origen</p><p className="mt-1 font-semibold">{isLoanPayment(detailPayment) ? "Préstamo" : detailPayment.sourceLabel || (detailPayment.invoice?.number ? 'Factura' : detailPayment.creditNote?.number ? 'Crédito' : detailPayment.balanceApplicationType === 'GENERAL_BALANCE' ? 'Saldo general del cliente' : 'Anticipo')}</p></div>
                   <div><p className="text-[10px] text-muted-foreground">Referencia</p><p className="mt-1 break-words font-semibold">{detailPayment.reference || 'Sin referencia'}</p></div>
                   <div><p className="text-[10px] text-muted-foreground">Cuenta contable</p><p className="mt-1 break-words font-semibold">{(detailPayment as any).account?.name || detailPayment.accountId || 'No especificada'}</p></div>
                   <div><p className="text-[10px] text-muted-foreground">Banco</p><p className="mt-1 break-words font-semibold">{detailPayment.bankAccount?.bankName || detailPayment.bankAccount?.accountNumber || detailPayment.bankAccountId || 'No especificado'}</p></div>

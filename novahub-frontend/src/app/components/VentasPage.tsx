@@ -29,7 +29,7 @@ import {
 } from '../services/ventas.service';
 import type { 
   Customer, Estimate, SalesOrder, Invoice, Employee,
-  PaymentReceived, RecurringInvoice, SalesReturn,
+  PaymentReceived, PaymentSourceFilter, RecurringInvoice, SalesReturn,
   CreditNote, CreditDocument, Product
 } from '../types';
 import type { SalesPageSize, SalesPaginationControls } from '../types';
@@ -90,8 +90,10 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     && user.enabledModules.some((module: string) => isEnterpriseModuleInFamily(module, 'HR'));
   const leadCapabilities = useTenantQuery(['sales', 'business-leads-capabilities'], (signal) => businessLeadsService.getCapabilities(signal), { staleTime: 5 * 60_000, retry: 0, enabled: canPerform('SALES_LEADS', 'view') });
   const leadsEnabled = Boolean(leadCapabilities.data?.enabled);
-  const customerLoansCapability = useTenantQuery<{ enabled: boolean }>(['sales', 'customer-loans-config', selectedBranchId || 'active-branch'], (signal) => customerLoansService.getConfig(signal), { staleTime: 60_000, retry: 0, enabled: canPerform('SALES_CUSTOMER_LOANS', 'view') });
+  const customerLoansCapability = useTenantQuery<{ enabled: boolean }>(['sales', 'customer-loans-config', selectedBranchId || 'active-branch'], (signal) => customerLoansService.getConfig(signal), { staleTime: 60_000, retry: 0, enabled: canPerform('SALES_CUSTOMER_LOANS', 'view') || canPerform('SALES_PAYMENTS', 'read') });
   const customerLoansEnabled = Boolean(customerLoansCapability.data?.enabled);
+  const [paymentSource, setPaymentSource] = useState<PaymentSourceFilter>('ALL');
+  const activePaymentSource = paymentSource === 'LOAN' && !customerLoansEnabled ? 'ALL' : paymentSource;
   const canViewSalesSection = useCallback((sectionId: string) => {
     const section = SALES_SECTIONS.find((candidate) => candidate.id === sectionId);
     if (sectionId === 'vendedores' && hrSellerDirectoryEnabled) return false;
@@ -219,7 +221,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     || (activeSection === 'facturas' && canPerform('SALES_INVOICES', 'sendToCredit'));
   const needsGenericCustomersCatalog = needsCatalogs && !needsCreditCapacity;
   const needsProducts = ['estimaciones', 'ordenes-venta', 'facturas', 'facturas-recurrentes', 'devoluciones-venta', 'notas-credito'].includes(activeSection);
-  const needsInvoices = ['ordenes-venta', 'facturas', 'pagos-recibidos', 'devoluciones-venta'].includes(activeSection);
+  const needsInvoices = ['ordenes-venta', 'facturas', 'devoluciones-venta'].includes(activeSection);
   const branchFilter = selectedBranchId ? { branchId: selectedBranchId } : {};
   const customersPage = pageFor('clientes');
   const estimatesPage = pageFor('estimaciones');
@@ -230,13 +232,8 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
   const recurringPage = pageFor('facturas-recurrentes');
   const returnsPage = pageFor('devoluciones-venta');
   const creditNotesPage = pageFor('notas-credito');
-  const isPaymentDocumentCatalog = activeSection === 'pagos-recibidos';
   const isReturnInvoiceCatalog = activeSection === 'devoluciones-venta';
-  const invoiceQueryPage = isPaymentDocumentCatalog
-    ? { page: 1, pageSize: 200 }
-    : isReturnInvoiceCatalog
-      ? { page: 1, pageSize: 200 }
-    : invoicesPage;
+  const invoiceQueryPage = isReturnInvoiceCatalog ? { page: 1, pageSize: 200 } : invoicesPage;
   const customersDates = dateFor('clientes');
   const estimatesDates = dateFor('estimaciones');
   const ordersDates = dateFor('ordenes-venta');
@@ -304,12 +301,10 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     staleTime: 30_000,
   });
   const invoicesQuery = useQuery({
-    queryKey: isPaymentDocumentCatalog || isReturnInvoiceCatalog
-      ? ['sales', isReturnInvoiceCatalog ? 'invoices-return-catalog' : 'invoices-payment-catalog', tenantKey, selectedBranchId]
+    queryKey: isReturnInvoiceCatalog
+      ? ['sales', 'invoices-return-catalog', tenantKey, selectedBranchId]
       : ['sales', 'invoices', tenantKey, invoiceQueryPage.page, invoiceQueryPage.pageSize, searchFor('facturas'), invoicesDates.dateFrom, invoicesDates.dateTo, selectedBranchId],
-    queryFn: ({ signal }) => isPaymentDocumentCatalog
-      ? invoicesService.getAll({ page: 1, pageSize: 200, ...branchFilter }, signal)
-      : isReturnInvoiceCatalog
+    queryFn: ({ signal }) => isReturnInvoiceCatalog
         ? invoicesService.getAll({ page: 1, pageSize: 200, excludeReturned: true, ...branchFilter }, signal)
       : invoicesService.getAll({ page: invoiceQueryPage.page, pageSize: invoiceQueryPage.pageSize, search: searchFor('facturas'), ...invoicesDates, ...branchFilter }, signal),
     enabled: canViewSalesSection('facturas') && needsInvoices,
@@ -322,14 +317,14 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     staleTime: 30_000,
   });
   const paymentsQuery = useQuery({
-    queryKey: ['sales', 'payments', tenantKey, paymentsPage.page, paymentsPage.pageSize, searchFor('pagos-recibidos'), paymentsDates.dateFrom, paymentsDates.dateTo, selectedBranchId],
-    queryFn: ({ signal }) => paymentsService.getAll({ page: paymentsPage.page, pageSize: paymentsPage.pageSize, search: searchFor('pagos-recibidos'), ...paymentsDates, ...branchFilter }, signal),
+    queryKey: ['sales', 'payments', tenantKey, paymentsPage.page, paymentsPage.pageSize, searchFor('pagos-recibidos'), paymentsDates.dateFrom, paymentsDates.dateTo, selectedBranchId, activePaymentSource],
+    queryFn: ({ signal }) => paymentsService.getAll({ page: paymentsPage.page, pageSize: paymentsPage.pageSize, search: searchFor('pagos-recibidos'), ...paymentsDates, ...branchFilter, paymentSource: activePaymentSource }, signal),
     enabled: canViewSalesSection('pagos-recibidos') && activeSection === 'pagos-recibidos',
     placeholderData: keepPreviousData,
   });
   const paymentsSummaryQuery = useQuery({
-    queryKey: ['sales', 'payments-kpi-summary', tenantKey, searchFor('pagos-recibidos'), paymentsDates.dateFrom, paymentsDates.dateTo, selectedBranchId],
-    queryFn: ({ signal }) => paymentsService.getSummary({ search: searchFor('pagos-recibidos'), ...paymentsDates, ...branchFilter }, signal),
+    queryKey: ['sales', 'payments-kpi-summary', tenantKey, searchFor('pagos-recibidos'), paymentsDates.dateFrom, paymentsDates.dateTo, selectedBranchId, activePaymentSource],
+    queryFn: ({ signal }) => paymentsService.getSummary({ search: searchFor('pagos-recibidos'), ...paymentsDates, ...branchFilter, paymentSource: activePaymentSource }, signal),
     enabled: canViewSalesSection('pagos-recibidos') && activeSection === 'pagos-recibidos',
     staleTime: 30_000,
   });
@@ -489,7 +484,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     ordenes: filterByBranch(data.ordenes),
     facturas: filterByBranch(data.facturas),
     recurrentes: filterByBranch(data.recurrentes),
-    pagos: filterByBranch(data.pagos),
+    pagos: data.pagos,
     // El API de devoluciones ya aplica branchId y el alcance de almacenes.
     // Evita filtrarlas otra vez con el catálogo local, que puede no reflejar
     // todos los almacenes asociados y dejar la tabla vacía aunque los KPI sí cuenten registros.
@@ -737,7 +732,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
                 <FacturasRecurrentesView data={filteredData.recurrentes} summaryData={recurringSummaryQuery.data} summaryLoading={recurringSummaryQuery.isPending || recurringSummaryQuery.isFetching} summaryError={recurringSummaryQuery.isError} loading={loading} onRefresh={fetchData} customers={filteredData.clientes} products={data.productos} productsLoading={productCatalogLoading} productsError={productCatalogError} warehouses={data.warehouses} pagination={pagination.recurrentes} onSearchChange={(value) => updateSearch('facturas-recurrentes', value)} dateFrom={recurringDates.dateFrom} dateTo={recurringDates.dateTo} onDateRangeChange={(from, to) => updateDateRange('facturas-recurrentes', from, to)} salesAlert={salesAlert || undefined} />
               )}
               {activeSection === 'pagos-recibidos' && (
-                <PagosRecibidosView data={filteredData.pagos} summaryData={paymentsSummaryQuery.data} summaryLoading={paymentsSummaryQuery.isPending || paymentsSummaryQuery.isFetching} summaryError={paymentsSummaryQuery.isError} loading={loading} onRefresh={fetchData} customers={filteredData.clientes} invoices={filteredData.facturas} pagination={pagination.pagos} onSearchChange={(value) => updateSearch('pagos-recibidos', value)} dateFrom={paymentsDates.dateFrom} dateTo={paymentsDates.dateTo} selectedBranchId={selectedBranchId || ''} onDateRangeChange={(from, to) => updateDateRange('pagos-recibidos', from, to)} salesAlert={salesAlert || undefined} />
+                <PagosRecibidosView data={filteredData.pagos} summaryData={paymentsSummaryQuery.data} summaryLoading={paymentsSummaryQuery.isPending || paymentsSummaryQuery.isFetching} summaryError={paymentsSummaryQuery.isError} loading={loading} onRefresh={fetchData} customers={filteredData.clientes} loansEnabled={customerLoansEnabled} paymentSource={activePaymentSource} onPaymentSourceChange={(source) => { setPaymentSource(source); updatePage("pagos-recibidos", 1); }} pagination={pagination.pagos} onSearchChange={(value) => updateSearch('pagos-recibidos', value)} dateFrom={paymentsDates.dateFrom} dateTo={paymentsDates.dateTo} selectedBranchId={selectedBranchId || ''} onDateRangeChange={(from, to) => updateDateRange('pagos-recibidos', from, to)} salesAlert={salesAlert || undefined} />
               )}
               {activeSection === 'devoluciones-venta' && (
                 <DevolucionesView data={filteredData.devoluciones} summaryData={returnsSummaryQuery.data} summaryLoading={returnsSummaryQuery.isPending || returnsSummaryQuery.isFetching} summaryError={returnsSummaryQuery.isError} loading={loading} onRefresh={fetchData} customers={filteredData.clientes} invoices={filteredData.facturas} products={data.productos} warehouses={data.warehouses} pagination={pagination.devoluciones} onSearchChange={(value) => updateSearch('devoluciones-venta', value)} dateFrom={returnsDates.dateFrom} dateTo={returnsDates.dateTo} selectedBranchId={selectedBranchId || ''} onDateRangeChange={(from, to) => updateDateRange('devoluciones-venta', from, to)} targetReturnId={targetReturnId} onClearTargetReturnId={() => setTargetReturnId(null)} onCreated={handleCreatedReturn} salesAlert={salesAlert || undefined} />

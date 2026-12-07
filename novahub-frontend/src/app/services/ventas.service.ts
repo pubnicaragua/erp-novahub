@@ -445,6 +445,10 @@ export const paymentsService = {
     params: { customerId, ...(branchId ? { branchId } : {}) },
     signal,
   }),
+  getEligibleInvoices: (customerId: string, branchId?: string, signal?: AbortSignal) => api.get<Invoice[]>('/sales/payments/eligible-invoices', {
+    params: { customerId, ...(branchId ? { branchId } : {}) },
+    signal,
+  }),
   getById: (id: string, signal?: AbortSignal) => api.get<PaymentReceived>(`/sales/payments/${id}`, signal ? { signal } : undefined),
   create: (data: Partial<PaymentReceived> & { cashRegisterId?: string; cashSessionId?: string; dueDate?: string; creditTermOverrideConfirmed?: boolean }, idempotencyKey?: string) => api.idempotentPost<PaymentReceived>('/sales/payments', data, idempotencyKey),
   createMixed: (data: Partial<PaymentReceived> & { cashRegisterId?: string; cashSessionId?: string; dueDate?: string; creditTermOverrideConfirmed?: boolean; payments: Array<{ method: string; amount: number; currency?: 'NIO' | 'USD'; exchangeRate?: number; accountId?: string; bankAccountId?: string; cardCommissionPercent?: number; reference?: string; notes?: string }> }, idempotencyKey?: string) =>

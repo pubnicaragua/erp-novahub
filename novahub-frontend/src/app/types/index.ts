@@ -22,6 +22,7 @@ export interface PaginatedResponse<T> {
 
 export interface ApiFilters {
   search?: string;
+  paymentSource?: PaymentSourceFilter;
   /** Códigos/SKU separados por coma para resolver coincidencias exactas en cargas masivas. */
   codes?: string;
   categoryId?: string;
@@ -517,6 +518,7 @@ export interface SalesOrderItem {
 
 // ---- Invoices ----
 export interface Invoice {
+  customerLoan?: { id?: string; number: string } | null;
   id: string;
   tenantId: string;
   number: string;
@@ -695,6 +697,8 @@ export interface CustomerCreditInstallment {
   remindersEnabled?: boolean;
   allocations?: Array<{ id: string; principalAmount: number | string; interestAmount: number | string }>;
 }
+
+export type PaymentSourceFilter = 'ALL' | 'DOCUMENT' | 'INVOICE' | 'CREDIT' | 'LOAN' | 'GENERAL_BALANCE' | 'ADVANCE';
 
 export interface PaymentReceived {
   id: string;
