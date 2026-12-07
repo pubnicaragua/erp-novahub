@@ -2294,6 +2294,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
           })()}
         </div>
       ) },
+    ...(fuelTrace ? [{ key: 'supplierOrderCode', header: 'Pedido proveedor', width: '150px',
+      render: (_v: any, row: any) => <span className="font-mono text-xs font-bold">{row.supplierOrderCode || '-'}</span> }] as ColumnDef<PurchaseOrder>[] : []),
     { key: 'supplier', header: 'Proveedor',
       headerExtra: <ColumnFilterMenu label="Proveedor" options={distinctSuppliers} selected={colFilters.state.supplier?.values || []} onSelect={(values) => colFilters.setValues('supplier', values)} sort={colFilters.state.supplier?.sort || null} onSort={(sort) => colFilters.setSort('supplier', sort)} />,
       render: (_v, row) => <span className="font-bold text-sm">{row.supplier?.name||'-'}</span> },
@@ -2303,6 +2305,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     { key: 'itemCount', header: 'Ítems', width: '90px',
       headerExtra: <ColumnFilterMenu label="Ítems" options={itemCountOptions} selected={colFilters.state.itemCount?.values || []} onSelect={(values) => colFilters.setValues('itemCount', values)} sort={colFilters.state.itemCount?.sort || null} onSort={(sort) => colFilters.setSort('itemCount', sort)} sortType="number" />,
       render: (_val, row) => <span className="font-bold tabular-nums text-sm">{row.items?.length || 0}</span> },
+    ...(fuelTrace ? [{ key: 'quantityTotal', header: 'Galones', width: '120px',
+      render: (_v: any, row: any) => <span className="font-bold tabular-nums text-sm">{(row.items || []).reduce((sum: number, item: any) => sum + Number(item.quantity || 0), 0).toLocaleString('es-NI', { maximumFractionDigits: 3 })}</span> }] as ColumnDef<PurchaseOrder>[] : []),
     { key: 'total',    header: 'Total',     width: '130px',
       headerExtra: <ColumnFilterMenu label="Total" sort={colFilters.state.total?.sort || null} onSort={(sort) => colFilters.setSort('total', sort)} />,
       render: (val, row) => (
