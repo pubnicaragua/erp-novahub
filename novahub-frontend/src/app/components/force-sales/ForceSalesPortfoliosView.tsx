@@ -773,16 +773,16 @@ export function ForceSalesPortfoliosView({
           });
           const renderCustomerActions = (record: (typeof customerRows)[number]) => (
             <>
-              {record.active && canReadCustomerBalances && <Button size="sm" variant="outline" className="h-9 min-w-0 flex-1 shrink-0 sm:flex-none" aria-label={`Ver historial de ${getCustomerDisplayName(record.customer)}`} onClick={() => setCustomerHistoryTarget({ id: record.customer.id, name: getCustomerDisplayName(record.customer) })}><History className="mr-1.5 size-4" />Historial</Button>}
-              {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 min-w-[9rem] flex-1 shrink-0 sm:flex-none" onClick={() => void openLocateDialog(portfolio, record.row, openRouteId)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
+              {record.active && canReadCustomerBalances && <Button size="sm" variant="outline" className="h-9 w-full min-w-0 sm:w-auto sm:shrink-0" aria-label={`Ver historial de ${getCustomerDisplayName(record.customer)}`} onClick={() => setCustomerHistoryTarget({ id: record.customer.id, name: getCustomerDisplayName(record.customer) })}><History className="mr-1.5 size-4" />Historial</Button>}
+              {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 w-full min-w-0 sm:w-auto sm:shrink-0" onClick={() => void openLocateDialog(portfolio, record.row, openRouteId)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
               {openRouteId && canUpdateRoute && record.active && record.row.hasMapLocation && record.row.mapPointId && !routeStopIds.has(String(record.row.mapPointId)) && (
-                <Button size="sm" variant="outline" className="h-9 flex-1 shrink-0 sm:flex-none" disabled={addingRouteCustomerId !== null || refreshingRouteId !== null}
+                <Button size="sm" variant="outline" className="col-span-2 h-9 w-full min-w-0 sm:col-span-1 sm:w-auto sm:shrink-0" disabled={addingRouteCustomerId !== null || refreshingRouteId !== null}
                   onClick={() => void addLocatedCustomerToRoute(portfolio.id, record.customer.id, openRouteId)}>
                   <Route className="mr-1.5 size-4" />Agregar a ruta
                 </Button>
               )}
-              {record.canOfferTransfer && <div className="flex min-w-0 max-w-full flex-1 items-center gap-1.5 xl:flex-none">
-                <select aria-label={`Cartera destino para ${getCustomerDisplayName(record.customer)}`} className="h-9 min-w-0 max-w-[190px] flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground" value={transferTarget[record.customer.id] || ''} onChange={(event) => setTransferTarget((current) => ({ ...current, [record.customer.id]: event.target.value }))}>
+              {record.canOfferTransfer && <div className="col-span-2 flex w-full min-w-0 max-w-full items-center gap-1.5 sm:col-span-1 sm:w-auto sm:flex-1 xl:flex-none">
+                <select aria-label={`Cartera destino para ${getCustomerDisplayName(record.customer)}`} className="h-9 w-full min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground sm:max-w-[190px]" value={transferTarget[record.customer.id] || ''} onChange={(event) => setTransferTarget((current) => ({ ...current, [record.customer.id]: event.target.value }))}>
                   <option value="">Mover a…</option>
                   {record.targets.map((target) => <option key={target.id} value={target.id}>{target.assignedTo?.name} · {target.name}</option>)}
                 </select>
@@ -907,7 +907,7 @@ export function ForceSalesPortfoliosView({
                           <Badge variant={record.active && record.row.hasMapLocation ? 'default' : 'secondary'} className="max-w-full whitespace-normal">{record.statusLabel}</Badge>
                         </div>
 
-                        {(record.canOfferLocate || record.canOfferTransfer || (record.active && canReadCustomerBalances)) && <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/50 pt-3" aria-label={`Acciones para ${getCustomerDisplayName(record.customer)}`}>
+                        {(record.canOfferLocate || record.canOfferTransfer || (record.active && canReadCustomerBalances)) && <div className="mt-3 grid min-w-0 grid-cols-2 items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:flex-wrap" aria-label={`Acciones para ${getCustomerDisplayName(record.customer)}`}>
                           {renderCustomerActions(record)}
                         </div>}
                       </article>
