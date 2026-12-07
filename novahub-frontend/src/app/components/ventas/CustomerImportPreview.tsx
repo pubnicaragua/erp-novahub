@@ -312,7 +312,7 @@ export function CustomerImportPreview({
 
         {!historyOnly && <div className="hidden min-h-0 min-w-0 max-w-full flex-1 sm:flex">
           <HorizontalTableScroller scrollRef={tableScrollRef} scrollBehavior="auto" className="min-h-0 flex-1" tableClassName="scrollbar-overlay" label="Desplazamiento horizontal · columna por columna">
-          <Table containerClassName="overflow-visible" containerStyle={{ width: '4400px', minWidth: '4400px', maxWidth: 'none' }} className="block w-[4400px] min-w-[4400px]">
+          <Table responsiveCards={false} containerClassName="overflow-visible" containerStyle={{ width: '4400px', minWidth: '4400px', maxWidth: 'none' }} className="block w-[4400px] min-w-[4400px]">
             <TableHeader className="sticky top-0 z-10 block bg-muted/95 backdrop-blur">
               <TableRow style={{ display: 'grid', gridTemplateColumns: gridTemplate }}>
                 <TableHead className="w-20 min-w-20 whitespace-nowrap text-center">Estado</TableHead>

@@ -151,7 +151,7 @@ function PriceImportPreviewPage({
 
         <div className="hidden min-h-0 min-w-0 flex-1 sm:flex">
         <HorizontalTableScroller scrollRef={tableScrollRef} scrollBehavior="auto" className="min-h-0 min-w-0 flex-1" tableClassName="overflow-x-auto overflow-y-auto scrollbar-overlay" label="Desplazamiento horizontal · columna por columna">
-          <Table containerClassName="w-max min-w-full max-w-none overflow-visible" className="block w-max min-w-[1050px]">
+          <Table responsiveCards={false} containerClassName="w-max min-w-full max-w-none overflow-visible" className="block w-max min-w-[1050px]">
             <TableHeader className="sticky top-0 z-10 block bg-muted/95 backdrop-blur">
               <TableRow style={{ display: 'grid', gridTemplateColumns: gridTemplate }}>
                 <TableHead className="w-20 min-w-20 whitespace-nowrap text-center">Estado</TableHead>
@@ -1048,7 +1048,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
           className="hidden max-h-[44rem] overflow-x-auto overflow-y-auto overscroll-y-auto rounded-xl border scrollbar-overlay lg:block"
           style={{ overscrollBehaviorY: 'auto' }}
         >
-          <Table containerClassName="contents" className="w-max min-w-full">
+          <Table responsiveCards={false} containerClassName="contents" className="w-max min-w-full">
             <TableHeader
               className="sticky top-0 z-50 bg-card shadow-sm"
               style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: 'var(--card)', backgroundClip: 'padding-box' }}
@@ -1324,7 +1324,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
 
         <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
           <div className="hidden min-w-0 overflow-hidden rounded-2xl border border-border/70 lg:block">
-            <Table containerClassName="w-full max-w-full overflow-x-hidden" className="w-full table-fixed">
+            <Table responsiveCards={false} className="w-full min-w-[48rem]">
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
                 <TableRow>
                   <TableHead className="w-14">

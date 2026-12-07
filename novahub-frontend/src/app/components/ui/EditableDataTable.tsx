@@ -176,7 +176,8 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const isCompactTableViewport = useCardsOnlyBelowTableBreakpoint();
   const tableRootRef = useRef<HTMLDivElement>(null);
   const [isCompactTableContainer, setIsCompactTableContainer] = useState(false);
-  const shouldPortalColumns = Boolean(preferenceKey?.startsWith('sales.') && showColumnVisibility && columns.length > 1);
+  const isSalesTable = preferenceKey?.startsWith('sales.') === true;
+  const shouldPortalColumns = isSalesTable && showColumnVisibility && columns.length > 1;
   const subscribeToSalesToolbar = useCallback((onStoreChange: () => void) => {
     if (!shouldPortalColumns || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return () => undefined;
     const salesRoot = tableRootRef.current?.closest('.sales-module');
@@ -203,9 +204,11 @@ export function EditableDataTable<T extends { [key: string]: any }>({
     return () => observer.disconnect();
   }, [isLoading]);
   const explicitLayoutMode = showViewLayoutControl ? internalLayoutMode : layoutMode;
-  const effectiveLayoutMode = explicitLayoutMode === 'responsive'
-    ? (isCompactTableViewport || isCompactTableContainer ? 'cards' : 'responsive')
+  const useSalesCards = isSalesTable && isCompactTableViewport;
+  const effectiveLayoutMode = useSalesCards || (explicitLayoutMode === 'responsive' && (isCompactTableViewport || isCompactTableContainer))
+    ? 'cards'
     : explicitLayoutMode;
+  const cardFilterColumns = useSalesCards ? displayColumns.filter((column) => column.headerExtra) : [];
   const [data, setData] = useState<T[]>(initialData);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
   const [editingCell, setEditingCell] = useState<{ rowId: string | number; colKey: string } | null>(null);
@@ -383,7 +386,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
     if (openingRowTimerRef.current !== null) window.clearTimeout(openingRowTimerRef.current);
   }, []);
   const tableMinWidth = fitContent
-    ? columns.reduce((total, column) => total + (Number.parseInt(String(column.width || ''), 10) || 140), 0) + (showSelection ? 48 : 0) + actionColumnWidth
+    ? displayColumns.reduce((total, column) => total + (Number.parseInt(String(column.width || ''), 10) || 140), 0) + (showSelection ? 48 : 0) + actionColumnWidth
     : undefined;
 
   useEffect(() => {
@@ -460,27 +463,26 @@ export function EditableDataTable<T extends { [key: string]: any }>({
     );
   };
 
-  const focusGridCell = useCallback((rowIndex: number, colIndex: number) => {
-    if (!data.length || !columns.length) return;
+  const focusGridCell = (rowIndex: number, colIndex: number) => {
+    if (!data.length || !displayColumns.length) return;
     const nextRow = Math.max(0, Math.min(rowIndex, data.length - 1));
-    const nextCol = Math.max(0, Math.min(colIndex, columns.length - 1));
+    const nextCol = Math.max(0, Math.min(colIndex, displayColumns.length - 1));
     setFocusedCell({ rowIndex: nextRow, colIndex: nextCol });
     requestAnimationFrame(() => {
       const cell = tableScrollRef.current?.querySelector<HTMLElement>(`[data-grid-row-index="${nextRow}"][data-grid-col-index="${nextCol}"]`);
       cell?.focus({ preventScroll: true });
       cell?.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
     });
-  }, [columns.length, data.length]);
+  };
 
-  const moveGridFocus = useCallback((key: string) => {
-    if (!data.length || !columns.length) return;
+  const moveGridFocus = (key: string) => {
     let { rowIndex, colIndex } = focusedCell;
-    if (key === 'ArrowLeft') colIndex = Math.max(0, colIndex - 1);
-    if (key === 'ArrowRight') colIndex = Math.min(columns.length - 1, colIndex + 1);
-    if (key === 'ArrowUp') rowIndex = Math.max(0, rowIndex - 1);
-    if (key === 'ArrowDown') rowIndex = Math.min(data.length - 1, rowIndex + 1);
+    if (key === 'ArrowLeft') colIndex -= 1;
+    if (key === 'ArrowRight') colIndex += 1;
+    if (key === 'ArrowUp') rowIndex -= 1;
+    if (key === 'ArrowDown') rowIndex += 1;
     focusGridCell(rowIndex, colIndex);
-  }, [columns.length, data.length, focusedCell, focusGridCell]);
+  };
 
   const handleTableKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -715,6 +717,36 @@ export function EditableDataTable<T extends { [key: string]: any }>({
           )}
         </div>
       )}
+      {useSalesCards && (cardFilterColumns.length > 0 || (showSelection && selectableIds.length > 0)) && (
+        <div className="flex min-w-0 flex-wrap items-start gap-2">
+          {showSelection && selectableIds.length > 0 && (
+            <label className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card px-3 text-xs font-semibold">
+              <Checkbox
+                checked={allSelectableRowsSelected ? true : someSelectableRowsSelected ? 'indeterminate' : false}
+                onCheckedChange={toggleSelectAll}
+              />
+              Seleccionar página
+            </label>
+          )}
+          {cardFilterColumns.length > 0 && (
+            <details className="min-w-0 rounded-lg border border-border/60 bg-card">
+              <summary className="cursor-pointer rounded-lg px-3 py-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                Orden y filtros
+              </summary>
+              <div className="flex flex-wrap gap-2 px-3 pb-3">
+                {cardFilterColumns.map((column) => (
+                  <div key={String(column.key)} className="flex min-w-0 items-center gap-1 text-xs">
+                    <span>{column.header}</span>
+                    {isValidElement(column.headerExtra)
+                      ? cloneElement(column.headerExtra as React.ReactElement<{ compact?: boolean }>, { compact: true })
+                      : column.headerExtra}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
       {/* Bulk Actions Toolbar */}
       <AnimatePresence>
         {selectedIds.size > 0 && (
@@ -795,6 +827,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
           )}
         >
         <ViewportManagedTable
+          responsiveCards={!isSalesTable}
           containerClassName={
             verticalScroll
               ? 'min-w-0 max-w-none overflow-visible'
@@ -1004,7 +1037,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
               onClick={(event) => handleRowInteraction(event, row)}
               onDoubleClick={(event) => handleRowInteraction(event, row, true)}
               className={cn(
-                'overflow-hidden rounded-2xl border border-border/50 bg-card/70 shadow-sm',
+                'min-w-0 overflow-hidden rounded-2xl border border-border/50 bg-card/70 shadow-sm',
                 (onRowClick || onRowDoubleClick) && 'cursor-pointer',
                 isHighlighted ? 'border-primary bg-primary/10 ring-2 ring-primary/40' : isSelected && 'border-primary/50 bg-primary/5'
               )}
@@ -1024,10 +1057,10 @@ export function EditableDataTable<T extends { [key: string]: any }>({
                     />
                   )}
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-foreground">
+                    <p className={cn('text-sm font-black text-foreground', useSalesCards ? '[overflow-wrap:anywhere]' : 'truncate')}>
                       {cardHeading(row).title}
                     </p>
-                    <p className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
+                    <p className="empty:hidden mt-0.5 break-words text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                       {cardHeading(row).subtitle}
                     </p>
                   </div>
@@ -1036,7 +1069,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
                   </span>}
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2" data-sales-card-fields={useSalesCards || undefined}>
                 {displayColumns.map((col) => {
                   const colKey = col.key as string;
                   const value = row[col.key as string];
@@ -1111,7 +1144,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
                         )
                       ) : (
                         <div className="flex min-w-0 items-start gap-2">
-                          <div className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
+                          <div className="min-w-0 flex-1 text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                             {displayedValue}
                           </div>
                           {renderCopyAction(col, copyValue)}

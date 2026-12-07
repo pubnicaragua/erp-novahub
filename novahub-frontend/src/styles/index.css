@@ -4008,6 +4008,43 @@ main.module-notificaciones:has([data-message-scroll-layout="contained"]) {
 
 /* En listas de Ventas, los filtros se reparten en las filas disponibles y el
    botón de columnas comparte esta misma barra cuando la tabla lo permite. */
+@media (max-width: 1279px) {
+  .sales-module .erp-list-toolbar > :has(> .erp-view-layout-select):not(:has(> button:not(.erp-view-layout-select))) {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .sales-module [data-sales-card-fields] {
+    gap: 0;
+    padding-block: 0.25rem;
+  }
+
+  .sales-module [data-sales-card-fields] > div {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: 0.5rem;
+    padding-block: 0.55rem;
+    border-radius: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sales-module [data-sales-card-fields] > div:last-child {
+    border-bottom: 0;
+  }
+
+  .sales-module [data-sales-card-fields] > div > :first-child {
+    margin-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sales-module [data-sales-card-fields] :where(.truncate, .whitespace-nowrap) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (min-width: 640px) {
   .sales-module .erp-list-toolbar {
     align-items: center;
