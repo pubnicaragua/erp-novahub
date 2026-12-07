@@ -1,3 +1,4 @@
+import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { DinicoFormButton } from './dinico/DinicoFormButton';
 import { matchesSalesDocumentSearch, purchaseLinkDetails } from './purchaseLinks';
 import { invoiceFormData } from './dinico/formData';
@@ -18,7 +19,7 @@ import { Label } from '../ui/label';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
 import { useLocalStorageState } from '../../hooks/useLocalStorageState';
-import { invoicesService, paymentsService, type InvoiceKpiSummary } from '../../services/ventas.service';
+import { customersService, invoicesService, paymentsService, type InvoiceKpiSummary } from '../../services/ventas.service';
 import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy';
 import { toast } from '@/app/services/toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -349,6 +350,9 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const deferredPaymentCreditInstallmentAmount = useDebouncedValue(paymentCreditInstallmentAmount);
   const deferredCreditInstallmentAmount = useDebouncedValue(creditInstallmentAmount);
   const [creditTermOverrideConfirmed, setCreditTermOverrideConfirmed] = useState(false);
+  const [creditNewLimit, setCreditNewLimit] = useState('');
+  const [creditNewDays, setCreditNewDays] = useState('');
+  const raisesCreditEnabled = useEnabledTenantFeatures().has('SALES_DINICO_CASH_FORMS');
   const [creditLoading, setCreditLoading] = useState(false);
   const [detailInvoice, setDetailInvoice] = useState<Invoice | null>(null);
   const [salesImportOpen, setSalesImportOpen] = useState(false);
@@ -926,6 +930,59 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     setPaymentInvoiceInitialStatus(null);
   };
 
+  // Quien puede editar clientes asigna o amplía el límite y el plazo al enviar a crédito.
+  const canRaiseCredit = raisesCreditEnabled && canPerform('SALES_CLIENTS', 'edit');
+
+  const creditCustomerOf = (invoice: Invoice): any =>
+    customers.find((item) => item.id === invoice.customerId) || invoice.customer;
+
+  /** Propone el límite actual o, si no alcanza, el mínimo que cubre esta factura. */
+  const prepareCreditTerms = (invoice: Invoice) => {
+    const customer = creditCustomerOf(invoice);
+    const currency = customer?.creditLimitCurrency === 'USD' ? 'USD' : 'NIO';
+    const rate = currency === baseCurrency ? 1 : Number(globalRate || 1);
+    let limit = Number(customer?.creditLimit || 0);
+    if (!invoiceFitsAvailableCredit(invoice)) {
+      const required = toBaseAmount(getInvoiceActionBalance(invoice), invoice.currency, Number(invoice.exchangeRate || 1));
+      const sourceStatus = String((invoice as any).__creditSourceStatus || invoice.status || '').toUpperCase();
+      const debt = getCustomerDebtAmount(customer);
+      const otherDebt = invoice.id && sourceStatus !== 'DRAFT' ? Math.max(0, debt - getInvoiceBalanceInBase(invoice)) : debt;
+      const needed = Math.max(
+        toBaseAmount(limit, currency, rate) + required - getInvoiceCreditAvailable(invoice),
+        otherDebt + required,
+      );
+      limit = Math.ceil(currency === baseCurrency ? needed : convertBetweenCurrencies(needed, baseCurrency, currency, 1, rate));
+    }
+    setCreditNewLimit(limit > 0 ? String(limit) : '');
+    setCreditNewDays(customer?.creditDays == null ? '' : String(customer.creditDays));
+  };
+
+  /** Guarda en la ficha del cliente el límite y el plazo escritos, solo si cambiaron. */
+  const saveCreditTerms = async (invoice: Invoice) => {
+    if (!canRaiseCredit || !invoice.customerId) return true;
+    const customer = creditCustomerOf(invoice);
+    const limit = Number(creditNewLimit);
+    const days = creditNewDays.trim() === '' ? null : Number(creditNewDays);
+    if (!Number.isFinite(limit) || limit <= 0) { toast.error('Escribe el límite de crédito del cliente.'); return false; }
+    if (days !== null && (!Number.isInteger(days) || days < 0)) { toast.error('El plazo debe ser un número entero de días.'); return false; }
+    if (limit === Number(customer?.creditLimit || 0) && days === (customer?.creditDays ?? null)) return true;
+    try {
+      setCreditLoading(true);
+      await customersService.update(invoice.customerId, {
+        creditLimit: limit,
+        creditLimitCurrency: customer?.creditLimitCurrency === 'USD' ? 'USD' : 'NIO',
+        creditDays: days,
+        confirmMissingRuc: true,
+      } as any);
+      return true;
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'No se pudo actualizar el crédito del cliente');
+      return false;
+    } finally {
+      setCreditLoading(false);
+    }
+  };
+
   const openInvoiceCredit = (invoice: Invoice) => {
     const status = String(invoice.status || (!invoice.id ? 'DRAFT' : '')).toUpperCase();
     const isDraft = status === 'DRAFT';
@@ -943,7 +1000,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       toast.error('Solo se puede enviar a crédito una factura con saldo pendiente');
       return;
     }
-    if (!invoiceFitsAvailableCredit(actionInvoice)) {
+    if (!invoiceFitsAvailableCredit(actionInvoice) && !canRaiseCredit) {
       const available = getInvoiceCreditAvailable(actionInvoice);
       const required = getInvoiceBalanceInBase(actionInvoice);
       const currencyLabel = baseCurrency === 'USD' ? '$' : 'C$';
@@ -958,6 +1015,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       : existingDueDate && existingDueDate >= today
         ? existingDueDate
         : today;
+    if (canRaiseCredit) prepareCreditTerms(actionInvoice);
     setCreditInvoice(actionInvoice);
     setCreditInvoiceWasDraft(isDraft && Boolean(invoice.id));
     setCreditDueDate(suggestedDueDate);
@@ -1012,17 +1070,19 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       return;
     }
     const term = getInvoiceCreditTerm(creditInvoice);
-    if (getCreditTermExtensionDays(currentCreditDueDate, term.deadline) > 0 && !creditTermOverrideConfirmed) {
+    const termOverrideConfirmed = creditTermOverrideConfirmed || canRaiseCredit;
+    if (getCreditTermExtensionDays(currentCreditDueDate, term.deadline) > 0 && !termOverrideConfirmed) {
       toast.error('Confirma el aplazamiento del plazo de crédito para continuar.');
       return;
     }
     const invoice = creditInvoice;
+    if (!await saveCreditTerms(invoice)) return;
     if (!invoice.id) {
       setCreditInvoice(null);
       setCreditInvoiceWasDraft(false);
       await handleSaveInvoice('CREDIT', {
         dueDate: new Date(`${currentCreditDueDate}T12:00:00`).toISOString(),
-        creditTermOverrideConfirmed,
+        creditTermOverrideConfirmed: termOverrideConfirmed,
         initialCreditInterestMode: creditInterestMode,
         initialCreditInterestValue: Number(creditInterestValue || 0),
         initialCreditPlanEnabled: creditPlanEnabled,
@@ -1050,7 +1110,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       await invoicesService.sendToCredit(invoice.id, {
         dueDate: new Date(`${currentCreditDueDate}T12:00:00`).toISOString(),
         firstInstallmentDate: creditPlanEnabled ? currentCreditPlanEstimate?.firstInstallmentDate : undefined,
-        creditTermOverrideConfirmed,
+        creditTermOverrideConfirmed: termOverrideConfirmed,
         interestMode: creditInterestMode,
         interestValue: Number(creditInterestValue || 0),
         planEnabled: creditPlanEnabled,
@@ -2336,6 +2396,26 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                 <p className="mt-1 text-xs text-muted-foreground">Interés estimado: {formatInvoiceAmount(creditInterestMode === 'NONE' ? 0 : creditInterestMode === 'PERCENTAGE' ? getInvoiceBalance(creditInvoice) * Number(creditInterestValue || 0) / 100 : Number(creditInterestValue || 0), creditInvoice.currency, creditInvoice.exchangeRate)} · Total pactado: {formatInvoiceAmount(getInvoiceBalance(creditInvoice) + (creditInterestMode === 'NONE' ? 0 : creditInterestMode === 'PERCENTAGE' ? getInvoiceBalance(creditInvoice) * Number(creditInterestValue || 0) / 100 : Number(creditInterestValue || 0)), creditInvoice.currency, creditInvoice.exchangeRate)}</p>
                 <p className="mt-2 text-[10px] font-bold text-muted-foreground">La factura conservará el estado A CRÉDITO y el registro aparecerá en la vista Créditos.</p>
               </div>
+              {canRaiseCredit && (
+                <div className="grid gap-3 rounded-2xl border border-border/50 p-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="invoice-credit-limit">Límite de crédito del cliente ({creditCustomerOf(creditInvoice)?.creditLimitCurrency === 'USD' ? '$' : 'C$'})</Label>
+                    <Input id="invoice-credit-limit" type="number" min="0" step="0.01" value={creditNewLimit} onChange={(event) => setCreditNewLimit(event.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="invoice-credit-days">Plazo del cliente (días)</Label>
+                    <Input id="invoice-credit-days" type="number" min="0" step="1" value={creditNewDays} onChange={(event) => {
+                      setCreditNewDays(event.target.value);
+                      const days = Number(event.target.value);
+                      if (event.target.value === '' || !Number.isInteger(days) || days < 0) return;
+                      const deadline = getCreditTermDeadline(creditInvoice.date, days);
+                      const today = new Date().toISOString().split('T')[0];
+                      if (deadline) setCreditDueDate(deadline > today ? deadline : today);
+                    }} />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground sm:col-span-2">Al enviar se guarda en la ficha del cliente.</p>
+                </div>
+              )}
               <CreditTermDateField
                 issueDate={creditInvoice.date}
                 creditDays={creditInvoiceTerm?.customer?.creditDays}
@@ -2346,7 +2426,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                   setCreditTermOverrideConfirmed(false);
                   if (creditPlanEnabled && creditPlanCalculationMode === 'AMOUNT') setCreditPlanCalculationMode('DEADLINE');
                 }}
-                overrideConfirmed={creditTermOverrideConfirmed}
+                overrideConfirmed={creditTermOverrideConfirmed || canRaiseCredit}
                 onOverrideConfirmedChange={setCreditTermOverrideConfirmed}
                 label={creditPlanEnabled ? (creditPlanCalculationMode === 'AMOUNT' ? 'Vencimiento estimado' : creditPlanCalculationMode === 'MANUAL' ? 'Vencimiento final' : 'Fecha final de vencimiento *') : 'Fecha de pago *'}
                 minDate={new Date().toISOString().split('T')[0]}
@@ -2740,7 +2820,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       && localDoc.customerId
       && (localDoc.items || []).length > 0
       && getInvoiceBalance(newInvoiceCreditCandidate) > 0.01
-      && invoiceFitsAvailableCredit(newInvoiceCreditCandidate),
+      && (canRaiseCredit || invoiceFitsAvailableCredit(newInvoiceCreditCandidate)),
     );
     return (
       <>
@@ -3587,7 +3667,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             showLabel
           />
           {canSendInvoiceToCash(detailInvoice) && <SalesActionTooltip label={hasOpenCash ? 'Enviar factura a Caja' : 'No hay una caja abierta en esta sucursal'}><Button type="button" variant="outline" aria-label="Enviar factura a Caja" className={cn('rounded-xl border-emerald-500/30 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400', (!hasOpenCash || cashAvailabilityQuery.isLoading) && 'cursor-not-allowed opacity-50')} disabled={sendToCashLoadingId === detailInvoice.id || !hasOpenCash || cashAvailabilityQuery.isLoading} onClick={() => void handleSendInvoiceToCash(detailInvoice)}><Inbox className="mr-2 size-4" />Caja</Button></SalesActionTooltip>}
-          {canPerform('SALES_INVOICES', 'sendToCredit') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED', 'CREDIT'].includes(String(detailInvoice.status).toUpperCase()) && !detailInvoice.creditNotes?.some((credit) => ['ACTIVE', 'ISSUED', 'PARTIAL', 'APPLIED'].includes(String(credit.status).toUpperCase())) && getInvoiceActionBalance(detailInvoice) > 0.01 && <SalesActionTooltip label="Enviar factura a crédito"><Button type="button" variant="outline" aria-label="A crédito" className={cn('rounded-xl border-primary/30 text-primary hover:bg-primary/10', !invoiceFitsAvailableCredit(detailInvoice) && 'cursor-not-allowed text-muted-foreground opacity-60')} disabled={!invoiceFitsAvailableCredit(detailInvoice)} onClick={() => openInvoiceCredit(detailInvoice)}><Send className="mr-2 size-4" />A crédito</Button></SalesActionTooltip>}
+          {canPerform('SALES_INVOICES', 'sendToCredit') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED', 'CREDIT'].includes(String(detailInvoice.status).toUpperCase()) && !detailInvoice.creditNotes?.some((credit) => ['ACTIVE', 'ISSUED', 'PARTIAL', 'APPLIED'].includes(String(credit.status).toUpperCase())) && getInvoiceActionBalance(detailInvoice) > 0.01 && <SalesActionTooltip label="Enviar factura a crédito"><Button type="button" variant="outline" aria-label="A crédito" className={cn('rounded-xl border-primary/30 text-primary hover:bg-primary/10', !canRaiseCredit && !invoiceFitsAvailableCredit(detailInvoice) && 'cursor-not-allowed text-muted-foreground opacity-60')} disabled={!canRaiseCredit && !invoiceFitsAvailableCredit(detailInvoice)} onClick={() => openInvoiceCredit(detailInvoice)}><Send className="mr-2 size-4" />A crédito</Button></SalesActionTooltip>}
           {canPerform('SALES_INVOICES', 'pay') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoicePaymentBalance(detailInvoice, getInvoiceBalance(detailInvoice)) > 0 && <Button type="button" variant="outline" aria-label="Registrar pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" disabled={paymentLoading && paymentInvoice?.id === detailInvoice.id} onClick={() => openInvoicePayment(detailInvoice)}><CreditCard className="mr-2 size-4" />Pagar</Button>}
           {(canPerform('SALES_INVOICES', 'createPaymentLink') || canPerform('SALES_INVOICES', 'reconcilePaymentLink') || canPerform('SALES_INVOICES', 'cancelPaymentLink')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Links de pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPaylinkInvoice(detailInvoice)}><Link2 className="mr-2 size-4" />Links</Button>}
           {(canPerform('SALES_INVOICES', 'createAppToAppPayment') || canPerform('SALES_INVOICES', 'reconcileAppToAppPayment')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Cobros con Poket" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPoketAppInvoice(detailInvoice)}><Smartphone className="mr-2 size-4" />Poket</Button>}
