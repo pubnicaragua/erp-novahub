@@ -500,7 +500,7 @@ export function CustomerLoansPanel({ customerId, customerName, customerOptions =
                   onChange={(value) => onCustomerChange?.(value)}
                   onSearchChange={onCustomerSearchChange}
                   placeholder={customerSearchPending ? 'Cargando clientes…' : 'Seleccionar cliente'}
-                  searchPlaceholder="Buscar cliente…"
+                  searchPlaceholder="Buscar por código, nombre o apellido…"
                   className="h-8 text-xs"
                 />
                 {customerSearchError && <p role="alert" className="text-[10px] text-destructive">No se pudieron cargar los clientes.</p>}

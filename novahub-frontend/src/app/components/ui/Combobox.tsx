@@ -72,8 +72,14 @@ export function Combobox({
     if (!query) return options.slice(0, maxVisibleOptions)
     // Con búsqueda activa se muestran todos los resultados,
     // para que cualquier opción del listado sea alcanzable buscando.
-    return options
-      .filter((option) => normalizeSearchText(`${option.label} ${option.description || ''}`).includes(query))
+    const terms = query.split(/\s+/)
+    const codeMatch = query.match(/^\[?([a-z]+)\s*-?\s*(\d+)\]?$/)
+    const dashedCode = codeMatch ? `${codeMatch[1]}-${codeMatch[2]}` : null
+    return options.filter((option) => {
+      const searchable = normalizeSearchText(`${option.label} ${option.description || ''}`)
+      return Boolean(dashedCode && searchable.includes(dashedCode))
+        || terms.every((term) => searchable.includes(term))
+    })
   }, [maxVisibleOptions, options, search])
 
   const handleOpenChange = (nextOpen: boolean) => {

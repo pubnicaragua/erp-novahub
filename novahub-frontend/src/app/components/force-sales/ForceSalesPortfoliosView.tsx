@@ -45,6 +45,7 @@ const localDate = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
+const routeDateInManagua = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Managua' });
 const dateCell = (value: unknown) => {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
@@ -667,14 +668,17 @@ export function ForceSalesPortfoliosView({
           const locatedRows = activeRows.filter((row) => row.hasMapLocation && row.mapPointId);
           const pendingLocations = Math.max(0, activeRows.length - locatedRows.length);
           const prospectIds = locatedRows.map((row) => String(row.mapPointId));
-          const today = localDate();
+          const today = routeDateInManagua.format(new Date());
           const sameRouteStops = (route: ForceSalesRouteSummary) => {
             const stops = [...new Set((route.stops || []).map((stop) => String(stop.prospectId)))].sort();
             const target = [...new Set(prospectIds)].sort();
             return stops.length > 0 && stops.length === target.length && stops.every((id, index) => id === target[index]);
           };
-          const todayRoutes = routes.filter((route) => route.assignedToId === (portfolio.assignedTo?.id || null)
-            && (route.occurrenceDate || route.scheduledFor || '').slice(0, 10) === today);
+          const todayRoutes = routes.filter((route) => {
+            if (route.assignedToId !== (portfolio.assignedTo?.id || null)) return false;
+            if (route.occurrenceDate) return route.occurrenceDate.slice(0, 10) === today;
+            return Boolean(route.scheduledFor && routeDateInManagua.format(new Date(route.scheduledFor)) === today);
+          });
           const portfolioRoute = todayRoutes
             .filter((route) => route.portfolioId === portfolio.id || (!route.portfolioId && sameRouteStops(route)))
             .sort((a, b) => {
@@ -793,7 +797,7 @@ export function ForceSalesPortfoliosView({
                         const assigned = candidate.assignedPortfolio;
                         const current = candidate.assignmentState === 'CURRENT';
                         const elsewhere = candidate.assignmentState === 'OTHER_ACTIVE_PORTFOLIO';
-                        const routeId = portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(String(portfolioRoute.status).toUpperCase()) ? portfolioRoute.id : null;
+                        const routeId = portfolioRoute && !portfolioRoute.portfolioId ? portfolioRoute.id : null;
                         return <li key={candidate.id} className="flex min-w-0 max-w-full flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold text-foreground [overflow-wrap:anywhere]">{candidate.name}</p><p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{candidate.code || 'Sin código'}{candidate.address ? ` · ${candidate.address}` : ''}{candidate.city ? ` · ${candidate.city}` : ''}</p>
                             {current ? <Badge variant="secondary" className="mt-1">Ya pertenece a esta cartera</Badge>

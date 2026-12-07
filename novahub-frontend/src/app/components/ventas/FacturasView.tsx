@@ -2822,6 +2822,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                       if (!isCreating) handleUpdate(localDoc!.id, { customerId: val, priceListId, items });
                     }}
                     placeholder="Seleccionar Cliente"
+                    searchPlaceholder="Buscar por código, nombre o apellido…"
                     disabled={isInvoiceLocked}
                   />
                   <p className="mt-2 text-[10px] font-bold text-muted-foreground">
