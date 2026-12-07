@@ -171,6 +171,7 @@ export function ForceSalesPortfoliosView({
   const [importResult, setImportResult] = useState<ForceSalesPortfolioImportResult | null>(null);
   const [batchId, setBatchId] = useState('');
   const [locating, setLocating] = useState<Omit<PortfolioLocationRequest, 'locationMode'> | null>(null);
+  const [addingRouteCustomerId, setAddingRouteCustomerId] = useState<string | null>(null);
   const [unlinkedProspects, setUnlinkedProspects] = useState<UnlinkedForceSalesProspect[]>([]);
   const [unlinkedProspectsLoading, setUnlinkedProspectsLoading] = useState(false);
   const [unlinkedProspectsError, setUnlinkedProspectsError] = useState('');
@@ -572,10 +573,11 @@ export function ForceSalesPortfoliosView({
     }
   };
 
-  const openLocateDialog = async (portfolio: ForceSalesPortfolio, row: PortfolioCustomer) => {
+  const openLocateDialog = async (portfolio: ForceSalesPortfolio, row: PortfolioCustomer, routeId?: string) => {
     const customer = row.customer;
     setLocating({
       portfolioId: portfolio.id,
+      routeId,
       customerId: customer.id,
       customerName: getCustomerDisplayName(customer),
       customerAddress: [customer.address, customer.city, customer.department].filter(Boolean).join(', '),
@@ -602,9 +604,22 @@ export function ForceSalesPortfoliosView({
   const linkExistingPoint = async () => {
     if (!locating || !selectedProspect) return;
     try {
-      await forceSalesPortfoliosService.linkToProspect(locating.portfolioId, locating.customerId, selectedProspect);
+      await forceSalesPortfoliosService.linkToProspect(locating.portfolioId, locating.customerId, selectedProspect, locating.routeId);
       toast.success('Cliente vinculado al punto comercial.'); setLocating(null); await reload();
     } catch (error: unknown) { toast.error(errorMessage(error, 'No se pudo vincular el punto.')); }
+  };
+
+  const addLocatedCustomerToRoute = async (portfolioId: string, customerId: string, routeId: string) => {
+    setAddingRouteCustomerId(customerId);
+    try {
+      const result = await forceSalesPortfoliosService.addLocatedCustomerToRoute(portfolioId, customerId, routeId);
+      toast.success(result.added ? 'Cliente agregado como parada pendiente.' : 'El cliente ya está en la ruta.');
+      await reload();
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, 'No se pudo agregar el cliente a la ruta.'));
+    } finally {
+      setAddingRouteCustomerId(null);
+    }
   };
 
   const formatBalance = (value: number | string | undefined) => {
@@ -669,22 +684,23 @@ export function ForceSalesPortfoliosView({
           const pendingLocations = Math.max(0, activeRows.length - locatedRows.length);
           const prospectIds = locatedRows.map((row) => String(row.mapPointId));
           const today = routeDateInManagua.format(new Date());
-          const sameRouteStops = (route: ForceSalesRouteSummary) => {
-            const stops = [...new Set((route.stops || []).map((stop) => String(stop.prospectId)))].sort();
-            const target = [...new Set(prospectIds)].sort();
-            return stops.length > 0 && stops.length === target.length && stops.every((id, index) => id === target[index]);
-          };
-          const todayRoutes = routes.filter((route) => {
-            if (route.assignedToId !== (portfolio.assignedTo?.id || null)) return false;
-            if (route.occurrenceDate) return route.occurrenceDate.slice(0, 10) === today;
-            return Boolean(route.scheduledFor && routeDateInManagua.format(new Date(route.scheduledFor)) === today);
-          });
-          const portfolioRoute = todayRoutes
-            .filter((route) => route.portfolioId === portfolio.id || (!route.portfolioId && sameRouteStops(route)))
+          const routeDate = (route: ForceSalesRouteSummary) => route.occurrenceDate?.slice(0, 10)
+            || (route.scheduledFor ? routeDateInManagua.format(new Date(route.scheduledFor)) : null);
+          const assignedRoutes = routes.filter((route) => (route.assignedToId || null) === (portfolio.assignedTo?.id || null));
+          const locatedIds = new Set(prospectIds);
+          const legacyRoutes = assignedRoutes.filter((route) => !route.portfolioId
+            && (route.status === 'IN_PROGRESS' || (route.status === 'PLANNED' && (!routeDate(route) || routeDate(route) === today)))
+            && (route.stops?.length || 0) > 0
+            && route.stops?.every((stop) => locatedIds.has(String(stop.prospectId))));
+          const portfolioRoute = assignedRoutes
+            .filter((route) => route.portfolioId === portfolio.id
+              && (['PLANNED', 'IN_PROGRESS'].includes(route.status) || routeDate(route) === today))
             .sort((a, b) => {
               const rank = (route: ForceSalesRouteSummary) => ({ IN_PROGRESS: 0, PLANNED: 1, CANCELLED: 2, COMPLETED: 3 }[String(route.status).toUpperCase()] ?? 4);
-              return rank(a) - rank(b);
-            })[0] || null;
+              return rank(a) - rank(b) || Number(routeDate(b) === today) - Number(routeDate(a) === today);
+            })[0] || (legacyRoutes.length === 1 ? legacyRoutes[0] : null);
+          const openRouteId = portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(portfolioRoute.status) ? portfolioRoute.id : undefined;
+          const routeStopIds = new Set(portfolioRoute?.stops?.map((stop) => String(stop.prospectId)) || []);
           const canBuildRoute = canCreateRoute && !routeLoadError && !portfolioRoute && portfolio.status === 'ACTIVE' && locatedRows.length > 0;
           const routeReadinessMessage = !activeRows.length
             ? 'Esta cartera no tiene clientes activos.'
@@ -718,7 +734,13 @@ export function ForceSalesPortfoliosView({
           });
           const renderCustomerActions = (record: (typeof customerRows)[number]) => (
             <>
-              {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 min-w-[9rem] flex-1 shrink-0 sm:flex-none" onClick={() => void openLocateDialog(portfolio, record.row)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
+              {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 min-w-[9rem] flex-1 shrink-0 sm:flex-none" onClick={() => void openLocateDialog(portfolio, record.row, openRouteId)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
+              {openRouteId && record.canOfferLocate && record.row.hasMapLocation && record.row.mapPointId && !routeStopIds.has(String(record.row.mapPointId)) && (
+                <Button size="sm" variant="outline" className="h-9 flex-1 shrink-0 sm:flex-none" disabled={addingRouteCustomerId !== null}
+                  onClick={() => void addLocatedCustomerToRoute(portfolio.id, record.customer.id, openRouteId)}>
+                  <Route className="mr-1.5 size-4" />Agregar a ruta
+                </Button>
+              )}
               {record.canOfferTransfer && <div className="flex min-w-0 max-w-full flex-1 items-center gap-1.5 xl:flex-none">
                 <select aria-label={`Cartera destino para ${getCustomerDisplayName(record.customer)}`} className="h-9 min-w-0 max-w-[190px] flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground" value={transferTarget[record.customer.id] || ''} onChange={(event) => setTransferTarget((current) => ({ ...current, [record.customer.id]: event.target.value }))}>
                   <option value="">Mover a…</option>

@@ -300,6 +300,7 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
         target.customerId,
         { lat: location.lat, lng: location.lng, source: location.source },
         details,
+        target.routeId,
       );
       const isCurrentRequest = pendingPortfolioLocationRef.current?.requestId === requestId;
       sendToMap('force-sales-refresh');
@@ -310,7 +311,9 @@ export function FuerzaComercialPage({ activeSubModule, onSubModuleChange, isSide
         sendToMap('force-sales-finish-portfolio-location');
         sendToMap('force-sales-focus-prospect', { targetId: result.id });
       }
-      toast.success(`Punto guardado y vinculado a ${target.customerName}. No se registró una visita.`);
+      toast.success(result.routeUpdated
+        ? `${target.customerName} se agregó a la ruta como parada pendiente.`
+        : `Ubicación guardada para ${target.customerName}.`);
     } catch (error: unknown) {
       toast.error(forceSalesErrorMessage(error, 'No se pudo guardar la ubicación.'));
       if (showFormOnFailure && pendingPortfolioLocationRef.current?.requestId === requestId) {

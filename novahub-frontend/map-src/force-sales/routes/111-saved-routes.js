@@ -14,7 +14,14 @@ async function loadRemoteRoutes(){
     const mayChooseAssignedRoute=!routeDraftDirty&&!routePlanningMode&&(!activeRemoteRouteId||mayAdvanceAutoRoute);
     const assignedRoute=mayChooseAssignedRoute?preferredAssignedRouteForMap(rows):null;
     if(assignedRoute&&String(assignedRoute.id)!==String(activeRemoteRouteId||''))showSavedRouteOnMap(assignedRoute,{automatic:true});
-    else if(refreshedActiveRoute)hydrateRemoteRoute(refreshedActiveRoute);
+    else if(refreshedActiveRoute){
+      const previousStops=routeBusinesses.map(business=>String(stateOf(business).remoteId||'')).join(',');
+      hydrateRemoteRoute(refreshedActiveRoute);
+      const updatedStops=routeBusinesses.map(business=>String(stateOf(business).remoteId||'')).join(',');
+      if(googleMap&&refreshedStatus==='IN_PROGRESS'&&previousStops!==updatedStops){
+        void drawRouteOnMap({closeModal:false,silent:true,fitBounds:false});
+      }
+    }
     else renderSavedRouteOptions();
     updateOfflineStatus();
   }catch(error){

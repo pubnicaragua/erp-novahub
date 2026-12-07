@@ -113,6 +113,7 @@ export type UnlinkedForceSalesProspect = {
 export type PortfolioLocationRequest = {
   requestId?: string;
   portfolioId: string;
+  routeId?: string;
   customerId: string;
   customerName: string;
   customerAddress: string;
@@ -157,15 +158,19 @@ export const forceSalesPortfoliosService = {
     `/force-sales/portfolios/customers/${encodeURIComponent(customerId)}/transfer`,
     { portfolioId, ...(routeId ? { routeId } : {}) },
   ),
-  linkToProspect: (portfolioId: string, customerId: string, prospectId: string) => api.post(
+  linkToProspect: (portfolioId: string, customerId: string, prospectId: string, routeId?: string) => api.post(
     `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customers/${encodeURIComponent(customerId)}/link`,
-    { prospectId },
+    { prospectId, ...(routeId ? { routeId } : {}) },
   ),
-  saveLocation: (portfolioId: string, customerId: string, location: { lat: number; lng: number; source: 'gps' | 'map' }, details: PortfolioPointDetails) => {
+  addLocatedCustomerToRoute: (portfolioId: string, customerId: string, routeId: string) => api.post<{ routeId: string; added: boolean }>(
+    `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customers/${encodeURIComponent(customerId)}/route`,
+    { routeId },
+  ),
+  saveLocation: (portfolioId: string, customerId: string, location: { lat: number; lng: number; source: 'gps' | 'map' }, details: PortfolioPointDetails, routeId?: string) => {
     const { source, ...coordinates } = location;
-    return api.post<{ id: string; customerId: string; lat: number; lng: number }>(
+    return api.post<{ id: string; customerId: string; lat: number; lng: number; routeUpdated: boolean }>(
       `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customers/${encodeURIComponent(customerId)}/location`,
-      { ...coordinates, ...details, locationSource: source },
+      { ...coordinates, ...details, locationSource: source, ...(routeId ? { routeId } : {}) },
     );
   },
 };
