@@ -125,6 +125,8 @@ function header(logo: string, subtitle: string) {
 }
 const watermark = (logo: string) => `<img src="${logo}" alt="" style="left:70mm;top:62mm;width:100mm;opacity:0.1">`;
 
+const INVOICE_INK = '<style>.sheet div{font-weight:700!important;color:#000!important;-webkit-text-stroke:0.15pt #000}</style>';
+
 export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings: FormSettings, logo: string): string[] {
   const pages: InvoiceFormData['lines'][] = [];
   for (let i = 0; i < Math.max(1, data.lines.length); i += MAX_INVOICE_LINES) pages.push(data.lines.slice(i, i + MAX_INVOICE_LINES));
@@ -177,7 +179,8 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
         + part('tax', value({ x: 188 + dx('tax'), y: 114.8 + dy('tax'), w: 36, align: 'right' }, formatNumber(data.tax)))
         + part('total', at({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right', bold: true }, escapeHtml(`${symbol(data.currency)} ${formatNumber(data.total)}`)))
       : part('total', value({ x: 188 + dx('total'), y: 121.8 + dy('total'), w: 36, align: 'right' }, 'Continúa…'));
-    return fixed
+    // La factura sale en negrita y negro puro: en el formulario preimpreso la letra normal se veía muy tenue.
+    return INVOICE_INK + fixed
       + (full ? at({ x: 188, y: 12, w: 40, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
       + part('payment', at({ x: 208 + dx('payment'), y: (data.isCredit ? 27.6 : 19.6) + down + dy('payment'), w: 18, size: 11, bold: true, align: 'center' }, 'X'))
       + part('customer', value({ x: 31 + dx('customer'), y: 35.8 + down + dy('customer'), w: 193, size: 10 }, data.customer))
