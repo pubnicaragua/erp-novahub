@@ -46,6 +46,19 @@ export function TarifasView() {
     } catch (e) { setError(errorMessage(e)); } finally { setAdding(false); }
   };
   const patch = (route: FleetRoute, data: Record<string, unknown>) => flotaService.updateRoute(route.id, data).then(() => { void refresh(); });
+  /** Guarda la tarifa escrita en la tabla; cero es válido (ruta sin cobro de flete). */
+  const saveRate = async (route: FleetRoute, input: HTMLInputElement) => {
+    const text = input.value.trim().replace(',', '.');
+    if (text === '' || !Number.isFinite(Number(text)) || Number(text) < 0) { input.value = String(route.rate); return; }
+    if (Number(text) === Number(route.rate)) return;
+    try {
+      await patch(route, { rate: text });
+      toast.success(`Tarifa ${route.origin} → ${route.destination} guardada`);
+    } catch (e) {
+      input.value = String(route.rate);
+      toast.error(errorMessage(e));
+    }
+  };
   const openEditRoute = (route: FleetRoute) => {
     setEditingRoute(route);
     setRouteEditDraft({
@@ -101,7 +114,7 @@ export function TarifasView() {
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden">
       <PageTitle
-        eyebrow="Flota y fletes" title="Tarifas y rutas" subtitle="Tarifa de flete por origen y destino. La tabla siempre se puede editar: cambia una celda y se guarda al salir de ella."
+        eyebrow="Flota y fletes" title="Tarifas y rutas" subtitle="Tarifa de flete por origen y destino. Escribe la tarifa en la tabla y se guarda al salir de la casilla; con 0 no se cobra flete."
         actions={canCreate ? (
           <>
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="sr-only" aria-label="Archivo de tarifas" onChange={(event) => void pickFile(event.target.files?.[0])} />
@@ -139,7 +152,9 @@ export function TarifasView() {
                   <td className="px-3 py-1.5 font-medium">{route.destination}</td>
                   <td className="px-3 py-1.5">{route.zone || '—'}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{route.distanceKm ?? '—'}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{route.rate}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{canEdit
+                    ? <Input inputMode="decimal" defaultValue={String(route.rate)} aria-label={`Tarifa ${route.origin} a ${route.destination}`} className="ml-auto h-8 w-28 text-right" onBlur={(event) => void saveRate(route, event.currentTarget)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+                    : route.rate}</td>
                   <td className="px-3 py-1.5"><div className="flex justify-end gap-1">
                     {canEdit && <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => openEditRoute(route)} aria-label={`Editar tarifa ${route.origin} a ${route.destination}`} title="Editar tarifa"><Pencil className="size-4" /></Button>}
                     {canDelete && <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => void remove(route)} aria-label={`Eliminar ${route.origin} a ${route.destination}`} title="Eliminar tarifa"><Trash2 className="size-4" /></Button>}
