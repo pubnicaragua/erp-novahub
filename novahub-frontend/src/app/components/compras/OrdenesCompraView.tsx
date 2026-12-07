@@ -3569,6 +3569,25 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
           <PurchaseKpiCard key={i} title={k.title} value={k.value} icon={k.icon} color={k.color} bg={k.bg} kind="filter" active={statusFilter === k.filter} onClick={() => { const next = statusFilter === k.filter ? 'ALL' : k.filter; setStatusFilter(next); onStatusChange?.(next); }} />
         ))}
         </div>
+        {fuelTrace && !hasItemCountFilter && ((summaryQuery.data as any)?.gallonsBySupplier || []).length > 0 && (
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="mb-3 text-xs font-black uppercase tracking-wide text-muted-foreground">Galones comprados por proveedor</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {((summaryQuery.data as any).gallonsBySupplier as Array<{ supplier: string; gallons: number; products: Array<{ name: string; gallons: number }> }>).map((entry) => (
+                <div key={entry.supplier} className="min-w-0 rounded-xl border border-border p-3">
+                  <p className="truncate text-xs font-bold" title={entry.supplier}>{entry.supplier}</p>
+                  <p className="text-xl font-black tabular-nums text-primary">{entry.gallons.toLocaleString('es-NI', { maximumFractionDigits: 3 })}</p>
+                  {entry.products.map((product) => (
+                    <p key={product.name} className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span className="truncate">{product.name}</span>
+                      <span className="tabular-nums">{product.gallons.toLocaleString('es-NI', { maximumFractionDigits: 3 })}</span>
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between flex-wrap gap-4">

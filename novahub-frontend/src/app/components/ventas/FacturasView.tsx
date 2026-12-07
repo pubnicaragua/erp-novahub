@@ -1,4 +1,5 @@
 import { DinicoFormButton } from './dinico/DinicoFormButton';
+import { matchesSalesDocumentSearch, purchaseLinkDetails } from './purchaseLinks';
 import { invoiceFormData } from './dinico/formData';
 import { DebitNoteButton } from './dinico/DebitNoteButton';
 import { PendingTripCostsPanel } from '../flota/PendingTripCostsPanel';
@@ -673,8 +674,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
 
   const filtered = data.filter(f =>
     matchesInvoiceStatus(f) &&
-    (f.number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (f.customer?.name || '').toLowerCase().includes(searchTerm.toLowerCase()))
+    matchesSalesDocumentSearch(f, searchTerm)
   );
 
   const colFilters = useColumnFilters();
@@ -701,8 +701,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const fallbackSummaryRows = hasColumnValueFilters ? columnFilterSummaryQuery.data : undefined;
   const summarySearchRows = (fallbackSummaryRows || []).filter((invoice) => {
     if (String(invoice.paymentMethod || '').toUpperCase() === 'CUSTOMER_LOAN') return false;
-    const search = searchTerm.toLowerCase();
-    return String(invoice.number || '').toLowerCase().includes(search) || String(invoice.customer?.name || '').toLowerCase().includes(search);
+    return matchesSalesDocumentSearch(invoice, searchTerm);
   });
   const summaryGroups = summaryData?.groups || [];
   const summaryRowsWithoutStatusFilter = colFilters.applyTo(summarySearchRows, filterGetters);
@@ -2156,6 +2155,9 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             <EditableDocumentNumber kind="invoices" id={row.id} number={String(val || '')} onSaved={() => onRefresh()}>
               <span className="text-xs font-black font-mono text-primary cursor-pointer hover:underline" onClick={(event) => { event.stopPropagation(); void openInvoiceDetail(row); }}>{val}</span>
             </EditableDocumentNumber>
+            {purchaseLinkDetails(row).map((detail) => (
+              <span key={detail.label} className="max-w-full break-words text-[10px] leading-tight text-muted-foreground">{detail.label}: {detail.value}</span>
+            ))}
             {source && <Badge className={cn('max-w-full rounded-md whitespace-normal break-words text-left leading-tight border-none px-1.5 py-0 text-[8px] font-black', source.className)}>{source.label}</Badge>}
           </div>
         );
@@ -3478,7 +3480,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
               <Input
-                placeholder="Buscar factura..."
+                placeholder="Buscar factura, cliente o remisión..."
                 className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest sm:w-80"
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}

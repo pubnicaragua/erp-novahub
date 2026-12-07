@@ -1,4 +1,5 @@
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
+import { matchesSalesDocumentSearch, purchaseLinkDetails } from './purchaseLinks';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
@@ -125,21 +126,6 @@ const getOrderWorkflowIssues = (order: SalesOrder | null | undefined): string[] 
   });
   return issues;
 };
-
-/** Remisiones y órdenes de compra amarradas a la venta (las envía el servidor desde los datos del viaje). */
-const purchaseLinkDetails = (order: any): Array<{ label: string; value: string }> => [
-  { label: 'Orden de compra', value: (order.purchaseOrderNumbers || []).join(', ') },
-  { label: 'Pedido proveedor', value: (order.supplierOrderNumbers || []).join(', ') },
-  { label: 'Remisión', value: (order.remisionNumbers || []).join(', ') },
-].filter((detail) => detail.value);
-
-const orderMatchesSearch = (order: any, search: string) => [
-  order.number,
-  order.customer?.name,
-  ...(order.purchaseOrderNumbers || []),
-  ...(order.supplierOrderNumbers || []),
-  ...(order.remisionNumbers || []),
-].some((value) => String(value || '').toLowerCase().includes(search));
 
 export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, onGenerateInvoice, targetOrderId, onClearTargetOrderId, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], employees = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, selectedBranchId = '', statusFilter: controlledStatusFilter, onStatusFilterChange, salesAlert }: OrdenesVentaViewProps) {
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, toBaseAmount, formatAmount } = useCurrency();
@@ -509,7 +495,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
     const status = normalizeOrderStatus(order.status);
     const matchesStatus = statusFilter === 'ALL' || status === statusFilter;
     const search = searchTerm.trim().toLowerCase();
-    const matchesSearch = !search || orderMatchesSearch(order, search);
+    const matchesSearch = !search || matchesSalesDocumentSearch(order, search);
     return matchesStatus && matchesSearch;
   });
 
@@ -547,7 +533,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
   const fallbackSummaryRows = hasColumnValueFilters ? columnFilterSummaryQuery.data : undefined;
   const summarySearchRows = (fallbackSummaryRows || []).filter((order) => {
     const search = searchTerm.trim().toLowerCase();
-    return !search || orderMatchesSearch(order, search);
+    return !search || matchesSalesDocumentSearch(order, search);
   });
   const summaryRowsWithoutStatusFilter = colFilters.applyTo([...summarySearchRows].sort((a, b) => {
     const numberDifference = getDocumentNumber(b.number) - getDocumentNumber(a.number);
