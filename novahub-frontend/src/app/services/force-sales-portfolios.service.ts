@@ -166,6 +166,10 @@ export const forceSalesPortfoliosService = {
     `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/customers/${encodeURIComponent(customerId)}/route`,
     { routeId },
   ),
+  refreshRoute: (portfolioId: string, routeId: string) => api.post<{ routeId: string; added: number; pendingLocation: number; skipped: Array<{ name: string; reason: string }> }>(
+    `/force-sales/portfolios/${encodeURIComponent(portfolioId)}/route`,
+    { routeId },
+  ),
   saveLocation: (portfolioId: string, customerId: string, location: { lat: number; lng: number; source: 'gps' | 'map' }, details: PortfolioPointDetails, routeId?: string) => {
     const { source, ...coordinates } = location;
     return api.post<{ id: string; customerId: string; lat: number; lng: number; routeUpdated: boolean }>(

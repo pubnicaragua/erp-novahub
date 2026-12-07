@@ -138,6 +138,7 @@ export function ForceSalesPortfoliosView({
   canManage,
   canTransfer,
   canLocate,
+  canUpdateRoute,
   canCreateRoute,
   onBuildRoute,
   onOpenRoute,
@@ -148,6 +149,7 @@ export function ForceSalesPortfoliosView({
   canManage: boolean;
   canTransfer: boolean;
   canLocate: boolean;
+  canUpdateRoute: boolean;
   canCreateRoute: boolean;
   onBuildRoute: (request: { portfolioId: string; portfolioName: string; assignedToId: string | null; prospectIds: string[] }) => void;
   onOpenRoute: (routeId: string, start: boolean) => void;
@@ -172,6 +174,7 @@ export function ForceSalesPortfoliosView({
   const [batchId, setBatchId] = useState('');
   const [locating, setLocating] = useState<Omit<PortfolioLocationRequest, 'locationMode'> | null>(null);
   const [addingRouteCustomerId, setAddingRouteCustomerId] = useState<string | null>(null);
+  const [refreshingRouteId, setRefreshingRouteId] = useState<string | null>(null);
   const [unlinkedProspects, setUnlinkedProspects] = useState<UnlinkedForceSalesProspect[]>([]);
   const [unlinkedProspectsLoading, setUnlinkedProspectsLoading] = useState(false);
   const [unlinkedProspectsError, setUnlinkedProspectsError] = useState('');
@@ -622,6 +625,27 @@ export function ForceSalesPortfoliosView({
     }
   };
 
+  const refreshPortfolioRoute = async (portfolioId: string, routeId: string) => {
+    setRefreshingRouteId(routeId);
+    try {
+      const { added, skipped, pendingLocation } = await forceSalesPortfoliosService.refreshRoute(portfolioId, routeId);
+      if (skipped.length) {
+        toast.warning(`Se agregaron ${added} paradas. Quedaron ${skipped.length} sin agregar.`, {
+          description: skipped.slice(0, 3).map(({ name, reason }) => `${name}: ${reason}`).join(' '),
+        });
+      } else {
+        toast.success(added ? `Se agregaron ${added} paradas a la ruta.` : 'La ruta ya incluye todos los puntos vinculados a la cartera.', {
+          description: pendingLocation ? `${pendingLocation} clientes aún necesitan un punto con ubicación vinculado.` : undefined,
+        });
+      }
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, 'No se pudo actualizar la ruta.'));
+    } finally {
+      await reload();
+      setRefreshingRouteId(null);
+    }
+  };
+
   const formatBalance = (value: number | string | undefined) => {
     const amount = Number(value);
     if (!Number.isFinite(amount)) return '—';
@@ -735,8 +759,8 @@ export function ForceSalesPortfoliosView({
           const renderCustomerActions = (record: (typeof customerRows)[number]) => (
             <>
               {record.canOfferLocate && <Button size="sm" variant="outline" className="h-9 min-w-[9rem] flex-1 shrink-0 sm:flex-none" onClick={() => void openLocateDialog(portfolio, record.row, openRouteId)}><MapPin className="mr-1.5 size-4" />Ubicar</Button>}
-              {openRouteId && record.canOfferLocate && record.row.hasMapLocation && record.row.mapPointId && !routeStopIds.has(String(record.row.mapPointId)) && (
-                <Button size="sm" variant="outline" className="h-9 flex-1 shrink-0 sm:flex-none" disabled={addingRouteCustomerId !== null}
+              {openRouteId && canUpdateRoute && record.active && record.row.hasMapLocation && record.row.mapPointId && !routeStopIds.has(String(record.row.mapPointId)) && (
+                <Button size="sm" variant="outline" className="h-9 flex-1 shrink-0 sm:flex-none" disabled={addingRouteCustomerId !== null || refreshingRouteId !== null}
                   onClick={() => void addLocatedCustomerToRoute(portfolio.id, record.customer.id, openRouteId)}>
                   <Route className="mr-1.5 size-4" />Agregar a ruta
                 </Button>
@@ -790,9 +814,14 @@ export function ForceSalesPortfoliosView({
                           ? `${portfolioRoute.name} · ${portfolioRoute.stops?.length || 0} paradas asignadas a ${portfolio.assignedTo?.name || 'este gestor'}${(portfolioRoute.pendingPortfolioCustomers?.length ?? pendingLocations) ? ` · ${portfolioRoute.pendingPortfolioCustomers?.length ?? pendingLocations} pendientes de ubicación` : ''}.`
                           : `${locatedRows.length} de ${activeRows.length} clientes activos tienen ubicación. ${routeReadinessMessage}`}</p>
                   </div>
-                  {portfolioRoute && ['PLANNED', 'IN_PROGRESS'].includes(portfolioRoute.status) && <Button className="shrink-0" onClick={() => onOpenRoute(portfolioRoute.id, portfolioRoute.status === 'PLANNED')}>
-                    <Route className="mr-2 size-4" />{portfolioRoute.status === 'IN_PROGRESS' ? 'Continuar ruta' : 'Iniciar ruta'}
-                  </Button>}
+                  {portfolioRoute && openRouteId && <div className="flex flex-wrap gap-2">
+                    {canUpdateRoute && <Button variant="outline" disabled={refreshingRouteId !== null || addingRouteCustomerId !== null} onClick={() => void refreshPortfolioRoute(portfolio.id, openRouteId)}>
+                      {refreshingRouteId === openRouteId ? 'Actualizando…' : 'Actualizar ruta'}
+                    </Button>}
+                    <Button disabled={refreshingRouteId === openRouteId || addingRouteCustomerId !== null} onClick={() => onOpenRoute(openRouteId, portfolioRoute.status === 'PLANNED')}>
+                      <Route className="mr-2 size-4" />{portfolioRoute.status === 'IN_PROGRESS' ? 'Continuar ruta' : 'Iniciar ruta'}
+                    </Button>
+                  </div>}
                   {!portfolioRoute && !routeLoadError && <Button className="shrink-0" onClick={() => onBuildRoute({
                     portfolioId: portfolio.id,
                     portfolioName: portfolio.name,
