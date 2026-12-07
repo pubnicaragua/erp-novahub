@@ -11,10 +11,16 @@ let sheetDrag=null;
 let lastSheetDragMoved=false;
 function updateToggle(){
   const expanded=!sheet.classList.contains('collapsed');
-  toggle.textContent='Panel';
-  toggle.setAttribute('aria-label',expanded?'Ocultar panel':'Abrir panel');
-  toggle.setAttribute('aria-expanded',String(expanded));
+  const hidden=innerWidth<=820&&(!expanded||document.body.classList.contains('route-map-focused'));
+  toggle.textContent=hidden?'Mostrar panel':'Panel';
+  toggle.title=hidden?'Mostrar panel':'Ocultar panel';
+  toggle.setAttribute('aria-label',hidden?'Mostrar panel':'Ocultar panel');
+  toggle.setAttribute('aria-expanded',String(!hidden));
+  toggle.classList.toggle('mobile-sheet-reopen',hidden);
 }
+const sheetToggleObserver=new MutationObserver(updateToggle);
+sheetToggleObserver.observe(sheet,{attributes:true,attributeFilter:['class']});
+sheetToggleObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
 function setSheetPreset(mode){
   if(innerWidth>820)return;
   sheet.classList.remove('dragging');
@@ -62,12 +68,9 @@ sheetHeader.addEventListener('click',()=>{
   lastSheetDragMoved=false;
 });
 toggle.addEventListener('click', () => {
-  if(document.body.classList.contains('route-map-focused')){
-    document.body.classList.remove('route-map-focused');
-    setSheetPreset('collapsed');
-    return;
-  }
-  setSheetPreset(sheet.classList.contains('collapsed')?'expanded':'collapsed');
+  const hidden=toggle.classList.contains('mobile-sheet-reopen');
+  if(hidden)document.body.classList.remove('route-map-focused');
+  setSheetPreset(hidden?'expanded':'collapsed');
 });
 window.addEventListener('resize',()=>{
   if(innerWidth>820){sheet.classList.remove('collapsed','workspace-view','dragging');sheet.style.removeProperty('height')}
