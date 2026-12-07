@@ -25,7 +25,7 @@ import { AutoAttendanceEntry } from './components/seguimiento/AutoAttendanceEntr
 import { safeGetItem, safeSetItem, safeRemoveItem } from './services/safe-storage';
 import { clearClientCaches, isDynamicImportLoadError, loadModuleWithChunkRecovery } from './utils/chunk-recovery';
 import { currentBuildId, fetchLatestBuildId } from './utils/app-version';
-import { AppUpdateBanner } from './components/ui/AppUpdateBanner';
+import { AppUpdateBanner, AppUpdateWatcher } from './components/ui/AppUpdateBanner';
 import { reportChunkLoadIncident } from './utils/chunk-telemetry';
 import { readPersistedDarkMode } from './utils/theme-mode';
 import { useResponsiveNativeTables } from './hooks/useResponsiveNativeTables';
@@ -688,6 +688,7 @@ function DashboardLayout() {
           isCollapsed={isCollapsed}
           onToggleCollapse={handleToggleCollapse}
         />
+        <AppUpdateBanner />
         <main
           ref={mainRef}
           className={`scrollbar-overlay module-${currentModule} min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto`}
@@ -955,7 +956,7 @@ export default function App() {
   return (
     <>
       <Toaster position="top-right" />
-      <AppUpdateBanner />
+      <AppUpdateWatcher />
       <Sentry.ErrorBoundary fallback={ErrorBoundaryFallback}>
         <ThemeProvider>
           <CurrencyProvider>

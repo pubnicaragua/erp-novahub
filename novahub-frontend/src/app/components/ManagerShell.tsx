@@ -73,6 +73,7 @@ import { type ManagerGroup, type ManagerOperationsModule } from "../services/ent
 import { safeGetItem, safeSetItem } from "../services/safe-storage";
 import { persistThemeMode, readPersistedDarkMode } from "../utils/theme-mode";
 import { Button } from "./ui/button";
+import { AppUpdateBanner } from "./ui/AppUpdateBanner";
 import { BrandLogo } from "./BrandLogo";
 import { cn } from "./ui/utils";
 import { notificationsService, subscribeToManagerNotificationEvents } from "../services/notifications.service";
@@ -1101,6 +1102,7 @@ export function ManagerShell({
               </div>
             </div>
           </header>
+          <AppUpdateBanner />
           <NotificationGroupDetailsDialog
             open={Boolean(selectedManagerNotificationGroup)}
             group={selectedManagerNotificationGroup}
