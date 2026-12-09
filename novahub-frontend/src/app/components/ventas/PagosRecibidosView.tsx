@@ -54,6 +54,8 @@ import { cajaService, type CashRegister, type CashRegisterSession } from '../../
 import { allocatePaymentLinesToBalance, cashCoversPaymentChange, getPaymentCashBase, getPaymentTotalBase, getPaymentTotalBaseForSettlement } from '../../utils/paymentSettlement';
 import { SalesPaymentReceiptDialog } from './SalesPaymentReceiptDialog';
 import { MultiInvoicePaymentDialog } from './MultiInvoicePaymentDialog';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { RequiredReasonField } from '../ui/RequiredReasonField';
 import { CreditTermDateField } from './CreditTermDateField';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { getCreditTermDeadline, getCreditTermExtensionDays } from '../../utils/creditTerms';
