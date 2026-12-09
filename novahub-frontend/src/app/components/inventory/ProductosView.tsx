@@ -71,6 +71,7 @@ const WAREHOUSE_TYPES = [
   { value: 'MAIN', label: 'Principal' },
   { value: 'STORE', label: 'Tienda' },
   { value: 'DISTRIBUTION_CENTER', label: 'Centro de distribución' },
+  { value: 'CONSUMPTION', label: 'Consumo' },
   { value: 'VIRTUAL', label: 'Virtual' },
 ];
 
