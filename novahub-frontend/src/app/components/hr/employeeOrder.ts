@@ -1,6 +1,6 @@
 interface OrderableEmployee { employeeNumber?: string | null; employmentStatus?: string | null; firstName?: string | null; lastName?: string | null }
 
-/** 0 = trabaja en la empresa (activo o con permiso), 1 = inactivo, 2 = terminado. */
+/** 0 = trabaja en la empresa (activo o con permiso), 1 = inactivo, 2 = de baja. */
 export function employeeStatusRank(status?: string | null): number {
   const value = String(status || '').toUpperCase();
   if (value === 'TERMINATED') return 2;
@@ -8,9 +8,9 @@ export function employeeStatusRank(status?: string | null): number {
   return 0;
 }
 
-export const EMPLOYEE_STATUS_SUFFIX: Record<string, string> = { INACTIVE: 'Inactivo', TERMINATED: 'Terminado' };
+export const EMPLOYEE_STATUS_SUFFIX: Record<string, string> = { INACTIVE: 'Inactivo', TERMINATED: 'Baja' };
 
-/** Orden de la lista de empleados: primero los activos, por código de empleado (123 antes que 1000); inactivos y terminados al final. */
+/** Orden de la lista de empleados: primero los activos, por código de empleado (123 antes que 1000); inactivos y de baja al final. */
 export function compareEmployees(a: OrderableEmployee, b: OrderableEmployee): number {
   const rank = employeeStatusRank(a.employmentStatus) - employeeStatusRank(b.employmentStatus);
   if (rank) return rank;

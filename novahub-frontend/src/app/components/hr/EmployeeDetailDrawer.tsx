@@ -61,7 +61,7 @@ const formatAmount = (value: any, currency = 'NIO') => {
 };
 
 const statusLabel = (status?: string) => ({
-  ACTIVE: 'Activo', INACTIVE: 'Inactivo', ON_LEAVE: 'En ausencia', TERMINATED: 'Terminado',
+  ACTIVE: 'Activo', INACTIVE: 'Inactivo', ON_LEAVE: 'En ausencia', TERMINATED: 'Baja',
 } as Record<string, string>)[String(status || '').toUpperCase()] || 'No especificado';
 
 const approvalLabel = (status?: string) => ({

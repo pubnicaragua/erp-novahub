@@ -16,7 +16,7 @@ export const employeeStatusOptions = [
   { value: 'ACTIVE', label: 'Activo', importValue: 'Activo' },
   { value: 'INACTIVE', label: 'Inactivo', importValue: 'Inactivo' },
   { value: 'ON_LEAVE', label: 'En ausencia', importValue: 'En ausencia' },
-  { value: 'TERMINATED', label: 'Terminado', importValue: 'Terminado' },
+  { value: 'TERMINATED', label: 'Baja', importValue: 'Baja' },
 ] as const;
 
 export const employeeContractTypeValues = employeeContractTypeOptions.map(({ value }) => value);
@@ -58,6 +58,7 @@ const employeeImportAliases: Record<EmployeeImportValueField, Record<string, str
     ACTIVO: 'ACTIVE',
     INACTIVO: 'INACTIVE',
     EN_AUSENCIA: 'ON_LEAVE',
+    BAJA: 'TERMINATED',
     TERMINADO: 'TERMINATED',
   },
 };

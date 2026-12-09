@@ -182,7 +182,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
     { value: 'ACTIVE', label: 'Activo', count: filteredEmployees.filter((e: any) => String(e.employmentStatus || '') === 'ACTIVE').length },
     { value: 'INACTIVE', label: 'Inactivo', count: filteredEmployees.filter((e: any) => String(e.employmentStatus || '') === 'INACTIVE').length },
     { value: 'ON_LEAVE', label: 'En ausencia', count: filteredEmployees.filter((e: any) => String(e.employmentStatus || '') === 'ON_LEAVE').length },
-    { value: 'TERMINATED', label: 'Terminado', count: filteredEmployees.filter((e: any) => String(e.employmentStatus || '') === 'TERMINATED').length },
+    { value: 'TERMINATED', label: 'Baja', count: filteredEmployees.filter((e: any) => String(e.employmentStatus || '') === 'TERMINATED').length },
   ];
 
   const [pageSize, setPageSize] = useState(10);
@@ -212,7 +212,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
     ACTIVE: 'Activo',
     INACTIVE: 'Inactivo',
     ON_LEAVE: 'En ausencia',
-    TERMINATED: 'Terminado',
+    TERMINATED: 'Baja',
   } as Record<string, string>)[String(status || '').toUpperCase()] || 'No especificado';
   const getApprovalStatusLabel = (status?: string) => ({
     APPROVED: 'Aprobado',
@@ -645,7 +645,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
         !Number.isFinite(salary) || salary < 0 ? 'Salario inválido' : '',
         !['NIO', 'USD'].includes(String(row.currency || '').toUpperCase()) ? 'Moneda inválida' : '',
         !payFrequencyValues.includes(payFrequency) ? 'Frecuencia de pago inválida: usa Semanal, Quincenal o Mensual' : '',
-        !statusValues.includes(employmentStatus) ? 'Estado laboral inválido: usa Activo, Inactivo, En ausencia o Terminado' : '',
+        !statusValues.includes(employmentStatus) ? 'Estado laboral inválido: usa Activo, Inactivo, En ausencia o Baja' : '',
       ].filter(Boolean);
       next.departmentId = departmentId;
       next.positionId = positionId;
@@ -683,7 +683,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       ['Salario y moneda', 'El salario debe ser numérico y mayor o igual a cero. Monedas soportadas en esta vista: NIO y USD.'],
       ['Cédula', 'Es opcional, pero si se informa no puede repetirse en otro empleado de la misma empresa. La comparación ignora mayúsculas, espacios y guiones.'],
       ['Frecuencia de pago', 'Ingresa el valor en español: Semanal, Quincenal o Mensual.'],
-      ['Estado laboral', 'Ingresa el valor en español: Activo, Inactivo, En ausencia o Terminado.'],
+      ['Estado laboral', 'Ingresa el valor en español: Activo, Inactivo, En ausencia o Baja.'],
       ['Vendedores', 'No se importa un vendedor por empleado. La elegibilidad para comisiones la determina el departamento marcado como vendedor.'],
     ]);
     guide['!cols'] = [{ wch: 32 }, { wch: 115 }];
@@ -1288,7 +1288,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
                     {isColumnVisible('department') && <td className="px-4 py-2 text-sm"><div className="flex items-center gap-1.5"><span className="truncate">{emp.department?.name || '—'}</span>{canPerform('HR_EMPLOYEES', 'edit') && <Button size="icon" variant="ghost" className="size-7 shrink-0" onClick={(event) => { event.stopPropagation(); openDepartmentEditor(emp); }} title="Gestionar departamentos"><Building2 className="size-3.5 text-primary" /></Button>}</div></td>}
                     {isColumnVisible('position') && <td className="px-4 py-2 text-sm">{emp.position?.title || '—'}</td>}
                     {isColumnVisible('salary') && <td className="px-4 py-2"><div className="flex flex-col"><CurrencyValuationAmount amount={Number(emp.salary || 0)} sourceCurrency={emp.currency || 'USD'} sourceExchangeRate={emp.exchangeRate} className="text-sm font-bold text-primary" /><span className="text-[9px] text-muted-foreground uppercase font-black">Original: {emp.currency}</span></div></td>}
-                    {isColumnVisible('status') && <td className="px-4 py-2"><span className={`text-[10px] px-2 py-1 rounded-lg font-black uppercase tracking-tighter ${emp.employmentStatus === 'ACTIVE' ? 'bg-success/10 text-success dark:bg-success/30 dark:text-success' : emp.employmentStatus === 'INACTIVE' ? 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground' : 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning'}`}>{emp.employmentStatus === 'ACTIVE' ? 'Activo' : emp.employmentStatus === 'INACTIVE' ? 'Inactivo' : emp.employmentStatus === 'ON_LEAVE' ? 'Licencia' : emp.employmentStatus === 'TERMINATED' ? 'Terminado' : emp.employmentStatus}</span></td>}
+                    {isColumnVisible('status') && <td className="px-4 py-2"><span className={`text-[10px] px-2 py-1 rounded-lg font-black uppercase tracking-tighter ${emp.employmentStatus === 'ACTIVE' ? 'bg-success/10 text-success dark:bg-success/30 dark:text-success' : emp.employmentStatus === 'INACTIVE' ? 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground' : 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning'}`}>{emp.employmentStatus === 'ACTIVE' ? 'Activo' : emp.employmentStatus === 'INACTIVE' ? 'Inactivo' : emp.employmentStatus === 'ON_LEAVE' ? 'Licencia' : emp.employmentStatus === 'TERMINATED' ? 'Baja' : emp.employmentStatus}</span></td>}
                     {isColumnVisible('auth') && <td className="px-4 py-2">{(() => { const opts: Record<string, { label: string; color: string }> = { APPROVED: { label: 'Aprobado', color: 'bg-success/10 text-success' }, PENDING_APPROVAL: { label: 'Pendiente', color: 'bg-warning/10 text-warning' }, REJECTED: { label: 'Rechazado', color: 'bg-destructive/10 text-destructive' }, DRAFT: { label: 'Borrador', color: 'bg-muted/20 text-muted-foreground' } }; const status = opts[String(emp.approvalStatus || 'APPROVED').toUpperCase()] || opts.APPROVED; return <Badge variant="outline" className={cn('text-[8px] font-black uppercase px-1.5 py-0 border-none', status.color)}>{status.label}</Badge>; })()}</td>}
                     <td className="px-4 py-2">
                       <div className="flex items-center justify-end gap-1">
@@ -1522,7 +1522,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
                 <div className="space-y-2"><Label>Frecuencia de pago</Label><Select value={newEmployeeForm.payFrequency || 'MONTHLY'} onValueChange={(value) => updateNewEmployeeForm('payFrequency', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="WEEKLY">Semanal</SelectItem><SelectItem value="BIWEEKLY">Quincenal</SelectItem><SelectItem value="MONTHLY">Mensual</SelectItem></SelectContent></Select>{(() => { const monthly = Number(newEmployeeForm.salary); if (!(monthly > 0)) return null; const freq = newEmployeeForm.payFrequency || "MONTHLY"; const each = freq === "BIWEEKLY" ? monthly / 2 : freq === "WEEKLY" ? (monthly * 12) / 52 : monthly; const label = freq === "BIWEEKLY" ? "cada quincena" : freq === "WEEKLY" ? "cada semana" : "cada mes"; return <p className="text-[11px] text-muted-foreground">El salario es mensual ({formatCurrencyNumber(monthly)}); se paga {label}: {formatCurrencyNumber(each)} por pago, más los bonos que le toquen.</p>; })()}</div>
                 <div className="space-y-2"><Label>Aportes INSS e INATEC</Label><Select value={newEmployeeForm.paysSocialSecurity === false ? "no" : "default"} onValueChange={(value) => updateNewEmployeeForm('paysSocialSecurity', value === "no" ? false : null)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="default">Sí, como indica la empresa</SelectItem><SelectItem value="no">No se le calculan</SelectItem></SelectContent></Select><p className="text-[11px] text-muted-foreground">Si eliges «No», no se le deduce INSS laboral ni se acumula INSS patronal e INATEC (ni en la contabilidad).</p></div>
                 <div className="space-y-2"><Label>Provisiones</Label><Select value={newEmployeeForm.paysProvisions === false ? "no" : "default"} onValueChange={(value) => updateNewEmployeeForm('paysProvisions', value === "no" ? false : null)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="default">Sí, como indica la empresa</SelectItem><SelectItem value="no">No se le calculan</SelectItem></SelectContent></Select><p className="text-[11px] text-muted-foreground">Si eliges «No», no se le provisionan treceavo mes, vacaciones ni indemnización.</p></div>
-                <div className="space-y-2"><Label>Estado</Label><Select value={newEmployeeForm.employmentStatus || 'ACTIVE'} onValueChange={(value) => updateNewEmployeeForm('employmentStatus', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ACTIVE">Activo</SelectItem><SelectItem value="INACTIVE">Inactivo</SelectItem><SelectItem value="ON_LEAVE">En ausencia</SelectItem><SelectItem value="TERMINATED">Terminado</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Estado</Label><Select value={newEmployeeForm.employmentStatus || 'ACTIVE'} onValueChange={(value) => updateNewEmployeeForm('employmentStatus', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ACTIVE">Activo</SelectItem><SelectItem value="INACTIVE">Inactivo</SelectItem><SelectItem value="ON_LEAVE">En ausencia</SelectItem><SelectItem value="TERMINATED">Baja</SelectItem></SelectContent></Select></div>
               </div>
             </section>
 
@@ -1708,7 +1708,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
         open={pendingDeleteId !== null} 
         onOpenChange={open => { if (!open) setPendingDeleteId(null); }} 
         title="¿Dar de baja al empleado?"
-        description="La relación laboral quedará terminada. Se conservarán los datos y el historial del empleado."
+        description="El empleado quedará dado de baja. Se conservarán sus datos y su historial."
         confirmLabel="Dar de baja"
         variant="destructive" 
         loading={deleteLoading} 
