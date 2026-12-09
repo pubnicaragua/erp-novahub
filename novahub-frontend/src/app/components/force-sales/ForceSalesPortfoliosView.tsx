@@ -5,6 +5,7 @@ import { forceSalesPortfoliosService, type AvailablePortfolioCustomer, type Forc
 import { getForceSalesImportErrorMessages, validateNicaraguanCustomerTaxId } from '../../utils/forceSalesPortfolioImportValidation';
 import { ForceSalesPortfolioImportPreview, type ForceSalesImportManager, type ForceSalesImportRow } from './ForceSalesPortfolioImportPreview';
 import { ForceSalesPortfolioCustomerHistoryDialog } from './ForceSalesPortfolioCustomerHistoryDialog';
+import { ForceSalesUnlocatedCustomersDialog } from './ForceSalesUnlocatedCustomersDialog';
 import { toast } from '../../services/toast';
 import { normalizeSearchText } from '../../utils/searchText';
 import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
@@ -163,6 +164,7 @@ export function ForceSalesPortfoliosView({
   const { canPerform } = useAuth();
   const canReadCustomerBalances = canPerform('SALES_CLIENTS', 'view');
   const [portfolios, setPortfolios] = useState<ForceSalesPortfolio[]>([]);
+  const [unlocatedCustomersOpen, setUnlocatedCustomersOpen] = useState(false);
   const [customerHistoryTarget, setCustomerHistoryTarget] = useState<{ id: string; name: string } | null>(null);
   const [receivablesSummary, setReceivablesSummary] = useState<{ totalPending: number; currency: string; customerCount: number } | null>(null);
   const [routes, setRoutes] = useState<ForceSalesRouteSummary[]>([]);
@@ -721,7 +723,7 @@ export function ForceSalesPortfoliosView({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Carteras activas</p><p className="mt-2 text-2xl font-black text-foreground">{activePortfolios.length}</p></div>
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes asignados</p><p className="mt-2 text-2xl font-black text-foreground">{activeCustomers}</p></div>
-          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes sin ubicar</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{loading ? 'Calculando…' : unlocatedCustomerCount}</p><p className="mt-1 text-xs text-muted-foreground">Sin punto válido en las carteras activas visibles.</p></div>
+          <button type="button" onClick={() => setUnlocatedCustomersOpen(true)} aria-haspopup="dialog" aria-label={`Ver ${unlocatedCustomerCount} clientes sin ubicar`} className="w-full rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 text-left shadow-sm transition-colors hover:border-amber-500/45 hover:bg-amber-500/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes sin ubicar</span><span className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{loading ? 'Calculando…' : unlocatedCustomerCount}</span><span className="mt-1 block text-xs text-muted-foreground">Sin punto válido en las carteras activas visibles. Pulsa para verlos.</span></button>
           {canReadCustomerBalances && <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total pendiente</p><p className="mt-2 text-2xl font-black tabular-nums text-primary">{receivablesSummary ? `${formatBalance(receivablesSummary.totalPending).replace(' · moneda base', '')} ${receivablesSummary.currency}` : loading ? 'Calculando…' : 'No disponible'}</p><p className="mt-1 text-xs text-muted-foreground">{receivablesSummary ? `${receivablesSummary.customerCount} clientes · según tus carteras asignadas` : 'Revisa tu permiso de lectura de clientes para ver los saldos.'}</p></div>}
         </div>
 
@@ -1032,6 +1034,8 @@ export function ForceSalesPortfoliosView({
           <DialogFooter className="flex-wrap"><Button type="button" variant="outline" onClick={() => setImportOpen(false)} disabled={importing}>Cerrar</Button>{!rows.length && <span className="text-xs text-muted-foreground">Carga un archivo Excel para habilitar la previsualización.</span>}</DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ForceSalesUnlocatedCustomersDialog open={unlocatedCustomersOpen} onOpenChange={setUnlocatedCustomersOpen} portfolios={activePortfolios} canLocate={canLocate} onLocate={(portfolio, row) => void openLocateDialog(portfolio, row)} />
 
       <Dialog open={Boolean(locating)} onOpenChange={(open) => { if (!open) { setPointPickerOpen(false); setPointSearch(''); setLocating(null); } }}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto p-4 sm:p-6">
