@@ -237,7 +237,7 @@ export function buildReceiptPages(data: ReceiptFormData, full: boolean, settings
     + part('date', value({ x: 15, y: 42.5, w: 24, align: 'center', size: 11 }, date.day) + value({ x: 39, y: 42.5, w: 24, align: 'center', size: 11 }, date.month) + value({ x: 63, y: 42.5, w: 24, align: 'center', size: 11 }, date.year))
     + part('amount', value({ x: 172, y: dollars ? 29 : 41, w: 52, align: 'right', size: 12 }, formatNumber(data.amount)))
     + part('customer', value({ x: 48, y: 56, w: 174, size: 10.5 }, data.customer))
-    + part('words', value({ x: 48, y: 66, w: 174, size: 10 }, amountInWords(data.amount, data.currency)))
+    + part('words', value({ x: 48, y: 66, w: 174, size: 10 }, amountInWords(data.amount, data.currency).toLocaleUpperCase('es')))
     + part('concept', at({ x: 50, y: 76, w: 172, h: 12, size: 10, wrap: true }, escapeHtml(data.concept), 'overflow:hidden;'))
     + part('method', METHOD_BOXES.filter((box) => groups.has(box.key)).map((box) => at({ x: box.x, y: 93.8, w: 4.2, size: 11, bold: true, align: 'center' }, 'X')).join(''))
     + part('checkNumber', value({ x: 161, y: 94, w: 33, size: 10 }, data.checkNumber || ''))
