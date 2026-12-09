@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
-import { AlertCircle, Bluetooth, CheckCircle2, FileText } from 'lucide-react';
+import { AlertCircle, Bluetooth, CheckCircle2, ChevronDown, FileText, Printer } from 'lucide-react';
 import type { PaymentReceived } from '../../types';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { paymentMethodLabel } from '../../utils/paymentMethods';
 import { formatCivilDateTime } from '../../utils/dateFormat';
@@ -32,14 +33,12 @@ export function SalesPaymentReceiptDialog({
   const { baseCurrency } = useCurrency();
   const copiesInputId = useId();
   const [copies, setCopies] = useState('1');
-  const [printAttempted, setPrintAttempted] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [printError, setPrintError] = useState('');
   const [printSuccess, setPrintSuccess] = useState('');
   useEffect(() => {
     if (open) {
       setCopies('1');
-      setPrintAttempted(false);
       setPrinting(false);
       setPrintError('');
       setPrintSuccess('');
@@ -60,7 +59,6 @@ export function SalesPaymentReceiptDialog({
           ? 'Saldo general del cliente'
           : 'Anticipo';
   const printTicket = async () => {
-    setPrintAttempted(true);
     setPrinting(true);
     setPrintError('');
     setPrintSuccess('');
@@ -161,12 +159,9 @@ export function SalesPaymentReceiptDialog({
         </div>
 
         <DialogFooter className="flex-col gap-3 sm:flex-col sm:items-stretch sm:justify-start sm:space-x-0">
-          <div className="flex w-full min-w-0 items-end gap-3">
-            <div className="w-24 shrink-0 space-y-1.5">
-              <Label htmlFor={copiesInputId} className="text-xs">Copias</Label>
-              <Input id={copiesInputId} aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={copies} onChange={(event) => setCopies(event.target.value)} />
-            </div>
-            <p className="min-w-0 flex-1 pb-1 text-xs leading-relaxed text-muted-foreground">Al imprimir, NovaHub buscará una conexión Bluetooth compatible. Si no funciona, puedes reintentar o imprimir desde PDF.</p>
+          <div className="w-24 space-y-1.5">
+            <Label htmlFor={copiesInputId} className="text-xs">Copias</Label>
+            <Input id={copiesInputId} aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={copies} onChange={(event) => setCopies(event.target.value)} />
           </div>
           {printError && <p role="alert" className="flex w-full items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-left text-xs text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{printError}</p>}
           {printSuccess && <p role="status" className="flex w-full items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-left text-xs text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="size-4 shrink-0" />{printSuccess}</p>}
@@ -174,12 +169,21 @@ export function SalesPaymentReceiptDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
             {/* Recibo oficial de caja de DINICO (solo si la empresa tiene los formatos): sale del pago recién registrado, sin ir a Pagos recibidos. */}
             <DinicoFormButton kind="receipt" data={receiptFormData(payment, payment.customer?.name || payment.invoice?.customer?.name || '', baseCurrency)} />
-            <Button type="button" variant="outline" onClick={() => void printPdf()} disabled={printing} className="gap-2">
-              <FileText className="size-4" /> Imprimir desde PDF
-            </Button>
-            <Button type="button" onClick={() => void printTicket()} disabled={printing} className="gap-2 font-black">
-              <Bluetooth className="size-4" /> {printing ? 'Buscando…' : printAttempted ? `Reintentar impresión · ${copyCount}` : `Imprimir ${copyCount} ${copyCount === 1 ? 'ticket' : 'tickets'} por Bluetooth`}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" disabled={printing} className="gap-2 font-black">
+                  <Printer className="size-4" />{printing ? 'Preparando…' : 'Imprimir'}<ChevronDown className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onSelect={() => void printPdf()} disabled={printing}>
+                  <FileText className="size-4" />Imprimir desde PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void printTicket()} disabled={printing}>
+                  <Bluetooth className="size-4" />Buscar impresora Bluetooth
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </DialogFooter>
       </DialogContent>

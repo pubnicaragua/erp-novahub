@@ -10,11 +10,12 @@ import { useQuery } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { Copy,
-  Bluetooth, FileText, Plus, Search, TrendingUp, CheckCircle2, AlertCircle, CreditCard, Eye, Trash2, Ban, ChevronLeft, Send, Inbox, Link2, Smartphone, Upload, Save
+  Bluetooth, ChevronDown, FileText, Plus, Printer, Search, TrendingUp, CheckCircle2, AlertCircle, CreditCard, Eye, Trash2, Ban, ChevronLeft, Send, Inbox, Link2, Smartphone, Upload, Save
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
@@ -332,7 +333,6 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentVoucher, setPaymentVoucher] = useState<{ payment: PaymentReceived; invoice: Invoice; remaining: number; change: number } | null>(null);
   const [ticketCopies, setTicketCopies] = useState('1');
-  const [ticketPrintAttempted, setTicketPrintAttempted] = useState(false);
   const [ticketBluetoothPrinting, setTicketBluetoothPrinting] = useState(false);
   const [ticketBluetoothError, setTicketBluetoothError] = useState('');
   const [cashRegisters, setCashRegisters] = useState<CashRegister[]>([]);
@@ -368,7 +368,6 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   useEffect(() => {
     if (!paymentVoucher) return;
     setTicketCopies('1');
-    setTicketPrintAttempted(false);
     setTicketBluetoothPrinting(false);
     setTicketBluetoothError('');
   }, [paymentVoucher?.payment.id]);
@@ -2215,7 +2214,6 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   };
 
   const handlePrintPaymentVoucherBluetooth = async (payment: PaymentReceived, invoice: Invoice, remaining: number, change: number) => {
-    setTicketPrintAttempted(true);
     setTicketBluetoothPrinting(true);
     setTicketBluetoothError('');
     const paymentRows = payment.payments?.length ? payment.payments : [payment];
@@ -3927,20 +3925,30 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               </div>
             );
           })()}
-          <DialogFooter className="flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-            <div className="flex min-w-0 flex-1 items-end gap-3 sm:mr-auto">
-              <div className="w-24 space-y-1.5">
-                <Label htmlFor="invoice-ticket-copies" className="text-xs">Copias</Label>
-                <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} />
-              </div>
-              <p className="pb-1 text-xs text-muted-foreground">Al imprimir, NovaHub buscará una conexión Bluetooth compatible. Si no funciona, puedes reintentar o imprimir desde PDF.</p>
+          <DialogFooter className="flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:space-x-0">
+            <div className="w-24 space-y-1.5">
+              <Label htmlFor="invoice-ticket-copies" className="text-xs">Copias</Label>
+              <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} />
             </div>
-            {ticketBluetoothError && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive sm:col-span-3"><AlertCircle className="mt-0.5 size-4 shrink-0" />{ticketBluetoothError}</p>}
+            {ticketBluetoothError && <p role="alert" className="flex w-full items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{ticketBluetoothError}</p>}
             <Button type="button" variant="outline" onClick={() => setPaymentVoucher(null)}>Cerrar</Button>
             {paymentVoucher && (<DinicoFormButton kind="receipt" data={receiptFormData({ ...paymentVoucher.payment, invoice: paymentVoucher.payment.invoice || paymentVoucher.invoice } as PaymentReceived, paymentVoucher.invoice.customCustomerName || paymentVoucher.payment.customer?.name || paymentVoucher.invoice.customer?.name || '', baseCurrency)} />)}
-            {paymentVoucher && <div className="flex min-w-0 max-w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
-              <Button type="button" variant="outline" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucher(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, Number(ticketCopies))} className="gap-2"><FileText className="size-4" />Imprimir desde PDF</Button>
-              <Button type="button" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucherBluetooth(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, paymentVoucher.change)} className="gap-2 font-black"><Bluetooth className="size-4" />{ticketBluetoothPrinting ? 'Buscando…' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(ticketCopies) || 1)))} por Bluetooth`}</Button>
+            {paymentVoucher && <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" disabled={ticketBluetoothPrinting} className="gap-2 font-black">
+                    <Printer className="size-4" />{ticketBluetoothPrinting ? 'Buscando…' : 'Imprimir'}<ChevronDown className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onSelect={() => void handlePrintPaymentVoucher(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, Number(ticketCopies))} disabled={ticketBluetoothPrinting}>
+                    <FileText className="size-4" />Imprimir desde PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handlePrintPaymentVoucherBluetooth(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, paymentVoucher.change)} disabled={ticketBluetoothPrinting}>
+                    <Bluetooth className="size-4" />Buscar impresora Bluetooth
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <PdfDownloadButton onDownload={(format) => { void handleDownloadPaymentVoucher(paymentVoucher.payment, paymentVoucher.invoice, format, paymentVoucher.remaining); }} includePageSizes includeRoll label="Descargar voucher" action="download" />
             </div>}
           </DialogFooter>
