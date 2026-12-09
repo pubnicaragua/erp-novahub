@@ -3832,8 +3832,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       {invoiceActionDialogs}
 
       <Dialog open={Boolean(paymentVoucher)} onOpenChange={(open) => { if (!open) setPaymentVoucher(null); }}>
-        <DialogContent className="w-[calc(100%-2rem)] !max-w-lg rounded-3xl">
-          <DialogHeader>
+        <DialogContent className="h-[min(90dvh,54rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl gap-0 overflow-hidden rounded-3xl !p-0">
+          <DialogHeader className="min-w-0 shrink-0 border-b border-border/60 px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
             <DialogTitle className="flex items-center gap-2 nh-module-title">
               <CheckCircle2 className="size-5 text-primary" />
               {(paymentVoucher?.payment.creditNoteId || paymentVoucher?.payment.creditNote) && paymentVoucher.remaining <= 0.01
@@ -3857,7 +3857,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               || extraCharges.length > 0;
             const isCreditSettlement = Boolean(paymentVoucher.payment.creditNoteId || paymentVoucher.payment.creditNote) && !isPartial;
             return (
-              <div className="max-h-[min(70vh,40rem)] space-y-4 overflow-y-auto pr-1">
+              <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
                 <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                     {paymentVoucher.payment.number || 'Pago registrado'} · {paymentVoucher.invoice.number}
@@ -3925,15 +3925,17 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               </div>
             );
           })()}
-          <DialogFooter className="flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:space-x-0">
-            <div className="w-24 space-y-1.5">
-              <Label htmlFor="invoice-ticket-copies" className="text-xs">Copias</Label>
-              <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} />
+          <DialogFooter className="!flex-col shrink-0 gap-2 border-t border-border/70 bg-background px-4 py-3 sm:!flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:!space-x-0 sm:px-6 sm:py-4">
+            <div className="flex w-full min-w-0 items-end justify-between gap-3 sm:w-auto sm:justify-start">
+              <div className="w-24 shrink-0 space-y-1.5">
+                <Label htmlFor="invoice-ticket-copies" className="text-xs">Copias</Label>
+                <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} className="h-9" />
+              </div>
+              <Button type="button" variant="outline" onClick={() => setPaymentVoucher(null)} className="shrink-0">Cerrar</Button>
             </div>
             {ticketBluetoothError && <p role="alert" className="flex w-full items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{ticketBluetoothError}</p>}
-            <Button type="button" variant="outline" onClick={() => setPaymentVoucher(null)}>Cerrar</Button>
-            {paymentVoucher && (<DinicoFormButton kind="receipt" data={receiptFormData({ ...paymentVoucher.payment, invoice: paymentVoucher.payment.invoice || paymentVoucher.invoice } as PaymentReceived, paymentVoucher.invoice.customCustomerName || paymentVoucher.payment.customer?.name || paymentVoucher.invoice.customer?.name || '', baseCurrency)} />)}
-            {paymentVoucher && <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
+            {paymentVoucher && <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 sm:ml-auto sm:w-auto sm:justify-end">
+              <DinicoFormButton kind="receipt" data={receiptFormData({ ...paymentVoucher.payment, invoice: paymentVoucher.payment.invoice || paymentVoucher.invoice } as PaymentReceived, paymentVoucher.invoice.customCustomerName || paymentVoucher.payment.customer?.name || paymentVoucher.invoice.customer?.name || '', baseCurrency)} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" disabled={ticketBluetoothPrinting} className="gap-2 font-black">
