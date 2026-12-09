@@ -88,3 +88,29 @@ export function receiptFormData(payment: PaymentReceived, customerName: string, 
     checkNumber: join(rows.filter((row) => methodGroup(String(row.method)) === 'CHECK').map((row) => row.reference)),
   };
 }
+
+const MULTI_NOTE = /^Pago a varias facturas \(([^)]*)\)/;
+
+/**
+ * Recibo único de un pago que cubrió varias facturas: suma los cobros hermanos (mismas facturas, cliente, fecha y referencia)
+ * y lista los números de factura. Con una sola factura devuelve el recibo normal.
+ */
+export function groupedReceiptData(payment: PaymentReceived, all: PaymentReceived[], customerName: string, baseCurrency: string): ReceiptFormData {
+  const single = receiptFormData(payment, customerName, baseCurrency);
+  const match = MULTI_NOTE.exec(String(payment.notes || ''));
+  if (!match) return single;
+  const day = dateOnly(payment.date);
+  const siblings = all.filter((row) => row.isActive !== false && String(row.notes || '').startsWith(`Pago a varias facturas (${match[1]})`)
+    && String(row.customerId || '') === String(payment.customerId || '') && dateOnly(row.date) === day && String(row.reference || '') === String(payment.reference || ''));
+  const rows = siblings.some((row) => row.id === payment.id) ? siblings : [payment, ...siblings];
+  if (rows.length < 2) return single;
+  const settled = rows.map((row) => ({ number: row.invoice?.number || row.invoiceNumber || '', settles: receiptConcept(row, row.invoice?.number || row.invoiceNumber).startsWith('CANCELA') }));
+  const numbers = settled.map((row) => row.number).filter(Boolean);
+  const allSettled = settled.every((row) => row.settles);
+  const noneSettled = settled.every((row) => !row.settles);
+  const list = numbers.join(', ');
+  const concept = allSettled ? `CANCELA FACTURAS ${list}`
+    : noneSettled ? `ABONO A FACTURAS ${list}`
+      : `CANCELA FACTURA ${settled.filter((row) => row.settles).map((row) => row.number).join(', ')} Y ABONO A FACTURA ${settled.filter((row) => !row.settles).map((row) => row.number).join(', ')}`;
+  return { ...single, number: rows.map((row) => row.number).sort()[0] || single.number, amount: Math.round(rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * 100) / 100, concept };
+}

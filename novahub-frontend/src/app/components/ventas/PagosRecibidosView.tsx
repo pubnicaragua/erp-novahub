@@ -1,5 +1,5 @@
 import { DinicoFormButton } from './dinico/DinicoFormButton';
-import { receiptFormData } from './dinico/formData';
+import { groupedReceiptData, receiptFormData } from './dinico/formData';
 import { EditableDocumentNumber } from './EditableDocumentNumber';
 import { RequestOrderCancellationButton, useOrderCancellations } from '../ui/OrderCancellation';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
@@ -1264,7 +1264,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {!(detailPayment.payments && detailPayment.payments.length > 1) && Number(detailPayment.amount || 0) > 0 && <RequestOrderCancellationButton documentType="PAYMENT_RECEIVED" documentId={detailPayment.id} documentNumber={detailPayment.number} />}
-                  {canPerform('SALES_PAYMENTS', 'export') && <DinicoFormButton kind="receipt" data={receiptFormData(detailPayment, detailPayment.customer?.name || customers.find((customer) => customer.id === detailPayment.customerId)?.name || '', baseCurrency)} />}
+                  {canPerform('SALES_PAYMENTS', 'export') && <DinicoFormButton kind="receipt" data={groupedReceiptData(detailPayment, data, detailPayment.customer?.name || customers.find((customer) => customer.id === detailPayment.customerId)?.name || '', baseCurrency)} />}
                   {canPerform('SALES_PAYMENTS', 'export') && <SalesActionTooltip label={`Imprimir comprobante del pago ${detailPayment.number}`}><span className="inline-flex"><PdfDownloadButton onDownload={(format) => { void handleExportPDF(detailPayment, format); }} includePageSizes includeRoll label="Imprimir" action="print" /></span></SalesActionTooltip>}
                 </div>
               </div>
