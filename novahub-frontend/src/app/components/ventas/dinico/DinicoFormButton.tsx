@@ -6,6 +6,7 @@ import { Input } from '../../ui/input';
 import { Textarea } from '../../ui/textarea';
 import { NativeSelect } from '../../organizacion/OrgBits';
 import { toast } from '@/app/services/toast';
+import { api } from '../../../services/api';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import logoUrl from './dinico-logo.png';
 import { CheckDragEditor } from '../../compras/dinico/CheckDragEditor';
@@ -109,7 +110,32 @@ export function DinicoFormButton(props: Props) {
   // Datos del recibo corregidos a mano antes de imprimir; no cambian el pago registrado.
   const [edits, setEdits] = useState<Partial<ReceiptFormData>>({});
   // Los datos corregidos a mano son de ese recibo: al cambiar de pago se vuelve a lo que registró el sistema (método, moneda, monto).
-  useEffect(() => { setEdits({}); }, [props.data.number]);
+  // El banco y su número salen solos de la cuenta con que se pagó, aunque el pago no traiga su nombre.
+  const [resolvedBank, setResolvedBank] = useState('');
+  const bankIds = props.kind === 'receipt' ? (props.data.bankAccountIds || []).join(',') : '';
+  const missingBank = props.kind === 'receipt' && !props.data.bankName;
+  useEffect(() => {
+    if (!missingBank || !bankIds) { setResolvedBank(''); return; }
+    let live = true;
+    api.get<any[]>('/bank-accounts/payment-options').then((accounts) => {
+      if (!live) return;
+      const names = bankIds.split(',').map((id) => (accounts || []).find((account) => account.id === id)).filter(Boolean)
+        .map((account: any) => [account.bankName || account.name, account.accountNumber].filter(Boolean).join(' · '));
+      setResolvedBank([...new Set(names)].join(' / '));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [missingBank, bankIds]);
+  const receiptBase = (props.kind === 'receipt' ? { ...props.data, bankName: props.data.bankName || resolvedBank } : null) as ReceiptFormData;
+  const editsKey = `nh-dinico-receipt-edits:${props.data.number}`;
+  useEffect(() => {
+    if (props.kind !== 'receipt') return;
+    try { setEdits(JSON.parse(localStorage.getItem(editsKey) || '{}')); } catch { setEdits({}); }
+  }, [editsKey, props.kind]);
+  // Lo corregido a mano en un recibo (método, banco, referencia, concepto) queda guardado para ese recibo.
+  const saveEdits = (next: Partial<ReceiptFormData>) => {
+    setEdits(next);
+    try { if (Object.keys(next).length) localStorage.setItem(editsKey, JSON.stringify(next)); else localStorage.removeItem(editsKey); } catch { /* sin almacenamiento */ }
+  };
   // Con la vista previa abierta, cada ajuste se ve al momento.
   useEffect(() => {
     if (preview) void showPreview();
@@ -133,7 +159,7 @@ export function DinicoFormButton(props: Props) {
     const settings = settingsToPrint;
     const full = settings.mode === 'FULL';
     const logo = full ? await asDataUrl(logoUrl) : '';
-    const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages({ ...props.data, ...edits }, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
+    const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages({ ...receiptBase, ...edits }, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
     return buildPrintDocument(pages, settings, `${title} ${props.data.number}`);
   };
   const printTest = () => printHtml(buildPrintDocument([buildTestSheet(settings.widthMm, settings.heightMm)], settings, 'Hoja de prueba', { width: settings.widthMm, height: settings.heightMm }));
@@ -160,7 +186,7 @@ export function DinicoFormButton(props: Props) {
   const sheetHeight = settings.pageHeightMm && settings.pageHeightMm > settings.heightMm ? settings.pageHeightMm : settings.heightMm;
   const editorPages = !open || settings.mode !== 'DATA_ONLY' ? []
     : props.kind === 'invoice' ? buildInvoicePages(props.data, false, settings, '').slice(0, 1)
-    : props.kind === 'receipt' ? buildReceiptPages({ ...props.data, ...edits }, false, settings, '')
+    : props.kind === 'receipt' ? buildReceiptPages({ ...receiptBase, ...edits }, false, settings, '')
     : props.kind === 'note' ? buildNotePages(props.data, false, settings, '').slice(0, 1)
     : [];
   const editorHtml = editorPages.length ? buildPrintDocument(editorPages, { ...settings, rotation: 0, rotate180: false }, title) : '';
@@ -201,34 +227,34 @@ export function DinicoFormButton(props: Props) {
             </NativeSelect>
           </label>
           {props.kind === 'receipt' && (() => {
-            const current = { ...props.data, ...edits };
+            const current = { ...receiptBase, ...edits };
             const chosen = new Set((current.methods?.length ? current.methods : [current.method]).map(methodGroup));
             const toggle = (group: string, code: string) => {
               const next = new Set(chosen);
               if (next.has(group)) next.delete(group); else next.add(group);
               const methods = [...next].map((key) => (key === 'CARD' ? 'CARD' : key === 'CHECK' ? 'CHECK' : key === 'TRANSFER' ? 'TRANSFER' : 'CASH'));
-              setEdits({ ...edits, methods, method: methods[0] || code });
+              saveEdits({ ...edits, methods, method: methods[0] || code });
             };
             return (
               <div className="space-y-2 rounded-xl border border-border/60 p-3" data-testid="receipt-edits">
                 <p className="text-xs font-bold">Datos del recibo (solo para esta impresión)</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="col-span-2 block text-xs font-semibold">Recibí de<Input value={current.customer} onChange={(event) => setEdits({ ...edits, customer: event.target.value })} className="mt-1 h-9" /></label>
-                  <label className="col-span-2 block text-xs font-semibold">En concepto de<Input value={current.concept} onChange={(event) => setEdits({ ...edits, concept: event.target.value })} className="mt-1 h-9" /></label>
-                  <label className="block text-xs font-semibold">Monto<Input type="number" step="0.01" value={current.amount} onChange={(event) => setEdits({ ...edits, amount: Number(event.target.value) })} className="mt-1 h-9" /></label>
+                  <label className="col-span-2 block text-xs font-semibold">Recibí de<Input value={current.customer} onChange={(event) => saveEdits({ ...edits, customer: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="col-span-2 block text-xs font-semibold">En concepto de<Input value={current.concept} onChange={(event) => saveEdits({ ...edits, concept: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Monto<Input type="number" step="0.01" value={current.amount} onChange={(event) => saveEdits({ ...edits, amount: Number(event.target.value) })} className="mt-1 h-9" /></label>
                   <label className="block text-xs font-semibold">Moneda
-                    <NativeSelect value={String(current.currency).toUpperCase() === 'USD' ? 'USD' : 'NIO'} onChange={(event) => setEdits({ ...edits, currency: event.target.value })} className="mt-1 h-9"><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (U$)</option></NativeSelect>
+                    <NativeSelect value={String(current.currency).toUpperCase() === 'USD' ? 'USD' : 'NIO'} onChange={(event) => saveEdits({ ...edits, currency: event.target.value })} className="mt-1 h-9"><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (U$)</option></NativeSelect>
                   </label>
-                  <label className="block text-xs font-semibold">Banco<Input value={current.bankName} onChange={(event) => setEdits({ ...edits, bankName: event.target.value })} className="mt-1 h-9" /></label>
-                  <label className="block text-xs font-semibold">Número / referencia<Input value={current.reference} onChange={(event) => setEdits({ ...edits, reference: event.target.value })} className="mt-1 h-9" /></label>
-                  <label className="block text-xs font-semibold">N.º de cheque<Input value={current.checkNumber || ''} onChange={(event) => setEdits({ ...edits, checkNumber: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Banco<Input value={current.bankName} onChange={(event) => saveEdits({ ...edits, bankName: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Número / referencia<Input value={current.reference} onChange={(event) => saveEdits({ ...edits, reference: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">N.º de cheque<Input value={current.checkNumber || ''} onChange={(event) => saveEdits({ ...edits, checkNumber: event.target.value })} className="mt-1 h-9" /></label>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs">
                   {([['CASH', 'Efectivo'], ['TRANSFER', 'Transferencia'], ['CHECK', 'CK'], ['CARD', 'Tarjeta']] as const).map(([group, text]) => (
                     <label key={group} className="flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={chosen.has(group)} onChange={() => toggle(group, group)} />{text}</label>
                   ))}
                 </div>
-                {Object.keys(edits).length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => setEdits({})}>Volver a los datos del pago</Button>}
+                {Object.keys(edits).length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => saveEdits({})}>Volver a los datos del pago</Button>}
               </div>
             );
           })()}

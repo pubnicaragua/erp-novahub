@@ -53,6 +53,15 @@ export function noteFormData(kind: NoteFormData['kind'], note: { number: string;
   };
 }
 
+/** CANCELA FACTURA cuando el pago salda la factura completa; ABONO A FACTURA cuando es parcial o anticipo. */
+export function receiptConcept(payment: PaymentReceived, invoiceNumber?: string | null) {
+  if (payment.creditNote?.number && !invoiceNumber) return `ABONO AL CRÉDITO ${payment.creditNote.number}`.toUpperCase();
+  if (!invoiceNumber) return 'ABONO A CUENTA';
+  const invoice = payment.invoice;
+  const settles = invoice ? Number(invoice.balance) <= 0.005 && Number(payment.amount) >= Number(invoice.total) - 0.01 : false;
+  return `${settles ? 'CANCELA' : 'ABONO A'} FACTURA ${invoiceNumber}`;
+}
+
 export function receiptFormData(payment: PaymentReceived, customerName: string, baseCurrency: string): ReceiptFormData {
   const invoiceNumber = payment.invoice?.number || payment.invoiceNumber;
   const rate = Number(payment.exchangeRate) || 0;
@@ -69,10 +78,11 @@ export function receiptFormData(payment: PaymentReceived, customerName: string, 
     amount: Number(payment.amount) || 0,
     currency: payment.currency || baseCurrency,
     exchangeRate: rate > 1 ? rate : null,
-    concept: payment.notes?.trim() || (invoiceNumber ? `Pago de factura ${invoiceNumber}` : payment.creditNote?.number ? `Abono al crédito ${payment.creditNote.number}` : 'Abono a cuenta'),
+    concept: receiptConcept(payment, invoiceNumber),
     method: String(payment.method || ''),
     methods: rows.map((row) => String(row.method || '')),
-    bankName: join(banked.map((row) => row.bankAccount?.bankName)),
+    bankName: join(banked.map((row) => [row.bankAccount?.bankName, row.bankAccount?.accountNumber].filter(Boolean).join(' · '))),
+    bankAccountIds: banked.map((row) => String(row.bankAccountId || '')).filter(Boolean),
     reference: join(banked.filter((row) => methodGroup(String(row.method)) !== 'CHECK').map((row) => row.reference)),
     checkNumber: join(rows.filter((row) => methodGroup(String(row.method)) === 'CHECK').map((row) => row.reference)),
   };

@@ -84,6 +84,8 @@ export interface ReceiptFormData {
   /** En un pago mixto, todos los métodos usados: se marca cada casilla. */
   methods?: string[];
   bankName: string;
+  /** Cuentas bancarias del pago: si el pago no trajo el nombre del banco, se buscan por aquí. */
+  bankAccountIds?: string[];
   reference: string;
   /** Va junto a la casilla «CK N°». */
   checkNumber?: string;
