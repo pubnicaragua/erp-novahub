@@ -499,6 +499,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
                       {getMovementIcon(move.type)}
                       <Badge variant="outline" className="text-[10px]">{getTypeLabel(move.type)}</Badge>
                     </div>
+                    {(move.remisionNumbers || []).length > 0 && <span className="mt-1 block max-w-[130px] whitespace-normal break-words text-[10px] font-semibold text-muted-foreground" title={(move.remisionNumbers || []).join(', ')}>Rem. {(move.remisionNumbers || []).join(', ')}</span>}
                   </TableCell>
                   <TableCell className="text-sm font-medium">{move.product?.name || '-'}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{move.warehouse?.name || '-'}</TableCell>

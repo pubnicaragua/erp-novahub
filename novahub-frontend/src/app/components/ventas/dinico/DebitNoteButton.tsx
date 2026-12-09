@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '../../ui/input';
 import { NativeSelect } from '../../organizacion/OrgBits';
 import { BankAccountSelect } from '../../ui/BankAccountSelect';
+import { AccountingAccountSelect } from '../../ui/AccountingAccountSelect';
 import { DateField } from '../../ui/DateField';
 import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeatures';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -32,14 +33,14 @@ export function DebitNoteButton({ invoice, customer }: Props) {
   const { canPerform } = useAuth();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ number: '', concept: '', amount: '', date: today(), settlement: 'BANK' as 'BANK' | 'CASH' | 'RECEIVABLE', bankAccountId: '' });
+  const [form, setForm] = useState({ number: '', concept: '', amount: '', date: today(), settlement: 'BANK' as 'BANK' | 'CASH' | 'RECEIVABLE', bankAccountId: '', debitAccountId: '', creditAccountId: '' });
   const [collecting, setCollecting] = useState<{ id: string; via: 'BANK' | 'CASH'; bankAccountId: string; date: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [reason, setReason] = useState('');
   const notes = useTenantQuery(['customer-debit-notes', invoice.id || ''], (signal) => customerDebitNotesService.list({ invoiceId: invoice.id }, signal), { enabled: enabled && open && Boolean(invoice.id) });
   if (!enabled) return null;
   const total = Number(form.amount) || 0;
-  const ready = total > 0 && form.concept.trim() && form.number.trim() && (form.settlement !== 'BANK' || form.bankAccountId);
+  const ready = total > 0 && form.concept.trim() && form.number.trim() && (form.settlement !== 'BANK' || form.bankAccountId || form.debitAccountId);
   const printable = (note: Pick<CustomerDebitNote, 'number' | 'date' | 'concept' | 'amount' | 'currency'>) => noteFormData('debit', {
     number: note.number, date: String(note.date).slice(0, 10), currency: note.currency || invoice.currency || 'NIO', invoice: { number: invoice.number },
     items: [{ description: note.concept, quantity: 1, unitPrice: note.amount, total: note.amount }],
@@ -49,9 +50,9 @@ export function DebitNoteButton({ invoice, customer }: Props) {
     if (!invoice.customerId) { toast.error('La factura no tiene cliente.'); return; }
     setSaving(true);
     try {
-      await customerDebitNotesService.create({ number: form.number.trim(), customerId: invoice.customerId, invoiceId: invoice.id, date: form.date, concept: form.concept.trim(), amount: total, settlement: form.settlement, bankAccountId: form.settlement === 'BANK' ? form.bankAccountId : undefined });
+      await customerDebitNotesService.create({ number: form.number.trim(), customerId: invoice.customerId, invoiceId: invoice.id, date: form.date, concept: form.concept.trim(), amount: total, settlement: form.settlement, bankAccountId: form.settlement === 'BANK' && !form.debitAccountId ? form.bankAccountId : undefined, debitAccountId: form.debitAccountId || undefined, creditAccountId: form.creditAccountId || undefined });
       toast.success(form.settlement === 'RECEIVABLE' ? 'Nota de débito registrada: quedó sumada a la cartera del cliente' : 'Nota de débito registrada con su asiento');
-      setForm({ ...form, number: '', concept: '', amount: '' });
+      setForm({ ...form, number: '', concept: '', amount: '', debitAccountId: '', creditAccountId: '' });
       await invalidateTenantQueries(client);
       await notes.refetch();
     } catch (error) { toast.error(errorMessage(error)); } finally { setSaving(false); }
@@ -91,7 +92,12 @@ export function DebitNoteButton({ invoice, customer }: Props) {
                   <NativeSelect value={form.settlement} onChange={(event) => setForm({ ...form, settlement: event.target.value as 'BANK' | 'CASH' | 'RECEIVABLE', bankAccountId: '' })} className="mt-1 h-9"><option value="BANK">Transferencia / banco</option><option value="CASH">Efectivo (caja)</option><option value="RECEIVABLE">Pendiente de cobro (suma a la cartera)</option></NativeSelect>
                 </label>
               </div>
-              {form.settlement === 'BANK' && <BankAccountSelect currency="NIO" endpoint="/bank-accounts/payment-options" value={form.bankAccountId} onChange={(bankAccountId) => setForm({ ...form, bankAccountId })} label="Banco donde entró la transferencia" required />}
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-dashed border-border/60 p-2">
+                <p className="col-span-2 text-[11px] text-muted-foreground">Opcional: elija las cuentas del asiento (catálogo abierto). Si las deja vacías se usan las predeterminadas: banco, caja o cuentas por cobrar al débito y comisiones bancarias al crédito.</p>
+                <AccountingAccountSelect label="Cuenta del débito" required={false} placeholder="Predeterminada" value={form.debitAccountId} onChange={(debitAccountId) => setForm({ ...form, debitAccountId })} />
+                <AccountingAccountSelect label="Cuenta del crédito" required={false} placeholder="Predeterminada" value={form.creditAccountId} onChange={(creditAccountId) => setForm({ ...form, creditAccountId })} />
+              </div>
+              {form.settlement === 'BANK' && !form.debitAccountId && <BankAccountSelect currency="NIO" endpoint="/bank-accounts/payment-options" value={form.bankAccountId} onChange={(bankAccountId) => setForm({ ...form, bankAccountId })} label="Banco donde entró la transferencia" required />}
               <Button type="button" onClick={() => void save()} disabled={saving || !ready}>{saving ? 'Registrando…' : 'Registrar nota de débito'}</Button>
             </div>
           )}
