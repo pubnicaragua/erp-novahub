@@ -30,6 +30,7 @@ import { AlmacenesView } from './inventory/AlmacenesView';
 import { TransferenciasView } from './inventory/TransferenciasView';
 import { ControlStockView } from './inventory/ControlStockView';
 import { MovimientosView, type MovementExportOptions } from './inventory/MovimientosView';
+import { PreciosSemanalesPanel } from './inventory/PreciosSemanalesPanel';
 import { ReposicionView } from './inventory/ReposicionView';
 import { MobiliarioEquiposView } from './inventory/MobiliarioEquiposView';
 import { ConfiguracionInventarioView } from './inventory/ConfiguracionInventarioView';
@@ -955,6 +956,7 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
                 >
+                  <PreciosSemanalesPanel />
                   <MovimientosView
                     movements={data.movements}
                     warehouses={scopedWarehouses}

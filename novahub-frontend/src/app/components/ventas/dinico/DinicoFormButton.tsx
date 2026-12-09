@@ -108,6 +108,8 @@ export function DinicoFormButton(props: Props) {
   const [drags, setDrags] = useState(0);
   // Datos del recibo corregidos a mano antes de imprimir; no cambian el pago registrado.
   const [edits, setEdits] = useState<Partial<ReceiptFormData>>({});
+  // Los datos corregidos a mano son de ese recibo: al cambiar de pago se vuelve a lo que registró el sistema (método, moneda, monto).
+  useEffect(() => { setEdits({}); }, [props.data.number]);
   // Con la vista previa abierta, cada ajuste se ve al momento.
   useEffect(() => {
     if (preview) void showPreview();
