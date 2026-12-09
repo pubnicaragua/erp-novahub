@@ -8,6 +8,9 @@ import { formatCivilDateTime } from '../../utils/dateFormat';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { printThermalPaymentTicket } from '../../utils/thermalPaymentTicket';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { DinicoFormButton } from './dinico/DinicoFormButton';
+import { receiptFormData } from './dinico/formData';
 
 interface SalesPaymentReceiptDialogProps {
   payment: PaymentReceived | null;
@@ -26,6 +29,7 @@ export function SalesPaymentReceiptDialog({
   onPrint,
   title = 'Pago registrado',
 }: SalesPaymentReceiptDialogProps) {
+  const { baseCurrency } = useCurrency();
   const copiesInputId = useId();
   const [copies, setCopies] = useState('1');
   const [printAttempted, setPrintAttempted] = useState(false);
@@ -167,6 +171,8 @@ export function SalesPaymentReceiptDialog({
           {printError && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-left text-xs text-destructive sm:col-span-3"><AlertCircle className="mt-0.5 size-4 shrink-0" />{printError}</p>}
           {printSuccess && <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-left text-xs text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="size-4 shrink-0" />{printSuccess}</p>}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
+          {/* Recibo oficial de caja de DINICO (solo si la empresa tiene los formatos): sale del pago recién registrado, sin ir a Pagos recibidos. */}
+          <DinicoFormButton kind="receipt" data={receiptFormData(payment, payment.customer?.name || payment.invoice?.customer?.name || '', baseCurrency)} />
           <Button type="button" variant="outline" onClick={() => void printPdf()} disabled={printing} className="gap-2">
             <FileText className="size-4" /> Imprimir desde PDF
           </Button>

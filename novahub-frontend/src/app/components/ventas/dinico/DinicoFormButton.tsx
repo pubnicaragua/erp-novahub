@@ -10,7 +10,7 @@ import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeature
 import logoUrl from './dinico-logo.png';
 import { CheckDragEditor } from '../../compras/dinico/CheckDragEditor';
 import {
-  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet,
+  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet, methodGroup,
   type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
@@ -106,11 +106,13 @@ export function DinicoFormButton(props: Props) {
   const [settings, setSettings] = useState<FormSettings>(() => readSettings(props.kind));
   const [preview, setPreview] = useState('');
   const [drags, setDrags] = useState(0);
+  // Datos del recibo corregidos a mano antes de imprimir; no cambian el pago registrado.
+  const [edits, setEdits] = useState<Partial<ReceiptFormData>>({});
   // Con la vista previa abierta, cada ajuste se ve al momento.
   useEffect(() => {
     if (preview) void showPreview();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings]);
+  }, [settings, edits]);
   if (!enabled) return null;
   const title = props.kind === 'invoice' ? 'Factura oficial de caja' : props.kind === 'receipt' ? 'Recibo oficial de caja' : props.data.kind === 'credit' ? 'Nota de crédito oficial' : 'Nota de débito oficial';
   // Todo cambio queda guardado al momento: lo que se ve en pantalla es lo que sale al imprimir.
@@ -129,7 +131,7 @@ export function DinicoFormButton(props: Props) {
     const settings = settingsToPrint;
     const full = settings.mode === 'FULL';
     const logo = full ? await asDataUrl(logoUrl) : '';
-    const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages(props.data, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
+    const pages = props.kind === 'invoice' ? buildInvoicePages(props.data, full, settings, logo) : props.kind === 'receipt' ? buildReceiptPages({ ...props.data, ...edits }, full, settings, logo) : buildNotePages(props.data, full, settings, logo);
     return buildPrintDocument(pages, settings, `${title} ${props.data.number}`);
   };
   const printTest = () => printHtml(buildPrintDocument([buildTestSheet(settings.widthMm, settings.heightMm)], settings, 'Hoja de prueba', { width: settings.widthMm, height: settings.heightMm }));
@@ -156,7 +158,7 @@ export function DinicoFormButton(props: Props) {
   const sheetHeight = settings.pageHeightMm && settings.pageHeightMm > settings.heightMm ? settings.pageHeightMm : settings.heightMm;
   const editorPages = !open || settings.mode !== 'DATA_ONLY' ? []
     : props.kind === 'invoice' ? buildInvoicePages(props.data, false, settings, '').slice(0, 1)
-    : props.kind === 'receipt' ? buildReceiptPages(props.data, false, settings, '')
+    : props.kind === 'receipt' ? buildReceiptPages({ ...props.data, ...edits }, false, settings, '')
     : [];
   const editorHtml = editorPages.length ? buildPrintDocument(editorPages, { ...settings, rotation: 0, rotate180: false }, title) : '';
 
@@ -195,6 +197,38 @@ export function DinicoFormButton(props: Props) {
               <option value="FULL">Formato completo, en papel en blanco</option>
             </NativeSelect>
           </label>
+          {props.kind === 'receipt' && (() => {
+            const current = { ...props.data, ...edits };
+            const chosen = new Set((current.methods?.length ? current.methods : [current.method]).map(methodGroup));
+            const toggle = (group: string, code: string) => {
+              const next = new Set(chosen);
+              if (next.has(group)) next.delete(group); else next.add(group);
+              const methods = [...next].map((key) => (key === 'CARD' ? 'CARD' : key === 'CHECK' ? 'CHECK' : key === 'TRANSFER' ? 'TRANSFER' : 'CASH'));
+              setEdits({ ...edits, methods, method: methods[0] || code });
+            };
+            return (
+              <div className="space-y-2 rounded-xl border border-border/60 p-3" data-testid="receipt-edits">
+                <p className="text-xs font-bold">Datos del recibo (solo para esta impresión)</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="col-span-2 block text-xs font-semibold">Recibí de<Input value={current.customer} onChange={(event) => setEdits({ ...edits, customer: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="col-span-2 block text-xs font-semibold">En concepto de<Input value={current.concept} onChange={(event) => setEdits({ ...edits, concept: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Monto<Input type="number" step="0.01" value={current.amount} onChange={(event) => setEdits({ ...edits, amount: Number(event.target.value) })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Moneda
+                    <NativeSelect value={String(current.currency).toUpperCase() === 'USD' ? 'USD' : 'NIO'} onChange={(event) => setEdits({ ...edits, currency: event.target.value })} className="mt-1 h-9"><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (U$)</option></NativeSelect>
+                  </label>
+                  <label className="block text-xs font-semibold">Banco<Input value={current.bankName} onChange={(event) => setEdits({ ...edits, bankName: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Número / referencia<Input value={current.reference} onChange={(event) => setEdits({ ...edits, reference: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">N.º de cheque<Input value={current.checkNumber || ''} onChange={(event) => setEdits({ ...edits, checkNumber: event.target.value })} className="mt-1 h-9" /></label>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs">
+                  {([['CASH', 'Efectivo'], ['TRANSFER', 'Transferencia'], ['CHECK', 'CK'], ['CARD', 'Tarjeta']] as const).map(([group, text]) => (
+                    <label key={group} className="flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={chosen.has(group)} onChange={() => toggle(group, group)} />{text}</label>
+                  ))}
+                </div>
+                {Object.keys(edits).length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => setEdits({})}>Volver a los datos del pago</Button>}
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-3">
             {number('widthMm', 'Ancho del papel (mm)')}
             {number('heightMm', 'Alto del papel (mm)')}

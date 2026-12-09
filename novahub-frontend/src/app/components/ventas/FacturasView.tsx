@@ -1,5 +1,6 @@
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { DinicoFormButton } from './dinico/DinicoFormButton';
+import { receiptFormData } from './dinico/formData';
 import { matchesSalesDocumentSearch, purchaseLinkDetails } from './purchaseLinks';
 import { invoiceFormData } from './dinico/formData';
 import { DebitNoteButton } from './dinico/DebitNoteButton';
@@ -3936,6 +3937,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             </div>
             {ticketBluetoothError && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive sm:col-span-3"><AlertCircle className="mt-0.5 size-4 shrink-0" />{ticketBluetoothError}</p>}
             <Button type="button" variant="outline" onClick={() => setPaymentVoucher(null)}>Cerrar</Button>
+            <DinicoFormButton kind="receipt" data={receiptFormData({ ...paymentVoucher.payment, invoice: paymentVoucher.payment.invoice || paymentVoucher.invoice } as PaymentReceived, paymentVoucher.invoice.customCustomerName || paymentVoucher.payment.customer?.name || paymentVoucher.invoice.customer?.name || '', baseCurrency)} />
             {paymentVoucher && <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button type="button" variant="outline" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucher(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, Number(ticketCopies))} className="gap-2"><FileText className="size-4" />Imprimir desde PDF</Button>
               <Button type="button" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucherBluetooth(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, paymentVoucher.change)} className="gap-2 font-black"><Bluetooth className="size-4" />{ticketBluetoothPrinting ? 'Conectando…' : ticketPrintAttempted ? 'Reintentar Bluetooth' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(ticketCopies) || 1))) === 1 ? 'ticket' : `${Math.max(1, Math.min(99, Math.floor(Number(ticketCopies) || 1)))} tickets`}`}</Button>
