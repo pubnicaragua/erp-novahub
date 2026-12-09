@@ -53,6 +53,7 @@ import { summarizeAmountsByCurrency } from '../../utils/currency';
 import { cajaService, type CashRegister, type CashRegisterSession } from '../../services/caja.service';
 import { allocatePaymentLinesToBalance, cashCoversPaymentChange, getPaymentCashBase, getPaymentTotalBase, getPaymentTotalBaseForSettlement } from '../../utils/paymentSettlement';
 import { SalesPaymentReceiptDialog } from './SalesPaymentReceiptDialog';
+import { MultiInvoicePaymentDialog } from './MultiInvoicePaymentDialog';
 import { CreditTermDateField } from './CreditTermDateField';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { getCreditTermDeadline, getCreditTermExtensionDays } from '../../utils/creditTerms';
@@ -194,6 +195,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   const queryClient = useQueryClient();
   // Anulación de varios recibos a la vez: cada uno viaja como solicitud a Contabilidad, igual que en Facturas.
   const cancellations = useOrderCancellations('PAYMENT_RECEIVED');
+  const [multiInvoiceOpen, setMultiInvoiceOpen] = useState(false);
   const [bulkCancelIds, setBulkCancelIds] = useState<string[] | null>(null);
   const [bulkCancelReason, setBulkCancelReason] = useState('');
   const [bulkCancelAttempted, setBulkCancelAttempted] = useState(false);
@@ -998,6 +1000,9 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           <SalesActionTooltips documentLabel="pago recibido"><div className="flex items-center gap-3" data-tour="sales-form-actions">
             <SalesViewTutorial view="payments" context="form" />
             {canPerform('SALES_PAYMENTS', 'pay') && (
+              <Button type="button" variant="outline" className="rounded-xl font-black uppercase text-[10px] tracking-widest" onClick={() => setMultiInvoiceOpen(true)}>Un pago a varias facturas</Button>
+            )}
+            {canPerform('SALES_PAYMENTS', 'pay') && (
             <Button className="rounded-xl bg-primary shadow-xl shadow-primary/20 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-6" onClick={handleSave} disabled={paymentCustomerFavorExceeded || paymentGeneralBalanceExceeded || paymentChangeUnsupported || Boolean(cashRegisterId && (cashLoading || !cashSession)) || (paymentTermOverrideRequired && !creditTermOverrideConfirmed) || (Boolean(linkedPaymentDocument) && paymentRemainingBase > 0.01 && (!partialPaymentEnabled || !paymentPartialCreditFits || (!linkedLoanId && !localDoc.dueDate))) || !paymentLines.some((line) => Number(line.amount || 0) > 0) || paymentLines.some((line) => requiresPaymentReference(line.method) && !String(line.reference || '').trim()) || (salesAccountingRequired && paymentLines.some((line) => requiresManualPaymentAccount(line.method) && !line.accountId)) || (salesAccountingRequired && paymentLines.some((line) => isBankPaymentMethod(line.method, true) && !line.bankAccountId))}>
               Confirmar Pago
             </Button>
@@ -1364,6 +1369,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       >
         <RequiredReasonField id="payment-bulk-cancellation-reason" label="Motivo de anulación" value={bulkCancelReason} onChange={setBulkCancelReason} attempted={bulkCancelAttempted} disabled={bulkCancelLoading} placeholder="Ej.: pago registrado por error, banco equivocado…" />
       </ConfirmDialog>
+      <MultiInvoicePaymentDialog open={multiInvoiceOpen} onOpenChange={setMultiInvoiceOpen} customers={customers} accountingRequired={salesAccountingRequired} onDone={onRefresh} />
     </div>
   );
 }

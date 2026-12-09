@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Layers } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { DateField } from '../ui/DateField';
+import { BankAccountSelect } from '../ui/BankAccountSelect';
+import { NativeSelect } from '../organizacion/OrgBits';
+import { toast } from '@/app/services/toast';
+import { invoicesService, paymentsService } from '../../services/ventas.service';
+import { isBankPaymentMethod, paymentMethodLabel, requiresPaymentReference } from '../../utils/paymentMethods';
+import type { Customer, Invoice } from '../../types';
+
+const round = (value: number) => Math.round(value * 100) / 100;
+const today = () => new Date().toISOString().slice(0, 10);
+const OPEN = new Set(['PENDING', 'PARTIAL', 'OVERDUE', 'ISSUED', 'SENT', 'UNPAID']);
+
+/** Reparte un monto entre facturas, de la más antigua a la más nueva: salda cada una y deja la última parcial. */
+export function allocateAcrossInvoices(total: number, balances: number[]): number[] {
+  let left = round(total);
+  return balances.map((balance) => {
+    const applied = Math.max(0, Math.min(left, round(balance)));
+    left = round(left - applied);
+    return applied;
+  });
+}
+
+/** Un mismo pago que cancela unas facturas y abona otras: se registra un cobro por cada factura, con el mismo método, banco y referencia. */
+export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accountingRequired, onDone }: {
+  open: boolean; onOpenChange: (open: boolean) => void; customers: Customer[]; accountingRequired: boolean; onDone: () => void;
+}) {
+  const [customerId, setCustomerId] = useState('');
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [currency, setCurrency] = useState('');
+  const [total, setTotal] = useState('');
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState('TRANSFER');
+  const [bankAccountId, setBankAccountId] = useState<string | undefined>();
+  const [reference, setReference] = useState('');
+  const [date, setDate] = useState(today());
+  const [restDate, setRestDate] = useState(today());
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !customerId) { setInvoices([]); return; }
+    let live = true;
+    setLoading(true);
+    invoicesService.getAll({ customerId, page: 1, pageSize: 200 } as any)
+      .then((result) => {
+        if (!live) return;
+        const list = ((result as any)?.data || []) as Invoice[];
+        const pending = list.filter((invoice) => Number(invoice.balance) > 0.01 && OPEN.has(String(invoice.status).toUpperCase()))
+          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        setInvoices(pending);
+        setCurrency(String(pending[0]?.currency || ''));
+        setAmounts({}); setTotal('');
+      })
+      .catch(() => toast.error('No se pudieron cargar las facturas del cliente.'))
+      .finally(() => live && setLoading(false));
+    return () => { live = false; };
+  }, [open, customerId]);
+
+  const currencies = useMemo(() => [...new Set(invoices.map((invoice) => String(invoice.currency)))], [invoices]);
+  const shown = useMemo(() => invoices.filter((invoice) => String(invoice.currency) === currency), [invoices, currency]);
+  const applied = shown.map((invoice) => ({ invoice, amount: round(Number(amounts[invoice.id] || 0)) })).filter((row) => row.amount > 0);
+  const appliedTotal = round(applied.reduce((sum, row) => sum + row.amount, 0));
+  const overBalance = applied.find((row) => row.amount > round(Number(row.invoice.balance)) + 0.01);
+  const bankMethod = isBankPaymentMethod(method, true);
+  const missingReference = requiresPaymentReference(method) && !reference.trim();
+  const missingBank = accountingRequired && bankMethod && !bankAccountId;
+
+  const distribute = (value: string) => {
+    setTotal(value);
+    const parts = allocateAcrossInvoices(Number(value) || 0, shown.map((invoice) => Number(invoice.balance)));
+    setAmounts(Object.fromEntries(shown.map((invoice, index) => [invoice.id, parts[index] ? String(parts[index]) : ''])));
+  };
+
+  const submit = async () => {
+    if (!applied.length || overBalance || missingReference || missingBank) return;
+    setSaving(true);
+    const done: string[] = [];
+    try {
+      for (const { invoice, amount } of applied) {
+        const partial = amount < round(Number(invoice.balance)) - 0.01;
+        await paymentsService.create({
+          customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: invoice.currency,
+          exchangeRate: Number(invoice.exchangeRate || 1), method, bankAccountId: bankMethod ? bankAccountId : undefined,
+          reference: reference.trim() || undefined, notes: `Pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
+          dueDate: partial ? new Date(`${restDate}T12:00:00`).toISOString() : undefined,
+        } as any);
+        done.push(invoice.number);
+      }
+      toast.success(`Pago registrado en ${done.length} factura${done.length === 1 ? '' : 's'}.`);
+      onDone(); onOpenChange(false);
+    } catch (error: any) {
+      onDone();
+      const message = error?.response?.data?.message || error?.message || 'No se pudo registrar el pago.';
+      toast.error(done.length ? `Se registraron ${done.join(', ')}; falló la siguiente: ${message}` : String(message));
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Layers className="size-4" />Un pago a varias facturas</DialogTitle>
+          <DialogDescription>Escriba lo recibido y se reparte de la factura más antigua a la más nueva; puede ajustar cada monto. Cada factura queda con su propio recibo.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 md:grid-cols-3">
+          <label className="text-xs font-semibold md:col-span-2">Cliente
+            <NativeSelect value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="mt-1 h-9"><option value="">Elija el cliente…</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</NativeSelect>
+          </label>
+          <label className="text-xs font-semibold">Fecha del pago<DateField value={date} onChange={setDate} className="mt-1 h-9" /></label>
+        </div>
+        {loading && <p className="text-sm text-muted-foreground">Buscando facturas pendientes…</p>}
+        {customerId && !loading && !invoices.length && <p className="text-sm text-muted-foreground">Este cliente no tiene facturas con saldo pendiente.</p>}
+        {invoices.length > 0 && <>
+          <div className="grid gap-3 md:grid-cols-4">
+            {currencies.length > 1 && <label className="text-xs font-semibold">Moneda<NativeSelect value={currency} onChange={(event) => { setCurrency(event.target.value); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{currencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>}
+            <label className="text-xs font-semibold">Total recibido ({currency})<Input type="number" min="0" step="0.01" value={total} onChange={(event) => distribute(event.target.value)} className="mt-1 h-9" /></label>
+            <label className="text-xs font-semibold">Método<NativeSelect value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 h-9">{['CASH', 'TRANSFER', 'CHECK', 'CARD'].map((code) => <option key={code} value={code}>{paymentMethodLabel(code)}</option>)}</NativeSelect></label>
+            {requiresPaymentReference(method) && <label className="text-xs font-semibold">Referencia o N.º de cheque<Input value={reference} onChange={(event) => setReference(event.target.value)} className="mt-1 h-9" /></label>}
+          </div>
+          {bankMethod && <BankAccountSelect currency={currency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
+          <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/50"><tr>{['Factura', 'Fecha', 'Saldo', 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
+              <tbody>{shown.map((invoice) => {
+                const value = round(Number(amounts[invoice.id] || 0));
+                const left = round(Number(invoice.balance) - value);
+                return (
+                  <tr key={invoice.id} className="border-t border-border/40">
+                    <td className="px-3 py-2 font-bold">{invoice.number}</td><td className="px-3 py-2">{String(invoice.date).slice(0, 10).split('-').reverse().join('/')}</td>
+                    <td className="px-3 py-2 tabular-nums">{Number(invoice.balance).toFixed(2)}</td>
+                    <td className="px-3 py-2"><Input type="number" min="0" step="0.01" value={amounts[invoice.id] || ''} onChange={(event) => setAmounts({ ...amounts, [invoice.id]: event.target.value })} className="h-8 w-28" aria-label={`Monto a aplicar a ${invoice.number}`} /></td>
+                    <td className={`px-3 py-2 tabular-nums font-bold ${left < -0.01 ? 'text-destructive' : value > 0 && left <= 0.01 ? 'text-success' : ''}`}>{value > 0 && left <= 0.01 ? 'Cancela' : left.toFixed(2)}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>Aplicado: <b>{appliedTotal.toFixed(2)}</b>{total && Math.abs(appliedTotal - Number(total)) > 0.01 ? <span className="ml-2 text-destructive">Recibido {Number(total).toFixed(2)}: sobra o falta {round(Number(total) - appliedTotal).toFixed(2)}</span> : null}</span>
+            {applied.some((row) => row.amount < round(Number(row.invoice.balance)) - 0.01) && <label className="flex items-center gap-2 font-semibold">Fecha para cancelar el saldo restante<DateField value={restDate} onChange={setRestDate} className="h-8" /></label>}
+          </div>
+          {overBalance && <p className="text-xs text-destructive">El monto de la factura {overBalance.invoice.number} supera su saldo.</p>}
+        </>}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cerrar</Button>
+          <Button type="button" onClick={() => void submit()} disabled={saving || !applied.length || Boolean(overBalance) || missingReference || missingBank}>{saving ? 'Registrando…' : `Registrar pago en ${applied.length || ''} factura${applied.length === 1 ? '' : 's'}`}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
