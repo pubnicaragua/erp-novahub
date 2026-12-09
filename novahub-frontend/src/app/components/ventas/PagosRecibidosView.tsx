@@ -1,7 +1,7 @@
 import { DinicoFormButton } from './dinico/DinicoFormButton';
 import { receiptFormData } from './dinico/formData';
 import { EditableDocumentNumber } from './EditableDocumentNumber';
-import { RequestOrderCancellationButton } from '../ui/OrderCancellation';
+import { RequestOrderCancellationButton, useOrderCancellations } from '../ui/OrderCancellation';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { customerLoansService, paymentsService, type PaymentKpiSummary } from '../../services/ventas.service';
 import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy';
 import { toast } from '@/app/services/toast';
+import { api } from '../../services/api';
 import type { PaymentReceived, PaymentSourceFilter, Customer, Invoice, CreditNote, SalesPaginationControls } from '../../types';
 import { Badge } from '../ui/badge';
 import { Combobox } from '../ui/Combobox';
@@ -191,6 +192,12 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, convertBetweenCurrencies, toBaseAmount } = useCurrency();
   const { user, canPerform } = useAuth();
   const queryClient = useQueryClient();
+  // Anulación de varios recibos a la vez: cada uno viaja como solicitud a Contabilidad, igual que en Facturas.
+  const cancellations = useOrderCancellations('PAYMENT_RECEIVED');
+  const [bulkCancelIds, setBulkCancelIds] = useState<string[] | null>(null);
+  const [bulkCancelReason, setBulkCancelReason] = useState('');
+  const [bulkCancelAttempted, setBulkCancelAttempted] = useState(false);
+  const [bulkCancelLoading, setBulkCancelLoading] = useState(false);
   const canCollectLoans = loansEnabled && canPerform('SALES_CUSTOMER_LOANS', 'read')
     && canPerform('SALES_CREDIT_NOTES', 'read') && canPerform('SALES_CREDIT_NOTES', 'pay');
   const salesIntegrationQuery = useSalesIntegrationPolicy();
@@ -1202,7 +1209,19 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         <EditableDataTable preferenceKey="sales.received-payments" data={filteredData}
           pagination={pagination}
           columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailPayment(row)} isLoading={loading} actionsWidth="w-28" fitContent showHorizontalControls
-          showSelection={false}
+          showSelection={canPerform('SALES_PAYMENTS', 'cancel')}
+          isRowSelectable={(row) => canPerform('SALES_PAYMENTS', 'cancel') && Number(row.amount || 0) > 0 && row.isActive !== false && !['CANCELLED', 'VOIDED'].includes(String(row.status || '').toUpperCase())}
+          onBulkDelete={canPerform('SALES_PAYMENTS', 'cancel') ? async (ids) => {
+            const pending = new Set((cancellations.data || []).filter((request) => request.status === 'PENDING').map((request) => request.documentId));
+            // Un pago mixto trae varios cobros: se pide la anulación de cada uno.
+            const targets = filteredData.filter((row) => ids.includes(row.id)).flatMap((row) => (row.payments && row.payments.length > 1
+              ? row.payments.filter((child) => child.isActive !== false && Number(child.amount || 0) > 0) : [row]).map((child) => child.id)).filter((id) => !pending.has(id));
+            if (!targets.length) { toast.error('Esos recibos ya tienen una solicitud pendiente o no se pueden anular.'); return; }
+            if (targets.length < ids.length) toast.info('Se omitieron los recibos que ya tienen una solicitud pendiente.');
+            setBulkCancelReason(''); setBulkCancelAttempted(false); setBulkCancelIds(targets);
+          } : undefined}
+          bulkAction="cancel"
+          bulkActions={canPerform('SALES_PAYMENTS', 'cancel') ? () => null : undefined}
           layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
           verticalScroll
           highlightedRowId={highlightedAlertId}
@@ -1321,6 +1340,30 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         formatAmount={formatConvertedAmount}
         onPrint={(copies) => paymentReceipt && handlePrintPaymentTicket(paymentReceipt, copies)}
       />
+
+      <ConfirmDialog
+        open={bulkCancelIds !== null}
+        onOpenChange={(open) => { if (!open && !bulkCancelLoading) { setBulkCancelIds(null); setBulkCancelReason(''); setBulkCancelAttempted(false); } }}
+        title={bulkCancelIds?.length === 1 ? '¿Solicitar anulación del recibo?' : `¿Solicitar anulación de ${bulkCancelIds?.length ?? ''} recibos?`}
+        description="Los recibos siguen vigentes hasta que Contabilidad los apruebe. Al aprobarse se reversa el cobro y su asiento; el número no se reutiliza."
+        confirmLabel={bulkCancelIds?.length === 1 ? 'Enviar solicitud' : 'Enviar solicitudes'}
+        variant="destructive"
+        loading={bulkCancelLoading}
+        onConfirm={async () => {
+          if (!bulkCancelIds?.length) return false;
+          if (!bulkCancelReason.trim()) { setBulkCancelAttempted(true); return false; }
+          setBulkCancelLoading(true);
+          const results = await Promise.allSettled(bulkCancelIds.map((documentId) => api.post('/order-cancellations', { documentType: 'PAYMENT_RECEIVED', documentId, reason: bulkCancelReason.trim() })));
+          const failed = results.filter((result) => result.status === 'rejected').length;
+          await queryClient.invalidateQueries({ queryKey: ['order-cancellations', 'PAYMENT_RECEIVED'] });
+          if (failed) toast.error(`${failed} solicitud${failed === 1 ? '' : 'es'} no se pudo${failed === 1 ? '' : 'ieron'} enviar.`);
+          if (failed < results.length) toast.success('Solicitudes enviadas a Contabilidad. Todavía no están anulados.');
+          setBulkCancelLoading(false); setBulkCancelIds(null); setBulkCancelReason(''); setBulkCancelAttempted(false);
+          return failed === 0;
+        }}
+      >
+        <RequiredReasonField id="payment-bulk-cancellation-reason" label="Motivo de anulación" value={bulkCancelReason} onChange={setBulkCancelReason} attempted={bulkCancelAttempted} disabled={bulkCancelLoading} placeholder="Ej.: pago registrado por error, banco equivocado…" />
+      </ConfirmDialog>
     </div>
   );
 }
