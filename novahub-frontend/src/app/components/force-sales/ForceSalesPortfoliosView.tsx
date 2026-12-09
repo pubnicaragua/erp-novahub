@@ -696,8 +696,8 @@ export function ForceSalesPortfoliosView({
   />;
 
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto bg-background px-4 py-5 sm:px-6 md:px-8">
-      <div className="mx-auto max-w-[1500px] space-y-5">
+    <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-background px-4 py-5 sm:px-6 md:px-8">
+      <div className="mx-auto w-full min-w-0 max-w-[1500px] space-y-5">
         <header className="flex min-w-0 flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-primary">Fuerza Comercial</p>
@@ -720,11 +720,11 @@ export function ForceSalesPortfoliosView({
           {portfolioSearch && <p className="mt-2 text-xs text-muted-foreground">{matchedPortfolioCustomerCount} clientes coinciden en {filteredPortfolios.length} carteras.</p>}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Carteras activas</p><p className="mt-2 text-2xl font-black text-foreground">{activePortfolios.length}</p></div>
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes asignados</p><p className="mt-2 text-2xl font-black text-foreground">{activeCustomers}</p></div>
-          <button type="button" onClick={() => setUnlocatedCustomersOpen(true)} aria-haspopup="dialog" aria-label={`Ver ${unlocatedCustomerCount} clientes sin ubicar`} className="w-full rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 text-left shadow-sm transition-colors hover:border-amber-500/45 hover:bg-amber-500/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes sin ubicar</span><span className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{loading ? 'Calculando…' : unlocatedCustomerCount}</span><span className="mt-1 block text-xs text-muted-foreground">Sin punto válido en las carteras activas visibles. Pulsa para verlos.</span></button>
-          {canReadCustomerBalances && <div className="rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total pendiente</p><p className="mt-2 text-2xl font-black tabular-nums text-primary">{receivablesSummary ? `${formatBalance(receivablesSummary.totalPending).replace(' · moneda base', '')} ${receivablesSummary.currency}` : loading ? 'Calculando…' : 'No disponible'}</p><p className="mt-1 text-xs text-muted-foreground">{receivablesSummary ? `${receivablesSummary.customerCount} clientes · según tus carteras asignadas` : 'Revisa tu permiso de lectura de clientes para ver los saldos.'}</p></div>}
+        <div className="grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Carteras activas</p><p className="mt-2 text-2xl font-black text-foreground">{activePortfolios.length}</p></div>
+          <div className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes asignados</p><p className="mt-2 text-2xl font-black text-foreground">{activeCustomers}</p></div>
+          <button type="button" onClick={() => setUnlocatedCustomersOpen(true)} aria-haspopup="dialog" aria-label={`Ver ${unlocatedCustomerCount} clientes sin ubicar`} className="min-w-0 w-full max-w-full rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 text-left shadow-sm transition-colors hover:border-amber-500/45 hover:bg-amber-500/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes sin ubicar</span><span className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{loading ? 'Calculando…' : unlocatedCustomerCount}</span><span className="mt-1 block break-words text-xs leading-relaxed text-muted-foreground">Sin punto válido en las carteras activas visibles. Pulsa para verlos.</span></button>
+          {canReadCustomerBalances && <div className="min-w-0 max-w-full rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total pendiente</p><p className="mt-2 text-2xl font-black tabular-nums text-primary">{receivablesSummary ? `${formatBalance(receivablesSummary.totalPending).replace(' · moneda base', '')} ${receivablesSummary.currency}` : loading ? 'Calculando…' : 'No disponible'}</p><p className="mt-1 text-xs text-muted-foreground">{receivablesSummary ? `${receivablesSummary.customerCount} clientes · según tus carteras asignadas` : 'Revisa tu permiso de lectura de clientes para ver los saldos.'}</p></div>}
         </div>
 
         {loading && <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Cargando carteras…</div>}
