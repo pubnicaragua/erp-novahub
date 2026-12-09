@@ -15,11 +15,18 @@ import {
   type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
+import { loadRemoteSetting, saveRemoteSetting } from './formSettingsStore';
+
 export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
 
 type Props = { className?: string } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData } | { kind: 'note'; data: NoteFormData });
 
 const storageKey = (kind: string) => `nh-dinico-form4:${kind}`;
+/** Guarda en el navegador y en el servidor de la empresa. */
+function persistSettings(kind: string, settings: unknown) {
+  try { localStorage.setItem(storageKey(kind), JSON.stringify(settings)); } catch { /* sin almacenamiento */ }
+  saveRemoteSetting(`settings:${kind}`, settings);
+}
 function defaultSettings(kind: string): FormSettings {
   if (kind === 'invoice') return { ...DEFAULT_FORM_SETTINGS, adjust: DINICO_INVOICE_ADJUST };
   if (kind === 'receipt') return { ...DEFAULT_FORM_SETTINGS, offsetYMm: DINICO_RECEIPT_OFFSET_Y_MM };
@@ -105,6 +112,22 @@ export function DinicoFormButton(props: Props) {
   const enabled = useEnabledTenantFeatures().has(DINICO_FORMS_FEATURE);
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(() => readSettings(props.kind));
+  // Al abrir, lo guardado en el servidor manda; si el servidor aún no tiene nada, se sube lo que ya había en este equipo.
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    void loadRemoteSetting<Partial<FormSettings>>(`settings:${props.kind}`).then((remote) => {
+      if (!live) return;
+      if (remote && Object.keys(remote).length) {
+        const merged = { ...defaultSettings(props.kind), ...remote } as FormSettings;
+        try { localStorage.setItem(storageKey(props.kind), JSON.stringify(merged)); } catch { /* sin almacenamiento */ }
+        setSettings(merged);
+      } else {
+        try { const local = localStorage.getItem(storageKey(props.kind)); if (local) saveRemoteSetting(`settings:${props.kind}`, JSON.parse(local)); } catch { /* sin almacenamiento */ }
+      }
+    });
+    return () => { live = false; };
+  }, [enabled, props.kind]);
   const [preview, setPreview] = useState('');
   const [drags, setDrags] = useState(0);
   // Datos del recibo corregidos a mano antes de imprimir; no cambian el pago registrado.
@@ -129,12 +152,21 @@ export function DinicoFormButton(props: Props) {
   const editsKey = `nh-dinico-receipt-edits:${props.data.number}`;
   useEffect(() => {
     if (props.kind !== 'receipt') return;
-    try { setEdits(JSON.parse(localStorage.getItem(editsKey) || '{}')); } catch { setEdits({}); }
-  }, [editsKey, props.kind]);
+    let local: Partial<ReceiptFormData> = {};
+    try { local = JSON.parse(localStorage.getItem(editsKey) || '{}'); } catch { local = {}; }
+    setEdits(local);
+    // Lo corregido en un recibo también se recupera del servidor si este equipo no lo tiene.
+    if (!Object.keys(local).length && enabled) {
+      let live = true;
+      void loadRemoteSetting<Partial<ReceiptFormData>>(`edits:${props.data.number}`.slice(0, 80)).then((remote) => { if (live && remote && Object.keys(remote).length) setEdits(remote); });
+      return () => { live = false; };
+    }
+  }, [editsKey, props.kind, enabled]);
   // Lo corregido a mano en un recibo (método, banco, referencia, concepto) queda guardado para ese recibo.
   const saveEdits = (next: Partial<ReceiptFormData>) => {
     setEdits(next);
     try { if (Object.keys(next).length) localStorage.setItem(editsKey, JSON.stringify(next)); else localStorage.removeItem(editsKey); } catch { /* sin almacenamiento */ }
+    saveRemoteSetting(`edits:${props.data.number}`.slice(0, 80), next);
   };
   // Con la vista previa abierta, cada ajuste se ve al momento.
   useEffect(() => {
@@ -146,7 +178,7 @@ export function DinicoFormButton(props: Props) {
   // Todo cambio queda guardado al momento: lo que se ve en pantalla es lo que sale al imprimir.
   const set = (change: Partial<FormSettings>) => setSettings((current) => {
     const next = { ...current, ...change };
-    localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
+    persistSettings(props.kind, next);
     return next;
   });
   const number = (key: 'widthMm' | 'heightMm' | 'offsetXMm' | 'offsetYMm', text: string) => (
@@ -170,7 +202,7 @@ export function DinicoFormButton(props: Props) {
   const movePart = (part: InvoicePart, axis: 'x' | 'y', centimeters: string) => {
     const next = { ...settings, adjust: { ...settings.adjust, [part]: { ...settings.adjust?.[part], [axis]: Math.round((Number(centimeters) || 0) * 100) / 10 } } };
     setSettings(next);
-    localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
+    persistSettings(props.kind, next);
   };
 
   const dragPart = (part: string, dx: number, dy: number) => { setDrags((n) => n + 1); setSettings((current) => {
@@ -179,7 +211,7 @@ export function DinicoFormButton(props: Props) {
     const before = moved[part];
     const round = (mm: number) => Math.round(mm * 10) / 10;
     const next: FormSettings = { ...current, [field]: { ...moved, [part]: { x: round((before?.x || 0) + dx), y: round((before?.y || 0) + dy) } } };
-    localStorage.setItem(storageKey(props.kind), JSON.stringify(next));
+    persistSettings(props.kind, next);
     return next;
   }); };
   // El editor muestra la hoja tal como se imprime (tamaño, hoja de 11 pulgadas, formulario y corrimiento general), solo sin el giro.
@@ -195,7 +227,7 @@ export function DinicoFormButton(props: Props) {
   const print = async (remember = true) => {
     if (!(settings.widthMm >= 100 && settings.widthMm <= 300 && settings.heightMm >= 80 && settings.heightMm <= 300)) { toast.error('Revisa el tamaño del papel en milímetros.'); return; }
     try {
-      if (remember) localStorage.setItem(storageKey(props.kind), JSON.stringify(settings));
+      if (remember) persistSettings(props.kind, settings);
       const current = remember ? settings : readSettings(props.kind);
       if (!remember) setSettings(current);
       printHtml(await buildHtml(current));
@@ -286,7 +318,7 @@ export function DinicoFormButton(props: Props) {
             <div className="space-y-2">
               <p className="text-sm font-semibold">Arrastre con el mouse cada dato hasta su lugar. Se guarda solo.</p>
               <CheckDragEditor html={editorHtml} onMove={dragPart} widthMm={settings.widthMm} heightMm={sheetHeight} scaleX={settings.widthMm / 241} scaleY={settings.heightMm / 140} title={`${title}: arrastre cada dato`} />
-              <Button type="button" variant="outline" size="sm" onClick={() => { const next = props.kind === 'invoice' ? { ...settings, adjust: DINICO_INVOICE_ADJUST } : props.kind === 'note' ? { ...settings, noteAdjust: undefined } : { ...settings, receiptAdjust: undefined }; setSettings(next); setDrags((n) => n + 1); localStorage.setItem(storageKey(props.kind), JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => { const next = props.kind === 'invoice' ? { ...settings, adjust: DINICO_INVOICE_ADJUST } : props.kind === 'note' ? { ...settings, noteAdjust: undefined } : { ...settings, receiptAdjust: undefined }; setSettings(next); setDrags((n) => n + 1); persistSettings(props.kind, next); }}>Volver a las posiciones originales</Button>
             </div>
           )}
           {props.kind === 'invoice' && (
