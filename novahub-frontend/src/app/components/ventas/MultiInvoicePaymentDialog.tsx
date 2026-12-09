@@ -76,6 +76,20 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
     setAmounts(Object.fromEntries(shown.map((invoice, index) => [invoice.id, parts[index] ? String(parts[index]) : ''])));
   };
 
+  // Marcar una factura aplica todo su saldo (o lo que reste del total recibido); desmarcarla la quita.
+  const toggle = (invoice: Invoice, checked: boolean) => {
+    const next = { ...amounts };
+    if (!checked) delete next[invoice.id];
+    else {
+      const balance = round(Number(invoice.balance));
+      const used = round(Object.entries(next).reduce((sum, [id, value]) => sum + (id === invoice.id ? 0 : Number(value) || 0), 0));
+      const remaining = total ? round(Number(total) - used) : balance;
+      next[invoice.id] = String(Math.max(0, Math.min(balance, remaining > 0 ? remaining : balance)));
+    }
+    setAmounts(next);
+    if (!total || checked) setTotal(String(round(Object.values(next).reduce((sum, value) => sum + (Number(value) || 0), 0))));
+  };
+
   const submit = async () => {
     if (!applied.length || overBalance || missingReference || missingBank) return;
     setSaving(true);
@@ -105,7 +119,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Layers className="size-4" />Un pago a varias facturas</DialogTitle>
-          <DialogDescription>Escriba lo recibido y se reparte de la factura más antigua a la más nueva; puede ajustar cada monto. Cada factura queda con su propio recibo. Si el cliente dejó un pago a favor (anticipo), elija el método «Saldo a favor» para aplicarlo a las facturas con la fecha que indique.</DialogDescription>
+          <DialogDescription>Marque las facturas que paga (se aplica todo su saldo) o escriba lo recibido y se reparte de la más antigua a la más nueva; puede ajustar cada monto. Cada factura queda con su propio recibo. Si el cliente dejó un pago a favor (anticipo), elija el método «Saldo a favor» para aplicarlo a las facturas con la fecha que indique.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <label className="text-xs font-semibold md:col-span-2">Cliente
@@ -125,12 +139,13 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
           {bankMethod && <BankAccountSelect currency={currency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
             <table className="w-full text-xs">
-              <thead className="bg-muted/50"><tr>{['Factura', 'Fecha', 'Saldo', 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
+              <thead className="bg-muted/50"><tr>{['', 'Factura', 'Fecha', 'Saldo', 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>{shown.map((invoice) => {
                 const value = round(Number(amounts[invoice.id] || 0));
                 const left = round(Number(invoice.balance) - value);
                 return (
                   <tr key={invoice.id} className="border-t border-border/40">
+                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Aplicar a ${invoice.number}`} checked={value > 0} onChange={(event) => toggle(invoice, event.target.checked)} /></td>
                     <td className="px-3 py-2 font-bold">{invoice.number}</td><td className="px-3 py-2">{String(invoice.date).slice(0, 10).split('-').reverse().join('/')}</td>
                     <td className="px-3 py-2 tabular-nums">{Number(invoice.balance).toFixed(2)}</td>
                     <td className="px-3 py-2"><Input type="number" min="0" step="0.01" value={amounts[invoice.id] || ''} onChange={(event) => setAmounts({ ...amounts, [invoice.id]: event.target.value })} className="h-8 w-28" aria-label={`Monto a aplicar a ${invoice.number}`} /></td>
