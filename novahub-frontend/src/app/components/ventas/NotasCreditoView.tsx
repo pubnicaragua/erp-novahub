@@ -1891,7 +1891,6 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
         open={remindersOpen}
         onOpenChange={setRemindersOpen}
         view="CREDIT"
-        canConfigure={canPerform('SALES_CREDIT_NOTES', 'edit')}
         canSend={canPerform('SALES_CREDIT_NOTES', 'send')}
       />
     </div>

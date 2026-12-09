@@ -10,17 +10,6 @@ import { formatDateOnly } from '../../utils/dateFormat';
 type ReminderView = 'CREDIT' | 'LOAN';
 type ReminderFilter = 'PENDING' | 'SENT' | 'RESOLVED_BY_PAYMENT' | 'ALL';
 
-const defaultConfig = {
-  enabled: false,
-  beforeDays: [1],
-  dueDayEnabled: false,
-  firstOverdueDays: 2,
-  repeatOverdueEveryDays: null as number | null,
-  upcomingMessage: 'Hola {{cliente}}, tienes un pago que vence mañana.',
-  dueTodayMessage: 'Hola {{cliente}}, tienes dos cuotas diarias consecutivas vencidas.',
-  overdueMessage: 'Hola {{cliente}}, tienes un pago que continúa pendiente después de su vencimiento.',
-};
-
 const filterOptions: Array<{ value: ReminderFilter; label: string }> = [
   { value: 'PENDING', label: 'Pendientes' },
   { value: 'SENT', label: 'Enviados' },
@@ -40,31 +29,23 @@ export function CustomerCreditRemindersDialog({
   open,
   onOpenChange,
   view,
-  canConfigure = false,
   canSend,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   view: ReminderView;
-  canConfigure?: boolean;
   canSend: boolean;
 }) {
-  const [config, setConfig] = useState<any>(defaultConfig);
   const [filter, setFilter] = useState<ReminderFilter>('PENDING');
   const [reminders, setReminders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [busyReminderId, setBusyReminderId] = useState<string | null>(null);
   const [openedDraftVersions, setOpenedDraftVersions] = useState<Record<string, number>>({});
 
   const refresh = async () => {
     setLoading(true);
     try {
-      const [nextConfig, nextReminders] = await Promise.all([
-        canConfigure && view === 'CREDIT' ? customerCreditRemindersService.getConfig() : Promise.resolve(null),
-        customerCreditRemindersService.list(view, filter),
-      ]);
-      if (nextConfig) setConfig({ ...defaultConfig, ...nextConfig });
+      const nextReminders = await customerCreditRemindersService.list(view, filter);
       setReminders(Array.isArray(nextReminders) ? nextReminders : []);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error?.message || 'No se pudieron cargar los avisos.');
@@ -76,22 +57,6 @@ export function CustomerCreditRemindersDialog({
   useEffect(() => {
     if (open) void refresh();
   }, [open, view, filter]);
-
-  const saveConfig = async () => {
-    setSaving(true);
-    try {
-      const result = await customerCreditRemindersService.saveConfig({ ...config, enabled: Boolean(config.enabled) });
-      setConfig({ ...defaultConfig, ...(result || {}) });
-      toast.success(config.enabled
-        ? 'Avisos activados para la cartera vigente y los contratos nuevos.'
-        : 'Avisos automáticos desactivados.');
-      await refresh();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || error?.message || 'No se pudo guardar la configuración.');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const openDraft = async (reminder: any, channel: 'WHATSAPP' | 'EMAIL') => {
     const draftWindow = window.open('about:blank', '_blank');
@@ -149,14 +114,10 @@ export function CustomerCreditRemindersDialog({
         <DialogDescription>Revisa un aviso por cliente. NovaHub prepara el borrador; el envío y su confirmación son manuales.</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
-        {canConfigure && view === 'CREDIT' && <section className="space-y-3 rounded-2xl border border-border/50 p-4">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0"><h3 className="text-xs font-black uppercase tracking-widest">Reglas compartidas de la sucursal</h3><p className="mt-1 text-xs text-muted-foreground">Diaria: primer aviso tras 2 cuotas consecutivas; escala a 3. Semanal, quincenal y mensual: un día antes y un seguimiento a los 3 días de atraso.</p></div>
-            <label className="flex shrink-0 items-center gap-2 text-xs font-bold"><input type="checkbox" className="size-4 accent-primary" checked={Boolean(config.enabled)} onChange={(event) => setConfig({ ...config, enabled: event.target.checked })} /> Activa</label>
-          </div>
-          <p className="text-[11px] text-muted-foreground">Al activar se revisa la cartera vigente. Los contratos nuevos también se incluirán mientras la opción permanezca activa.</p>
-          <Button type="button" size="sm" onClick={() => void saveConfig()} disabled={saving || loading}>{saving ? 'Guardando…' : 'Guardar configuración'}</Button>
-        </section>}
+        <section className="rounded-2xl border border-primary/20 bg-primary/5 p-3 sm:p-4">
+          <h3 className="text-xs font-black uppercase tracking-widest">Reglas de avisos activas automáticamente</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Diaria: primer aviso tras 2 cuotas consecutivas vencidas y escala a 3. Semanal, quincenal y mensual: un día antes y seguimiento a los 3 días de atraso. Aplica a contratos vigentes y nuevos.</p>
+        </section>
 
         <section className="space-y-3">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
