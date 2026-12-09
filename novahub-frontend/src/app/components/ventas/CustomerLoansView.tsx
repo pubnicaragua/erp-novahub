@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Banknote, CalendarClock, Search, Wallet, AlertTriangle, ChevronLeft, ChevronRight, Plus, Eye, CheckCircle2, CircleDollarSign, Ban } from 'lucide-react';
+import { Banknote, CalendarClock, Search, Wallet, AlertTriangle, ChevronLeft, ChevronRight, Plus, Eye, CheckCircle2, CircleDollarSign, Ban, Bell } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -14,6 +14,7 @@ import { SalesActionTooltip, SalesActionTooltips } from './SalesActionTooltip';
 import { CustomerLoansPanel } from './CustomerLoansPanel';
 import { CustomerCreditSettingsButton } from './CustomerCreditSettingsButton';
 import { CustomerCreditPaymentDialog, type CustomerPaymentTarget } from './CustomerCreditPaymentDialog';
+import { CustomerCreditRemindersDialog } from './CustomerCreditRemindersDialog';
 import { customersService, customerLoansService } from '../../services/ventas.service';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
@@ -57,6 +58,7 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
   const [page, setPage] = useState(1);
   const [selectedLoanRow, setSelectedLoanRow] = useState<any | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<CustomerPaymentTarget | null>(null);
+  const [remindersOpen, setRemindersOpen] = useState(false);
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerSearchDebounced] = useDebouncedValue(customerSearch, 250);
@@ -65,6 +67,12 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
   const pageSize = 25;
   const normalizedSearch = String(debouncedSearch ?? '').trim();
   const canRead = canPerform('SALES_CUSTOMER_LOANS', 'view');
+  const hasDedicatedLoanPermission = Boolean(user?.permissions?.some((permission: any) => String(permission?.module || '').toUpperCase() === 'SALES_CUSTOMER_LOANS'));
+  const managerAccess = (user as any)?.managerContext;
+  const hasLoanAdminAccess = ['ADMIN', 'SUPER_ADMIN', 'PLATFORM_ADMIN'].includes(String(user?.role || '').toUpperCase())
+    || user?.userType === 'admin'
+    || Boolean(managerAccess?.isOwner || managerAccess?.fullBranchAccess);
+  const canSendLoanReminders = canRead && (hasDedicatedLoanPermission || hasLoanAdminAccess);
   const canPay = canPerform('SALES_CREDIT_NOTES', 'pay');
   const canCreateLoan = canPerform('SALES_CUSTOMER_LOANS', 'create');
   const canApproveLoan = canPerform('SALES_CUSTOMER_LOANS', 'approve');
@@ -206,6 +214,7 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
     <header className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <div className="flex min-w-0 items-center gap-3"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Banknote className="size-6" /></div><div className="min-w-0"><h1 className="nh-module-title break-words">Préstamos a clientes</h1><p className="text-xs text-muted-foreground">Cartera, cuotas, mora y desembolsos por sucursal.</p></div></div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {canRead && <Button type="button" variant="outline" onClick={() => setRemindersOpen(true)} className="h-10 rounded-xl px-4"><Bell className="mr-2 size-4" /> Avisos pendientes</Button>}
         <CustomerCreditSettingsButton canEdit={canEditConfiguration} />
         {canCreateLoan && <Button type="button" onClick={() => { setCreateCustomer(null); setCustomerSearch(''); setCreateCustomerOpen(true); }} className="h-10 rounded-xl px-4"><Plus className="mr-2 size-4" /> Nuevo préstamo</Button>}
       </div>
@@ -273,5 +282,11 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
     </Sheet>
 
     <CustomerCreditPaymentDialog target={paymentTarget} open={Boolean(paymentTarget)} onOpenChange={(open) => !open && setPaymentTarget(null)} onPaid={() => { setPaymentTarget(null); void invalidate(); }} />
+    <CustomerCreditRemindersDialog
+      open={remindersOpen}
+      onOpenChange={setRemindersOpen}
+      view="LOAN"
+      canSend={canSendLoanReminders}
+    />
   </section>;
 }
