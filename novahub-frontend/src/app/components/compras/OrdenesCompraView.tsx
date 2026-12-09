@@ -39,6 +39,7 @@ import { OrderCancellationPanel, RequestOrderCancellationButton, useOrderCancell
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { PriceUnlockDialog, PriceUnlockForm } from './PriceUnlock';
 import { SupplierOrderCodeField } from './SupplierOrderCodeField';
+import { SupplierReferenceFields } from './SupplierReferenceFields';
 import { LinkedSalesList } from './LinkedSalesList';
 import { generatePurchaseRecordPDF, generatePurchaseListPDF } from '../../utils/purchaseExports';
 import { PurchaseKpiCard } from './PurchaseKpiCard';
@@ -2997,6 +2998,16 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                     disabled={!canPerform('PURCHASES_ORDERS', isNew ? 'create' : 'edit')}
                     onChange={(supplierOrderCode) => setLocalDoc((current: any) => (current ? { ...current, supplierOrderCode } : current))}
                     onSaved={() => { setSavedCodeVersion((version) => version + 1); onRefresh(); }}
+                  />
+                )}
+                {fuelTrace && (
+                  <SupplierReferenceFields
+                    orderId={isNew ? null : localDoc.id}
+                    invoiceNumber={(localDoc as any).supplierInvoiceNumber || ''}
+                    origin={(localDoc as any).origin || ''}
+                    disabled={!canPerform('PURCHASES_ORDERS', isNew ? 'create' : 'edit')}
+                    onChange={(change) => setLocalDoc((current: any) => (current ? { ...current, ...change } : current))}
+                    onSaved={onRefresh}
                   />
                 )}
                 <div className={(isNew && !localDoc?.purchaseRequestNumber) ? 'col-span-2' : ''}>

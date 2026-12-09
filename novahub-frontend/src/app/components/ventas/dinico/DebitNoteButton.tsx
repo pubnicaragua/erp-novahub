@@ -32,13 +32,14 @@ export function DebitNoteButton({ invoice, customer }: Props) {
   const { canPerform } = useAuth();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ number: '', concept: '', amount: '', date: today(), settlement: 'BANK' as 'BANK' | 'CASH', bankAccountId: '' });
+  const [form, setForm] = useState({ number: '', concept: '', amount: '', date: today(), settlement: 'BANK' as 'BANK' | 'CASH' | 'RECEIVABLE', bankAccountId: '' });
+  const [collecting, setCollecting] = useState<{ id: string; via: 'BANK' | 'CASH'; bankAccountId: string; date: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [reason, setReason] = useState('');
   const notes = useTenantQuery(['customer-debit-notes', invoice.id || ''], (signal) => customerDebitNotesService.list({ invoiceId: invoice.id }, signal), { enabled: enabled && open && Boolean(invoice.id) });
   if (!enabled) return null;
   const total = Number(form.amount) || 0;
-  const ready = total > 0 && form.concept.trim() && form.number.trim() && (form.settlement === 'CASH' || form.bankAccountId);
+  const ready = total > 0 && form.concept.trim() && form.number.trim() && (form.settlement !== 'BANK' || form.bankAccountId);
   const printable = (note: Pick<CustomerDebitNote, 'number' | 'date' | 'concept' | 'amount' | 'currency'>) => noteFormData('debit', {
     number: note.number, date: String(note.date).slice(0, 10), currency: note.currency || invoice.currency || 'NIO', invoice: { number: invoice.number },
     items: [{ description: note.concept, quantity: 1, unitPrice: note.amount, total: note.amount }],
@@ -49,11 +50,21 @@ export function DebitNoteButton({ invoice, customer }: Props) {
     setSaving(true);
     try {
       await customerDebitNotesService.create({ number: form.number.trim(), customerId: invoice.customerId, invoiceId: invoice.id, date: form.date, concept: form.concept.trim(), amount: total, settlement: form.settlement, bankAccountId: form.settlement === 'BANK' ? form.bankAccountId : undefined });
-      toast.success('Nota de débito registrada con su asiento');
+      toast.success(form.settlement === 'RECEIVABLE' ? 'Nota de débito registrada: quedó sumada a la cartera del cliente' : 'Nota de débito registrada con su asiento');
       setForm({ ...form, number: '', concept: '', amount: '' });
       await invalidateTenantQueries(client);
       await notes.refetch();
     } catch (error) { toast.error(errorMessage(error)); } finally { setSaving(false); }
+  };
+  const collect = async () => {
+    if (!collecting) return;
+    try {
+      await customerDebitNotesService.collect(collecting.id, { via: collecting.via, bankAccountId: collecting.via === 'BANK' ? collecting.bankAccountId : undefined, date: collecting.date });
+      toast.success('Cobro registrado y asiento generado');
+      setCollecting(null);
+      await invalidateTenantQueries(client);
+      await notes.refetch();
+    } catch (error) { toast.error(errorMessage(error)); }
   };
   const cancel = async (note: CustomerDebitNote) => {
     if (reason.trim().length < 3) { toast.error('Escriba el motivo de la anulación.'); return; }
@@ -77,7 +88,7 @@ export function DebitNoteButton({ invoice, customer }: Props) {
                 <label className="col-span-2 block text-xs font-semibold">Concepto del cargo<Input value={form.concept} onChange={(event) => setForm({ ...form, concept: event.target.value })} className="mt-1 h-9" placeholder="Ej. Comisión por pago con tarjeta" /></label>
                 <label className="block text-xs font-semibold">Monto<Input type="number" min="0" step="0.01" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} className="mt-1 h-9" /></label>
                 <label className="block text-xs font-semibold">El cliente pagó por
-                  <NativeSelect value={form.settlement} onChange={(event) => setForm({ ...form, settlement: event.target.value as 'BANK' | 'CASH', bankAccountId: '' })} className="mt-1 h-9"><option value="BANK">Transferencia / banco</option><option value="CASH">Efectivo (caja)</option></NativeSelect>
+                  <NativeSelect value={form.settlement} onChange={(event) => setForm({ ...form, settlement: event.target.value as 'BANK' | 'CASH' | 'RECEIVABLE', bankAccountId: '' })} className="mt-1 h-9"><option value="BANK">Transferencia / banco</option><option value="CASH">Efectivo (caja)</option><option value="RECEIVABLE">Pendiente de cobro (suma a la cartera)</option></NativeSelect>
                 </label>
               </div>
               {form.settlement === 'BANK' && <BankAccountSelect currency="NIO" endpoint="/bank-accounts/payment-options" value={form.bankAccountId} onChange={(bankAccountId) => setForm({ ...form, bankAccountId })} label="Banco donde entró la transferencia" required />}
@@ -88,9 +99,20 @@ export function DebitNoteButton({ invoice, customer }: Props) {
             <p className="text-xs font-bold">Notas registradas en esta factura</p>
             {(notes.data || []).map((note) => (
               <div key={note.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 p-3 text-xs ${note.status === 'CANCELLED' ? 'opacity-50' : ''}`}>
-                <div><p className="font-bold">{note.number} · {note.amount.toLocaleString('es-NI', { minimumFractionDigits: 2 })}</p><p className="text-muted-foreground">{note.concept}{note.status === 'CANCELLED' ? ` · ANULADA (${note.cancelReason})` : ''}</p></div>
+                <div><p className="font-bold">{note.number} · {note.amount.toLocaleString('es-NI', { minimumFractionDigits: 2 })}</p><p className="text-muted-foreground">{note.concept}{note.status === 'CANCELLED' ? ` · ANULADA (${note.cancelReason})` : ''}{note.pendingCollection ? ' · PENDIENTE DE COBRO (en la cartera del cliente)' : note.collectedAt ? ` · Cobrada ${String(note.collectedAt).slice(0, 10)}` : ''}</p></div>
                 {note.status === 'ACTIVE' && (
                   <div className="flex items-center gap-2">
+                    {note.pendingCollection && canPerform('SALES_CREDIT_NOTES', 'create') && (
+                      collecting?.id === note.id ? (
+                        <div className="flex w-full flex-wrap items-end gap-2">
+                          <NativeSelect value={collecting.via} onChange={(event) => setCollecting({ ...collecting, via: event.target.value as 'BANK' | 'CASH', bankAccountId: '' })} className="h-8 w-40"><option value="BANK">Transferencia / banco</option><option value="CASH">Efectivo (caja)</option></NativeSelect>
+                          {collecting.via === 'BANK' && <BankAccountSelect currency="NIO" endpoint="/bank-accounts/payment-options" value={collecting.bankAccountId} onChange={(bankAccountId) => setCollecting({ ...collecting, bankAccountId })} label="Banco" required />}
+                          <DateField value={collecting.date} onChange={(date) => setCollecting({ ...collecting, date })} className="h-8 w-36" placeholder="Fecha" title="Fecha del cobro" />
+                          <Button type="button" size="sm" disabled={collecting.via === 'BANK' && !collecting.bankAccountId} onClick={() => void collect()}>Confirmar cobro</Button>
+                          <Button type="button" size="sm" variant="outline" onClick={() => setCollecting(null)}>Cancelar</Button>
+                        </div>
+                      ) : <Button type="button" size="sm" variant="outline" onClick={() => setCollecting({ id: note.id, via: 'BANK', bankAccountId: '', date: today() })}>Registrar cobro</Button>
+                    )}
                     <DinicoFormButton kind="note" data={printable(note)} />
                     {canPerform('SALES_CREDIT_NOTES', 'cancel') && <><Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Motivo" className="h-8 w-32" /><Button type="button" size="sm" variant="outline" onClick={() => void cancel(note)}>Anular</Button></>}
                   </div>

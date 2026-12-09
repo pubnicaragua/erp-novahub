@@ -42,6 +42,7 @@ export const INVOICE_PARTS = [
   { key: 'subtotal', label: 'Sub-total' },
   { key: 'tax', label: 'I.V.A.' },
   { key: 'total', label: 'Total' },
+  { key: 'remission', label: 'N.º de remisión' },
 ] as const;
 export type InvoicePart = (typeof INVOICE_PARTS)[number]['key'];
 
@@ -71,6 +72,8 @@ export interface InvoiceFormData {
   subtotal: number;
   tax: number;
   total: number;
+  /** Remisión(es) de la venta; se imprime al pie de la tabla de productos. */
+  remission?: string;
 }
 
 export interface ReceiptFormData {
@@ -192,7 +195,8 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
       + part('customer', value({ x: 31 + dx('customer'), y: 35.8 + down + dy('customer'), w: 193, size: 10 }, data.customer))
       + part('issueDate', value({ x: 48 + dx('issueDate'), y: 42.3 + down + dy('issueDate'), w: 66 }, shortDate(data.issueDate)))
       + part('paymentDate', value({ x: 157 + dx('paymentDate'), y: 42.3 + down + dy('paymentDate'), w: 66 }, shortDate(data.paymentDate)))
-      + rows + totals;
+      + rows + totals
+      + (last && data.remission ? part('remission', value({ x: 45 + dx('remission'), y: 87 + down + dy('remission'), w: 106, size: 8.5 }, `Remisión: ${data.remission}`)) : '');
   });
 }
 

@@ -299,6 +299,7 @@ export const SIDEBAR_SUBMENU_MODULE_REQUIREMENTS: Record<string, string[]> = {
   'facturacion-caja': ['SALES', 'RETAIL_POS', 'SALES_POS', 'CAJA'],
   'control-caja': ['SALES', 'RETAIL_CASH_CONTROL', 'RETAIL_POS', 'SALES_POS', 'CAJA'],
   'listas-precios': ['SALES_PRICE_LISTS'],
+  'series-facturacion': ['SALES_INVOICES'],
 
   solicitudes: ['PURCHASES_REQUESTS', 'PURCHASES'],
   proveedores: ['PURCHASES_PROVIDERS'],

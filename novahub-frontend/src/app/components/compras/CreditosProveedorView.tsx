@@ -7,7 +7,9 @@ import { Badge } from '../ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Combobox } from '../ui/Combobox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { vendorCreditsService } from '../../services/compras.service';
+import { vendorCreditsService, supplierInvoicesService } from '../../services/compras.service';
+import { useTenantQuery } from '../../hooks/useTenantQuery';
+import { NativeSelect } from '../organizacion/OrgBits';
 import type { SupplierCredit, Supplier, SupplierInvoice } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
@@ -175,6 +177,10 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
   const [pendingIssueId, setPendingIssueId] = useState<string | null>(null);
   const [issueLoading, setIssueLoading] = useState(false);
   const [applyTarget, setApplyTarget] = useState<SupplierCredit | null>(null);
+  const [applyInvoiceId, setApplyInvoiceId] = useState('');
+  const couponNeedsInvoice = Boolean(applyTarget && !(applyTarget as any).supplierInvoiceId);
+  const openInvoicesQuery = useTenantQuery(['supplier-open-invoices', applyTarget?.supplierId || ''], (signal) => supplierInvoicesService.getAll({ supplierId: applyTarget?.supplierId, pageSize: 100 } as any, signal), { enabled: couponNeedsInvoice && Boolean(applyTarget?.supplierId) });
+  const openInvoices = ((openInvoicesQuery.data as any)?.data || []).filter((invoice: any) => invoice.supplierId === applyTarget?.supplierId && String(invoice.status).toUpperCase() !== 'CANCELLED' && Number(invoice.balance || 0) > 0);
   const [detailCredit, setDetailCredit] = useState<SupplierCredit | null>(null);
   const [applyLoading, setApplyLoading] = useState(false);
   const [itemTypeFilter, setItemTypeFilter] = useState<'PRODUCT' | 'SERVICE'>('PRODUCT');
@@ -513,9 +519,10 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
     setApplyLoading(true);
     const toastId = toast.loading('Aplicando crédito de proveedor...');
     try {
-      await vendorCreditsService.apply(applyTarget.id, {});
+      await vendorCreditsService.apply(applyTarget.id, applyInvoiceId ? { supplierInvoiceId: applyInvoiceId } : {});
       toast.success('Crédito aplicado correctamente', { id: toastId });
       setApplyTarget(null);
+      setApplyInvoiceId('');
       onRefresh();
     } catch (e: any) {
       toast.error(e?.response?.data?.message || e?.message || 'No se pudo aplicar el crédito', { id: toastId });
@@ -1324,13 +1331,21 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
                 <div className="flex justify-between"><span className="text-muted-foreground">Proveedor</span><b>{applyTarget.supplier?.name || '-'}</b></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Monto</span><b className="text-emerald-600"><CurrencyValuationAmount amount={Number(applyTarget.total || 0)} sourceCurrency={resolveSourceCurrency((applyTarget as any)?.currency)} sourceExchangeRate={(applyTarget as any)?.exchangeRate} /></b></div>
               </div>
+              {couponNeedsInvoice && (
+                <label className="block text-xs font-semibold">Aplicar a la factura del proveedor (opcional)
+                  <NativeSelect value={applyInvoiceId} onChange={(event) => setApplyInvoiceId(event.target.value)} className="mt-1 h-9" data-testid="credit-apply-invoice">
+                    <option value="">Solo dejar el saldo a favor con el proveedor</option>
+                    {openInvoices.map((invoice: any) => <option key={invoice.id} value={invoice.id}>{invoice.number} · saldo {Number(invoice.balance).toLocaleString('es-NI', { minimumFractionDigits: 2 })}</option>)}
+                  </NativeSelect>
+                </label>
+              )}
               <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs leading-relaxed text-muted-foreground">
                 El crédito cancela o reduce la cuenta por pagar del proveedor. Solo se registrará el asiento de compensación; no se generará movimiento bancario.
               </div>
             </div>
           )}
           <DialogFooter data-tour="purchases-credit-modal-actions">
-            <Button variant="outline" onClick={() => setApplyTarget(null)} disabled={applyLoading}>Cancelar</Button>
+            <Button variant="outline" onClick={() => { setApplyTarget(null); setApplyInvoiceId(''); }} disabled={applyLoading}>Cancelar</Button>
             {canPerform('PURCHASES_RETURNS', 'read') && canPerform('PURCHASES_RETURNS', 'apply') && <Button onClick={handleApplyConfirm} disabled={applyLoading} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
               <CheckCircle2 className="size-4" /> {applyLoading ? 'Aplicando...' : 'Aplicar crédito'}
             </Button>}

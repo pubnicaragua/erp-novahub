@@ -37,6 +37,10 @@ interface MovimientosViewProps {
   onTypeChange?: (value: string) => void;
   onWarehouseChange?: (value: string) => void;
   onDateChange?: (from: string, to: string) => void;
+  /** Indicadores de compras, ventas y costos pendientes; al tocarlos se filtra la lista. */
+  kpis?: { purchases: number; sales: number; pending: number; pendingPurchases: number; pendingSales: number };
+  activeKpi?: 'all' | 'PURCHASE' | 'SALE' | 'PENDING';
+  onKpiChange?: (value: 'all' | 'PURCHASE' | 'SALE' | 'PENDING') => void;
 }
 
 const TYPE_OPTIONS = [
@@ -162,7 +166,7 @@ function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostS
         <div className="space-y-2 rounded-xl border border-border/50 px-3 py-3 text-xs">
           <p className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground"><UserRound className="size-3" /> Usuario</p>
           <p className="font-semibold">{movement.user?.name || movement.userName || 'Movimiento automático'}</p>
-          <p className="break-words text-muted-foreground">Referencia: <span className="font-semibold text-foreground">{movement.reference || '—'}</span></p>
+          <p className="break-words text-muted-foreground">Referencia: <span className="font-semibold text-foreground">{movement.referenceLabel || movement.reference || '—'}</span>{movement.supplierInvoiceNumber ? <span className="ml-2">· Fact. proveedor {movement.supplierInvoiceNumber}</span> : null}</p>
         </div>
 
         {transferDetails && (
@@ -191,7 +195,7 @@ function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostS
   );
 }
 
-export function MovimientosView({ movements, warehouses, pagination, onExportData, onSearchChange, onTypeChange, onWarehouseChange, onDateChange, onRefresh }: MovimientosViewProps) {
+export function MovimientosView({ movements, warehouses, pagination, onExportData, onSearchChange, onTypeChange, onWarehouseChange, onDateChange, onRefresh, kpis, activeKpi = 'all', onKpiChange }: MovimientosViewProps) {
   const { canPerform } = useAuth();
   const canExportMovements = canPerform('INVENTORY_MOVEMENTS', 'export');
   const canViewInventoryCost = canPerform('INVENTORY_MOVEMENTS', 'viewCost');
@@ -373,6 +377,23 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
 
   return (
     <Card className="p-4 border bg-card rounded-xl">
+      {kpis && onKpiChange && (
+        <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="movements-kpis">
+          {([
+            { key: 'all', label: 'Todos los movimientos', value: null, hint: 'Sin filtro' },
+            { key: 'PURCHASE', label: 'Órdenes de compra', value: kpis.purchases, hint: kpis.pendingPurchases ? `${kpis.pendingPurchases} sin costo` : 'Recepciones de compra' },
+            { key: 'SALE', label: 'Órdenes de venta', value: kpis.sales, hint: kpis.pendingSales ? `${kpis.pendingSales} sin costo` : 'Salidas por factura' },
+            { key: 'PENDING', label: 'Pendientes de costo', value: kpis.pending, hint: 'Compras y ventas con costo en cero' },
+          ] as const).map((card) => (
+            <button key={card.key} type="button" onClick={() => onKpiChange(card.key)} aria-pressed={activeKpi === card.key}
+              className={`rounded-xl border p-3 text-left transition-colors ${activeKpi === card.key ? 'border-primary bg-primary/10' : 'border-border/60 hover:bg-muted/50'} ${card.key === 'PENDING' && kpis.pending > 0 ? 'ring-1 ring-amber-500/40' : ''}`}>
+              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{card.label}</p>
+              <p className="mt-1 text-2xl font-black tabular-nums">{card.value ?? '—'}</p>
+              <p className="text-[11px] text-muted-foreground">{card.hint}</p>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex min-w-0 flex-col gap-3 mb-4 md:flex-row md:items-center md:justify-between" data-tour="movements-title">
         <div className="erp-list-toolbar flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap" data-tour="movements-filters">
           <div className="relative min-w-0 flex-1 sm:min-w-[200px] sm:max-w-sm">
@@ -496,7 +517,11 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
                   <TableCell className="text-xs text-muted-foreground">
                     {move.user?.name || move.userName || '—'}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground truncate max-w-[200px]" title={formatMovementReference(move.reference).full}>{formatMovementReference(move.reference).label}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground max-w-[260px]" title={move.referenceLabel || formatMovementReference(move.reference).full}>
+                    <span className="block truncate">{move.referenceLabel || formatMovementReference(move.reference).label}</span>
+                    {move.supplierInvoiceNumber && <span className="block truncate">Fact. proveedor {move.supplierInvoiceNumber}</span>}
+                    {move.costPending && <Badge variant="outline" className="mt-1 border-amber-500/50 text-[10px] text-amber-700 dark:text-amber-400">Pendiente de costo</Badge>}
+                  </TableCell>
                 </TableRow>
               ))
             )}

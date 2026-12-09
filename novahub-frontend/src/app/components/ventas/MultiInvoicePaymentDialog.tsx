@@ -105,7 +105,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Layers className="size-4" />Un pago a varias facturas</DialogTitle>
-          <DialogDescription>Escriba lo recibido y se reparte de la factura más antigua a la más nueva; puede ajustar cada monto. Cada factura queda con su propio recibo.</DialogDescription>
+          <DialogDescription>Escriba lo recibido y se reparte de la factura más antigua a la más nueva; puede ajustar cada monto. Cada factura queda con su propio recibo. Si el cliente dejó un pago a favor (anticipo), elija el método «Saldo a favor» para aplicarlo a las facturas con la fecha que indique.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <label className="text-xs font-semibold md:col-span-2">Cliente
@@ -119,7 +119,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
           <div className="grid gap-3 md:grid-cols-4">
             {currencies.length > 1 && <label className="text-xs font-semibold">Moneda<NativeSelect value={currency} onChange={(event) => { setCurrency(event.target.value); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{currencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>}
             <label className="text-xs font-semibold">Total recibido ({currency})<Input type="number" min="0" step="0.01" value={total} onChange={(event) => distribute(event.target.value)} className="mt-1 h-9" /></label>
-            <label className="text-xs font-semibold">Método<NativeSelect value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 h-9">{['CASH', 'TRANSFER', 'CHECK', 'CARD'].map((code) => <option key={code} value={code}>{paymentMethodLabel(code)}</option>)}</NativeSelect></label>
+            <label className="text-xs font-semibold">Método<NativeSelect value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 h-9">{['CASH', 'TRANSFER', 'CHECK', 'CARD', 'CUSTOMER_BALANCE'].map((code) => <option key={code} value={code}>{paymentMethodLabel(code)}</option>)}</NativeSelect></label>
             {requiresPaymentReference(method) && <label className="text-xs font-semibold">Referencia o N.º de cheque<Input value={reference} onChange={(event) => setReference(event.target.value)} className="mt-1 h-9" /></label>}
           </div>
           {bankMethod && <BankAccountSelect currency={currency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}

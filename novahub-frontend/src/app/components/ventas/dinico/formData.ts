@@ -34,6 +34,7 @@ export function invoiceFormData(invoice: Invoice, customerName: string): Invoice
     subtotal: Number(invoice.subtotal) || 0,
     tax: Number(invoice.taxAmount) || 0,
     total: Number(invoice.total) || 0,
+    remission: Array.isArray((invoice as any).remisionNumbers) ? (invoice as any).remisionNumbers.filter(Boolean).join(', ') : undefined,
   };
 }
 

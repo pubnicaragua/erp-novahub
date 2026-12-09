@@ -256,6 +256,8 @@ export const inventoryService = {
   // ==================== MOVEMENTS ====================
   getMovements: (filters?: ApiFilters & { limit?: number }, signal?: AbortSignal) =>
     api.get<PaginatedResponse<any>>('/inventory/movements', { params: filters as any, signal }),
+  getMovementKpis: (filters?: ApiFilters, signal?: AbortSignal) =>
+    api.get<{ purchases: number; sales: number; pending: number; pendingPurchases: number; pendingSales: number }>('/inventory/movements/kpis', { params: filters as any, signal }),
   createMovement: (data: { productId: string; warehouseId: string; variantId?: string; type: string; quantity: number; reference?: string }) => 
     api.post<any>('/inventory/movements', data),
 

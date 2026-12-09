@@ -85,7 +85,7 @@ import {
   HelpCircle,
   Sparkles,
   Zap,
-  Lightbulb,
+  Lightbulb, FileCog,
 } from 'lucide-react';
 import { cn } from './ui/utils';
 import { isEnterpriseModuleInFamily } from '../constants/enterpriseModules';
@@ -189,6 +189,7 @@ const menuItems: MenuItem[] = [
       { id: 'notas-credito', label: 'Créditos', icon: <FileMinus className="size-4" /> },
       { id: 'prestamos', label: 'Préstamos', icon: <Banknote className="size-4" /> },
       { id: 'listas-precios', label: 'Listas de precios', icon: <Tags className="size-4" /> },
+      { id: 'series-facturacion', label: 'Series de facturación', icon: <FileCog className="size-4" /> },
       { id: 'facturacion-caja', label: 'Facturación por caja', icon: <Calculator className="size-4" /> },
       { id: 'control-caja', label: 'Control de Caja', icon: <Coins className="size-4" /> },
       { id: 'vendedores', label: 'Vendedores', icon: <Users className="size-4" /> },
@@ -919,7 +920,8 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
 
   const canShowSubmenuItem = (parentId: Module | 'overview', subItem: SubMenuItem) => {
     const tenantFeatureEnabled = parentId !== 'ventas' || (
-      subItem.id === 'leads' ? leadsEnabled
+      subItem.id === 'series-facturacion' ? Boolean(user?.isTenantAdmin || user?.isPlatformAdmin)
+        : subItem.id === 'leads' ? leadsEnabled
         : subItem.id === 'prestamos' ? customerLoansEnabled
           : true
     );

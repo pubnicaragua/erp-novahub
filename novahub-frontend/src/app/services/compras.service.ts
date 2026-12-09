@@ -35,6 +35,7 @@ export const purchaseOrdersService = {
   create: (data: Partial<PurchaseOrder>, idempotencyKey?: string) => api.idempotentPost<PurchaseOrder>('/purchases/orders', data, idempotencyKey),
   update: (id: string, data: Partial<PurchaseOrder>) => api.patch<PurchaseOrder>(`/purchases/orders/${id}`, data),
   setSupplierOrderCode: (id: string, supplierOrderCode: string) => api.patch<{ id: string; supplierOrderCode: string | null }>(`/purchases/orders/${id}/supplier-order-code`, { supplierOrderCode }),
+  setSupplierReference: (id: string, data: { supplierOrderCode?: string; supplierInvoiceNumber?: string; origin?: string }) => api.patch<any>(`/purchases/orders/${id}/supplier-reference`, data),
   submit: (id: string) => api.post<PurchaseOrder>(`/purchases/orders/${id}/submit`, {}),
   approve: (id: string, idempotencyKey?: string) => api.idempotentPatch<{ order: PurchaseOrder; receipt: PurchaseReceipt }>(`/purchases/orders/${id}/approve`, {}, idempotencyKey),
   checkNumber: (number: string, excludeId?: string) =>
@@ -185,7 +186,7 @@ export const supplierCreditsService = {
   create: (data: Partial<SupplierCredit>) => api.post<SupplierCredit>('/purchases/credits', data),
   update: (id: string, data: Partial<SupplierCredit>) => api.patch<SupplierCredit>(`/purchases/credits/${id}`, data),
   issue: (id: string) => api.post<SupplierCredit>(`/purchases/credits/${id}/issue`, {}),
-  apply: (id: string, data: { paymentMethod?: string; bankAccountId?: string } = {}) => api.post<SupplierCredit>(`/purchases/credits/${id}/apply`, data),
+  apply: (id: string, data: { paymentMethod?: string; bankAccountId?: string; supplierInvoiceId?: string } = {}) => api.post<SupplierCredit>(`/purchases/credits/${id}/apply`, data),
   void: (id: string, reason: string) => api.post<SupplierCredit>(`/purchases/credits/${id}/void`, { reason }),
   delete: (id: string) => api.delete<void>(`/purchases/credits/${id}`),
 };

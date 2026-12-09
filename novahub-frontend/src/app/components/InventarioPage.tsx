@@ -30,7 +30,7 @@ import { AlmacenesView } from './inventory/AlmacenesView';
 import { TransferenciasView } from './inventory/TransferenciasView';
 import { ControlStockView } from './inventory/ControlStockView';
 import { MovimientosView, type MovementExportOptions } from './inventory/MovimientosView';
-import { PreciosSemanalesPanel } from './inventory/PreciosSemanalesPanel';
+import { PreciosSemanalesView, useWeeklyPricesEnabled } from './inventory/PreciosSemanalesView';
 import { ReposicionView } from './inventory/ReposicionView';
 import { MobiliarioEquiposView } from './inventory/MobiliarioEquiposView';
 import { ConfiguracionInventarioView } from './inventory/ConfiguracionInventarioView';
@@ -125,6 +125,9 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
   const [debouncedSearchState, setDebouncedSearchState] = useState<Record<string, string>>({});
   const [statusState, setStatusState] = useState<Record<string, string>>({});
   const [movementFilters, setMovementFilters] = useState({ type: 'all', warehouseId: 'all', from: '', to: '' });
+  const weeklyPricesEnabled = useWeeklyPricesEnabled();
+  const [movementsView, setMovementsView] = useState<'list' | 'weekly'>('list');
+  const [movementKpi, setMovementKpi] = useState<'all' | 'PURCHASE' | 'SALE' | 'PENDING'>('all');
   const [productFilters, setProductFilters] = useState<Record<string, { categoryIds: string[]; warehouseIds: string[] }>>({});
   const [productBrandFilters, setProductBrandFilters] = useState<Record<string, string>>({});
   const [productStockStatusFilters, setProductStockStatusFilters] = useState<Record<string, string>>({});
@@ -439,7 +442,7 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
   });
   const movementsQuery = useQuery({
     ...commonQueryOptions,
-    queryKey: ['inventory', 'movements', tenantKey, pageFor('movimientos').page, pageFor('movimientos').pageSize, searchFor('movimientos'), movementFilters.type, movementFilters.warehouseId, movementFilters.from, movementFilters.to, selectedBranchId],
+    queryKey: ['inventory', 'movements', tenantKey, pageFor('movimientos').page, pageFor('movimientos').pageSize, searchFor('movimientos'), movementFilters.type, movementFilters.warehouseId, movementFilters.from, movementFilters.to, movementKpi, selectedBranchId],
     queryFn: ({ signal }) => inventoryService.getMovements({
       page: pageFor('movimientos').page,
       pageSize: pageFor('movimientos').pageSize,
@@ -448,8 +451,20 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
       warehouseId: movementFilters.warehouseId !== 'all' ? movementFilters.warehouseId : scopeWarehouseParam,
       from: movementFilters.from || undefined,
       to: movementFilters.to || undefined,
+      source: movementKpi === 'PURCHASE' || movementKpi === 'SALE' ? movementKpi : undefined,
+      costPending: movementKpi === 'PENDING' ? 'true' : undefined,
     }, signal),
-    enabled: Boolean(user) && canViewInventorySection('movimientos') && activeTab === 'movimientos',
+    enabled: Boolean(user) && canViewInventorySection('movimientos') && activeTab === 'movimientos' && movementsView === 'list',
+  });
+  const movementKpisQuery = useQuery({
+    ...commonQueryOptions,
+    queryKey: ['inventory', 'movements', 'kpis', tenantKey, movementFilters.warehouseId, movementFilters.from, movementFilters.to, selectedBranchId],
+    queryFn: ({ signal }) => inventoryService.getMovementKpis({
+      warehouseId: movementFilters.warehouseId !== 'all' ? movementFilters.warehouseId : scopeWarehouseParam,
+      from: movementFilters.from || undefined,
+      to: movementFilters.to || undefined,
+    }, signal),
+    enabled: Boolean(user) && canViewInventorySection('movimientos') && activeTab === 'movimientos' && movementsView === 'list',
   });
   const categories = toList(categoriesQuery.data).map((category: any) => ({
     ...category,
@@ -956,8 +971,19 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
                 >
-                  <PreciosSemanalesPanel />
+                  {weeklyPricesEnabled && (
+                    <div className="mb-3 flex gap-2" role="tablist" aria-label="Vista de movimientos">
+                      {([['list', 'Movimientos'], ['weekly', 'Precios semanales']] as const).map(([view, label]) => (
+                        <button key={view} type="button" role="tab" aria-selected={movementsView === view} onClick={() => setMovementsView(view)}
+                          className={`rounded-xl border px-4 py-2 text-xs font-black uppercase tracking-wider ${movementsView === view ? 'border-primary bg-primary text-primary-foreground' : 'border-border/60 hover:bg-muted/50'}`}>{label}</button>
+                      ))}
+                    </div>
+                  )}
+                  {weeklyPricesEnabled && movementsView === 'weekly' ? <PreciosSemanalesView /> : (
                   <MovimientosView
+                    kpis={movementKpisQuery.data}
+                    activeKpi={movementKpi}
+                    onKpiChange={(value) => { setMovementKpi(value); updatePage('movimientos', 1); }}
                     movements={data.movements}
                     warehouses={scopedWarehouses}
                     pagination={movementsPagination}
@@ -968,6 +994,7 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
                     onWarehouseChange={(value) => updateMovementFilter('warehouseId', value)}
                     onDateChange={updateMovementDateFilter}
                   />
+                  )}
                 </motion.div>
               </TabsContent>
               <TabsContent value="configuracion" className="m-0" asChild>

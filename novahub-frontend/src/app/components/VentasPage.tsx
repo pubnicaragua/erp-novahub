@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import {
   Users, FileSpreadsheet, ClipboardList, FileText,
   RotateCcw, CreditCard, FileOutput, FileMinus, Banknote,
-  Calculator, Coins, Tags, Target
+  Calculator, Coins, Tags, Target, FileCog,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
@@ -56,6 +56,7 @@ import { CustomerLoansView } from './ventas/CustomerLoansView';
 import { FacturacionCajaView } from './ventas/FacturacionCajaView';
 import { ControlDashboardCajaView } from './ventas/ControlDashboardCajaView';
 import { PriceListsView } from './ventas/PriceListsView';
+import { InvoiceSeriesSettings } from './ventas/caja/InvoiceSeriesSettings';
 import { VendedoresView } from './ventas/VendedoresView';
 
 const SALES_SECTIONS = [
@@ -70,6 +71,7 @@ const SALES_SECTIONS = [
   { id: 'notas-credito', label: 'Créditos', icon: FileMinus, description: 'Productos y servicios a crédito', requiredModules: ['SALES_CREDIT_NOTES'] },
   { id: 'prestamos', label: 'Préstamos', icon: Banknote, description: 'Cartera de préstamos a clientes', requiredModules: ['SALES_CUSTOMER_LOANS'] },
   { id: 'listas-precios', label: 'Listas de Precios', icon: Tags, description: 'Tarifas de venta', requiredModules: ['SALES_PRICE_LISTS'] },
+  { id: 'series-facturacion', label: 'Series de facturación', icon: FileCog, description: 'Nombre y consecutivo de las facturas', requiredModules: ['SALES_INVOICES'] },
   { id: 'facturacion-caja', label: 'Facturación por Caja', icon: Calculator, description: 'POS y facturación directa', requiredModules: ['SALES'] },
   { id: 'control-caja', label: 'Control de Caja', icon: Coins, description: 'Apertura, arqueo y dashboard', requiredModules: ['SALES'] },
   { id: 'vendedores', label: 'Vendedores', icon: Users, description: 'Comisiones, metas y liquidaciones', requiredModules: ['SALES_COMMISSIONS'] },
@@ -99,6 +101,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
     if (sectionId === 'vendedores' && hrSellerDirectoryEnabled) return false;
     if (sectionId === 'leads' && !leadsEnabled) return false;
     if (sectionId === 'prestamos' && !customerLoansEnabled) return false;
+    if (sectionId === 'series-facturacion' && !(user?.isTenantAdmin || user?.isPlatformAdmin)) return false;
     return Boolean(section?.requiredModules.some((module) => canPerform(module, 'view')));
   }, [canPerform, customerLoansEnabled, hrSellerDirectoryEnabled, leadsEnabled]);
   const queryClient = useQueryClient();
@@ -742,6 +745,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
               )}
               {activeSection === 'prestamos' && customerLoansEnabled && <CustomerLoansView enabled={customerLoansEnabled} selectedBranchId={selectedBranchId || undefined} />}
               {activeSection === 'leads' && <LeadsPanel />}
+              {activeSection === 'series-facturacion' && <InvoiceSeriesSettings />}
               {activeSection === 'listas-precios' && (
                 <PriceListsView products={data.productos} onRefresh={fetchData} isSidebarCollapsed={isSidebarCollapsed} />
               )}
