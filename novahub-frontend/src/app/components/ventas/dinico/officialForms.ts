@@ -24,6 +24,8 @@ export interface FormSettings {
   checkAdjust?: Record<string, { x?: number; y?: number }>;
   /** Corrimiento de cada dato del recibo de caja, en mm; se define arrastrándolo con el mouse. */
   receiptAdjust?: Record<string, { x?: number; y?: number }>;
+  /** Corrimiento de cada dato de la nota de crédito o de débito, en mm; se define arrastrándolo con el mouse. */
+  noteAdjust?: Record<string, { x?: number; y?: number }>;
   /** Textos del pie que solo se imprimen en el formato completo. */
   bankAccounts: string;
   promissoryNote: string;
@@ -281,7 +283,7 @@ export interface NoteFormData {
 const NOTE_LINES_PER_PAGE = 9;
 
 /** Nota de crédito o de débito de DINICO: datos del cliente, factura que afecta y detalle con cantidad, precio y valor. */
-export function buildNotePages(data: NoteFormData, full: boolean, _settings: FormSettings, logo: string): string[] {
+export function buildNotePages(data: NoteFormData, full: boolean, settings: FormSettings, logo: string): string[] {
   const credit = data.kind === 'credit';
   const pages: NoteFormData['lines'][] = [];
   for (let i = 0; i < Math.max(1, data.lines.length); i += NOTE_LINES_PER_PAGE) pages.push(data.lines.slice(i, i + NOTE_LINES_PER_PAGE));
@@ -322,18 +324,24 @@ export function buildNotePages(data: NoteFormData, full: boolean, _settings: For
         + value({ x: 175, y, w: 23, align: 'right' }, formatNumber(row.unitPrice))
         + value({ x: 200, y, w: 24, align: 'right' }, formatNumber(row.total));
     }).join('');
+    /** Marca el dato para arrastrarlo y le aplica lo que se haya movido (solo sobre el formulario preimpreso). */
+    const part = (key: string, html: string) => {
+      const move = full ? undefined : settings.noteAdjust?.[key];
+      return html.replace(/<div style="left:(-?[\d.]+)mm;top:(-?[\d.]+)mm;/g, (_match, x, y) => `<div data-part="${key}" style="left:${Number(x) + (Number(move?.x) || 0)}mm;top:${Number(y) + (Number(move?.y) || 0)}mm;`);
+    };
     const total = last
       ? at({ x: 150, y: 121.8, w: 74, size: 10, bold: true, align: 'right' }, escapeHtml(`Total ${symbol(data.currency)} ${formatNumber(data.lines.reduce((sum, row) => sum + row.total, 0))}`))
       : value({ x: 150, y: 121.8, w: 74, align: 'right' }, 'Continúa…');
     return fixed
       + (full ? at({ x: 178, y: 28, w: 46, size: 11, bold: true }, escapeHtml(data.number), 'color:#b42318;') : '')
-      + value({ x: 56, y: 42.8, w: 68, size: 9 }, data.customer)
-      + value({ x: 37, y: 48.8, w: 86, size: 8.5 }, data.address)
-      + value({ x: 34, y: 54.8, w: 86, size: 8.5 }, data.phone)
-      + value({ x: 160, y: 42.8, w: 64, size: 9 }, shortDate(data.issueDate))
-      + value({ x: 154, y: 48.8, w: 70, size: 9 }, data.invoiceNumber)
-      + value({ x: 151, y: 54.8, w: 72, size: 9 }, shortDate(data.invoiceDate))
-      + rows + total;
+      + part('customer', value({ x: 56, y: 42.8, w: 68, size: 9 }, data.customer))
+      + part('address', value({ x: 37, y: 48.8, w: 86, size: 8.5 }, data.address))
+      + part('phone', value({ x: 34, y: 54.8, w: 86, size: 8.5 }, data.phone))
+      + part('issueDate', value({ x: 160, y: 42.8, w: 64, size: 9 }, shortDate(data.issueDate)))
+      + part('invoiceNumber', value({ x: 154, y: 48.8, w: 70, size: 9 }, data.invoiceNumber))
+      + part('invoiceDate', value({ x: 151, y: 54.8, w: 72, size: 9 }, shortDate(data.invoiceDate)))
+      + part('rows', rows)
+      + part('total', total);
   });
 }
 

@@ -146,7 +146,7 @@ export function DinicoFormButton(props: Props) {
   };
 
   const dragPart = (part: string, dx: number, dy: number) => { setDrags((n) => n + 1); setSettings((current) => {
-    const field = props.kind === 'receipt' ? 'receiptAdjust' as const : 'adjust' as const;
+    const field = props.kind === 'receipt' ? 'receiptAdjust' as const : props.kind === 'note' ? 'noteAdjust' as const : 'adjust' as const;
     const moved = (current[field] || {}) as Record<string, { x?: number; y?: number }>;
     const before = moved[part];
     const round = (mm: number) => Math.round(mm * 10) / 10;
@@ -159,6 +159,7 @@ export function DinicoFormButton(props: Props) {
   const editorPages = !open || settings.mode !== 'DATA_ONLY' ? []
     : props.kind === 'invoice' ? buildInvoicePages(props.data, false, settings, '').slice(0, 1)
     : props.kind === 'receipt' ? buildReceiptPages({ ...props.data, ...edits }, false, settings, '')
+    : props.kind === 'note' ? buildNotePages(props.data, false, settings, '').slice(0, 1)
     : [];
   const editorHtml = editorPages.length ? buildPrintDocument(editorPages, { ...settings, rotation: 0, rotate180: false }, title) : '';
 
@@ -256,7 +257,7 @@ export function DinicoFormButton(props: Props) {
             <div className="space-y-2">
               <p className="text-sm font-semibold">Arrastre con el mouse cada dato hasta su lugar. Se guarda solo.</p>
               <CheckDragEditor html={editorHtml} onMove={dragPart} widthMm={settings.widthMm} heightMm={sheetHeight} scaleX={settings.widthMm / 241} scaleY={settings.heightMm / 140} title={`${title}: arrastre cada dato`} />
-              <Button type="button" variant="outline" size="sm" onClick={() => { const next = props.kind === 'invoice' ? { ...settings, adjust: DINICO_INVOICE_ADJUST } : { ...settings, receiptAdjust: undefined }; setSettings(next); setDrags((n) => n + 1); localStorage.setItem(storageKey(props.kind), JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => { const next = props.kind === 'invoice' ? { ...settings, adjust: DINICO_INVOICE_ADJUST } : props.kind === 'note' ? { ...settings, noteAdjust: undefined } : { ...settings, receiptAdjust: undefined }; setSettings(next); setDrags((n) => n + 1); localStorage.setItem(storageKey(props.kind), JSON.stringify(next)); }}>Volver a las posiciones originales</Button>
             </div>
           )}
           {props.kind === 'invoice' && (
