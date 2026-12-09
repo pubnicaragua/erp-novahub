@@ -2236,9 +2236,9 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
           reference: row.reference,
         })),
       }, Number(ticketCopies));
-      toast.success('Ticket enviado a la impresora Bluetooth.');
+      toast.success('Ticket enviado a la impresora.');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'No se pudo conectar con la impresora Bluetooth. Puedes reintentar o imprimir desde PDF.';
+      const message = error instanceof Error ? error.message : 'No se pudo conectar con la impresora. Puedes reintentar o imprimir desde PDF.';
       setTicketBluetoothError(message);
       toast.error(message);
     } finally {
@@ -3927,20 +3927,20 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               </div>
             );
           })()}
-          <DialogFooter className="flex-col-reverse gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <DialogFooter className="flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div className="flex min-w-0 flex-1 items-end gap-3 sm:mr-auto">
               <div className="w-24 space-y-1.5">
                 <Label htmlFor="invoice-ticket-copies" className="text-xs">Copias</Label>
                 <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} />
               </div>
-              <p className="pb-1 text-xs text-muted-foreground">Selecciona la impresora cada vez. Si Chrome no expone su canal Bluetooth imprimible, usa PDF.</p>
+              <p className="pb-1 text-xs text-muted-foreground">Al imprimir, NovaHub buscará una conexión Bluetooth compatible. Si no funciona, puedes reintentar o imprimir desde PDF.</p>
             </div>
             {ticketBluetoothError && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive sm:col-span-3"><AlertCircle className="mt-0.5 size-4 shrink-0" />{ticketBluetoothError}</p>}
             <Button type="button" variant="outline" onClick={() => setPaymentVoucher(null)}>Cerrar</Button>
             {paymentVoucher && (<DinicoFormButton kind="receipt" data={receiptFormData({ ...paymentVoucher.payment, invoice: paymentVoucher.payment.invoice || paymentVoucher.invoice } as PaymentReceived, paymentVoucher.invoice.customCustomerName || paymentVoucher.payment.customer?.name || paymentVoucher.invoice.customer?.name || '', baseCurrency)} />)}
-            {paymentVoucher && <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            {paymentVoucher && <div className="flex min-w-0 max-w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
               <Button type="button" variant="outline" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucher(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, Number(ticketCopies))} className="gap-2"><FileText className="size-4" />Imprimir desde PDF</Button>
-              <Button type="button" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucherBluetooth(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, paymentVoucher.change)} className="gap-2 font-black"><Bluetooth className="size-4" />{ticketBluetoothPrinting ? 'Conectando…' : ticketPrintAttempted ? 'Reintentar Bluetooth' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(ticketCopies) || 1))) === 1 ? 'ticket' : `${Math.max(1, Math.min(99, Math.floor(Number(ticketCopies) || 1)))} tickets`}`}</Button>
+              <Button type="button" disabled={ticketBluetoothPrinting} onClick={() => void handlePrintPaymentVoucherBluetooth(paymentVoucher.payment, paymentVoucher.invoice, paymentVoucher.remaining, paymentVoucher.change)} className="gap-2 font-black"><Bluetooth className="size-4" />{ticketBluetoothPrinting ? 'Buscando…' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(ticketCopies) || 1)))} por Bluetooth`}</Button>
               <PdfDownloadButton onDownload={(format) => { void handleDownloadPaymentVoucher(paymentVoucher.payment, paymentVoucher.invoice, format, paymentVoucher.remaining); }} includePageSizes includeRoll label="Descargar voucher" action="download" />
             </div>}
           </DialogFooter>

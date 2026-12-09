@@ -135,6 +135,9 @@ async function writeBluetoothLowEnergy(ticketBytes: Uint8Array) {
 
 async function writeSerial(ticketBytes: Uint8Array) {
   const serial = (navigator as any).serial;
+  if (!serial?.requestPort) {
+    throw new Error('Este navegador no ofrece Web Serial. Usa Bluetooth LE o imprime desde PDF.');
+  }
   const port = await serial.requestPort();
   await port.open({ baudRate: 9600 });
   try {
@@ -146,10 +149,29 @@ async function writeSerial(ticketBytes: Uint8Array) {
   }
 }
 
-export async function printThermalPaymentTicket(ticket: ThermalPaymentTicket, copies = 1): Promise<void> {
-  if (!window.isSecureContext) throw new Error('La impresión Bluetooth necesita HTTPS o localhost.');
+export async function printThermalPaymentTicket(
+  ticket: ThermalPaymentTicket,
+  copies = 1,
+): Promise<void> {
+  if (!window.isSecureContext) throw new Error('La impresión directa necesita HTTPS o localhost.');
   const bytes = buildThermalPaymentTicket(ticket, copies);
-  if ((navigator as any).bluetooth?.requestDevice) return writeBluetoothLowEnergy(bytes);
-  if ((navigator as any).serial?.requestPort) return writeSerial(bytes);
-  throw new Error('Este navegador no ofrece una conexión Bluetooth compatible. Puedes imprimir desde el PDF.');
+  const bluetooth = (navigator as any).bluetooth;
+  const serial = (navigator as any).serial;
+  if (bluetooth?.requestDevice) {
+    try {
+      return await writeBluetoothLowEnergy(bytes);
+    } catch (bluetoothError) {
+      if (!serial?.requestPort) throw bluetoothError;
+      try {
+        return await writeSerial(bytes);
+      } catch (serialError) {
+        if (serialError instanceof DOMException && serialError.name === 'SecurityError') {
+          throw new Error('No se pudo abrir la búsqueda alternativa de impresoras. Reintenta o imprime desde PDF.');
+        }
+        throw serialError;
+      }
+    }
+  }
+  if (serial?.requestPort) return writeSerial(bytes);
+  throw new Error('Este navegador no ofrece una conexión Bluetooth compatible. Puedes imprimir desde PDF.');
 }

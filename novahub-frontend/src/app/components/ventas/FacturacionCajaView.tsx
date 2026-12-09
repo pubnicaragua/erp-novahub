@@ -542,9 +542,9 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
         notes: [Number(createdInvoice.balance || 0) > 0.01 ? `Saldo a crédito: ${formatCurrency(Number(createdInvoice.balance), createdInvoice.currency)}` : '', `Total factura: ${formatCurrency(Number(createdInvoice.total))}`, receivedBase > totalBase ? `Cambio: ${formatCurrency((receivedBase - totalBase) / (createdPaymentCurrency === 'USD' ? rate : 1), createdPaymentCurrency)}` : ''].filter(Boolean).join(' · '),
         payments: rows,
       }, Number(createdTicketCopies));
-      toast.success('Ticket enviado a la impresora Bluetooth.');
+      toast.success('Ticket enviado a la impresora.');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'No se pudo conectar con la impresora Bluetooth. Puedes reintentar o imprimir desde PDF.';
+      const message = error instanceof Error ? error.message : 'No se pudo conectar con la impresora. Puedes reintentar o imprimir desde PDF.';
       setCreatedTicketError(message);
       toast.error(message);
     } finally {
@@ -3333,14 +3333,14 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
             {createdTicketError && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{createdTicketError}</p>}
             {canPrintPos && createdPaymentLines.length > 0 && <div className="mt-4 flex min-w-0 flex-col gap-2 rounded-2xl border border-border/60 bg-muted/15 p-3 sm:flex-row sm:items-end">
               <label className="w-full space-y-1 text-xs font-bold text-muted-foreground sm:w-28">Copias de ticket<Input aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={createdTicketCopies} onChange={(event) => setCreatedTicketCopies(event.target.value)} /></label>
-              <p className="min-w-0 flex-1 text-xs text-muted-foreground">Selecciona la impresora Bluetooth cada vez. Si Chrome no expone su canal imprimible, abre la versión PDF.</p>
+              <p className="min-w-0 flex-1 text-xs text-muted-foreground">Al imprimir, NovaHub buscará una conexión Bluetooth compatible. Si no funciona, puedes reintentar o imprimir desde PDF.</p>
             </div>}
 
-            <div className="nh-modal-footer mt-6 flex flex-col-reverse justify-end gap-2 pt-4 sm:flex-row">
+            <div className="nh-modal-footer mt-6 flex flex-col-reverse justify-end gap-2 pt-4 sm:flex-row sm:flex-wrap">
               <Button variant="outline" onClick={() => setCreatedInvoice(null)} className="rounded-xl font-black">Cerrar</Button>
               {canPrintPos && createdPaymentLines.length > 0 && <>
                 <Button type="button" variant="outline" disabled={createdTicketPrinting} onClick={() => void printPosTicket(createdInvoice, createdTicketCart, createdPaymentLines, createdPaymentCurrency, createdExchangeRate, companyName, companyLogo)} className="rounded-xl"><FileText className="mr-2 size-4" />Imprimir desde PDF</Button>
-                <Button type="button" disabled={createdTicketPrinting} onClick={() => void handlePrintCreatedTicketBluetooth()} className="rounded-xl font-black"><Bluetooth className="mr-2 size-4" />{createdTicketPrinting ? 'Conectando…' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(createdTicketCopies) || 1))) === 1 ? 'ticket' : `${Math.max(1, Math.min(99, Math.floor(Number(createdTicketCopies) || 1)))} tickets`}`}</Button>
+                <Button type="button" disabled={createdTicketPrinting} onClick={() => void handlePrintCreatedTicketBluetooth()} className="rounded-xl font-black"><Bluetooth className="mr-2 size-4" />{createdTicketPrinting ? 'Buscando…' : `Imprimir ${Math.max(1, Math.min(99, Math.floor(Number(createdTicketCopies) || 1)))} por Bluetooth`}</Button>
               </>}
               {canPrintPos && (
                 <PdfDownloadButton
