@@ -2942,180 +2942,118 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                   </p>
                 ) : (
                   <>
-                  <div className="hidden overflow-x-auto rounded-xl border border-border/50 lg:block">
-                    <table data-responsive-cards="false" className="w-full min-w-[1120px] table-fixed text-xs">
-                      <colgroup>
-                        <col className="w-[17rem]" />
-                        <col className="w-[13rem]" />
-                        <col className="w-[6rem]" />
-                        <col className="w-[8rem]" />
-                        <col className="w-[5rem]" />
-                        <col className="w-[8rem]" />
-                        <col className="w-[8rem]" />
-                        <col className="w-[5rem]" />
-                      </colgroup>
-                      <thead>
-                        <tr className="bg-muted/30 border-b border-border/30">
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-left font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Descripción</th>
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-left font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Bodega de salida</th>
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-center font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">IVA</th>
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-right font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Descuento (%)</th>
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-center font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Cant.</th>
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-right font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Precio unit.</th>
-                          <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-right font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Subtotal</th>
-                          <th scope="col" data-actions-column="compact" className="whitespace-nowrap px-3.5 py-3 text-center font-black uppercase tracking-widest text-[10px] leading-4 text-muted-foreground">Acción</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/20">
-                        {cart.map((item) => (
-                          <tr key={`${item.productId}-${item.variantId || 'base'}-${item.warehouseId || 'service'}`} className="align-top transition-colors hover:bg-muted/20">
-                            <td className="px-3.5 py-3 font-bold">
-                              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_7rem] items-start gap-2">
-                                <span className="min-w-0">{item.description}</span>
-                                <SalesLinePriceListSelect lockToCustomerList productId={item.productId} variantId={item.variantId} productCode={productsById.get(item.productId)?.code} itemType={productsById.get(item.productId)?.itemType} value={item.priceListId} defaultPriceListId={selectedPriceListId} lineItems={cart} lineIndex={cart.indexOf(item)} currency={paymentCurrency} exchangeRate={Number(activeSession?.exchangeRateUSD || 1)} disabled={isRegisterDisabled} onChange={(priceListId, result) => { setCart((current) => current.map((line) => line.productId === item.productId && line.variantId === item.variantId && line.warehouseId === item.warehouseId ? { ...line, priceListId, unitPrice: result.unitPrice || 0, priceMissing: result.priceMissing, lineTotal: calculateLineTotal(line.quantity, result.unitPrice || 0) } : line)); }} />
-                                {item.commercialNoteSnapshot && <span className="col-span-2 min-w-0 truncate text-[10px] font-normal text-muted-foreground" title={item.commercialNoteSnapshot}>Nota: {item.commercialNoteSnapshot}</span>}
-                                {item.priceMissing && <PriceMissingBadge className="col-span-2 min-w-0 max-w-full whitespace-normal leading-3" />}
-                              </div>
-                              {productsById.get(item.productId)?.itemType !== 'SERVICE' && (
-                                <SalesWarehouseStockHint
-                                  product={productsById.get(item.productId)}
-                                  warehouses={directWarehouseOptions}
-                                  warehouseId={item.warehouseId}
-                                  variantId={item.variantId}
-                                  className="mt-1 px-0"
-                                />
-                              )}
-                            </td>
-                            <td className="px-3.5 py-3">
-                              {productsById.get(item.productId)?.itemType === 'SERVICE' ? (
-                                <span className="text-[10px] text-muted-foreground">No aplica</span>
-                              ) : (
-                                <Select
-                                  value={item.warehouseId || ''}
-                                  onValueChange={(value) => changeCartItemWarehouse(item, value)}
-                                  disabled={isRegisterDisabled || directWarehouseOptions.length === 0}
-                                >
-                                  <SelectTrigger className="h-8 min-w-[190px] rounded-lg text-[10px]">
-                                    <SelectValue placeholder="Seleccionar bodega" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {directWarehouseOptions.map((warehouse) => (
-                                      <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              )}
-                            </td>
-                            <td className="px-3.5 py-3 text-center">
-                              {pricingMode === 'individual' ? (
-                                <label className="inline-flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">
-                                  <input
-                                    type="checkbox"
-                                    checked={Number(item.taxRate || 0) > 0}
-                                    onChange={(event) => updateCartItemCharges(item.productId, { taxRate: event.target.checked ? (normalizeCatalogTaxRatePercent(productsById.get(item.productId)?.taxRate) || NICARAGUA_IVA_RATE) : 0 }, item.variantId, item.warehouseId)}
-                                    disabled={isRegisterDisabled}
-                                    className="size-3.5 accent-primary"
-                                  />
-                                  {Number(item.taxRate || 0) > 0 ? `${Number(item.taxRate)}%` : 'No'}
-                                </label>
-                              ) : productsById.get(item.productId)?.itemType === 'SERVICE'
-                                ? <span className="text-[10px] text-muted-foreground">{Number(item.taxRate || 0) > 0 ? 'IVA global' : 'Exento'}</span>
-                                : <span className="text-[10px] text-muted-foreground">Global</span>}
-                            </td>
-                            <td className="px-3.5 py-3 text-right">
-                              {pricingMode === 'individual' ? (
-                                <Input
-                                  type="number"
-                                  min={0}
-                                  max={100}
-                                  value={item.discount || ''}
-                                  onChange={(event) => updateCartItemCharges(item.productId, { discount: Number(event.target.value) || 0 }, item.variantId, item.warehouseId)}
-                                  disabled={isRegisterDisabled}
-                                  className="ml-auto h-7 w-16 rounded-lg text-right text-xs font-mono"
-                                  placeholder="0" currencyPrecision />
-                              ) : <span className="text-[10px] text-muted-foreground">Global</span>}
-                            </td>
-                            <td data-actions-column="compact" className="px-3.5 py-3 text-center">
-                              <div className="mx-auto w-12 max-w-12">
-                                <Input
-                                  type="number"
-                                  value={item.quantity}
-                                  onChange={(e) =>
-                                    updateQty(
-                                      item.productId,
-                                      normalizeQuantity(e.target.value, item.quantity),
-                                      item.variantId,
-                                      item.warehouseId,
-                                    )
-                                  }
-                                  disabled={isRegisterDisabled}
-                                  className="!h-7 !w-12 !max-w-12 rounded-lg px-1 text-center text-xs font-mono"
-                                  min={1}
-                                />
-                              </div>
-                            </td>
-                            <td className="px-3.5 py-3 text-right font-mono">{formatCurrency(item.unitPrice)}</td>
-                            <td className="px-3.5 py-3 text-right font-mono font-bold">{formatCurrency(pricingMode === 'individual' ? calculateIndividualLineTotal(item) : item.lineTotal)}</td>
-                            <td className="px-3.5 py-3 text-center">
-                              <Button variant="ghost" onClick={() => removeItem(item.productId, item.variantId, item.warehouseId)}
-                                disabled={isRegisterDisabled}
-                                className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 rounded-lg">
-                                <Trash2 className="size-3.5" />
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="space-y-3 lg:hidden" aria-label="Productos y servicios agregados">
+                  <div className="space-y-3" aria-label="Productos y servicios agregados">
                     {cart.map((item) => {
                       const product = productsById.get(item.productId);
                       const itemTotal = pricingMode === 'individual' ? calculateIndividualLineTotal(item) : item.lineTotal;
                       return (
-                        <article key={`${item.productId}-${item.variantId || 'base'}-${item.warehouseId || 'service'}`} data-item-layout="sales-cart" className="sales-item-row min-w-0 rounded-2xl border border-border/60 bg-card p-3 shadow-sm sm:p-4">
-                          <div className="flex min-w-0 items-start justify-between gap-3">
+                        <article
+                          key={`${item.productId}-${item.variantId || 'base'}-${item.warehouseId || 'service'}`}
+                          data-item-layout="sales-cart"
+                          className="w-full min-w-0 rounded-2xl border border-border/60 bg-card p-3 shadow-sm sm:p-4"
+                        >
+                          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div className="min-w-0 flex-1">
-                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                <span className="max-w-full break-all font-mono text-[10px] font-bold text-primary">{product?.code || 'SIN CÓDIGO'}</span>
-                                <Badge variant="secondary" className="text-[9px]">{product?.itemType === 'SERVICE' ? 'Servicio' : 'Producto'}</Badge>
-                              </div>
-                              <h4 className="mt-1 break-words text-sm font-black leading-5">{item.description}</h4>
-                              {item.commercialNoteSnapshot && <p className="mt-1 break-words text-[10px] text-muted-foreground">Nota: {item.commercialNoteSnapshot}</p>}
+                              <h4 className="break-words text-sm font-black leading-5">{item.description}</h4>
+                              {item.commercialNoteSnapshot && <p className="mt-1 break-words text-xs text-muted-foreground">Nota: {item.commercialNoteSnapshot}</p>}
+                              {product?.itemType !== 'SERVICE' && <SalesWarehouseStockHint product={product} warehouses={directWarehouseOptions} warehouseId={item.warehouseId} variantId={item.variantId} className="mt-2 px-0" />}
                             </div>
-                            <Button variant="ghost" size="icon" onClick={() => removeItem(item.productId, item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="size-8 shrink-0 rounded-lg text-destructive hover:bg-destructive/10" aria-label={`Eliminar ${item.description}`}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeItem(item.productId, item.variantId, item.warehouseId)}
+                              disabled={isRegisterDisabled}
+                              className="size-8 shrink-0 self-end rounded-lg text-destructive hover:bg-destructive/10 sm:self-start"
+                              aria-label={`Eliminar ${item.description}`}
+                            >
                               <Trash2 className="size-4" />
                             </Button>
                           </div>
-                          <div className="mt-3 min-w-0">
-                            <SalesLinePriceListSelect lockToCustomerList labelLayout="stacked" productId={item.productId} variantId={item.variantId} productCode={product?.code} itemType={product?.itemType} value={item.priceListId} defaultPriceListId={selectedPriceListId} lineItems={cart} lineIndex={cart.indexOf(item)} currency={paymentCurrency} exchangeRate={Number(activeSession?.exchangeRateUSD || 1)} disabled={isRegisterDisabled} onChange={(priceListId, result) => { setCart((current) => current.map((line) => line.productId === item.productId && line.variantId === item.variantId && line.warehouseId === item.warehouseId ? { ...line, priceListId, unitPrice: result.unitPrice || 0, priceMissing: result.priceMissing, lineTotal: calculateLineTotal(line.quantity, result.unitPrice || 0) } : line)); }} />
-                            {item.priceMissing && <PriceMissingBadge className="mt-1" />}
-                          </div>
-                          {product?.itemType !== 'SERVICE' && <SalesWarehouseStockHint product={product} warehouses={directWarehouseOptions} warehouseId={item.warehouseId} variantId={item.variantId} className="mt-2 px-0" />}
-                          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="min-w-0 space-y-1.5 sm:col-span-2">
-                              <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Bodega de salida</Label>
-                              {product?.itemType === 'SERVICE' ? <span className="text-xs text-muted-foreground">No aplica para servicios</span> : <Select value={item.warehouseId || ''} onValueChange={(value) => changeCartItemWarehouse(item, value)} disabled={isRegisterDisabled || directWarehouseOptions.length === 0}>
-                                <SelectTrigger className="h-9 w-full min-w-0 rounded-lg text-xs"><SelectValue placeholder="Seleccionar bodega" /></SelectTrigger>
-                                <SelectContent>{directWarehouseOptions.map((warehouse) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>)}</SelectContent>
-                              </Select>}
+
+                          <div className="my-4 border-t border-border/50" />
+
+                          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(12rem,1.25fr)_minmax(12rem,1.25fr)_minmax(5rem,0.55fr)_minmax(6rem,0.65fr)_minmax(5.5rem,0.6fr)_minmax(7rem,0.8fr)_minmax(7rem,0.8fr)]">
+                            <div className="min-w-0">
+                              <SalesLinePriceListSelect
+                                lockToCustomerList
+                                labelLayout="stacked"
+                                productId={item.productId}
+                                variantId={item.variantId}
+                                productCode={product?.code}
+                                itemType={product?.itemType}
+                                value={item.priceListId}
+                                defaultPriceListId={selectedPriceListId}
+                                lineItems={cart}
+                                lineIndex={cart.indexOf(item)}
+                                currency={paymentCurrency}
+                                exchangeRate={Number(activeSession?.exchangeRateUSD || 1)}
+                                disabled={isRegisterDisabled}
+                                onChange={(priceListId, result) => {
+                                  setCart((current) => current.map((line) =>
+                                    line.productId === item.productId && line.variantId === item.variantId && line.warehouseId === item.warehouseId
+                                      ? { ...line, priceListId, unitPrice: result.unitPrice || 0, priceMissing: result.priceMissing, lineTotal: calculateLineTotal(line.quantity, result.unitPrice || 0) }
+                                      : line,
+                                  ));
+                                }}
+                              />
+                              {item.priceMissing && <PriceMissingBadge className="mt-1" />}
                             </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                              <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Bodega de salida</Label>
+                              {product?.itemType === 'SERVICE' ? (
+                                <span className="flex min-h-9 items-center text-xs text-muted-foreground">No aplica para servicios</span>
+                              ) : (
+                                <Select value={item.warehouseId || ''} onValueChange={(value) => changeCartItemWarehouse(item, value)} disabled={isRegisterDisabled || directWarehouseOptions.length === 0}>
+                                  <SelectTrigger className="h-9 w-full min-w-0 rounded-lg text-xs"><SelectValue placeholder="Seleccionar bodega" /></SelectTrigger>
+                                  <SelectContent>{directWarehouseOptions.map((warehouse) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.name}</SelectItem>)}</SelectContent>
+                                </Select>
+                              )}
+                            </div>
+
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">IVA</Label>
-                              {pricingMode === 'individual' ? <label className="flex h-9 items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-bold text-muted-foreground"><input type="checkbox" checked={Number(item.taxRate || 0) > 0} onChange={(event) => updateCartItemCharges(item.productId, { taxRate: event.target.checked ? (normalizeCatalogTaxRatePercent(product?.taxRate) || NICARAGUA_IVA_RATE) : 0 }, item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="size-3.5 accent-primary" />{Number(item.taxRate || 0) > 0 ? `${Number(item.taxRate)}%` : 'No aplica'}</label> : product?.itemType === 'SERVICE' ? <span className="flex h-9 items-center text-xs text-muted-foreground">{Number(item.taxRate || 0) > 0 ? 'IVA global' : 'Exento'}</span> : <span className="flex h-9 items-center text-xs text-muted-foreground">Global</span>}
+                              {pricingMode === 'individual' ? (
+                                <label className="flex min-h-9 items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-bold text-muted-foreground">
+                                  <input
+                                    type="checkbox"
+                                    checked={Number(item.taxRate || 0) > 0}
+                                    onChange={(event) => updateCartItemCharges(item.productId, { taxRate: event.target.checked ? (normalizeCatalogTaxRatePercent(product?.taxRate) || NICARAGUA_IVA_RATE) : 0 }, item.variantId, item.warehouseId)}
+                                    disabled={isRegisterDisabled}
+                                    className="size-3.5 accent-primary"
+                                  />
+                                  {Number(item.taxRate || 0) > 0 ? `${Number(item.taxRate)}%` : 'No aplica'}
+                                </label>
+                              ) : (
+                                <span className="flex min-h-9 items-center text-xs text-muted-foreground">
+                                  {product?.itemType === 'SERVICE' ? (Number(item.taxRate || 0) > 0 ? 'IVA global' : 'Exento') : 'Global'}
+                                </span>
+                              )}
                             </div>
+
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Descuento (%)</Label>
-                              {pricingMode === 'individual' ? <Input type="number" min={0} max={100} value={item.discount || ''} onChange={(event) => updateCartItemCharges(item.productId, { discount: Number(event.target.value) || 0 }, item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-right text-xs font-mono" placeholder="0" currencyPrecision /> : <span className="flex h-9 items-center text-xs text-muted-foreground">Global</span>}
+                              {pricingMode === 'individual' ? (
+                                <Input type="number" min={0} max={100} value={item.discount || ''} onChange={(event) => updateCartItemCharges(item.productId, { discount: Number(event.target.value) || 0 }, item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-right text-xs font-mono" placeholder="0" currencyPrecision />
+                              ) : (
+                                <span className="flex min-h-9 items-center text-xs text-muted-foreground">Global</span>
+                              )}
                             </div>
+
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Cantidad</Label>
                               <Input type="number" value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-center text-xs font-mono" min={1} />
                             </div>
-                          </div>
-                          <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-muted/30 p-3 text-xs">
-                            <div><span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Precio unitario</span><span className="mt-1 block font-mono font-bold">{formatCurrency(item.unitPrice)}</span></div>
-                            <div className="text-right"><span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Subtotal</span><span className="mt-1 block font-mono text-sm font-black text-primary">{formatCurrency(itemTotal)}</span></div>
+
+                            <div className="min-w-0 space-y-1.5">
+                              <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Precio unitario</Label>
+                              <span className="flex min-h-9 min-w-0 items-center overflow-hidden rounded-lg bg-muted/30 px-3 font-mono text-xs font-bold">{formatCurrency(item.unitPrice)}</span>
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                              <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Subtotal</Label>
+                              <span className="flex min-h-9 min-w-0 items-center overflow-hidden rounded-lg bg-primary/10 px-3 font-mono text-sm font-black text-primary">{formatCurrency(itemTotal)}</span>
+                            </div>
                           </div>
                         </article>
                       );
