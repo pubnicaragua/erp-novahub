@@ -30,6 +30,16 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   open: boolean; onOpenChange: (open: boolean) => void; customers: Customer[]; accountingRequired: boolean; onDone: () => void;
 }) {
   const [customerId, setCustomerId] = useState('');
+  const customerGroups = useMemo(() => {
+    const groups = new Map<string, Customer[]>();
+    for (const customer of customers) {
+      // Las sucursales de un mismo cliente comparten el nombre del encargado (p. ej. «CETSA J0310000313075»); solo cambia el nombre de la empresa.
+      const key = `name:${String(customer.name || '').trim().toLowerCase()}`;
+      groups.set(key, [...(groups.get(key) || []), customer]);
+    }
+    return [...groups.entries()].map(([key, members]) => ({ key, name: members[0].name, members })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }, [customers]);
+  const groupMembers = useMemo(() => customerGroups.find((group) => group.key === customerId)?.members || [], [customerGroups, customerId]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(false);
   const [currency, setCurrency] = useState('');
@@ -46,10 +56,10 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
     if (!open || !customerId) { setInvoices([]); return; }
     let live = true;
     setLoading(true);
-    invoicesService.getAll({ customerId, page: 1, pageSize: 200 } as any)
-      .then((result) => {
+    Promise.all(groupMembers.map((member) => invoicesService.getAll({ customerId: member.id, page: 1, pageSize: 200 } as any)))
+      .then((results) => {
         if (!live) return;
-        const list = ((result as any)?.data || []) as Invoice[];
+        const list = results.flatMap((result) => ((result as any)?.data || []) as Invoice[]);
         const pending = list.filter((invoice) => Number(invoice.balance) > 0.01 && OPEN.has(String(invoice.status).toUpperCase()))
           .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         setInvoices(pending);
@@ -59,7 +69,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       .catch(() => toast.error('No se pudieron cargar las facturas del cliente.'))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [open, customerId]);
+  }, [open, customerId, groupMembers]);
 
   const currencies = useMemo(() => [...new Set(invoices.map((invoice) => String(invoice.currency)))], [invoices]);
   const shown = useMemo(() => invoices.filter((invoice) => String(invoice.currency) === currency), [invoices, currency]);
@@ -98,7 +108,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       for (const { invoice, amount } of applied) {
         const partial = amount < round(Number(invoice.balance)) - 0.01;
         await paymentsService.create({
-          customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: invoice.currency,
+          customerId: (invoice as any).customerId || customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: invoice.currency,
           exchangeRate: Number(invoice.exchangeRate || 1), method, bankAccountId: bankMethod ? bankAccountId : undefined,
           reference: reference.trim() || undefined, notes: `Pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
           dueDate: partial ? new Date(`${restDate}T12:00:00`).toISOString() : undefined,
@@ -123,7 +133,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <label className="text-xs font-semibold md:col-span-2">Cliente
-            <NativeSelect value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="mt-1 h-9"><option value="">Elija el cliente…</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</NativeSelect>
+            <NativeSelect value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="mt-1 h-9"><option value="">Elija el cliente…</option>{customerGroups.map((group) => <option key={group.key} value={group.key}>{group.name}{group.members.length > 1 ? ` (${group.members.length} sucursales)` : ''}</option>)}</NativeSelect>
           </label>
           <label className="text-xs font-semibold">Fecha del pago<DateField value={date} onChange={setDate} className="mt-1 h-9" /></label>
         </div>
@@ -146,7 +156,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
                 return (
                   <tr key={invoice.id} className="border-t border-border/40">
                     <td className="px-3 py-2"><input type="checkbox" aria-label={`Aplicar a ${invoice.number}`} checked={value > 0} onChange={(event) => toggle(invoice, event.target.checked)} /></td>
-                    <td className="px-3 py-2 font-bold">{invoice.number}</td><td className="px-3 py-2">{String(invoice.date).slice(0, 10).split('-').reverse().join('/')}</td>
+                    <td className="px-3 py-2 font-bold">{invoice.number}{groupMembers.length > 1 && <span className="block text-[10px] font-semibold text-muted-foreground">{String((invoice as any).customer?.companyName || (invoice as any).customer?.name || '')}</span>}</td><td className="px-3 py-2">{String(invoice.date).slice(0, 10).split('-').reverse().join('/')}</td>
                     <td className="px-3 py-2 tabular-nums">{Number(invoice.balance).toFixed(2)}</td>
                     <td className="px-3 py-2"><Input type="number" min="0" step="0.01" value={amounts[invoice.id] || ''} onChange={(event) => setAmounts({ ...amounts, [invoice.id]: event.target.value })} className="h-8 w-28" aria-label={`Monto a aplicar a ${invoice.number}`} /></td>
                     <td className={`px-3 py-2 tabular-nums font-bold ${left < -0.01 ? 'text-destructive' : value > 0 && left <= 0.01 ? 'text-success' : ''}`}>{value > 0 && left <= 0.01 ? 'Cancela' : left.toFixed(2)}</td>

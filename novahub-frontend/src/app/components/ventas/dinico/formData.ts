@@ -101,7 +101,7 @@ export function groupedReceiptData(payment: PaymentReceived, all: PaymentReceive
   if (!match) return single;
   const day = dateOnly(payment.date);
   const siblings = all.filter((row) => row.isActive !== false && String(row.notes || '').startsWith(`Pago a varias facturas (${match[1]})`)
-    && String(row.customerId || '') === String(payment.customerId || '') && dateOnly(row.date) === day && String(row.reference || '') === String(payment.reference || ''));
+    && dateOnly(row.date) === day && String(row.reference || '') === String(payment.reference || ''));
   const rows = siblings.some((row) => row.id === payment.id) ? siblings : [payment, ...siblings];
   if (rows.length < 2) return single;
   const settled = rows.map((row) => ({ number: row.invoice?.number || row.invoiceNumber || '', settles: receiptConcept(row, row.invoice?.number || row.invoiceNumber).startsWith('CANCELA') }));
