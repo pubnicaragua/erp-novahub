@@ -39,6 +39,7 @@ import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { isNicaraguanRucValid, normalizeNicaraguanRuc } from '../../utils/nicaraguan-ruc';
+import { AccountingAccountSelect } from '../ui/AccountingAccountSelect';
 import { NicaraguanRucInput } from '../ui/NicaraguanRucInput';
 
 interface ProveedoresViewProps { data: Supplier[]; loading: boolean; onRefresh: () => void; pagination?: SalesPaginationControls; onSearchChange?: (value: string) => void; summaryData?: SupplierKpiSummary; summaryLoading?: boolean; summaryError?: boolean; isSidebarCollapsed?: boolean; }
@@ -58,6 +59,8 @@ const emptyDraft = () => ({
   city: '',
   country: '',
   notes: '',
+  isCreditor: false,
+  creditorAccountId: '',
   status: 'ACTIVE' as EntityStatus,
 });
 
@@ -482,7 +485,7 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
         { label: 'Empresa', value: 'COMPANY' },
         { label: 'Individual', value: 'INDIVIDUAL' },
       ],
-      render: (val) => <Badge variant="outline" className={cn('text-[9px] font-black uppercase tracking-widest px-2 py-0.5 border-none', String(val || 'COMPANY').toUpperCase() === 'COMPANY' ? 'bg-primary/10 text-primary' : 'bg-muted/20 text-muted-foreground')}>{String(val || 'COMPANY').toUpperCase() === 'COMPANY' ? 'Empresa' : 'Individual'}</Badge>
+      render: (val, row) => <span className="inline-flex items-center gap-1"><Badge variant="outline" className={cn('text-[9px] font-black uppercase tracking-widest px-2 py-0.5 border-none', String(val || 'COMPANY').toUpperCase() === 'COMPANY' ? 'bg-primary/10 text-primary' : 'bg-muted/20 text-muted-foreground')}>{String(val || 'COMPANY').toUpperCase() === 'COMPANY' ? 'Empresa' : 'Individual'}</Badge>{(row as any)?.isCreditor && <Badge variant="outline" className="border-none bg-amber-500/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-600">Acreedor</Badge>}</span>
     },
     { key: 'ruc',         header: 'RUC',       width: '140px', editable: canPerform('PURCHASES_PROVIDERS', 'edit'), copyValue: (row) => row.ruc || row.taxId || null,
       render: (val, row) => <span className={cn('font-mono text-xs', val || row.taxId ? 'text-foreground' : 'text-muted-foreground/50')}>{val || row.taxId || '—'}</span>
@@ -592,6 +595,8 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
       city: row.city || '',
       country: row.country || '',
       notes: row.notes || '',
+      isCreditor: Boolean((row as any).isCreditor),
+      creditorAccountId: (row as any).creditorAccountId || '',
       creditDays: (row as any).creditDays != null ? String((row as any).creditDays) : '',
       creditLimit: (row as any).creditLimit != null ? String(Number((row as any).creditLimit)) : '',
       status: String(row.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
@@ -612,6 +617,8 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
       city: draft.city || undefined,
       country: draft.country || undefined,
       notes: draft.notes.trim() || undefined,
+      isCreditor: draft.isCreditor,
+      creditorAccountId: draft.isCreditor ? draft.creditorAccountId || null : null,
       ...(supplierCreditTerms ? { creditDays: draft.creditDays === '' ? null : Number(draft.creditDays), creditLimit: draft.creditLimit === '' ? null : Number(draft.creditLimit) } : {}),
     };
     if (!editingSupplier) payload.status = draft.status;
@@ -852,6 +859,11 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
                 <NicaraguanRucInput id="supplier-create-ruc" value={draft.ruc} onChange={(ruc) => setDraft({ ...draft, ruc })} required={draft.type === 'COMPANY'} className="h-11 rounded-xl" />
               </div>
             </section>
+            <section className="space-y-3 border-t border-border/40 pt-5">
+              <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={draft.isCreditor} onChange={(e) => setDraft({ ...draft, isCreditor: e.target.checked })} /> Es acreedor</label>
+              <p className="text-xs text-muted-foreground">Un acreedor no vende mercadería: es alguien a quien se le debe (préstamo, servicio, impuesto). Se identifica aparte y su deuda se registra en la cuenta contable que elija.</p>
+              {draft.isCreditor && <AccountingAccountSelect label="Cuenta contable del acreedor" required={false} value={draft.creditorAccountId} onChange={(creditorAccountId) => setDraft({ ...draft, creditorAccountId })} />}
+            </section>
             <section className="space-y-3 border-t border-border/40 pt-5" data-tour="purchases-form-summary">
               <div><h3 className="text-sm font-black uppercase tracking-widest">Contacto</h3><p className="text-xs text-muted-foreground">Mantén actualizados los datos de contacto del proveedor.</p></div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -900,6 +912,11 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
                 {draft.type === 'COMPANY' && <div className="space-y-1.5"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Nombre de empresa</label><Input value={draft.companyName} onChange={(e) => setDraft({ ...draft, companyName: e.target.value })} placeholder="Razón social" className="h-11 rounded-xl" /></div>}
                 <NicaraguanRucInput id="supplier-edit-ruc" value={draft.ruc} onChange={(ruc) => setDraft({ ...draft, ruc })} required={draft.type === 'COMPANY'} className="h-11 rounded-xl" />
               </div>
+            </section>
+            <section className="space-y-3 border-t border-border/40 pt-5">
+              <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={draft.isCreditor} onChange={(e) => setDraft({ ...draft, isCreditor: e.target.checked })} /> Es acreedor</label>
+              <p className="text-xs text-muted-foreground">Un acreedor no vende mercadería: es alguien a quien se le debe (préstamo, servicio, impuesto). Se identifica aparte y su deuda se registra en la cuenta contable que elija.</p>
+              {draft.isCreditor && <AccountingAccountSelect label="Cuenta contable del acreedor" required={false} value={draft.creditorAccountId} onChange={(creditorAccountId) => setDraft({ ...draft, creditorAccountId })} />}
             </section>
             <section className="space-y-3 border-t border-border/40 pt-5" data-tour="purchases-form-summary">
               <div><h3 className="text-sm font-black uppercase tracking-widest">Contacto</h3><p className="text-xs text-muted-foreground">Mantén actualizados los datos de contacto del proveedor.</p></div>

@@ -24,6 +24,7 @@ import { LibroBancosView } from './LibroBancosView';
 import { PeriodosView } from './PeriodosView';
 import { ReportesFiscalesView } from './ReportesFiscalesView';
 import { LibroMayorView } from './LibroMayorView';
+import { CuentasTView } from './CuentasTView';
 import { ActivosFijosView } from './ActivosFijosView';
 import { CambiosPatrimonioView } from './CambiosPatrimonioView';
 import { ConfiguracionContableView } from './ConfiguracionContableView';
@@ -40,6 +41,7 @@ const SECTIONS = [
   { id: 'plan-cuentas', label: 'Plan de Cuentas', icon: BookOpen },
   { id: 'diario', label: 'Libro Diario', icon: FileText },
   { id: 'libro-mayor', label: 'Libro Mayor', icon: BookOpenCheck },
+  { id: 'cuentas-t', label: 'Cuentas T', icon: BookOpenCheck },
   { id: 'cuentas-cobrar', label: 'Cuentas por Cobrar', icon: CircleDollarSign },
   { id: 'cuentas-pagar', label: 'Cuentas por Pagar', icon: CircleDollarSign },
   { id: 'balance-comprobacion', label: 'Balance de Comprobación', icon: Scale },
@@ -72,6 +74,7 @@ const SECTION_PERMISSIONS: Record<string, string> = {
   'cuentas-cobrar': 'ACCOUNTING_RECEIVABLES',
   'cuentas-pagar': 'ACCOUNTING_PAYABLES',
   'libro-mayor': 'ACCOUNTING_LEDGER',
+  'cuentas-t': 'ACCOUNTING_LEDGER',
   'balance-comprobacion': 'ACCOUNTING_TRIAL_BALANCE',
   'estado-resultados': 'ACCOUNTING_PROFIT_LOSS',
   'balance-general-contable': 'ACCOUNTING_BALANCE_SHEET',
@@ -419,6 +422,7 @@ export function ContabilidadPage({ activeSubModule, onSubModuleChange, isSidebar
                     {activeSection === 'cuentas-cobrar' && <CuentasSaldosView side="RECEIVABLES" />}
                     {activeSection === 'cuentas-pagar' && <CuentasSaldosView side="PAYABLES" />}
                     {activeSection === 'libro-mayor' && <LibroMayorView />}
+                    {activeSection === 'cuentas-t' && <CuentasTView />}
                     {activeSection === 'balance-comprobacion' && <BalanceComprobacionView />}
                     {activeSection === 'estado-resultados' && <EstadoResultadosView />}
                     {activeSection === 'balance-general-contable' && <BalanceGeneralView />}

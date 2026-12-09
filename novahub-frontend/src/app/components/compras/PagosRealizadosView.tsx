@@ -806,7 +806,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
                       disabled={isNew ? !canCreatePayment : !canEditPayment}
                       options={suppliers
                         .filter(s => (s.status || '').toUpperCase() === 'ACTIVE' || s.id === localDoc.supplierId)
-                        .map(s => ({ label: s.name, value: s.id, description: [s.companyName, s.code ? `[${s.code}]` : '', s.phone || ''].filter(Boolean).join(' · ') || 'Sin datos adicionales' }))}
+                        .map(s => ({ label: s.name, value: s.id, description: [(s as any).isCreditor ? 'ACREEDOR' : '', s.companyName, s.code ? `[${s.code}]` : '', s.phone || ''].filter(Boolean).join(' · ') || 'Sin datos adicionales' }))}
                       value={localDoc.supplierId || ''}
                       onChange={(val) => setLocalDoc({
                         ...localDoc,
