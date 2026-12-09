@@ -9,11 +9,12 @@ import { NativeSelect } from '../organizacion/OrgBits';
 import { toast } from '@/app/services/toast';
 import { invoicesService, paymentsService } from '../../services/ventas.service';
 import { isBankPaymentMethod, paymentMethodLabel, requiresPaymentReference } from '../../utils/paymentMethods';
+import { useCurrency } from '../../contexts/CurrencyContext';
 import type { Customer, Invoice } from '../../types';
 
 const round = (value: number) => Math.round(value * 100) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
-const OPEN = new Set(['PENDING', 'PARTIAL', 'OVERDUE', 'ISSUED', 'SENT', 'UNPAID']);
+const OPEN = new Set(['PENDING', 'PARTIAL', 'OVERDUE', 'CREDIT', 'ISSUED', 'SENT', 'UNPAID']);
 
 /** Reparte un monto entre facturas, de la más antigua a la más nueva: salda cada una y deja la última parcial. */
 export function allocateAcrossInvoices(total: number, balances: number[]): number[] {
@@ -42,7 +43,11 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   const groupMembers = useMemo(() => customerGroups.find((group) => group.key === customerId)?.members || [], [customerGroups, customerId]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(false);
+  const { baseCurrency, exchangeRate: tenantRate } = useCurrency();
   const [currency, setCurrency] = useState('');
+  const [payCurrencyChoice, setPayCurrencyChoice] = useState('');
+  const [rate, setRate] = useState('');
+  const [keepSurplus, setKeepSurplus] = useState(true);
   const [total, setTotal] = useState('');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [method, setMethod] = useState('TRANSFER');
@@ -73,16 +78,30 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
 
   const currencies = useMemo(() => [...new Set(invoices.map((invoice) => String(invoice.currency)))], [invoices]);
   const shown = useMemo(() => invoices.filter((invoice) => String(invoice.currency) === currency), [invoices, currency]);
+  // Moneda en que el cliente pagó (córdobas o dólares) y su tipo de cambio; los saldos se muestran convertidos a ella.
+  const payCurrency = payCurrencyChoice || currency;
+  const crossCurrency = Boolean(currency) && payCurrency !== currency;
+  const rateNum = Number(rate) > 0 ? Number(rate) : Number(tenantRate) > 0 ? Number(tenantRate) : 0;
+  const payCurrencies = useMemo(() => [...new Set([currency, String(baseCurrency), 'USD'].filter(Boolean))], [currency, baseCurrency]);
+  const balancePay = (invoice: Invoice) => {
+    const balance = Number(invoice.balance);
+    if (!crossCurrency) return round(balance);
+    if (!rateNum) return 0;
+    return round(String(currency) === String(baseCurrency) ? balance / rateNum : balance * rateNum);
+  };
   const applied = shown.map((invoice) => ({ invoice, amount: round(Number(amounts[invoice.id] || 0)) })).filter((row) => row.amount > 0);
   const appliedTotal = round(applied.reduce((sum, row) => sum + row.amount, 0));
-  const overBalance = applied.find((row) => row.amount > round(Number(row.invoice.balance)) + 0.01);
+  const overBalance = applied.find((row) => row.amount > balancePay(row.invoice) + 0.01);
+  const surplus = total && Number(total) > 0 ? round(Number(total) - appliedTotal) : 0;
+  const advanceAmount = keepSurplus && surplus > 0.01 && method !== 'CUSTOMER_BALANCE' ? surplus : 0;
+  const rateMissing = crossCurrency && !rateNum;
   const bankMethod = isBankPaymentMethod(method, true);
   const missingReference = requiresPaymentReference(method) && !reference.trim();
   const missingBank = accountingRequired && bankMethod && !bankAccountId;
 
   const distribute = (value: string) => {
     setTotal(value);
-    const parts = allocateAcrossInvoices(Number(value) || 0, shown.map((invoice) => Number(invoice.balance)));
+    const parts = allocateAcrossInvoices(Number(value) || 0, shown.map((invoice) => balancePay(invoice)));
     setAmounts(Object.fromEntries(shown.map((invoice, index) => [invoice.id, parts[index] ? String(parts[index]) : ''])));
   };
 
@@ -91,7 +110,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
     const next = { ...amounts };
     if (!checked) delete next[invoice.id];
     else {
-      const balance = round(Number(invoice.balance));
+      const balance = balancePay(invoice);
       const used = round(Object.entries(next).reduce((sum, [id, value]) => sum + (id === invoice.id ? 0 : Number(value) || 0), 0));
       const remaining = total ? round(Number(total) - used) : balance;
       next[invoice.id] = String(Math.max(0, Math.min(balance, remaining > 0 ? remaining : balance)));
@@ -101,21 +120,30 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   };
 
   const submit = async () => {
-    if (!applied.length || overBalance || missingReference || missingBank) return;
+    if (!applied.length || overBalance || missingReference || missingBank || rateMissing) return;
     setSaving(true);
     const done: string[] = [];
     try {
       for (const { invoice, amount } of applied) {
-        const partial = amount < round(Number(invoice.balance)) - 0.01;
+        const partial = amount < balancePay(invoice) - 0.01;
         await paymentsService.create({
-          customerId: (invoice as any).customerId || customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: invoice.currency,
-          exchangeRate: Number(invoice.exchangeRate || 1), method, bankAccountId: bankMethod ? bankAccountId : undefined,
+          customerId: (invoice as any).customerId || customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: payCurrency,
+          exchangeRate: crossCurrency ? rateNum : Number(invoice.exchangeRate || 1), method, bankAccountId: bankMethod ? bankAccountId : undefined,
           reference: reference.trim() || undefined, notes: `Pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
           dueDate: partial ? new Date(`${restDate}T12:00:00`).toISOString() : undefined,
         } as any);
         done.push(invoice.number);
       }
-      toast.success(`Pago registrado en ${done.length} factura${done.length === 1 ? '' : 's'}.`);
+      if (advanceAmount > 0) {
+        // Lo que sobra del recibo queda como anticipo (saldo a favor) del cliente, con la misma moneda, método y referencia.
+        await paymentsService.create({
+          customerId: (applied[0].invoice as any).customerId || customerId, date: new Date(`${date}T12:00:00`).toISOString(), amount: advanceAmount, currency: payCurrency,
+          exchangeRate: payCurrency === String(baseCurrency) ? 1 : (crossCurrency ? rateNum : Number(applied[0].invoice.exchangeRate || rateNum || 1)), method, bankAccountId: bankMethod ? bankAccountId : undefined,
+          reference: reference.trim() || undefined, notes: `Anticipo del pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
+        } as any);
+        done.push('anticipo');
+      }
+      toast.success(`Pago registrado en ${applied.length} factura${applied.length === 1 ? '' : 's'}${advanceAmount > 0 ? ' y anticipo por el sobrante' : ''}.`);
       onDone(); onOpenChange(false);
     } catch (error: any) {
       onDone();
@@ -141,23 +169,26 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
         {customerId && !loading && !invoices.length && <p className="text-sm text-muted-foreground">Este cliente no tiene facturas con saldo pendiente.</p>}
         {invoices.length > 0 && <>
           <div className="grid gap-3 md:grid-cols-4">
-            {currencies.length > 1 && <label className="text-xs font-semibold">Moneda<NativeSelect value={currency} onChange={(event) => { setCurrency(event.target.value); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{currencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>}
-            <label className="text-xs font-semibold">Total recibido ({currency})<Input type="number" min="0" step="0.01" value={total} onChange={(event) => distribute(event.target.value)} className="mt-1 h-9" /></label>
+            {currencies.length > 1 && <label className="text-xs font-semibold">Moneda<NativeSelect value={currency} onChange={(event) => { setCurrency(event.target.value); setPayCurrencyChoice(''); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{currencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>}
+            <label className="text-xs font-semibold">Moneda del pago<NativeSelect value={payCurrency} onChange={(event) => { setPayCurrencyChoice(event.target.value); if (event.target.value !== currency && !rate) setRate(String(tenantRate || '')); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{payCurrencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>
+            {crossCurrency && <label className="text-xs font-semibold">Tipo de cambio<Input type="number" min="0" step="0.0001" value={rate || String(tenantRate || '')} onChange={(event) => { setRate(event.target.value); setAmounts({}); setTotal(''); }} className="mt-1 h-9" /></label>}
+            <label className="text-xs font-semibold">Total recibido ({payCurrency})<Input type="number" min="0" step="0.01" value={total} onChange={(event) => distribute(event.target.value)} className="mt-1 h-9" /></label>
             <label className="text-xs font-semibold">Método<NativeSelect value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 h-9">{['CASH', 'TRANSFER', 'CHECK', 'CARD', 'CUSTOMER_BALANCE'].map((code) => <option key={code} value={code}>{paymentMethodLabel(code)}</option>)}</NativeSelect></label>
             {requiresPaymentReference(method) && <label className="text-xs font-semibold">Referencia o N.º de cheque<Input value={reference} onChange={(event) => setReference(event.target.value)} className="mt-1 h-9" /></label>}
           </div>
-          {bankMethod && <BankAccountSelect currency={currency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
+          {bankMethod && <BankAccountSelect currency={payCurrency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
             <table className="w-full text-xs">
-              <thead className="bg-muted/50"><tr>{['', 'Factura', 'Fecha', 'Saldo', 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
+              <thead className="bg-muted/50"><tr>{['', 'Factura', 'Fecha', `Saldo (${payCurrency})`, 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>{shown.map((invoice) => {
                 const value = round(Number(amounts[invoice.id] || 0));
-                const left = round(Number(invoice.balance) - value);
+                const balanceHere = balancePay(invoice);
+                const left = round(balanceHere - value);
                 return (
                   <tr key={invoice.id} className="border-t border-border/40">
                     <td className="px-3 py-2"><input type="checkbox" aria-label={`Aplicar a ${invoice.number}`} checked={value > 0} onChange={(event) => toggle(invoice, event.target.checked)} /></td>
                     <td className="px-3 py-2 font-bold">{invoice.number}{groupMembers.length > 1 && <span className="block text-[10px] font-semibold text-muted-foreground">{String((invoice as any).customer?.companyName || (invoice as any).customer?.name || '')}</span>}</td><td className="px-3 py-2">{String(invoice.date).slice(0, 10).split('-').reverse().join('/')}</td>
-                    <td className="px-3 py-2 tabular-nums">{Number(invoice.balance).toFixed(2)}</td>
+                    <td className="px-3 py-2 tabular-nums">{balanceHere.toFixed(2)}{crossCurrency && <span className="block text-[10px] text-muted-foreground">{currency} {Number(invoice.balance).toFixed(2)}</span>}</td>
                     <td className="px-3 py-2"><Input type="number" min="0" step="0.01" value={amounts[invoice.id] || ''} onChange={(event) => setAmounts({ ...amounts, [invoice.id]: event.target.value })} className="h-8 w-28" aria-label={`Monto a aplicar a ${invoice.number}`} /></td>
                     <td className={`px-3 py-2 tabular-nums font-bold ${left < -0.01 ? 'text-destructive' : value > 0 && left <= 0.01 ? 'text-success' : ''}`}>{value > 0 && left <= 0.01 ? 'Cancela' : left.toFixed(2)}</td>
                   </tr>
@@ -166,14 +197,14 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span>Aplicado: <b>{appliedTotal.toFixed(2)}</b>{total && Math.abs(appliedTotal - Number(total)) > 0.01 ? <span className="ml-2 text-destructive">Recibido {Number(total).toFixed(2)}: sobra o falta {round(Number(total) - appliedTotal).toFixed(2)}</span> : null}</span>
-            {applied.some((row) => row.amount < round(Number(row.invoice.balance)) - 0.01) && <label className="flex items-center gap-2 font-semibold">Fecha para cancelar el saldo restante<DateField value={restDate} onChange={setRestDate} className="h-8" /></label>}
+            <span>Aplicado: <b>{appliedTotal.toFixed(2)} {payCurrency}</b>{surplus > 0.01 && method !== 'CUSTOMER_BALANCE' ? <label className="ml-3 inline-flex items-center gap-1 font-semibold text-primary"><input type="checkbox" checked={keepSurplus} onChange={(event) => setKeepSurplus(event.target.checked)} /> Sobran {surplus.toFixed(2)} {payCurrency}: dejar como anticipo</label> : surplus < -0.01 ? <span className="ml-2 text-destructive">Faltan {Math.abs(surplus).toFixed(2)} {payCurrency} por repartir</span> : null}</span>
+            {applied.some((row) => row.amount < balancePay(row.invoice) - 0.01) && <label className="flex items-center gap-2 font-semibold">Fecha para cancelar el saldo restante<DateField value={restDate} onChange={setRestDate} className="h-8" /></label>}
           </div>
           {overBalance && <p className="text-xs text-destructive">El monto de la factura {overBalance.invoice.number} supera su saldo.</p>}
         </>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cerrar</Button>
-          <Button type="button" onClick={() => void submit()} disabled={saving || !applied.length || Boolean(overBalance) || missingReference || missingBank}>{saving ? 'Registrando…' : `Registrar pago en ${applied.length || ''} factura${applied.length === 1 ? '' : 's'}`}</Button>
+          <Button type="button" onClick={() => void submit()} disabled={saving || !applied.length || Boolean(overBalance) || missingReference || missingBank || rateMissing}>{saving ? 'Registrando…' : `Registrar pago en ${applied.length || ''} factura${applied.length === 1 ? '' : 's'}${advanceAmount > 0 ? ' + anticipo' : ''}`}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
