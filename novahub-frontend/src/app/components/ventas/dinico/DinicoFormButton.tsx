@@ -184,10 +184,11 @@ export function DinicoFormButton(props: Props) {
   }); };
   // El editor muestra la hoja tal como se imprime (tamaño, hoja de 11 pulgadas, formulario y corrimiento general), solo sin el giro.
   const sheetHeight = settings.pageHeightMm && settings.pageHeightMm > settings.heightMm ? settings.pageHeightMm : settings.heightMm;
+  // El editor dibuja también el diseño original (marcos y rótulos) para acomodar cada dato sin adivinar; al imprimir en papel prellenado solo salen los datos.
   const editorPages = !open || settings.mode !== 'DATA_ONLY' ? []
-    : props.kind === 'invoice' ? buildInvoicePages(props.data, false, settings, '').slice(0, 1)
-    : props.kind === 'receipt' ? buildReceiptPages({ ...receiptBase, ...edits }, false, settings, '')
-    : props.kind === 'note' ? buildNotePages(props.data, false, settings, '').slice(0, 1)
+    : props.kind === 'invoice' ? buildInvoicePages(props.data, false, { ...settings, guide: true }, logoUrl).slice(0, 1)
+    : props.kind === 'receipt' ? buildReceiptPages({ ...receiptBase, ...edits }, false, { ...settings, guide: true }, logoUrl)
+    : props.kind === 'note' ? buildNotePages(props.data, false, { ...settings, guide: true }, logoUrl).slice(0, 1)
     : [];
   const editorHtml = editorPages.length ? buildPrintDocument(editorPages, { ...settings, rotation: 0, rotate180: false }, title) : '';
 

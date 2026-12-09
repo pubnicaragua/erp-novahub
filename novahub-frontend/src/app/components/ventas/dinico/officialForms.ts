@@ -3,6 +3,8 @@
 import { amountInWords } from './amountInWords';
 
 export interface FormSettings {
+  /** Solo para el editor: dibuja el diseño original detrás de los datos, que siguen en la posición ajustada. */
+  guide?: boolean;
   mode: 'DATA_ONLY' | 'FULL';
   widthMm: number;
   heightMm: number;
@@ -138,7 +140,7 @@ export function buildInvoicePages(data: InvoiceFormData, full: boolean, settings
   return pages.map((lines, index) => {
     const last = index === pages.length - 1;
     let fixed = '';
-    if (full) {
+    if (full || settings.guide) {
       const note = settings.promissoryNote.replace('{NIO}', nio && last ? formatNumber(data.total) : '__________').replace('{USD}', !nio && last ? formatNumber(data.total) : '__________');
       fixed = watermark(logo) + header(logo, 'Venta de Combustibles y Lubricantes')
         + label({ x: 176, y: 6, w: 52, size: 13, bold: true, align: 'center' }, 'FACTURA A')
@@ -213,7 +215,7 @@ export function buildReceiptPages(data: ReceiptFormData, full: boolean, settings
   const groups = new Set((data.methods?.length ? data.methods : [data.method]).map(methodGroup));
   const dollars = String(data.currency).toUpperCase() === 'USD';
   let fixed = '';
-  if (full) {
+  if (full || settings.guide) {
     fixed = watermark(logo) + header(logo, 'Venta de Combustibles')
       + label({ x: 174, y: 6, w: 54, size: 11, bold: true, align: 'center' }, 'RECIBO OFICIAL DE CAJA')
       + label({ x: 178, y: 13, size: 9.5, bold: true }, 'SERIE A')
@@ -292,7 +294,7 @@ export function buildNotePages(data: NoteFormData, full: boolean, settings: Form
   return pages.map((lines, index) => {
     const last = index === pages.length - 1;
     let fixed = '';
-    if (full) {
+    if (full || settings.guide) {
       fixed = watermark(logo)
         + `<img src="${logo}" alt="DINICO" style="left:15mm;top:6mm;width:55mm">`
         + label({ x: 15, y: 21.5, w: 55, size: 10, align: 'center' }, COMPANY.slogan)
