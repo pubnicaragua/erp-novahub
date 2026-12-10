@@ -129,7 +129,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   };
 
   const submit = async () => {
-    if (!applied.length || overBalance || missingReference || missingBank || rateMissing) return;
+    if ((!applied.length && !(advanceAmount > 0)) || overBalance || missingReference || missingBank || rateMissing) return;
     setSaving(true);
     try {
       const note = `(${applied.map((row) => row.invoice.number).join(', ')})`;
@@ -145,14 +145,14 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       if (advanceAmount > 0) {
         // Lo que sobra del recibo queda como anticipo (saldo a favor) del cliente, con la misma moneda, método y referencia.
         lines.push({
-          customerId: (applied[0].invoice as any).customerId || customerId, date: new Date(`${date}T12:00:00`).toISOString(), amount: advanceAmount, currency: payCurrency,
-          exchangeRate: payCurrency === String(baseCurrency) ? 1 : (crossCurrency ? rateNum : Number(applied[0].invoice.exchangeRate || rateNum || 1)), method, bankAccountId: bankMethod ? bankAccountId : undefined,
-          reference: reference.trim() || undefined, notes: `Anticipo del pago a varias facturas ${note}`,
+          customerId: (applied[0]?.invoice as any)?.customerId || customerId, date: new Date(`${date}T12:00:00`).toISOString(), amount: advanceAmount, currency: payCurrency,
+          exchangeRate: payCurrency === String(baseCurrency) ? 1 : (crossCurrency ? rateNum : Number(applied[0]?.invoice.exchangeRate || rateNum || 1)), method, bankAccountId: bankMethod ? bankAccountId : undefined,
+          reference: reference.trim() || undefined, notes: applied.length ? `Anticipo del pago a varias facturas ${note}` : 'Anticipo del cliente (saldo a favor)',
         });
       }
       // Un solo envío: o se registran todos los cobros del recibo o no queda ninguno.
       await paymentsService.createBatch(lines);
-      toast.success(`Pago registrado en ${applied.length} factura${applied.length === 1 ? '' : 's'}${advanceAmount > 0 ? ' y anticipo por el sobrante' : ''}.`);
+      toast.success(applied.length ? `Pago registrado en ${applied.length} factura${applied.length === 1 ? "" : "s"}${advanceAmount > 0 ? " y anticipo por el sobrante" : ""}.` : "Anticipo registrado como saldo a favor del cliente.");
       onDone(); onOpenChange(false);
     } catch (error: any) {
       onDone();
@@ -215,7 +215,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
         </>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cerrar</Button>
-          <Button type="button" onClick={() => void submit()} disabled={saving || !applied.length || Boolean(overBalance) || missingReference || missingBank || rateMissing}>{saving ? 'Registrando…' : `Registrar pago en ${applied.length || ''} factura${applied.length === 1 ? '' : 's'}${advanceAmount > 0 ? ' + anticipo' : ''}`}</Button>
+          <Button type="button" onClick={() => void submit()} disabled={saving || (!applied.length && !(advanceAmount > 0)) || Boolean(overBalance) || missingReference || missingBank || rateMissing}>{saving ? 'Registrando…' : (applied.length ? `Registrar pago en ${applied.length} factura${applied.length === 1 ? '' : 's'}${advanceAmount > 0 ? ' + anticipo' : ''}` : 'Registrar como saldo a favor (anticipo)')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
