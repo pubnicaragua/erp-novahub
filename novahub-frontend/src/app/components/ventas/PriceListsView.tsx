@@ -258,6 +258,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
   const matrixProducts = useMemo(() => matrixQuery.data?.products || [], [matrixQuery.data]);
   const tablePreferences = useUserViewPreferences('sales.price-lists');
   const [visibleListIds, setVisibleListIdsLocal] = useState<string[] | null>(null);
+  const knownListIdsRef = useRef<Set<string> | null>(null);
   const setVisibleListIds = (next: string[] | null | ((current: string[] | null) => string[] | null)) => {
     const resolved = typeof next === 'function' ? next(visibleListIds) : next;
     setVisibleListIdsLocal(resolved);
@@ -405,10 +406,14 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
       setVisibleListIdsLocal(lists.map((list) => list.id));
       return;
     }
+    // Solo se quitan listas que ya no existen y se agregan las listas nuevas. Antes se volvían a agregar
+    // todas las que faltaban, así que una lista desmarcada reaparecía y el filtro parecía no funcionar.
+    const known = knownListIdsRef.current;
     const validIds = visibleListIds.filter((id) => lists.some((list) => list.id === id));
-    const next = visibleListIds.length > 0
-      ? [...validIds, ...lists.filter((list) => !validIds.includes(list.id)).map((list) => list.id)]
-      : [];
+    const next = known
+      ? [...validIds, ...lists.filter((list) => !known.has(list.id) && !validIds.includes(list.id)).map((list) => list.id)]
+      : validIds;
+    knownListIdsRef.current = new Set(lists.map((list) => list.id));
     if (next.length === visibleListIds.length && next.every((id, index) => id === visibleListIds[index])) return;
     setVisibleListIdsLocal(next);
     if (tablePreferences.hasSavedPreferences) void tablePreferences.save({ visibleColumnKeys: next });
@@ -1045,7 +1050,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
       </CardHeader>
       <CardContent className="min-w-0 p-3 sm:p-6">
         <div
-          className="hidden max-h-[44rem] overflow-x-auto overflow-y-auto overscroll-y-auto rounded-xl border scrollbar-overlay lg:block"
+          className={`hidden max-h-[44rem] overflow-x-auto overflow-y-auto overscroll-y-auto rounded-xl border scrollbar-overlay ${!loading && !displayedProducts.length ? '' : 'lg:block'}`}
           style={{ overscrollBehaviorY: 'auto' }}
         >
           <Table responsiveCards={false} containerClassName="contents" className="w-max min-w-full">
@@ -1178,7 +1183,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
           })}
         </div>
         {paginationEnabled && <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Mostrando {displayedProducts.length} de {filteredCatalogProducts.length} {itemLabel.toLowerCase()}</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" className="h-8" onClick={() => setPage(Math.max(1, currentPage - 1))} disabled={currentPage <= 1}><ChevronLeft className="size-4" /><span className="sr-only">Página anterior</span></Button><span>Página {currentPage} de {totalPages}</span><Button variant="outline" size="sm" className="h-8" onClick={() => setPage(Math.min(totalPages, currentPage + 1))} disabled={currentPage >= totalPages}><ChevronRight className="size-4" /><span className="sr-only">Página siguiente</span></Button></div></div>}
-        {!catalogProducts.length && <p className="py-8 text-center text-sm text-muted-foreground">No hay {itemLabel.toLowerCase()} disponibles.</p>}
+        {!catalogProducts.length && <p className="py-8 text-center text-sm text-muted-foreground">No hay {itemLabel.toLowerCase()} disponibles.{activeItemType === 'SERVICE' && ' Cree uno en Productos con tipo «Servicio» (por ejemplo, un flete) y aquí podrá ponerle precio por lista.'}</p>}
         {catalogProducts.length > 0 && !filteredCatalogProducts.length && <p className="py-8 text-center text-sm text-muted-foreground">No hay {itemLabel.toLowerCase()} que coincidan con la búsqueda.</p>}
         {!visibleLists.length && <p className="py-8 text-center text-sm text-muted-foreground">Selecciona al menos una lista para mostrar columnas.</p>}
       </CardContent>

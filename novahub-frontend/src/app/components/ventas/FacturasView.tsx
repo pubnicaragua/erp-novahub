@@ -362,6 +362,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const [creditNewLimit, setCreditNewLimit] = useState('');
   const [creditNewDays, setCreditNewDays] = useState('');
   const raisesCreditEnabled = useEnabledTenantFeatures().has('SALES_DINICO_CASH_FORMS');
+  // Con «fijar numeración» el número de la factura impresa se escribe al crearla, en vez de corregirlo después.
+  const typeInvoiceNumber = useEnabledTenantFeatures().has('SALES_EDIT_NEXT_INVOICE');
   // Con formatos oficiales, una factura emitida sigue «pendiente de facturar» hasta que se imprime.
   const awaitingPrint = (invoice: Partial<Invoice>) => raisesCreditEnabled && !invoice.printedAt && !['DRAFT', 'CANCELLED'].includes(String(invoice.status || '').toUpperCase());
   const [creditLoading, setCreditLoading] = useState(false);
@@ -1589,6 +1591,12 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         }).join('\n')}`
       : '';
 
+    const typedInvoiceNumber = isCreating && typeInvoiceNumber ? String(localDoc.number || '').trim().toUpperCase() : '';
+    if (isCreating && typeInvoiceNumber && action !== 'DRAFT' && (!typedInvoiceNumber || /^[A-Z]*-?$/.test(typedInvoiceNumber))) {
+      toast.error('Escriba el número de la factura (el que lleva la factura impresa) antes de guardar.');
+      return;
+    }
+
     const baseNotes = String(localDoc.notes || '').split('\n[SERIALES]\n')[0];
     const finalNotes = `${baseNotes}${serialNotes}`.trim();
 
@@ -1608,6 +1616,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       if (isCreating) {
         createdInvoiceResult = await invoicesService.create({
           customerId: localDoc.customerId || undefined,
+          number: typedInvoiceNumber && !/^[A-Z]*-?$/.test(typedInvoiceNumber) ? typedInvoiceNumber : undefined,
           date: new Date(localDoc.date).toISOString(),
           dueDate: new Date(localDoc.dueDate).toISOString(),
           currency: localDoc.currency,
@@ -3067,6 +3076,20 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                   />;
                 })()}
                 </div>
+                {isCreating && typeInvoiceNumber && (
+                  <div className="order-5">
+                    <p className="text-[10px] text-muted-foreground mb-1">Número de factura</p>
+                    <Input
+                      value={localDoc?.number || ''}
+                      onChange={(event) => setLocalDoc({ ...localDoc, number: event.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, '') })}
+                      onFocus={(event) => { if (!localDoc?.number) { setLocalDoc({ ...localDoc, number: 'FAC-' }); requestAnimationFrame(() => event.target.setSelectionRange(4, 4)); } }}
+                      placeholder="FAC-"
+                      maxLength={30}
+                      aria-label="Número de la factura impresa"
+                      className="h-9 font-mono font-bold uppercase"
+                    />
+                  </div>
+                )}
                 <div className="order-6">
                   <p className="text-[10px] text-muted-foreground mb-1">Vendedor (Opcional)</p>
                   <Combobox
