@@ -135,8 +135,14 @@ function groupReceivedPayments(
   toBaseAmount: (amount: number, currency?: string, exchangeRate?: number) => number,
 ) {
   const groups = new Map<string, PaymentReceived[]>();
+  // Un pago a varias facturas se guarda como un cobro por factura (más el anticipo); en la lista es UN solo recibo.
+  const receiptFamily = /^(?:Anticipo del pago|Pago) a varias facturas \(([^)]*)\)/;
+  const receiptKeyOf = (row: PaymentReceived) => {
+    const list = receiptFamily.exec(String(row.notes || ''))?.[1];
+    return list && Number(row.amount) > 0 ? `receipt:${row.customerId || ''}|${String(row.reference || '').trim().toLowerCase()}|${list}|${row.currency || ''}` : null;
+  };
   rows.forEach((row) => {
-    const key = row.invoiceId ? `invoice:${row.invoiceId}` : row.creditNoteId ? `credit:${row.creditNoteId}` : `payment:${row.id}`;
+    const key = receiptKeyOf(row) || (row.invoiceId ? `invoice:${row.invoiceId}` : row.creditNoteId ? `credit:${row.creditNoteId}` : `payment:${row.id}`);
     groups.set(key, [...(groups.get(key) || []), row]);
   });
 
@@ -164,8 +170,16 @@ function groupReceivedPayments(
       ? hasPartialSettlement && invoiceStatus === 'PAID' ? 'Pago mixto · liquidado' : hasPartialSettlement ? 'Pago mixto · parcial' : 'Pago mixto'
       : hasPartialSettlement && invoiceStatus === 'PAID' ? 'Pago parcial · liquidado' : hasPartialSettlement ? 'Pago parcial' : 'Pago único';
 
+    const isMultiInvoiceReceipt = effective.length > 1 && effective.every((row) => receiptKeyOf(row)) && receiptKeyOf(effective[0]) === receiptKeyOf(effective[effective.length - 1]);
+    const receiptInvoices = isMultiInvoiceReceipt
+      ? effective.filter((row) => row.invoice?.number).map((row) => ({ number: String(row.invoice?.number), amount: Number(row.amount || 0), remissions: (row.remisionNumbers || []).filter(Boolean) }))
+        .sort((a, b) => a.number.localeCompare(b.number))
+      : [];
+    const receiptAdvance = isMultiInvoiceReceipt ? Number(effective.filter((row) => !row.invoice?.number).reduce((sum, row) => sum + Number(row.amount || 0), 0).toFixed(getCurrencyDecimalPlaces())) : 0;
+
     return {
       ...first,
+      ...(isMultiInvoiceReceipt ? { receiptInvoices, receiptAdvance } : {}),
       amount,
       currency: sameCurrency ? first.currency : baseCurrency as any,
       exchangeRate: sameCurrency ? Number(first.exchangeRate || 1) : 1,
@@ -175,6 +189,7 @@ function groupReceivedPayments(
       paymentLabel,
       paymentCount: children.length,
       isGroupedPayment: isMixed || children.length > 1,
+      ...(isMultiInvoiceReceipt ? { paymentLabel: 'Recibo único · varias facturas' } : {}),
     } as PaymentReceived;
   });
 }
@@ -888,26 +903,6 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     });
   };
 
-  // Un pago a varias facturas se guarda como un cobro por factura (más el anticipo); se muestra el total del recibo completo.
-  const receiptGroups = (() => {
-    const family = /^(?:Anticipo del pago|Pago) a varias facturas \(([^)]*)\)/;
-    const groups = new Map<string, { total: number; count: number; currency: string }>();
-    for (const payment of data || []) {
-      const list = family.exec(String(payment.notes || ''))?.[1];
-      if (!list || !(Number(payment.amount) > 0)) continue;
-      const key = `${payment.customerId || ''}|${String(payment.reference || '').trim().toLowerCase()}|${list}|${payment.currency || ''}`;
-      const current = groups.get(key) || { total: 0, count: 0, currency: String(payment.currency || '') };
-      groups.set(key, { ...current, total: current.total + Number(payment.amount), count: current.count + 1 });
-    }
-    return { family, groups };
-  })();
-  const receiptGroupOf = (payment: PaymentReceived) => {
-    const list = receiptGroups.family.exec(String(payment.notes || ''))?.[1];
-    if (!list || !(Number(payment.amount) > 0)) return null;
-    const group = receiptGroups.groups.get(`${payment.customerId || ''}|${String(payment.reference || '').trim().toLowerCase()}|${list}|${payment.currency || ''}`);
-    return group && group.count > 1 ? group : null;
-  };
-
   const columns: ColumnDef<PaymentReceived>[] = [
     { key: 'number', header: 'N° Pago', width: '120px', render: (val, row) => <EditableDocumentNumber kind="payments" id={row.id} number={String(val || '')} onSaved={() => onRefresh()}><span className="text-[11px] font-black font-mono text-muted-foreground/60">{val}</span></EditableDocumentNumber> },
     { key: 'customer', header: 'Cliente', headerExtra: <ColumnFilterMenu label="Cliente" options={distinctCustomers} selected={colFilters.state.customer?.values || []} onSelect={(values) => colFilters.setValues('customer', values)} sort={colFilters.state.customer?.sort || null} onSort={(sort) => colFilters.setSort('customer', sort)} />, render: (_, row) => <span className="text-[13px] font-bold text-foreground">{row.customer?.name || 'Cliente'}</span> },
@@ -928,15 +923,27 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       const remissions = (row.remisionNumbers || []).filter(Boolean);
       return (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-xs font-bold text-primary">{documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : 'Anticipo')}</span>
-          {(documentNumber || row.balanceApplicationType !== 'GENERAL_BALANCE') && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
-          {(() => { const group = receiptGroupOf(row); return group ? <span className="text-[10px] font-black text-emerald-700">Recibo único: {Number(group.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {group.currency} · {group.count} cobros</span> : null; })()}
+          <span className="text-xs font-bold text-primary">{(row as any).receiptInvoices ? 'Varias facturas' : documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : 'Anticipo')}</span>
+          {(documentNumber || (row as any).receiptInvoices || row.balanceApplicationType !== 'GENERAL_BALANCE') && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
+          {(row as any).receiptInvoices && <span className="text-[10px] font-black text-emerald-700">Recibo único · {Number(row.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {row.currency}</span>}
           {remissions.length > 0 && <span className="max-w-[220px] whitespace-normal break-words text-[10px] text-muted-foreground">Remisión: {remissions.join(', ')}</span>}
         </div>
       );
     } },
     {
       key: 'sourceType', header: 'Origen', width: '180px', render: (_val, row) => {
+        const receiptInvoices = (row as any).receiptInvoices as Array<{ number: string; amount: number; remissions: string[] }> | undefined;
+        if (receiptInvoices) {
+          const advance = Number((row as any).receiptAdvance || 0);
+          const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          return (
+            <div className="flex min-w-0 flex-col gap-1">
+              <Badge className="w-fit border-none bg-primary/10 px-2 py-0.5 text-[9px] font-black text-primary">Varias facturas</Badge>
+              {receiptInvoices.map((item) => <span key={item.number} className="text-[10px] text-muted-foreground">{item.number} · {money(item.amount)}{item.remissions.length ? ` · Rem. ${item.remissions.join(', ')}` : ''}</span>)}
+              {advance > 0 && <span className="text-[10px] font-bold text-amber-700">Anticipo · {money(advance)}</span>}
+            </div>
+          );
+        }
         if (isLoanPayment(row)) return <Badge variant="secondary">Préstamo</Badge>;
         if (row.creditNote?.number) return <Badge className="border-none bg-primary/10 px-2 py-0.5 text-[9px] font-black text-primary">Crédito</Badge>;
         if (!row.invoice?.number) return row.balanceApplicationType === 'GENERAL_BALANCE'
