@@ -903,6 +903,25 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     });
   };
 
+  /** Anula de una vez todos los cobros del recibo único (facturas + anticipo) con la lógica normal de anulación. */
+  const cancelWholeReceipt = async (receipt: PaymentReceived) => {
+    const children = (receipt.payments || []).filter((child) => Number(child.amount || 0) > 0);
+    if (!children.length) return;
+    const reason = window.prompt('Motivo de la anulación del recibo completo (queda en auditoría):', 'Facturas incorrectas')?.trim();
+    if (!reason || reason.length < 3) return;
+    const total = Number(receipt.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (!window.confirm(`Se anularán ${children.length} cobros por ${total} ${receipt.currency} (${children.map((child) => child.number).join(', ')}). Las facturas vuelven a quedar pendientes y se revierten los asientos y el banco. ¿Continuar?`)) return;
+    try {
+      const result = await paymentsService.cancelReceipt(children.map((child) => child.id), reason);
+      toast.success(`Recibo anulado: ${result?.count ?? children.length} cobros.`);
+      setDetailPayment(null);
+      onRefresh();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'No se pudo anular el recibo.');
+      onRefresh();
+    }
+  };
+
   const columns: ColumnDef<PaymentReceived>[] = [
     { key: 'number', header: 'N° Pago', width: '120px', render: (val, row) => <EditableDocumentNumber kind="payments" id={row.id} number={String(val || '')} onSaved={() => onRefresh()}><span className="text-[11px] font-black font-mono text-muted-foreground/60">{val}</span></EditableDocumentNumber> },
     { key: 'customer', header: 'Cliente', headerExtra: <ColumnFilterMenu label="Cliente" options={distinctCustomers} selected={colFilters.state.customer?.values || []} onSelect={(values) => colFilters.setValues('customer', values)} sort={colFilters.state.customer?.sort || null} onSort={(sort) => colFilters.setSort('customer', sort)} />, render: (_, row) => <span className="text-[13px] font-bold text-foreground">{row.customer?.name || 'Cliente'}</span> },
@@ -1321,6 +1340,11 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                   <span>Moneda: {currencyLabels[String(detailPayment.currency || baseCurrency).toUpperCase()] || 'No especificada'}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {(detailPayment as any).receiptInvoices && canPerform('SALES_PAYMENTS', 'cancel') && (
+                    <Button type="button" variant="outline" size="sm" className="rounded-xl border-rose-300 text-xs font-bold text-rose-700 hover:bg-rose-50" onClick={() => void cancelWholeReceipt(detailPayment)}>
+                      Anular recibo completo
+                    </Button>
+                  )}
                   {!(detailPayment.payments && detailPayment.payments.length > 1) && Number(detailPayment.amount || 0) > 0 && <RequestOrderCancellationButton documentType="PAYMENT_RECEIVED" documentId={detailPayment.id} documentNumber={detailPayment.number} />}
                   {canPerform('SALES_PAYMENTS', 'export') && <DinicoFormButton kind="receipt" data={groupedReceiptData(detailPayment, data, detailPayment.customer?.name || customers.find((customer) => customer.id === detailPayment.customerId)?.name || '', baseCurrency)} />}
                   {canPerform('SALES_PAYMENTS', 'export') && <SalesActionTooltip label={`Imprimir comprobante del pago ${detailPayment.number}`}><span className="inline-flex"><PdfDownloadButton onDownload={(format) => { void handleExportPDF(detailPayment, format); }} includePageSizes includeRoll label="Imprimir" action="print" /></span></SalesActionTooltip>}
