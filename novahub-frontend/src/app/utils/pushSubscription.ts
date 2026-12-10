@@ -116,11 +116,24 @@ export async function ensureThisDeviceSubscribed(): Promise<void> {
   if (!isPushSupported() || Notification.permission !== 'granted') return;
   if (isIosDevice() && !isStandalonePwa()) return;
   try {
-    const last = Number(window.localStorage.getItem(ENDPOINT_HINT_KEY) || 0);
-    const subscribed = Boolean(await currentSubscription());
-    if (subscribed && Date.now() - last < RESYNC_AFTER_MS) return;
-    // Quien ya activó las notificaciones antes de existir el push se suscribe sin volver a preguntar.
     if (window.localStorage.getItem('nh-browser-notifications-enabled') === 'false') return;
+
+    const last = Number(window.localStorage.getItem(ENDPOINT_HINT_KEY) || 0);
+    const subscription = await currentSubscription();
+    if (subscription) {
+      // El servidor elimina las suscripciones que responden 404/410. El PushManager local,
+      // en cambio, puede conservarlas; hay que detectar ese estado y renovar el endpoint.
+      const devices = await pushDevicesService.list();
+      const registered = devices.some((device) => device.endpoint === subscription.endpoint);
+      if (registered && Date.now() - last < RESYNC_AFTER_MS) return;
+
+      if (!registered) {
+        const removed = await subscription.unsubscribe();
+        if (!removed) return;
+      }
+    }
+
+    // Quien ya activó las notificaciones antes de existir el push se suscribe sin volver a preguntar.
     await subscribeThisDevice();
   } catch {
     // Opcional: si falla, se reintenta en la próxima apertura.
