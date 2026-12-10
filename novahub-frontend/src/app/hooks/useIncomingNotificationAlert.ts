@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotifications } from './useNotifications';
 import { playNotificationSound } from '../utils/notificationSound';
@@ -11,6 +11,7 @@ import { toast } from '@/app/services/toast';
 import { getNotificationNavigation, navigateToNotification } from '../utils/notificationNavigation';
 import { refreshNotificationDomain } from '../services/notification-domain-refresh';
 import { notificationsService } from '../services/notifications.service';
+import { SupportIncomingMessageToast } from '../components/notificaciones/SupportIncomingMessageToast';
 import type { Notification } from '../types';
 
 /**
@@ -207,9 +208,36 @@ async function presentNotificationGroup(
       .join(' · ')
     : group.message || 'Tienes una novedad pendiente de revisar.';
   const openLatestNotification = () => {
+    toast.dismiss(`support-message:${groupId}`);
     void markAsRead(latestId);
     navigateToNotification(group);
   };
+  if (metadata.kind === 'SUPPORT_CONVERSATION_MESSAGE' && metadata.senderType === 'PLATFORM_SUPPORT_AGENT') {
+    const supportTitle = String(group.title || '').replace(/^Soporte:\s*/i, '').trim() || 'Mensaje de soporte';
+    toast.custom(() => createElement(SupportIncomingMessageToast, {
+      title: supportTitle,
+      preview: description,
+      onOpen: openLatestNotification,
+    }), {
+      id: `support-message:${groupId}`,
+      duration: 9_000,
+      position: 'top-right',
+    });
+    if (typeof document !== 'undefined' && document.hidden) {
+      void showPersistentBrowserNotification({
+        title: `Mensaje oficial de soporte: ${supportTitle}`,
+        body: description,
+        tag: `support-message:${groupId}`,
+        notificationId: latestId,
+        renotify: shouldSound,
+        silent: !shouldSound,
+        url: group.link || '/',
+        onClick: openLatestNotification,
+      });
+    }
+    return;
+  }
+
   toast.info(title, {
     id: `notification-group:${groupId}`,
     description,

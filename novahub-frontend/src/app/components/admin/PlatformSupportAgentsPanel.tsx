@@ -51,6 +51,7 @@ export function PlatformSupportAgentsPanel() {
   };
 
   const openCreate = () => {
+    void scopesQuery.refetch();
     setEditing(null);
     setForm(EMPTY_FORM);
     setScopes([]);
@@ -61,6 +62,7 @@ export function PlatformSupportAgentsPanel() {
   };
 
   const openEdit = (agent: SupportAgent) => {
+    void scopesQuery.refetch();
     setEditing(agent);
     setForm({ name: agent.name, email: agent.email, password: '' });
     setScopes(normalizeSupportScopes(agent.scopes.map(({ type, id }) => ({ type, id })), groups));
