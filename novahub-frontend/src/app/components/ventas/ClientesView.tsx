@@ -13,7 +13,7 @@ import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { customersService, type CustomerKpiSummary } from '../../services/ventas.service';
 import { priceListsService, type PriceList } from '../../services/price-lists.service';
 import { toast } from '@/app/services/toast';
-import { downloadStatementExcel, loadCustomerStatementRows } from '../../utils/customerStatementReport';
+import { downloadReceivablesPdf } from '../../utils/customerStatementReport';
 import { cn } from '../ui/utils';
 import { SalesKpiCard } from './SalesKpiCard';
 import { SalesActionTooltip } from './SalesActionTooltip';
@@ -1118,17 +1118,21 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     }
   };
   const [statementBusyId, setStatementBusyId] = useState<string | null>(null);
-  /** Cuentas por cobrar del cliente (facturas con saldo, plazo y atraso) en Excel, sin abrir su ficha. */
-  const downloadCustomerReceivables = async (customer: any) => {
-    if (statementBusyId) return;
-    setStatementBusyId(String(customer.id));
+  /** Cuentas por cobrar en PDF (facturado, pagado, pendiente, factura y remisión) de uno o varios clientes. */
+  const downloadCustomerReceivables = async (customerIds: string[]) => {
+    if (statementBusyId || !customerIds.length) return;
+    setStatementBusyId(customerIds.length === 1 ? customerIds[0] : 'bulk');
+    const toastId = customerIds.length > 1 ? toast.loading(`Preparando cuentas por cobrar de ${customerIds.length} clientes…`) : undefined;
     try {
-      const statementRows = await loadCustomerStatementRows(String(customer.id));
-      if (!statementRows.length) { toast.info('Este cliente no tiene facturas con saldo pendiente.'); return; }
-      await downloadStatementExcel(String(customer.name || customer.code || 'Cliente'), customer.taxId || customer.ruc || null, statementRows);
+      const wanted = new Set(customerIds);
+      const customers = ((data as any[]) || []).filter((customer) => wanted.has(String(customer.id)))
+        .map((customer) => ({ id: String(customer.id), name: String(customer.name || customer.code || 'Cliente'), doc: customer.taxId || customer.ruc || null }));
+      const done = await downloadReceivablesPdf({ customers: customers.length ? customers : customerIds.map((id) => ({ id, name: 'Cliente' })), tenantName: user?.tenantName || 'Mi Empresa', tenantLogo: user?.sessionBranding?.logo || '' });
+      if (!done) toast.info('Los clientes seleccionados no tienen facturas.');
     } catch {
-      toast.error('No se pudo generar el estado de cuenta del cliente.');
+      toast.error('No se pudo generar el PDF de cuentas por cobrar.');
     } finally {
+      if (toastId !== undefined) toast.dismiss(toastId);
       setStatementBusyId(null);
     }
   };
@@ -1911,10 +1915,19 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               actions={(row) => (
                 <div className="flex items-center gap-1">
                    <SalesActionTooltip label="Abrir ficha del cliente"><Button type="button" variant="ghost" size="icon" aria-label={`Ver detalle del cliente ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" onClick={() => openCustomerDetail(row)}><Eye className="size-4" /></Button></SalesActionTooltip>
-                   <SalesActionTooltip label="Descargar cuentas por cobrar (Excel)"><Button type="button" variant="ghost" size="icon" aria-label={`Descargar cuentas por cobrar de ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" disabled={statementBusyId === String(row.id)} onClick={() => void downloadCustomerReceivables(row)}>{statementBusyId === String(row.id) ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}</Button></SalesActionTooltip>
+                   <SalesActionTooltip label="Descargar cuentas por cobrar (PDF)"><Button type="button" variant="ghost" size="icon" aria-label={`Descargar cuentas por cobrar de ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" disabled={statementBusyId === String(row.id)} onClick={() => void downloadCustomerReceivables([String(row.id)])}>{statementBusyId === String(row.id) ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}</Button></SalesActionTooltip>
                 </div>
               )}
               bulkActions={(selectedIds) => <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-[10px] font-black uppercase tracking-wider text-primary hover:bg-primary/10"
+                  disabled={statementBusyId !== null}
+                  onClick={() => void downloadCustomerReceivables(selectedIds.map(String))}
+                >
+                  {statementBusyId === 'bulk' ? <Loader2 className="mr-2 size-3 animate-spin" /> : <FileText className="mr-2 size-3" />} Cuentas por cobrar (PDF)
+                </Button>
                 {canPerform('SALES_CLIENTS', 'export') && <Button
                   variant="outline"
                   size="sm"

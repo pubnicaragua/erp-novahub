@@ -89,3 +89,95 @@ export function printStatementPdf(customerName: string, customerDoc: string | nu
   view.addEventListener('afterprint', () => frame.remove());
   setTimeout(() => { view.focus(); view.print(); }, 200);
 }
+
+/* ───────── Reporte PDF de cuentas por cobrar (uno o varios clientes) ───────── */
+
+export type BillingRow = StatementRow & { status: string; remisions: string };
+export type ReceivablesCustomer = { id: string; name: string; doc?: string | null };
+
+const STATUS_LABEL: Record<string, string> = { PAID: 'Pagada', PENDING: 'Pendiente', PARTIAL: 'Abono parcial', OVERDUE: 'Vencida', CREDIT: 'Crédito', ISSUED: 'Emitida', SENT: 'Enviada', UNPAID: 'Pendiente' };
+
+/** Todo lo facturado a un cliente (sin borradores ni anuladas) con su remisión y saldo. */
+export async function loadCustomerBilling(customerId: string): Promise<BillingRow[]> {
+  const all: any[] = [];
+  for (let page = 1; page <= 30; page += 1) {
+    const res: any = await invoicesService.getAll({ customerId, page, pageSize: 200 } as any);
+    const batch: any[] = res?.data || [];
+    all.push(...batch);
+    if (batch.length < 200) break;
+  }
+  const today = Date.now();
+  return all
+    .filter((invoice) => !['DRAFT', 'CANCELLED'].includes(String(invoice.status).toUpperCase()))
+    .map((invoice): BillingRow => {
+      const date = dayOnly(invoice.date); const due = dayOnly(invoice.dueDate) || date;
+      const total = Number(invoice.total || 0); const balance = Math.max(0, Number(invoice.balance || 0));
+      const late = balance > 0.01 ? Math.max(0, Math.floor((today - Date.parse(`${due}T23:59:59`)) / DAY)) : 0;
+      const status = String(invoice.status || '').toUpperCase();
+      return {
+        id: invoice.id, date, number: String(invoice.number || ''), order: String(invoice.salesOrder?.number || invoice.orderNumber || '—'),
+        terms: Math.max(0, Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / DAY)), due, total,
+        paid: Math.max(0, total - balance), balance, late, currency: String(invoice.currency || 'NIO'),
+        status: balance <= 0.01 ? 'Pagada' : STATUS_LABEL[status] || status, remisions: (invoice.remisionNumbers || []).join(', ') || '—',
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
+}
+
+const symbol = (currency: string) => (currency === 'USD' ? '$' : 'C$');
+const totalsText = (rows: BillingRow[], key: 'total' | 'paid' | 'balance') => {
+  const byCurrency = new Map<string, number>();
+  rows.forEach((row) => byCurrency.set(row.currency, (byCurrency.get(row.currency) || 0) + row[key]));
+  return [...byCurrency.entries()].map(([currency, amount]) => `${symbol(currency)} ${statementMoney(amount)}`).join(' · ') || '—';
+};
+
+/** PDF profesional: por cliente, lo facturado, lo pagado y lo pendiente con su factura y remisión. */
+export async function downloadReceivablesPdf(input: { customers: ReceivablesCustomer[]; tenantName: string; tenantLogo?: string | null; onProgress?: (done: number, total: number) => void }) {
+  const [{ generateConfiguredReportSectionsPDF }, { downloadPdfBlob }, { buildDatedDownloadFileName }] = await Promise.all([
+    import('./pdfGenerator'), import('./pdfBrowserPreview'), import('./exportFileNames'),
+  ]);
+  const loaded: Array<{ customer: ReceivablesCustomer; rows: BillingRow[] }> = [];
+  for (const customer of input.customers) {
+    loaded.push({ customer, rows: await loadCustomerBilling(customer.id) });
+    input.onProgress?.(loaded.length, input.customers.length);
+  }
+  const withData = loaded.filter((item) => item.rows.length);
+  if (!withData.length) return false;
+  const everything = withData.flatMap((item) => item.rows);
+  const pending = everything.filter((row) => row.balance > 0.01);
+  const overdue = pending.filter((row) => row.late > 0);
+  const sections = withData.flatMap(({ customer, rows }) => groupStatementByCurrency(rows).map(([currency, list]) => ({
+    id: `${customer.id}-${currency}`,
+    title: `${customer.name}${customer.doc ? ` · ${customer.doc}` : ''} — ${currencyName(currency)} · Facturado ${symbol(currency)} ${statementMoney(sum(list, 'total'))} · Pendiente ${symbol(currency)} ${statementMoney(sum(list, 'balance'))}`,
+    headers: ['Fecha', 'Factura', 'Remisión', 'Pedido', 'Vence', 'Estado', 'Facturado', 'Pagado', 'Saldo', 'Atraso (días)'],
+    widths: [8, 15, 13, 8, 8, 10, 11, 11, 11, 5],
+    rows: [
+      ...list.map((row) => [shortDate(row.date), row.number, row.remisions, row.order, shortDate(row.due), row.status, statementMoney(row.total), statementMoney(row.paid), statementMoney(row.balance), row.late || '']),
+      ['', '', '', '', '', 'TOTAL', statementMoney(sum(list, 'total')), statementMoney(sum(list, 'paid')), statementMoney(sum(list, 'balance')), ''],
+    ],
+  })));
+  const customerName = withData.length === 1 ? withData[0].customer.name : 'clientes';
+  const fileName = buildDatedDownloadFileName(['cuentas_por_cobrar', customerName], 'pdf');
+  const report = await generateConfiguredReportSectionsPDF({
+    targetKey: 'ventas.customers',
+    title: withData.length === 1 ? `Cuentas por cobrar · ${withData[0].customer.name}` : 'Cuentas por cobrar por cliente',
+    tenantName: input.tenantName,
+    tenantLogo: input.tenantLogo || '',
+    periodLabel: `Corte al ${shortDate(new Date().toISOString().slice(0, 10))}`,
+    kpis: [
+      { label: 'CLIENTES', value: String(withData.length), detail: 'En este reporte' },
+      { label: 'FACTURADO', value: totalsText(everything, 'total'), detail: `${everything.length} facturas` },
+      { label: 'PAGADO', value: totalsText(everything, 'paid'), detail: 'Abonos aplicados' },
+      { label: 'PENDIENTE', value: totalsText(everything, 'balance'), detail: `${pending.length} facturas con saldo` },
+      { label: 'VENCIDO', value: totalsText(overdue, 'balance'), detail: `${overdue.length} facturas atrasadas` },
+    ],
+    sections,
+    fileName,
+    format: 'letter',
+    forceNative: true,
+    useVectorTables: everything.length > 400,
+    save: false,
+  });
+  downloadPdfBlob(report.output('blob'), fileName);
+  return true;
+}
