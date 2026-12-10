@@ -1184,7 +1184,13 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
         </div>
         {paginationEnabled && <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Mostrando {displayedProducts.length} de {filteredCatalogProducts.length} {itemLabel.toLowerCase()}</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" className="h-8" onClick={() => setPage(Math.max(1, currentPage - 1))} disabled={currentPage <= 1}><ChevronLeft className="size-4" /><span className="sr-only">Página anterior</span></Button><span>Página {currentPage} de {totalPages}</span><Button variant="outline" size="sm" className="h-8" onClick={() => setPage(Math.min(totalPages, currentPage + 1))} disabled={currentPage >= totalPages}><ChevronRight className="size-4" /><span className="sr-only">Página siguiente</span></Button></div></div>}
         {!catalogProducts.length && <p className="py-8 text-center text-sm text-muted-foreground">No hay {itemLabel.toLowerCase()} disponibles.{activeItemType === 'SERVICE' && ' Cree uno en Productos con tipo «Servicio» (por ejemplo, un flete) y aquí podrá ponerle precio por lista.'}</p>}
-        {catalogProducts.length > 0 && !filteredCatalogProducts.length && <p className="py-8 text-center text-sm text-muted-foreground">No hay {itemLabel.toLowerCase()} que coincidan con la búsqueda.</p>}
+        {catalogProducts.length > 0 && !filteredCatalogProducts.length && <div className="space-y-3 py-8 text-center text-sm text-muted-foreground">
+          <p>Ningún {itemLabelSingular} coincide con «{productSearch}». Esta búsqueda solo filtra {itemLabel.toLowerCase()} por código, nombre o categoría, no por cliente.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => { setProductSearch(''); setPage(1); }}>Limpiar búsqueda</Button>
+            <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => setCustomersDialogOpen(true)}><Users className="mr-2 size-4" /> Precios por cliente</Button>
+          </div>
+        </div>}
         {!visibleLists.length && <p className="py-8 text-center text-sm text-muted-foreground">Selecciona al menos una lista para mostrar columnas.</p>}
       </CardContent>
     </Card>

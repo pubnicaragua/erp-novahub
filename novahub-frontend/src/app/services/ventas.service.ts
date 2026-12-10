@@ -335,7 +335,7 @@ export const salesOrdersService = {
   delete: (id: string) => api.delete<void>(`/sales/orders/${id}`),
   cancel: (id: string, reason: string) => api.idempotentPatch<SalesOrder>(`/sales/orders/${id}/cancel`, { reason }),
   confirm: (id: string) => api.patch<SalesOrder>(`/sales/orders/${id}/confirm`, {}),
-  convertToInvoice: (id: string, data?: Pick<SalesOrder, 'accountId' | 'sellerEmployeeId'>, idempotencyKey?: string) =>
+  convertToInvoice: (id: string, data?: Pick<SalesOrder, 'accountId' | 'sellerEmployeeId'> & { number?: string }, idempotencyKey?: string) =>
     api.idempotentPost<Invoice>(`/sales/orders/${id}/convert-to-invoice`, data || {}, idempotencyKey),
   convertToCash: (id: string, data?: Pick<SalesOrder, 'accountId' | 'sellerEmployeeId'>, idempotencyKey?: string) =>
     api.idempotentPost<any>(`/sales/orders/${id}/convert-to-cash`, data || {}, idempotencyKey),

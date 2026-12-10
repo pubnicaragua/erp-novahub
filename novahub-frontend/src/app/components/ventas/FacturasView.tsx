@@ -2303,12 +2303,24 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       render: (val, row) => {
         const key = invoiceStatusFilterKey(row);
         const opt = statusOptions.find(o => o.value === key);
+        // Con formatos oficiales: Pendiente de facturar → Facturada → Pagada; anulada en rojo.
+        const rowStatus = String(row.status || '').toUpperCase();
+        const official = raisesCreditEnabled && rowStatus !== 'DRAFT';
+        const officialLabel = !official ? null
+          : rowStatus === 'CANCELLED' ? 'Anulada'
+          : awaitingPrint(row) ? 'Pendiente de facturar'
+          : rowStatus === 'PAID' ? 'Pagada'
+          : invoiceIsOverdue(row) ? 'Facturada · Atrasada' : 'Facturada';
+        const officialColor = officialLabel === 'Anulada' ? 'bg-rose-600/15 text-rose-600'
+          : officialLabel === 'Pendiente de facturar' ? 'bg-amber-500/15 text-amber-600'
+          : officialLabel === 'Pagada' ? SALES_STATUS_COLORS.PAID
+          : 'bg-sky-500/15 text-sky-600';
         return (
           <Badge variant="outline" className={cn(
             "max-w-full whitespace-normal break-words text-center text-[9px] font-black uppercase leading-tight tracking-widest px-1.5 py-0.5 border-none shadow-none",
-            awaitingPrint(row) ? 'bg-amber-500/15 text-amber-600' : opt?.color || 'bg-muted/20 text-muted-foreground'
+            officialLabel ? officialColor : opt?.color || 'bg-muted/20 text-muted-foreground'
           )}>
-            {awaitingPrint(row) ? 'Pendiente de facturar' : invoiceStatusLabel(row)}
+            {officialLabel || invoiceStatusLabel(row)}
           </Badge>
         );
       }

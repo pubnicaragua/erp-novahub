@@ -5,6 +5,8 @@ import {
   RotateCcw, CreditCard, FileOutput, FileMinus, Banknote,
   Calculator, Coins, Tags, Target, FileCog,
 } from 'lucide-react';
+import { useEnabledTenantFeatures } from '../hooks/useEnabledTenantFeatures';
+import { InvoiceNumberDialog } from './ventas/InvoiceNumberDialog';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
 import { useBranchScope } from '../hooks/useBranchScope';
@@ -606,10 +608,31 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
   }, [queryClient]);
   const clearTargetInvoiceDetailId = useCallback(() => setTargetInvoiceDetailId(null), []);
 
+  // Con «fijar numeración», al enviar la orden a factura se pide el número de la factura impresa.
+  const typeInvoiceNumber = useEnabledTenantFeatures().has('SALES_EDIT_NEXT_INVOICE');
+  const [numberPrompt, setNumberPrompt] = useState<{ orderNumber?: string } | null>(null);
+  const numberPromptResolver = useRef<((value: string | null) => void) | null>(null);
+  const askInvoiceNumber = (orderNumber?: string) => new Promise<string | null>((resolve) => {
+    numberPromptResolver.current = resolve;
+    setNumberPrompt({ orderNumber });
+  });
+  const answerInvoiceNumber = (value: string | null) => {
+    setNumberPrompt(null);
+    numberPromptResolver.current?.(value);
+    numberPromptResolver.current = null;
+  };
+
   const handleGenerateInvoice = async (order: SalesOrder) => {
+    let typedNumber: string | undefined;
+    if (typeInvoiceNumber) {
+      const answer = await askInvoiceNumber((order as any).number);
+      if (!answer) return;
+      typedNumber = answer;
+    }
     const invoice = await salesOrdersService.convertToInvoice(order.id, {
       ...(order.accountId ? { accountId: order.accountId } : {}),
       ...(order.sellerEmployeeId ? { sellerEmployeeId: order.sellerEmployeeId } : {}),
+      ...(typedNumber ? { number: typedNumber } : {}),
     });
     // La conversión devuelve la factura, pero la lista paginada puede seguir
     // teniendo una versión anterior en caché. Leerla por ID garantiza que el
@@ -660,6 +683,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
   return (
     <div className="sales-module flex min-w-0 flex-1 overflow-x-hidden bg-background w-full">
       <main className="min-w-0 max-w-full flex-1 relative overflow-x-hidden">
+        <InvoiceNumberDialog open={Boolean(numberPrompt)} orderNumber={numberPrompt?.orderNumber} onConfirm={(value) => answerInvoiceNumber(value)} onCancel={() => answerInvoiceNumber(null)} />
         <div className="mx-auto min-h-[calc(100vh-5rem)] w-full max-w-[1700px] min-w-0 p-4 sm:p-6 md:px-10 md:pb-10 md:pt-4">
           {(isRestricted || accessibleBranches.length > 1) && (
             <div className="mb-3 flex justify-end">
