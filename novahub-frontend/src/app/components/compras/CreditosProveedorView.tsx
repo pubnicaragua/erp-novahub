@@ -1261,7 +1261,7 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
           </>}
           moreOptions={canPerform('PURCHASES_RETURNS', 'export') && <PdfDownloadButton asSubmenu label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
         />
-        <EditableDataTable preferenceKey="purchases.supplier-credits" data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailCredit(row)} isLoading={loading} pagination={pagination} showSelection={false} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
+        <EditableDataTable preferenceKey="purchases.supplier-credits" showColumnVisibility={false} applySavedColumnVisibility data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailCredit(row)} isLoading={loading} pagination={pagination} showSelection={false} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
           onRowDelete={canPerform('PURCHASES_RETURNS', 'read') && canPerform('PURCHASES_RETURNS', 'delete') ? async (id) => {
             if (!canPerform('PURCHASES_RETURNS', 'read') || !canPerform('PURCHASES_RETURNS', 'delete')) return;
             const credit = filteredData.find((row) => String(row.id) === String(id));

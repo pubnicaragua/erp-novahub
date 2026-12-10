@@ -985,7 +985,7 @@ export function FacturasProveedorView({ data, summaryData, summaryLoading, summa
             onExcel={(scope) => void handleExportInvoiceListExcel(scope || 'all')}
           />}
         />
-        <EditableDataTable preferenceKey="purchases.invoices" data={filtered} columns={columns} onRowUpdate={handleUpdate} isLoading={loading} pagination={pagination} actionsWidth="w-56" showSelection={canPerform('PURCHASES_RECEIPTS', 'read') && canPerform('PURCHASES_RECEIPTS', 'cancelInvoice')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} showHorizontalControls highlightedRowId={highlightedAlertId} bulkAction="cancel"
+        <EditableDataTable preferenceKey="purchases.invoices" showColumnVisibility={false} applySavedColumnVisibility data={filtered} columns={columns} onRowUpdate={handleUpdate} isLoading={loading} pagination={pagination} actionsWidth="w-56" showSelection={canPerform('PURCHASES_RECEIPTS', 'read') && canPerform('PURCHASES_RECEIPTS', 'cancelInvoice')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} showHorizontalControls highlightedRowId={highlightedAlertId} bulkAction="cancel"
           onBulkDelete={canPerform('PURCHASES_RECEIPTS', 'read') && canPerform('PURCHASES_RECEIPTS', 'cancelInvoice') ? async (ids) => {
             const validIds = ids.map(String).filter((id) => !id.startsWith('new-'));
             if (!validIds.length) return;

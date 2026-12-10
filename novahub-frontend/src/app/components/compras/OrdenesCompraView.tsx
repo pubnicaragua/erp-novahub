@@ -3634,7 +3634,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
           />}
           createAction={canPerform('PURCHASES_ORDERS', 'create') && <Button onClick={() => setEditingId('NEW')} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Nueva Orden</Button>}
         />
-        <EditableDataTable preferenceKey="purchases.orders" data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setPreviewOrder(row)} isLoading={loading} pagination={pagination} showSelection={canPerform('PURCHASES_ORDERS', 'reject')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedAlertId} bulkAction="cancel" showHorizontalControls actionsWidth="w-56" fitContent
+        <EditableDataTable preferenceKey="purchases.orders" showColumnVisibility={false} applySavedColumnVisibility data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setPreviewOrder(row)} isLoading={loading} pagination={pagination} showSelection={canPerform('PURCHASES_ORDERS', 'reject')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedAlertId} bulkAction="cancel" showHorizontalControls actionsWidth="w-56" fitContent
           onBulkDelete={canPerform('PURCHASES_ORDERS', 'reject') ? async (ids) => {
             const validIds = ids.map(String).filter((id) => {
               if (id.startsWith('new-')) return false;

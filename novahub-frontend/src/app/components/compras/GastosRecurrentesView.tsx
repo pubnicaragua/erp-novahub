@@ -746,7 +746,7 @@ export function GastosRecurrentesView({ data, summaryData, summaryLoading, summa
           moreOptions={canPerform('PURCHASES_EXPENSES_REC', 'export') && <PdfDownloadButton asSubmenu label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filtered.length, totalCount: pagination?.total || filtered.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
           createAction={canPerform('PURCHASES_EXPENSES_REC', 'create') && <Button onClick={() => openEditor('NEW')} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Nuevo Recurrente</Button>}
         />
-        <EditableDataTable preferenceKey="purchases.recurring-expenses" data={filtered} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailExpense(row)} isLoading={loading} pagination={pagination} showSelection={canPerform('PURCHASES_EXPENSES_REC', 'delete')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
+        <EditableDataTable preferenceKey="purchases.recurring-expenses" showColumnVisibility={false} applySavedColumnVisibility data={filtered} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailExpense(row)} isLoading={loading} pagination={pagination} showSelection={canPerform('PURCHASES_EXPENSES_REC', 'delete')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
           onBulkDelete={canPerform('PURCHASES_EXPENSES_REC', 'delete') ? async (ids) => {
             const deleteToastId = toast.loading(`Eliminando ${ids.length} gasto${ids.length === 1 ? '' : 's'} recurrentes...`);
             try {

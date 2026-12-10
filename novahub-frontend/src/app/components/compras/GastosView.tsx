@@ -1588,7 +1588,7 @@ export function GastosView({ data, summaryData, summaryLoading, summaryError, lo
         />
         <div className="min-w-0">
           <div className="min-w-0">
-        <EditableDataTable preferenceKey="purchases.expenses" data={filteredData} columns={columns} onRowUpdate={handleUpdate} showRowEditAction={false} isLoading={loading} pagination={pagination} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedAlertId} canEditRow={(row) => canExpensePerform(row, 'edit')} showSelection={filteredData.some((row) => canDeleteExpense(row))} isRowSelectable={(row) => canDeleteExpense(row)} onRowClick={(row) => setSelectedExpenseDetail(row)}
+        <EditableDataTable preferenceKey="purchases.expenses" showColumnVisibility={false} applySavedColumnVisibility data={filteredData} columns={columns} onRowUpdate={handleUpdate} showRowEditAction={false} isLoading={loading} pagination={pagination} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedAlertId} canEditRow={(row) => canExpensePerform(row, 'edit')} showSelection={filteredData.some((row) => canDeleteExpense(row))} isRowSelectable={(row) => canDeleteExpense(row)} onRowClick={(row) => setSelectedExpenseDetail(row)}
           onBulkDelete={filteredData.some((row) => canDeleteExpense(row)) ? async (ids) => {
             const deleteToastId = toast.loading(`Eliminando ${ids.length} borrador${ids.length === 1 ? '' : 'es'}...`);
             try {

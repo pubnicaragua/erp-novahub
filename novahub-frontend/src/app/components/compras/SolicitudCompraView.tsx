@@ -671,6 +671,8 @@ export function SolicitudCompraView({ data, summaryData, summaryLoading, summary
         <Card><CardContent className="p-8 text-center text-muted-foreground">Cargando...</CardContent></Card>
       ) : layoutMode !== 'cards' ? (
         <EditableDataTable preferenceKey="purchases.requests"
+          showColumnVisibility={false}
+          applySavedColumnVisibility
           data={filtered}
           columns={columns}
           isLoading={loading}
