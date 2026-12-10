@@ -1053,7 +1053,7 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
           className={`hidden max-h-[44rem] overflow-x-auto overflow-y-auto overscroll-y-auto rounded-xl border scrollbar-overlay ${!loading && !displayedProducts.length ? '' : 'lg:block'}`}
           style={{ overscrollBehaviorY: 'auto' }}
         >
-          <Table responsiveCards={false} containerClassName="contents" className="w-max min-w-full">
+          <Table responsiveCards={false} containerClassName="contents" className="w-max min-w-full table-auto [&_th]:whitespace-nowrap">
             <TableHeader
               className="sticky top-0 z-50 bg-card shadow-sm"
               style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: 'var(--card)', backgroundClip: 'padding-box' }}
@@ -1064,10 +1064,10 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
                     {allDisplayedSelected ? <SquareCheckBig className="size-4 text-primary" /> : <Square className="size-4 text-muted-foreground" />}
                   </button>
                 </TableHead>
-                <TableHead>Código</TableHead>
-                <TableHead>{activeItemType === 'SERVICE' ? 'Servicio' : 'Producto'}</TableHead>
-                <TableHead>Categoría</TableHead>
-                {visibleLists.map((list) => <TableHead key={list.id} className="min-w-36 text-right"><span className="inline-flex items-center justify-end gap-1.5">{list.name}{canPerform('SALES_PRICE_LISTS', 'view') && <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Ver historial de ${list.name}`} title={`Ver historial de ${list.name}`} onClick={() => setAuditHistoryList(list)}><History className="size-3.5" /></Button>}</span></TableHead>)}
+                <TableHead className="min-w-24">Código</TableHead>
+                <TableHead className="min-w-64">{activeItemType === 'SERVICE' ? 'Servicio' : 'Producto'}</TableHead>
+                <TableHead className="min-w-40">Categoría</TableHead>
+                {visibleLists.map((list) => <TableHead key={list.id} className="min-w-44 text-right"><span className="inline-flex items-center justify-end gap-1.5">{list.name}{canPerform('SALES_PRICE_LISTS', 'view') && <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Ver historial de ${list.name}`} title={`Ver historial de ${list.name}`} onClick={() => setAuditHistoryList(list)}><History className="size-3.5" /></Button>}</span></TableHead>)}
                 <TableHead className="w-52 min-w-52 text-right" style={{ position: 'sticky', top: 0, zIndex: 60, backgroundColor: 'var(--card)', backgroundClip: 'padding-box' }}>Modo / acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -1082,9 +1082,9 @@ export function PriceListsView({ products = [], onRefresh, isSidebarCollapsed = 
                         {selectedProductIds.has(product.id) ? <SquareCheckBig className="size-4 text-primary" /> : <Square className="size-4 text-muted-foreground" />}
                       </button>
                     </TableCell>
-                    <TableCell className="font-mono text-xs">{product.code}</TableCell>
-                    <TableCell className="font-medium">{product.name}{product.variants && product.variants.length > 1 && <Badge variant="outline" className="ml-2 border-primary/40 text-primary text-[9px]"><Tag className="mr-0.5 size-2.5" />{product.variants.length}v</Badge>}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{product.category?.name || '-'}</TableCell>
+                    <TableCell className="min-w-24 whitespace-nowrap font-mono text-xs">{product.code}</TableCell>
+                    <TableCell className="min-w-64 !whitespace-normal font-medium">{product.name}{product.variants && product.variants.length > 1 && <Badge variant="outline" className="ml-2 border-primary/40 text-primary text-[9px]"><Tag className="mr-0.5 size-2.5" />{product.variants.length}v</Badge>}</TableCell>
+                    <TableCell className="min-w-40 whitespace-nowrap text-xs text-muted-foreground">{product.category?.name || '-'}</TableCell>
                     {visibleLists.map((list) => {
                       const item = byList?.get(list.id);
                       const pricing = getPricingDraft(product.id, list.id, item);
