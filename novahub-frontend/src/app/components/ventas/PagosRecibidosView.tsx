@@ -6,7 +6,7 @@ import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Plus, Search, TrendingUp, Clock, CheckCircle2, Wallet, Eye, ChevronLeft, Trash2
+  Plus, TrendingUp, Clock, CheckCircle2, Wallet, Eye, ChevronLeft, Trash2
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -33,6 +33,8 @@ import { getCustomerDisplayName, getCustomerPickerDescription } from '../../util
 import { previewSalesTransactionPDF, printSalesPaymentTicket } from '../../utils/pdfGenerator';
 import { isCustomerLoanPartialPayment, suggestCustomerLoanPayment } from '../../utils/customerLoanPayment';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { SalesListToolbar } from './SalesListToolbar';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 import { PdfDownloadButton } from '../ui/PdfDownloadButton';
@@ -1191,29 +1193,43 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
-            <ViewLayoutSelect preferenceKey="sales.received-payments" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de pagos recibidos" />
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
-            <Select value={paymentSource} onValueChange={(value) => onPaymentSourceChange(value as PaymentSourceFilter)}>
-              <SelectTrigger aria-label="Filtrar pagos por origen" className="h-10 w-full sm:w-44"><SelectValue /></SelectTrigger>
-              <SelectContent>{paymentSources.filter(({ value }) => value !== 'LOAN' || loansEnabled).map(({ value, label }) => (
-                <SelectItem key={value} value={value}>{label}</SelectItem>
-              ))}</SelectContent>
-            </Select>
-            <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input placeholder="Buscar pago..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest w-full sm:w-80" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} />}
-            {canPerform('SALES_PAYMENTS', 'pay') && (
-              <Button type="button" variant="outline" onClick={() => setMultiInvoiceOpen(true)} className="h-10 rounded-xl font-black uppercase text-[10px] tracking-widest">Pago a varias facturas</Button>
-            )}
-            {canPerform('SALES_PAYMENTS', 'pay') && (
+        <SalesListToolbar
+          searchPlaceholder="Buscar pago..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="Pagos recibidos"
+          moreOptions={<>
+            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
+            {canPerform('SALES_PAYMENTS', 'pay') && <DropdownMenuItem onSelect={() => setMultiInvoiceOpen(true)}>Pago a varias facturas</DropdownMenuItem>}
+          </>}
+          preferenceKey="sales.received-payments"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
+          filterActive={paymentSource !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}
+          filters={<>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Origen del pago</span>
+              <Select value={paymentSource} onValueChange={(value) => onPaymentSourceChange(value as PaymentSourceFilter)}>
+                <SelectTrigger aria-label="Filtrar pagos por origen" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue /></SelectTrigger>
+                <SelectContent>{paymentSources.filter(({ value }) => value !== 'LOAN' || loansEnabled).map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+            <div className="min-w-0 space-y-1.5 sm:col-span-2 xl:col-span-2">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de pago</span>
+              <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
+            </div>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.received-payments" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de pagos recibidos" className="w-full" />
+            </label>
+          </>}
+          createAction={canPerform('SALES_PAYMENTS', 'pay') && (
               <Button onClick={startNew} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
                 <Plus className="size-4" /> Registrar Pago</Button>
-            )}
-          </div>
-        </div>
+          )}
+        />
         <EditableDataTable preferenceKey="sales.received-payments" data={filteredData}
+          showColumnVisibility={false}
+          applySavedColumnVisibility
           pagination={pagination}
           columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailPayment(row)} isLoading={loading} actionsWidth="w-28" fitContent showHorizontalControls
           showSelection={canPerform('SALES_PAYMENTS', 'cancel')}

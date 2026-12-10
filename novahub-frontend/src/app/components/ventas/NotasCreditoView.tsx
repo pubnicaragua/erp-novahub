@@ -3,7 +3,7 @@ import { noteFormData } from './dinico/formData';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  BadgeDollarSign, Plus, Search, TrendingUp, Clock, CheckCircle2, CircleDollarSign,
+  BadgeDollarSign, Plus, TrendingUp, Clock, CheckCircle2, CircleDollarSign,
   Eye, Trash2, ChevronLeft, Send, CreditCard, AlertTriangle, Ban, Bell, CalendarDays, Settings2, Save, Printer,
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
@@ -35,6 +35,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { previewSalesTransactionPDF, printSalesPaymentTicket } from '../../utils/pdfGenerator';
 import { SalesAccountingLegend } from './SalesAccountingLegend';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { SalesListToolbar } from './SalesListToolbar';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 import { SalesKpiCard } from './SalesKpiCard';
@@ -1629,33 +1631,42 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col justify-between gap-4 py-2 lg:flex-row lg:items-center">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
-            <Button type="button" variant="outline" onClick={() => setRemindersOpen(true)} className="h-10 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Bell className="mr-2 size-4" /> Avisos pendientes</Button>
-            {(canPerform('SALES_CREDIT_NOTES', 'edit') || canPerform('SALES_CREDIT_NOTES', 'send')) && <Button type="button" variant="outline" onClick={() => setCreditConfigurationOpen(true)} className="h-10 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Settings2 className="mr-2 size-4" /> Configuración</Button>}
-            <ViewLayoutSelect preferenceKey="sales.credit-notes" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de créditos" />
-            <div className="w-full max-w-full shrink-0 sm:w-[11rem]">
+        <SalesListToolbar
+          searchPlaceholder="Buscar crédito..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="Créditos"
+          moreOptions={<>
+            <DropdownMenuItem onSelect={() => setRemindersOpen(true)}><Bell className="size-4" /> Avisos pendientes</DropdownMenuItem>
+            {(canPerform('SALES_CREDIT_NOTES', 'edit') || canPerform('SALES_CREDIT_NOTES', 'send')) && <DropdownMenuItem onSelect={() => setCreditConfigurationOpen(true)}><Settings2 className="size-4" /> Configuración</DropdownMenuItem>}
+          </>}
+          preferenceKey="sales.credit-notes"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
+          filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}
+          filters={<>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
               <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
-                <SelectTrigger aria-label="Filtrar créditos por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-[10px] font-black uppercase tracking-widest">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  <SelectItem value="ALL">Todos los estados</SelectItem>
-                  {statusOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-                </SelectContent>
+                <SelectTrigger aria-label="Filtrar créditos por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue /></SelectTrigger>
+                <SelectContent align="start"><SelectItem value="ALL">Todos los estados</SelectItem>{statusOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
               </Select>
+            </label>
+            <div className="min-w-0 space-y-1.5 sm:col-span-2 xl:col-span-2">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de emisión</span>
+              <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
             </div>
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input placeholder="Buscar crédito..." className="h-10 rounded-xl border-border/50 bg-background/50 pl-9 text-xs font-bold tracking-widest w-full sm:w-80" value={searchTerm} onChange={(event) => { setSearchTerm(event.target.value); onSearchChange?.(event.target.value); }} />
-            </div>
-            {canPerform('SALES_CREDIT_NOTES', 'create') && <Button data-toolbar-role="primary" onClick={startNew} className="h-10 rounded-xl bg-primary px-4 text-[10px] font-black uppercase tracking-widest text-primary-foreground"><Plus className="mr-2 size-4" /> Nuevo Crédito</Button>}
-          </div>
-        </div>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.credit-notes" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de créditos" className="w-full" />
+            </label>
+          </>}
+          createAction={canPerform('SALES_CREDIT_NOTES', 'create') && <Button data-toolbar-role="primary" onClick={startNew} className="h-10 rounded-xl bg-primary px-4 text-[10px] font-black uppercase tracking-widest text-primary-foreground"><Plus className="mr-2 size-4" /> Nuevo Crédito</Button>}
+        />
         <EditableDataTable preferenceKey="sales.credit-notes"
           data={filteredData}
           pagination={pagination}
+          showColumnVisibility={false}
+          applySavedColumnVisibility
           bulkAction="cancel"
           showSelection={canPerform('SALES_CREDIT_NOTES', 'cancel')}
           isRowSelectable={(row) => canPerform('SALES_CREDIT_NOTES', 'cancel') && normalizeStatus(row.status) === 'DRAFT'}

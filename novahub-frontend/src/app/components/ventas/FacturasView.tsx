@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { Copy,
-  Bluetooth, ChevronDown, FileText, Plus, Printer, Search, TrendingUp, CheckCircle2, AlertCircle, CreditCard, Eye, Trash2, Ban, ChevronLeft, Send, Inbox, Link2, Smartphone, Upload, Save
+  Bluetooth, ChevronDown, FileText, Plus, Printer, TrendingUp, CheckCircle2, AlertCircle, CreditCard, Eye, Trash2, Ban, ChevronLeft, Send, Inbox, Link2, Smartphone, Upload, Save
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -51,6 +51,7 @@ import { SalesLinePriceListSelect, PriceMissingBadge } from './SalesLinePriceLis
 import { getCatalogUnitPrice, formatSalesAmount, hasSalesProductPriceListConflict, hasSalesProductPriceListConflicts } from '../../utils/salesPriceList';
 import { getSalesInvoiceOriginBadge } from '../../utils/document-origin-badges';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { SalesListToolbar } from './SalesListToolbar';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import { SalesKpiCard } from './SalesKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
@@ -3587,50 +3588,49 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
-            <ViewLayoutSelect preferenceKey="sales.invoices" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de facturas" />
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
-              <SelectTrigger aria-label="Filtrar facturas por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 text-xs sm:w-52"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="ALL">Todos los estados</SelectItem>
-                <SelectItem value="DRAFT">Borrador</SelectItem>
-                <SelectItem value="PENDING">Pendiente de cobro</SelectItem>
-                <SelectItem value="CASH_QUEUE">Enviada a caja</SelectItem>
-                <SelectItem value="CREDIT">A crédito</SelectItem>
-                <SelectItem value="OVERDUE">A crédito · Atrasada</SelectItem>
-                <SelectItem value="PAID">Pagada</SelectItem>
-                <SelectItem value="PAID_CREDIT">Pagada · A crédito</SelectItem>
-                <SelectItem value="CANCELLED">Cancelada</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input
-                placeholder="Buscar factura, cliente o remisión..."
-                className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest sm:w-80"
-                value={searchTerm}
-                onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}
-              />
+        <SalesListToolbar
+          searchPlaceholder="Buscar factura, cliente o remisión..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="Facturas"
+          moreOptions={<>
+            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
+            {canPerform('SALES_INVOICES', 'create') && <DropdownMenuItem onSelect={() => setSalesImportOpen(true)}><Upload className="size-4" /> Importar Excel</DropdownMenuItem>}
+            <VoidInvoiceNumbersButton onSaved={() => onRefresh()} asMenuItem />
+          </>}
+          preferenceKey="sales.invoices"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
+          filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}
+          filters={<>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
+              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+                <SelectTrigger aria-label="Filtrar facturas por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
+                <SelectContent align="start">
+                  <SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="DRAFT">Borrador</SelectItem><SelectItem value="PENDING">Pendiente de cobro</SelectItem><SelectItem value="CASH_QUEUE">Enviada a caja</SelectItem><SelectItem value="CREDIT">A crédito</SelectItem><SelectItem value="OVERDUE">A crédito · Atrasada</SelectItem><SelectItem value="PAID">Pagada</SelectItem><SelectItem value="PAID_CREDIT">Pagada · A crédito</SelectItem><SelectItem value="CANCELLED">Cancelada</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <div className="min-w-0 space-y-1.5 sm:col-span-2 xl:col-span-2">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de emisión</span>
+              <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
             </div>
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} />}
-            {canPerform('SALES_INVOICES', 'create') && (
-              <Button type="button" variant="outline" onClick={() => setSalesImportOpen(true)} className="h-10 gap-2 rounded-xl border-primary/30 text-primary">
-                <Upload className="size-4" /> Importar Excel
-              </Button>
-            )}
-            <VoidInvoiceNumbersButton onSaved={() => onRefresh()} />
-            {canPerform('SALES_INVOICES', 'create') && (
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.invoices" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de facturas" className="w-full" />
+            </label>
+          </>}
+          createAction={canPerform('SALES_INVOICES', 'create') && (
               <Button onClick={startNewInvoice} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
                 <Plus className="size-4" /> Nueva Factura
               </Button>
-            )}
-          </div>
-        </div>
+          )}
+        />
         <EditableDataTable preferenceKey="sales.invoices"
           data={filteredData}
           pagination={pagination}
+          showColumnVisibility={false}
+          applySavedColumnVisibility
         columns={columns}
         showHorizontalControls
         actionsWidth="w-32"

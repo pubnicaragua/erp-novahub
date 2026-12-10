@@ -118,6 +118,8 @@ interface EditableDataTableProps<T> {
   showViewLayoutControl?: boolean;
   /** Set false when the parent already renders a column selector. */
   showColumnVisibility?: boolean;
+  /** Keep applying saved columns when the selector is rendered outside this table. */
+  applySavedColumnVisibility?: boolean;
 }
 
 export function EditableDataTable<T extends { [key: string]: any }>({
@@ -153,12 +155,13 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   preferenceKey,
   showViewLayoutControl = false,
   showColumnVisibility = true,
+  applySavedColumnVisibility = showColumnVisibility,
 }: EditableDataTableProps<T>) {
   const savedView = useUserViewPreferences(preferenceKey);
   const [internalLayoutMode, setInternalLayoutMode] = useState<'table' | 'cards'>('table');
   const primaryColumnKey = columns.length ? String(columns[0].key) : '';
   const savedColumnKeys = savedView.preferences.visibleColumnKeys;
-  const displayColumns = showColumnVisibility && savedColumnKeys
+  const displayColumns = applySavedColumnVisibility && savedColumnKeys
     ? columns.filter((column) => String(column.key) === primaryColumnKey || savedColumnKeys.includes(String(column.key)))
     : columns;
   const isBulkCancel = bulkAction === 'cancel';

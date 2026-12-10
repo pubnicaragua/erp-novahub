@@ -79,7 +79,7 @@ export function SalesViewTutorial({ view, context = 'list', className }: { view:
     },
     {
       target: '[data-tour="sales-list-actions"]',
-      title: 'Búsqueda, fechas y acciones',
+      title: 'Buscar, filtrar y más',
       description: tutorial.filters,
       placement: 'bottom',
     },

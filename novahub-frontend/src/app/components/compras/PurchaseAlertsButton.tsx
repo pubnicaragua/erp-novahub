@@ -11,6 +11,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 
@@ -32,6 +35,7 @@ interface PurchaseAlertsButtonProps {
   onItemSelect?: (id: string) => void;
   sectionLabel?: string;
   storageNamespace?: string;
+  asSubmenu?: boolean;
 }
 
 const readStoredAlertIds = (storageKey: string) => {
@@ -48,6 +52,7 @@ export function PurchaseAlertsButton({
   onItemSelect,
   sectionLabel = 'compras',
   storageNamespace = 'erp-purchase-alerts',
+  asSubmenu = false,
 }: PurchaseAlertsButtonProps) {
   const { user } = useAuth();
   const storageKey = `${storageNamespace}:${user?.tenantId || 'current'}:${user?.id || 'current'}:${encodeURIComponent(alert.label)}`;
@@ -124,26 +129,8 @@ export function PurchaseAlertsButton({
       : 'Todas las novedades fueron revisadas'
     : `No hay ${alert.label.toLowerCase()}`;
 
-  return (
-    <DropdownMenu onOpenChange={(open) => { if (open) markCurrentAlertsAsRead(); }}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          data-toolbar-role="alerts"
-          className="relative size-10 shrink-0 rounded-xl border-border/60 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-          aria-label={unreadCount > 0 ? `${alert.label}, ${unreadCount} sin leer` : alert.label}
-          title={alert.label}
-        >
-          <BellRing className="size-4" />
-          {unreadCount > 0 && (
-            <Badge className="absolute -right-1 -top-1 h-5 min-w-5 justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </Badge>
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 rounded-xl border-border/60 p-2">
+  const content = (
+    <>
         <DropdownMenuLabel className="px-2 py-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
           Novedades de {sectionLabel}
         </DropdownMenuLabel>
@@ -180,6 +167,44 @@ export function PurchaseAlertsButton({
             </div>
           )}
         </div>
+    </>
+  );
+
+  if (asSubmenu) {
+    return (
+      <DropdownMenuSub onOpenChange={(open) => { if (open) markCurrentAlertsAsRead(); }}>
+        <DropdownMenuSubTrigger>
+          <BellRing className="size-4" /> Novedades de {sectionLabel}
+          {unreadCount > 0 && <Badge className="ml-auto h-5 min-w-5 justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">{unreadCount > 99 ? '99+' : unreadCount}</Badge>}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent align="end" className="w-80 max-w-[calc(100vw-1rem)] rounded-xl border-border/60 p-2">
+          {content}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    );
+  }
+
+  return (
+    <DropdownMenu onOpenChange={(open) => { if (open) markCurrentAlertsAsRead(); }}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          data-toolbar-role="alerts"
+          className="relative size-10 shrink-0 rounded-xl border-border/60 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+          aria-label={unreadCount > 0 ? `${alert.label}, ${unreadCount} sin leer` : alert.label}
+          title={alert.label}
+        >
+          <BellRing className="size-4" />
+          {unreadCount > 0 && (
+            <Badge className="absolute -right-1 -top-1 h-5 min-w-5 justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </Badge>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 rounded-xl border-border/60 p-2">
+        {content}
       </DropdownMenuContent>
     </DropdownMenu>
   );

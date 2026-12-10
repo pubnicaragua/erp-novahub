@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { 
-  FileOutput, Plus, Search, Clock, CheckCircle2, XCircle, Eye, ChevronLeft, ShieldCheck, Save
+  FileOutput, Plus, Clock, CheckCircle2, XCircle, Eye, ChevronLeft, ShieldCheck, Save
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -9,6 +9,7 @@ import { SalesActionTooltip, SalesActionTooltips } from './SalesActionTooltip';
 import { Input } from '../ui/input';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { invoicesService, salesReturnsService } from '../../services/ventas.service';
 import { toast } from '@/app/services/toast';
@@ -24,6 +25,7 @@ import { previewSalesTransactionPDF } from '../../utils/pdfGenerator';
 import { SalesAccountingLegend } from './SalesAccountingLegend';
 import { getMissingSalesPriceMessage, hasSalesProductPriceListConflicts } from '../../utils/salesPriceList';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { SalesListToolbar } from './SalesListToolbar';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 import { SalesKpiCard } from './SalesKpiCard';
@@ -736,20 +738,40 @@ export function DevolucionesView({ data, summaryData, summaryLoading, summaryErr
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
-            <ViewLayoutSelect preferenceKey="sales.returns" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de notas de crédito" />
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
-            <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input placeholder="Buscar nota..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest w-full sm:w-80" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} />}
-            {canPerform('SALES_RETURNS', 'create') && (
+        <SalesListToolbar
+          searchPlaceholder="Buscar nota de crédito..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="Notas de crédito"
+          moreOptions={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
+          preferenceKey="sales.returns"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
+          filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}
+          filters={<>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
+              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+                <SelectTrigger aria-label="Filtrar notas de crédito por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="ALL">Todos los estados</SelectItem>{statusOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+            <div className="min-w-0 space-y-1.5 sm:col-span-2 xl:col-span-2">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de nota</span>
+              <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
+            </div>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.returns" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de notas de crédito" className="w-full" />
+            </label>
+          </>}
+          createAction={canPerform('SALES_RETURNS', 'create') && (
               <Button onClick={startNew} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
                 <Plus className="size-4" /> Nueva Nota</Button>
-            )}
-          </div>
-        </div>
+          )}
+        />
         <EditableDataTable preferenceKey="sales.returns" data={filteredData}
+          showColumnVisibility={false}
+          applySavedColumnVisibility
           pagination={pagination}
           bulkAction="reject"
           showSelection={canPerform('SALES_RETURNS', 'reject')}

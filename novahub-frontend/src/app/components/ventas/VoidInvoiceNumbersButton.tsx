@@ -5,12 +5,13 @@ import { toast } from '@/app/services/toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { Button } from '../ui/button';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Input } from '../ui/input';
 import { DINICO_FORMS_FEATURE } from './dinico/DinicoFormButton';
 
 /** Registra como anuladas las hojas de factura que salieron en blanco o dañadas. */
-export function VoidInvoiceNumbersButton({ onSaved }: { onSaved: () => unknown }) {
+export function VoidInvoiceNumbersButton({ onSaved, asMenuItem = false }: { onSaved: () => unknown; asMenuItem?: boolean }) {
   const { canPerform } = useAuth();
   const enabled = useEnabledTenantFeatures().has(DINICO_FORMS_FEATURE);
   const [open, setOpen] = useState(false);
@@ -20,9 +21,13 @@ export function VoidInvoiceNumbersButton({ onSaved }: { onSaved: () => unknown }
   if (!enabled || !canPerform('ACCOUNTING_INVOICE_AUDIT', 'approveCancellation')) return null;
 
   return <>
-    <Button type="button" variant="outline" className="rounded-xl text-[10px] font-black uppercase tracking-widest" onClick={() => setOpen(true)}>
-      <FileX2 className="mr-1 size-4" />Registrar anulada
-    </Button>
+    {asMenuItem ? (
+      <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setOpen(true); }}><FileX2 className="size-4" /> Registrar anulada</DropdownMenuItem>
+    ) : (
+      <Button type="button" variant="outline" className="rounded-xl text-[10px] font-black uppercase tracking-widest" onClick={() => setOpen(true)}>
+        <FileX2 className="mr-1 size-4" />Registrar anulada
+      </Button>
+    )}
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => { if (!saving) setOpen(next); }}

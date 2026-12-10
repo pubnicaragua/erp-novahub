@@ -4,6 +4,7 @@ import { toast } from '@/app/services/toast';
 import { api } from '../../services/api';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { Button } from '../ui/button';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { AppOrderRouteMap } from './AppOrderRouteMap';
@@ -128,13 +129,17 @@ export function AppOrderTrackingBlock({ orderId }: { orderId: string | null }) {
   );
 }
 
-export function AppOrdersButton() {
+export function AppOrdersButton({ asMenuItem = false }: { asMenuItem?: boolean }) {
   const enabled = useEnabledTenantFeatures().has('SALES_APP_ORDER_TRACKING');
   const [open, setOpen] = useState(false);
   if (!enabled) return null;
   return (
     <>
-      <Button variant="outline" className="h-10 rounded-xl" onClick={() => setOpen(true)}><Smartphone className="mr-2 size-4" />Pedidos de la app</Button>
+      {asMenuItem ? (
+        <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setOpen(true); }}><Smartphone className="size-4" /> Pedidos de la app</DropdownMenuItem>
+      ) : (
+        <Button variant="outline" className="h-10 rounded-xl" onClick={() => setOpen(true)}><Smartphone className="mr-2 size-4" />Pedidos de la app</Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>

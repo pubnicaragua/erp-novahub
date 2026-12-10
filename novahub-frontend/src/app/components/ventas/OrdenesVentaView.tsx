@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import { 
-  Plus, Search, TrendingUp, Clock, ArrowRightCircle, Eye, Ban, ChevronLeft, Trash2, Settings2, Check, Inbox, Save
+  Plus, TrendingUp, Clock, ArrowRightCircle, Eye, Ban, ChevronLeft, Trash2, Settings2, Check, Inbox, Save
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -37,6 +37,8 @@ import { SalesLinePriceListSelect, PriceMissingBadge } from './SalesLinePriceLis
 import { SalesAccountingLegend } from './SalesAccountingLegend';
 import { getCatalogUnitPrice, formatSalesAmount, getMissingSalesPriceMessage, hasSalesProductPriceListConflict, hasSalesProductPriceListConflicts } from '../../utils/salesPriceList';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { SalesListToolbar } from './SalesListToolbar';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 import { SalesKpiCard } from './SalesKpiCard';
@@ -1609,44 +1611,41 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
-            <AppOrdersButton />
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as OrderStatusFilter)}>
-              <SelectTrigger className="h-10 w-full rounded-xl border-border/50 bg-background/50 text-[10px] font-black uppercase tracking-widest sm:w-44"><SelectValue placeholder="Estado" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos los estados</SelectItem>
-                <SelectItem value="DRAFT">Borradores</SelectItem>
-                <SelectItem value="APPROVED">Aprobadas</SelectItem>
-                <SelectItem value="CANCELLED">Canceladas</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input 
-                placeholder="Buscar orden, cliente o remisión..." 
-                className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest sm:w-80"
-                value={searchTerm}
-                onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}
-              />
+        <SalesListToolbar
+          searchPlaceholder="Buscar orden, cliente o remisión..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="Órdenes de venta"
+          moreOptions={<>
+            <AppOrdersButton asMenuItem />
+            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
+            <DropdownMenuItem onSelect={() => setColumnConfigOpen(true)}><Settings2 className="size-4" /> Configurar columnas <span className="ml-auto text-[10px] text-muted-foreground">{visibleColumns.length}</span></DropdownMenuItem>
+          </>}
+          preferenceKey="sales.orders"
+          filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}
+          filters={<>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
+              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as OrderStatusFilter)}>
+                <SelectTrigger aria-label="Filtrar órdenes por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue placeholder="Estado" /></SelectTrigger>
+                <SelectContent><SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="DRAFT">Borradores</SelectItem><SelectItem value="APPROVED">Aprobadas</SelectItem><SelectItem value="CANCELLED">Canceladas</SelectItem></SelectContent>
+              </Select>
+            </label>
+            <div className="min-w-0 space-y-1.5 sm:col-span-2 xl:col-span-2">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de orden</span>
+              <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
             </div>
-            <Button
-              variant="outline"
-              onClick={() => setColumnConfigOpen(true)}
-              className="h-10 rounded-xl border-border/50 bg-background/50 px-3 text-[10px] font-black uppercase tracking-widest"
-            >
-              <Settings2 className="mr-2 size-4" /> Columnas <span className="ml-1 text-muted-foreground">{visibleColumns.length}</span>
-            </Button>
-            <ViewLayoutSelect preferenceKey="sales.orders" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de órdenes" />
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} />}
-            {canPerform('SALES_ORDERS', 'create') && (
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.orders" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de órdenes" className="w-full" />
+            </label>
+          </>}
+          createAction={canPerform('SALES_ORDERS', 'create') && (
               <Button onClick={handleAddOrder} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
                 <Plus className="size-4" /> Nueva Orden
               </Button>
-            )}
-          </div>
-        </div>
+          )}
+        />
         <div className="sales-orders-table min-w-0">
           <EditableDataTable preferenceKey="sales.orders" showColumnVisibility={false}
             data={filteredData}

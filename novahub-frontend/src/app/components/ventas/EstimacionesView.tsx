@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
-  FileSpreadsheet, Plus, Search, TrendingUp, Clock, CheckCircle2, ArrowRightCircle, Eye, Trash2, Ban, ChevronLeft, Upload, Image as ImageIcon, Loader2, X, FileText, Inbox, Save
+  FileSpreadsheet, Plus, TrendingUp, Clock, CheckCircle2, ArrowRightCircle, Eye, Trash2, Ban, ChevronLeft, Upload, Image as ImageIcon, Loader2, X, FileText, Inbox, Save
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -34,6 +34,7 @@ import { publicAccessService, publicLinkUrl } from '../../services/public-access
 import { PriceMissingBadge, SalesLinePriceListSelect } from './SalesLinePriceListSelect';
 import { getCatalogUnitPrice, formatSalesAmount, getMissingSalesPriceMessage, hasSalesProductPriceListConflict, hasSalesProductPriceListConflicts } from '../../utils/salesPriceList';
 import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { SalesListToolbar } from './SalesListToolbar';
 import { SalesViewTutorial } from './SalesViewTutorial';
 import { SalesKpiCard } from './SalesKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
@@ -1611,27 +1612,38 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="sales-list-actions">
-            <ViewLayoutSelect preferenceKey="sales.estimates" value={kanbanMode ? 'kanban' : layoutMode} onChange={(mode) => { setLayoutMode(mode); setKanbanMode(mode === 'kanban'); }} showKanban ariaLabel="Elegir distribución de cotizaciones" />
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input
-                placeholder="Buscar cotización..."
-                className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs font-bold tracking-widest sm:w-80"
-                value={searchTerm}
-                onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}
-              />
+        <SalesListToolbar
+          searchPlaceholder="Buscar cotización..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="Cotizaciones"
+          moreOptions={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
+          preferenceKey="sales.estimates"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
+          filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || kanbanMode || layoutMode !== 'table'}
+          filters={<>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
+              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+                <SelectTrigger aria-label="Filtrar cotizaciones por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="ALL">Todos los estados</SelectItem>{statusOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+            <div className="min-w-0 space-y-1.5 sm:col-span-2 xl:col-span-2">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de cotización</span>
+              <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange || (() => undefined)} />
             </div>
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} />}
-            {canPerform('SALES_QUOTES', 'create') && (
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.estimates" value={kanbanMode ? 'kanban' : layoutMode} onChange={(mode) => { setLayoutMode(mode); setKanbanMode(mode === 'kanban'); }} showKanban ariaLabel="Elegir distribución de cotizaciones" className="w-full" />
+            </label>
+          </>}
+          createAction={canPerform('SALES_QUOTES', 'create') && (
               <Button onClick={handleAddEstimate} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
                 <Plus className="size-4" /> Nueva Cotización
               </Button>
-            )}
-          </div>
-        </div>
+          )}
+        />
         {kanbanMode ? (
           <EstimacionesKanban
             data={data}
@@ -1643,6 +1655,8 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
           data={filteredData}
           pagination={pagination}
           columns={columns}
+          showColumnVisibility={false}
+          applySavedColumnVisibility
           showSelection={false}
           onRowUpdate={handleUpdate}
           onRowClick={(row) => setDetailEstimate(row)}
