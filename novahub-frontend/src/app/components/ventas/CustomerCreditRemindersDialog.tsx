@@ -274,33 +274,33 @@ export function CustomerCreditRemindersDialog({
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="!flex !max-h-[calc(100dvh-1rem)] !w-[calc(100%-1rem)] !max-w-[min(96vw,1500px)] !flex-col !overflow-hidden rounded-3xl p-4 sm:!w-[calc(100%-2rem)] sm:p-6">
       <DialogHeader className="shrink-0">
-        <div className="flex min-w-0 items-start justify-between gap-3 text-left">
-          <div className="min-w-0 space-y-1.5">
-            <DialogTitle className="flex items-center gap-2 nh-module-title"><Bell className="size-5 text-primary" /> {title}</DialogTitle>
-            <DialogDescription>Revisa un aviso por cliente. NovaHub prepara el borrador; el envío y su confirmación son manuales.</DialogDescription>
-          </div>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 rounded-full text-muted-foreground" aria-label="Cómo funcionan los avisos">
-                <CircleHelp className="size-4" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={8} className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl p-4 text-xs leading-5">
-              <p className="font-black text-foreground">Cómo funcionan los avisos</p>
-              <div className="mt-2 space-y-2 text-muted-foreground">
-                <p><span className="font-bold text-foreground">Cuotas diarias:</span> el primer aviso se prepara tras 2 cuotas consecutivas vencidas y escala al llegar a 3.</p>
-                <p><span className="font-bold text-foreground">Semanal, quincenal y mensual:</span> se prepara un aviso un día antes y un único seguimiento a los 3 días de atraso.</p>
-                <p>Los avisos se agrupan por cliente y el envío se confirma manualmente.</p>
-              </div>
-            </PopoverContent>
-          </Popover>
+        <div className="min-w-0 space-y-1.5 text-left">
+          <DialogTitle className="flex items-center gap-2 nh-module-title"><Bell className="size-5 text-primary" /> {title}</DialogTitle>
+          <DialogDescription>Revisa un aviso por cliente. NovaHub prepara el borrador; el envío y su confirmación son manuales.</DialogDescription>
         </div>
       </DialogHeader>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
         <section className="space-y-3">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h3 className="text-xs font-black uppercase tracking-widest">Lista de avisos</h3>
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="text-xs font-black uppercase tracking-widest">Lista de avisos</h3>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 rounded-full text-muted-foreground" aria-label="Cómo funcionan los avisos">
+                    <CircleHelp className="size-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" sideOffset={8} className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl p-4 text-xs leading-5">
+                  <p className="font-black text-foreground">Cómo funcionan los avisos</p>
+                  <div className="mt-2 space-y-2 text-muted-foreground">
+                    <p><span className="font-bold text-foreground">Cuotas diarias:</span> el primer aviso se prepara tras 2 cuotas consecutivas vencidas y escala al llegar a 3.</p>
+                    <p><span className="font-bold text-foreground">Semanal, quincenal y mensual:</span> se prepara un aviso un día antes y un único seguimiento a los 3 días de atraso.</p>
+                    <p>Los avisos se agrupan por cliente y el envío se confirma manualmente.</p>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
             <Button type="button" variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}><RefreshCw className="mr-2 size-3.5" />{loading ? 'Actualizando…' : 'Actualizar'}</Button>
           </div>
 
