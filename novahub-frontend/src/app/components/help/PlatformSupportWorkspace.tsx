@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, Building2, ChevronRight, CircleHelp, Loader2, LogOut, MailPlus, MessageSquare, Search, Send, ShieldCheck, Upload, Users } from 'lucide-react';
+import { ArrowLeft, Building2, CheckCircle2, ChevronRight, CircleHelp, Loader2, LogOut, MailPlus, MessageSquare, Search, Send, ShieldCheck, Upload, Users } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useAuth } from '../../contexts/AuthContext';
@@ -49,6 +49,32 @@ const formatMessageDate = (value: string) => {
 const createRequestKey = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 type AttachmentComposerState = { attachments: SupportConversationAttachment[]; uploading: boolean; hasError: boolean };
 const emptyAttachmentState: AttachmentComposerState = { attachments: [], uploading: false, hasError: false };
+
+function SupportBroadcastToast({ title, preview, branchCount }: { title: string; preview: string; branchCount: number }) {
+  const threadCount = `${branchCount} hilo${branchCount === 1 ? '' : 's'} ${branchCount === 1 ? 'creado' : 'creados'}`;
+
+  return (
+    <div role="status" aria-live="polite" className="w-full max-w-96 overflow-hidden rounded-2xl border border-emerald-500/45 bg-card text-card-foreground shadow-2xl">
+      <div className="flex items-center gap-2 bg-emerald-600 px-4 py-2.5 pr-12 text-[10px] font-black uppercase tracking-[0.12em] text-white">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+        <span>Mensaje oficial de soporte</span>
+      </div>
+      <div className="flex min-w-0 items-start gap-3 p-4">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 pr-5">
+            <p className="text-sm font-black leading-5">Envío registrado</p>
+            <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-[10px] font-bold leading-none text-emerald-700 dark:text-emerald-300">{threadCount}</span>
+          </div>
+          <p className="mt-2 truncate text-xs font-bold">{title}</p>
+          <p className="mt-0.5 line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{preview}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function PlatformSupportWorkspace() {
   const { user, logout } = useAuth();
@@ -202,7 +228,10 @@ export function PlatformSupportWorkspace() {
         setSelectedId(firstConversation.id);
         setMobileThreadOpen(true);
       }
-      toast.success(`Mensaje enviado a ${result.branchCount} sucursal${result.branchCount === 1 ? '' : 'es'}`);
+      const preview = content || (attachments.length === 1 ? `Archivo adjunto: ${attachments[0].fileName}` : `${attachments.length} archivos adjuntos`);
+      toast.custom(() => (
+        <SupportBroadcastToast title={title} preview={preview} branchCount={newConversations.length} />
+      ));
       broadcastAttempt.current = null;
       setComposeOpen(false);
       setComposeTitle('');

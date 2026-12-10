@@ -20,6 +20,7 @@ export const TOAST_DURATION_MS = {
   warning: 5_000,
   error: 5_000,
   message: 3_000,
+  custom: 6_000,
 } as const;
 
 type ToastCallable = (...args: any[]) => any;
@@ -278,7 +279,7 @@ export const toast = Object.assign(withDeduplicatedToast(sonnerToast, TOAST_DURA
   warning: withDeduplicatedToast(sonnerToast.warning, TOAST_DURATION_MS.warning),
   error: classifiedError,
   message: withDeduplicatedToast(sonnerToast.message, TOAST_DURATION_MS.message),
-  custom: withDuration(sonnerToast.custom, TOAST_DURATION_MS.message),
+  custom: withDuration(sonnerToast.custom, TOAST_DURATION_MS.custom),
   loading,
   promise,
   dismiss: sonnerToast.dismiss,
