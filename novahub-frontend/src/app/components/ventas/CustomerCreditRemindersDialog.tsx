@@ -297,6 +297,7 @@ export function CustomerCreditRemindersDialog({
                     <p><span className="font-bold text-foreground">Cuotas diarias:</span> el primer aviso se prepara tras 2 cuotas consecutivas vencidas y escala al llegar a 3.</p>
                     <p><span className="font-bold text-foreground">Semanal, quincenal y mensual:</span> se prepara un aviso un día antes y un único seguimiento a los 3 días de atraso.</p>
                     <p>Los avisos se agrupan por cliente y el envío se confirma manualmente.</p>
+                    <p className="rounded-lg border border-border/50 bg-muted/30 px-3 py-2"><span className="font-bold text-foreground">En desarrollo:</span> personalizar las reglas; por ahora se aplican igual a créditos y préstamos.</p>
                   </div>
                 </PopoverContent>
               </Popover>

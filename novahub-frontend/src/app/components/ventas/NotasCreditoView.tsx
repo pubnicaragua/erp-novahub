@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BadgeDollarSign, Plus, TrendingUp, Clock, CheckCircle2, CircleDollarSign,
-  Eye, Trash2, ChevronLeft, Send, CreditCard, AlertTriangle, Ban, Bell, CalendarDays, Settings2, Save, Printer,
+  Eye, Trash2, ChevronLeft, Send, CreditCard, AlertTriangle, Ban, Save, Printer,
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -173,7 +173,6 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
   const [paymentLines, setPaymentLines] = useState<CreditPaymentLine[]>([]);
   const [paymentReceipt, setPaymentReceipt] = useState<PaymentReceived | null>(null);
   const [holidayAdminOpen, setHolidayAdminOpen] = useState(false);
-  const [creditConfigurationOpen, setCreditConfigurationOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [creditHolidays, setCreditHolidays] = useState<Array<{ id: string; name: string; date: string }>>([]);
   const [holidayName, setHolidayName] = useState('');
@@ -1637,7 +1636,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
           onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
           moreLabel="Créditos"
           moreOptions={<>
-            {(canPerform('SALES_CREDIT_NOTES', 'edit') || canPerform('SALES_CREDIT_NOTES', 'send')) && <DropdownMenuItem onSelect={() => setCreditConfigurationOpen(true)}><Settings2 className="size-4" /> Configuración</DropdownMenuItem>}
+            {canPerform('SALES_CREDIT_NOTES', 'edit') && <DropdownMenuItem onSelect={() => setHolidayAdminOpen(true)}>Feriados</DropdownMenuItem>}
           </>}
           notificationAction={<CustomerCreditRemindersButton view="CREDIT" canView={canPerform('SALES_CREDIT_NOTES', 'view')} canSend={canPerform('SALES_CREDIT_NOTES', 'send')} open={remindersOpen} onOpenChange={setRemindersOpen} />}
           preferenceKey="sales.credit-notes"
@@ -1844,43 +1843,12 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={creditConfigurationOpen} onOpenChange={setCreditConfigurationOpen}>
-        <DialogContent className="w-[calc(100%-1rem)] rounded-2xl sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Settings2 className="size-5 text-primary" /> Configuración de créditos</DialogTitle>
-            <DialogDescription>Administra el calendario de pagos y los recordatorios desde estas opciones.</DialogDescription>
-          </DialogHeader>
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            {canPerform('SALES_CREDIT_NOTES', 'edit') && <Card className="min-w-0 rounded-2xl border-border/60 bg-background/60">
-              <CardContent className="flex h-full flex-col items-start gap-3 p-4">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="size-5" /></div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold text-foreground">Feriados</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Administra las fechas que se pueden excluir de los planes automáticos de créditos y préstamos.</p>
-                </div>
-                <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => { setCreditConfigurationOpen(false); setHolidayAdminOpen(true); }}>Administrar feriados</Button>
-              </CardContent>
-            </Card>}
-            {(canPerform('SALES_CREDIT_NOTES', 'edit') || canPerform('SALES_CREDIT_NOTES', 'send')) && <Card className="min-w-0 rounded-2xl border-border/60 bg-background/60">
-              <CardContent className="flex h-full flex-col items-start gap-3 p-4">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Bell className="size-5" /></div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold text-foreground">Recordatorios</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Configura alertas y prepara borradores de mensajes para el seguimiento de pagos.</p>
-                </div>
-                <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => { setCreditConfigurationOpen(false); setRemindersOpen(true); }}>Configurar recordatorios</Button>
-              </CardContent>
-            </Card>}
-          </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setCreditConfigurationOpen(false)}>Cerrar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
       <Dialog open={holidayAdminOpen} onOpenChange={(open) => {
         setHolidayAdminOpen(open);
         if (!open) { setHolidayName(''); setHolidayDate(''); setHolidayEditingId(null); }
       }}>
         <DialogContent className="max-h-[85dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl sm:max-w-2xl">
-          <DialogHeader><DialogTitle>Feriados de la sucursal</DialogTitle><DialogDescription>Configura fechas exactas para excluirlas de los planes automáticos de créditos y préstamos. Los contratos emitidos conservan el calendario que se usó al crearlos.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Feriados</DialogTitle><DialogDescription>Registra los feriados de cada año para excluirlos de planes nuevos. Los contratos emitidos conservan su calendario.</DialogDescription></DialogHeader>
           {canPerform('SALES_CREDIT_NOTES', 'edit') && <div className="grid gap-3 rounded-xl border border-border/50 bg-muted/10 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,190px)_auto] sm:items-end">
             <div className="space-y-1.5"><Label htmlFor="credit-holiday-name">Nombre del feriado</Label><Input id="credit-holiday-name" maxLength={120} value={holidayName} onChange={(event) => setHolidayName(event.target.value)} placeholder="Ej. Feriado local" /></div>
             <div className="space-y-1.5"><Label htmlFor="credit-holiday-date">Fecha exacta</Label><DateField id="credit-holiday-date" ariaLabel="Fecha exacta del feriado" value={holidayDate} onChange={setHolidayDate} /></div>
