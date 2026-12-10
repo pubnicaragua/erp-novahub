@@ -33,6 +33,7 @@ import {
   Download,
   Loader2,
   Database,
+  Bell,
 } from 'lucide-react';
 
 import {
@@ -49,6 +50,7 @@ import {
 } from '../ui/tabs';
 import { SalesActionTooltips } from './SalesActionTooltip';
 import { CustomerStatementTab } from './CustomerStatementTab';
+import { CustomerRemindersPanel } from './CustomerRemindersPanel';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -105,11 +107,14 @@ interface CustomerDetailDrawerProps {
   customerId: string | null;
   onOpenChange: (open: boolean) => void;
   customerSnapshot?: Customer | null;
+  initialTab?: TabKey;
+  canViewCreditReminders?: boolean;
+  canViewLoanReminders?: boolean;
   canExport?: boolean;
   extraActions?: ReactNode;
 }
 
-type TabKey = 'general' | 'movimientos' | 'resumen-historico' | 'historial';
+type TabKey = 'general' | 'estado-cuenta' | 'recordatorios' | 'movimientos' | 'resumen-historico' | 'historial';
 type MovementFilter = 'ALL' | 'Factura' | 'Orden de venta' | 'Cotización' | 'Nota de crédito' | 'Crédito' | 'Pago recibido' | 'Factura recurrente' | 'Saldo importado';
 type HistoryExportScope = 'ALL' | 'FILTERED';
 type HistoryExportCurrency = 'NIO' | 'USD';
@@ -196,6 +201,9 @@ export function CustomerDetailDrawer({
   customerId,
   onOpenChange,
   customerSnapshot,
+  initialTab = 'general',
+  canViewCreditReminders = false,
+  canViewLoanReminders = false,
   canExport = true,
   extraActions,
 }: CustomerDetailDrawerProps) {
@@ -225,6 +233,10 @@ export function CustomerDetailDrawer({
   const profileSpan = useRef<ReturnType<typeof Sentry.startInactiveSpan> | null>(null);
   const generalSpan = useRef<ReturnType<typeof Sentry.startInactiveSpan> | null>(null);
   const tabSpans = useRef<Partial<Record<TabKey, ReturnType<typeof Sentry.startInactiveSpan>>>>({});
+
+  useEffect(() => {
+    if (customerId) setActiveTab(initialTab);
+  }, [customerId, initialTab]);
 
   const measureReady = (name: string, startedAt: number | null | undefined) => {
     if (startedAt == null || typeof performance === 'undefined') return;
@@ -366,13 +378,15 @@ export function CustomerDetailDrawer({
   const activateTab = (value: string) => {
     const nextTab = value as TabKey;
     if (nextTab !== activeTab && nextTab !== 'general' && customerId) {
-      const spanNames: Record<Exclude<TabKey, 'general'>, string> = {
+      const spanNames: Partial<Record<Exclude<TabKey, 'general'>, string>> = {
         movimientos: 'Customer movements ready',
         'resumen-historico': 'Customer historical summary ready',
         historial: 'Customer audit history ready',
       };
-      if (typeof performance !== 'undefined') tabStartedAt.current[nextTab] = performance.now();
-      tabSpans.current[nextTab] = Sentry.startInactiveSpan({ op: 'ui.load', name: spanNames[nextTab] });
+      if (spanNames[nextTab] && typeof performance !== 'undefined') {
+        tabStartedAt.current[nextTab] = performance.now();
+        tabSpans.current[nextTab] = Sentry.startInactiveSpan({ op: 'ui.load', name: spanNames[nextTab] });
+      }
     }
     setActiveTab(nextTab);
   };
@@ -696,6 +710,9 @@ export function CustomerDetailDrawer({
               <TabsTrigger value="estado-cuenta" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
                 <FileText className="size-3.5" /> Estado de cuenta
               </TabsTrigger>
+              {(canViewCreditReminders || canViewLoanReminders) && <TabsTrigger value="recordatorios" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
+                <Bell className="size-3.5" /> Recordatorios
+              </TabsTrigger>}
               <TabsTrigger value="movimientos" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
                 <Activity className="size-3.5" /> Movimientos ({movementQuery.data?.pages[0]?.total ?? '…'})
               </TabsTrigger>
@@ -905,6 +922,10 @@ export function CustomerDetailDrawer({
 
               <TabsContent value="estado-cuenta" className="mt-0 min-w-0 space-y-4 outline-none">
                 {activeTab === 'estado-cuenta' && customerId && <CustomerStatementTab customerId={customerId} customerName={getCustomerDisplayName(customer)} customerDoc={(customer as any)?.taxId || (customer as any)?.ruc || null} />}
+              </TabsContent>
+
+              <TabsContent value="recordatorios" className="mt-0 min-w-0 space-y-4 outline-none">
+                {activeTab === 'recordatorios' && customerId && <CustomerRemindersPanel customerId={customerId} canViewCredit={canViewCreditReminders} canViewLoans={canViewLoanReminders} />}
               </TabsContent>
 
               {/* Tab Movimientos */}

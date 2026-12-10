@@ -27,6 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Checkbox } from '../ui/checkbox';
 import { CustomerDetailDrawer } from './CustomerDetailDrawer';
+import { CustomerPendingReminderClientsButton } from './CustomerRemindersPanel';
 import { CustomerBalanceImportDialog } from './CustomerBalanceImportDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { CustomerImportPreview, type CustomerImportResult, type CustomerImportRow } from './CustomerImportPreview';
@@ -319,12 +320,18 @@ const CUSTOMERS_TOUR_STEPS: GuidedTourStep[] = [
 export function ClientesView({ data, loading, error, onRefresh, pagination, onSearchChange, dateFrom, dateTo, onDateRangeChange, summaryData, summaryLoading, summaryError, isSidebarCollapsed = true }: ClientesViewProps) {
   const { baseCurrency, displayCurrency, displayMode, formatConvertedAmount, formatCurrentAmount, formatExplicitAmount } = useCurrency();
   const { canPerform, user, selectedBranchId } = useAuth();
+  const canViewCustomerCreditReminders = canPerform('SALES_CREDIT_NOTES', 'view');
   const canViewCustomerLoans = canPerform('SALES_CUSTOMER_LOANS', 'view');
   const { countries, defaultCountryCode } = useCustomerFormOptions();
   const tenantKey = user?.tenantId || 'anonymous';
   const activeClientTenantKey = user?.clientTenantId || user?.tenantId || 'anonymous';
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState<Customer | null>(null);
+  const [selectedCustomerDetailTab, setSelectedCustomerDetailTab] = useState<'general' | 'recordatorios'>('general');
+  const openCustomerDetail = (customer: Customer, tab: 'general' | 'recordatorios' = 'general') => {
+    setSelectedCustomerDetailTab(tab);
+    setSelectedCustomerDetail(customer);
+  };
   const customerLoansConfigQuery = useTenantQuery<{ enabled: boolean }>(
     ['sales', 'customer-loans-config', selectedBranchId || 'active-branch'],
     (signal) => customersService.getCustomerLoansConfig(signal),
@@ -1738,6 +1745,11 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
             </div>
           </div>
           <div className="customer-actions erp-list-toolbar flex min-w-0 flex-wrap items-center justify-start gap-2 lg:justify-end">
+            <CustomerPendingReminderClientsButton
+              canViewCredit={canViewCustomerCreditReminders}
+              canViewLoans={customerLoansEnabled}
+              onSelectCustomer={(customer) => openCustomerDetail(customer, 'recordatorios')}
+            />
             <CollapsibleTrigger asChild>
               <Button
                 type="button"
@@ -1869,7 +1881,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               preserveSelectionAcrossPages
               selectionScopeKey={JSON.stringify({ search: searchTerm.trim(), statusFilter, customerTypeFilter, dateFrom, dateTo, columnFilters: colFilters.state })}
               onRowUpdate={handleUpdate}
-              onRowClick={(row) => setSelectedCustomerDetail(row)}
+              onRowClick={(row) => openCustomerDetail(row)}
               showRowEditAction={false}
               showSelection={canPerform('SALES_CLIENTS', 'deactivate') || canPerform('SALES_CLIENTS', 'export')}
               isLoading={loading}
@@ -1882,7 +1894,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               verticalScroll
               actions={(row) => (
                 <div className="flex items-center gap-1">
-                   <SalesActionTooltip label="Abrir ficha del cliente"><Button type="button" variant="ghost" size="icon" aria-label={`Ver detalle del cliente ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" onClick={() => setSelectedCustomerDetail(row)}><Eye className="size-4" /></Button></SalesActionTooltip>
+                   <SalesActionTooltip label="Abrir ficha del cliente"><Button type="button" variant="ghost" size="icon" aria-label={`Ver detalle del cliente ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" onClick={() => openCustomerDetail(row)}><Eye className="size-4" /></Button></SalesActionTooltip>
                 </div>
               )}
               bulkActions={(selectedIds) => <>
@@ -1996,8 +2008,16 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
 
       <CustomerDetailDrawer
         customerId={selectedCustomerDetail?.id ?? null}
-        onOpenChange={(open) => !open && setSelectedCustomerDetail(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedCustomerDetail(null);
+            setSelectedCustomerDetailTab('general');
+          }
+        }}
         customerSnapshot={selectedCustomerDetail}
+        initialTab={selectedCustomerDetailTab}
+        canViewCreditReminders={canViewCustomerCreditReminders}
+        canViewLoanReminders={customerLoansEnabled}
         canExport={canPerform('SALES_CLIENTS', 'export')}
         extraActions={selectedCustomerDetail ? <>
           {canPerform('SALES_CLIENTS', 'edit') && <Button type="button" variant="outline" className="h-8 rounded-xl text-xs" onClick={() => { setSelectedCustomerDetail(null); openEditCustomer(selectedCustomerDetail); }}><Pencil className="mr-1.5 size-3.5" />Editar</Button>}
