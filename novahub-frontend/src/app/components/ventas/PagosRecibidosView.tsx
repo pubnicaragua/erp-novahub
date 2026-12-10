@@ -888,6 +888,26 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     });
   };
 
+  // Un pago a varias facturas se guarda como un cobro por factura (más el anticipo); se muestra el total del recibo completo.
+  const receiptGroups = (() => {
+    const family = /^(?:Anticipo del pago|Pago) a varias facturas \(([^)]*)\)/;
+    const groups = new Map<string, { total: number; count: number; currency: string }>();
+    for (const payment of data || []) {
+      const list = family.exec(String(payment.notes || ''))?.[1];
+      if (!list || !(Number(payment.amount) > 0)) continue;
+      const key = `${payment.customerId || ''}|${String(payment.reference || '').trim().toLowerCase()}|${list}|${payment.currency || ''}`;
+      const current = groups.get(key) || { total: 0, count: 0, currency: String(payment.currency || '') };
+      groups.set(key, { ...current, total: current.total + Number(payment.amount), count: current.count + 1 });
+    }
+    return { family, groups };
+  })();
+  const receiptGroupOf = (payment: PaymentReceived) => {
+    const list = receiptGroups.family.exec(String(payment.notes || ''))?.[1];
+    if (!list || !(Number(payment.amount) > 0)) return null;
+    const group = receiptGroups.groups.get(`${payment.customerId || ''}|${String(payment.reference || '').trim().toLowerCase()}|${list}|${payment.currency || ''}`);
+    return group && group.count > 1 ? group : null;
+  };
+
   const columns: ColumnDef<PaymentReceived>[] = [
     { key: 'number', header: 'N° Pago', width: '120px', render: (val, row) => <EditableDocumentNumber kind="payments" id={row.id} number={String(val || '')} onSaved={() => onRefresh()}><span className="text-[11px] font-black font-mono text-muted-foreground/60">{val}</span></EditableDocumentNumber> },
     { key: 'customer', header: 'Cliente', headerExtra: <ColumnFilterMenu label="Cliente" options={distinctCustomers} selected={colFilters.state.customer?.values || []} onSelect={(values) => colFilters.setValues('customer', values)} sort={colFilters.state.customer?.sort || null} onSort={(sort) => colFilters.setSort('customer', sort)} />, render: (_, row) => <span className="text-[13px] font-bold text-foreground">{row.customer?.name || 'Cliente'}</span> },
@@ -910,6 +930,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-xs font-bold text-primary">{documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : 'Anticipo')}</span>
           {(documentNumber || row.balanceApplicationType !== 'GENERAL_BALANCE') && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
+          {(() => { const group = receiptGroupOf(row); return group ? <span className="text-[10px] font-black text-emerald-700">Recibo único: {Number(group.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {group.currency} · {group.count} cobros</span> : null; })()}
           {remissions.length > 0 && <span className="max-w-[220px] whitespace-normal break-words text-[10px] text-muted-foreground">Remisión: {remissions.join(', ')}</span>}
         </div>
       );
