@@ -52,7 +52,7 @@ import { PDF_DOWNLOAD_OPTIONS, type PdfPaperFormat } from '../../utils/pdfDownlo
 import { beginPdfBrowserPreview, closePdfBrowserPreview, showPdfInBrowserPreview, type PdfBrowserPreviewSession } from '../../utils/pdfBrowserPreview';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 interface ClientesViewProps {
   data: Customer[];
@@ -1771,25 +1771,27 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                   <DropdownMenuSubTrigger>
                     <Download className="size-4 text-primary" /> Exportar
                   </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto">
-                    <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Papel</DropdownMenuLabel>
-                    {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'standard').map((option) => (
-                      <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
-                        <FileText className="size-4" /> {option.name} <span className="ml-auto text-[10px] text-muted-foreground">{option.dimensions}</span>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent sideOffset={6} className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto">
+                      <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Papel</DropdownMenuLabel>
+                      {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'standard').map((option) => (
+                        <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
+                          <FileText className="size-4" /> {option.name} <span className="ml-auto text-[10px] text-muted-foreground">{option.dimensions}</span>
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Rollo / voucher</DropdownMenuLabel>
+                      {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'roll').map((option) => (
+                        <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
+                          <ReceiptText className="size-4" /> {option.name} <span className="ml-auto text-[10px] text-muted-foreground">{option.dimensions}</span>
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('xlsx')}>
+                        <FileSpreadsheet className="size-4 text-primary" /> Excel (.xlsx)
                       </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Rollo / voucher</DropdownMenuLabel>
-                    {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'roll').map((option) => (
-                      <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
-                        <ReceiptText className="size-4" /> {option.name} <span className="ml-auto text-[10px] text-muted-foreground">{option.dimensions}</span>
-                      </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('xlsx')}>
-                      <FileSpreadsheet className="size-4 text-primary" /> Excel (.xlsx)
-                    </DropdownMenuItem>
-                  </DropdownMenuSubContent>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
                 </DropdownMenuSub>}
                 {(canPerform('SALES_CLIENTS', 'import') || canPerform('SALES_CLIENTS', 'export')) && <DropdownMenuSeparator />}
                 <DropdownMenuItem onSelect={() => setColumnConfigOpen(true)}>
@@ -1811,8 +1813,11 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
         </div>
 
         <CollapsibleContent className="min-w-0 rounded-xl border border-border/50 bg-card/40 p-3 sm:p-4">
-          <div className={cn('grid min-w-0 grid-cols-1 gap-4', onDateRangeChange ? 'md:grid-cols-3' : 'sm:grid-cols-2')}>
-            <label className="min-w-0 space-y-1.5">
+          <div className={cn(
+            'grid w-full min-w-0 grid-cols-1 items-end gap-x-5 gap-y-4 sm:grid-cols-2',
+            onDateRangeChange ? 'xl:max-w-[1040px] xl:grid-cols-[180px_minmax(460px,1fr)_180px]' : 'sm:max-w-[420px]',
+          )}>
+            <label className="min-w-0 space-y-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
               <Select value={statusFilter} onValueChange={(nextValue) => setStatusFilter(nextValue as 'ALL' | 'ACTIVE' | 'INACTIVE')}>
                 <SelectTrigger aria-label="Filtrar clientes por estado" className="erp-filter-select h-10 w-full min-w-0 rounded-xl border border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest outline-none focus:border-primary">
@@ -1826,15 +1831,15 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               </Select>
             </label>
             {onDateRangeChange && (
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</p>
-                  {(dateFrom || dateTo) && <p className="text-xs font-semibold text-primary">Rango aplicado</p>}
+              <div role="group" aria-label="Filtrar por fecha de ingreso" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs font-semibold xl:flex-nowrap">
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</span>
+                  {(dateFrom || dateTo) && <span className="text-[10px] font-semibold text-primary">Rango aplicado</span>}
                 </div>
                 <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange} />
               </div>
             )}
-            <div className="min-w-0 space-y-1.5">
+            <div className="min-w-0 space-y-2 md:col-start-2 xl:col-start-auto">
               <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
               <ViewLayoutSelect preferenceKey="sales.customers" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de clientes" dataTour="customers-layout" className="w-full" />
             </div>
