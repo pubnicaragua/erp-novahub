@@ -20,7 +20,7 @@ export function SupplierCreditTermsFields({ idPrefix, creditDays, creditLimit, o
       </div>
       <div className="space-y-1.5">
         <label className={labelClass} htmlFor={`${idPrefix}-credit-limit`}>Límite de crédito (opcional)</label>
-        <Input id={`${idPrefix}-credit-limit`} inputMode="decimal" value={creditLimit} onChange={(event) => onChange({ creditLimit: event.target.value.replace(/[^0-9.]/g, '') })} placeholder="Sin límite" className="h-11 rounded-xl" />
+        <Input id={`${idPrefix}-credit-limit`} inputMode="decimal" value={creditLimit} onChange={(event) => onChange({ creditLimit: event.target.value.replace(/[^0-9.]/g, '') })} placeholder="Sin límite" className="h-11 rounded-xl"  currencyPrecision/>
         <p className="text-[10px] text-muted-foreground">Informativo: no bloquea compras.</p>
       </div>
     </div>

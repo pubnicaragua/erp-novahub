@@ -39,6 +39,7 @@ import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalIn
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { SalesListToolbar } from '../ventas/SalesListToolbar';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface Props { data: SupplierCredit[]; loading: boolean; onRefresh: () => void; supplierCatalog?: Supplier[]; supplierInvoices?: SupplierInvoice[]; productCatalog?: any[]; selectedBranchId?: string; pagination?: SalesPaginationControls; onSearchChange?: (value: string) => void; }
 
@@ -141,6 +142,8 @@ const statusOpts = [
 ];
 
 export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalog = [], supplierInvoices = [], productCatalog = [], selectedBranchId = '', pagination, onSearchChange }: Props) {
+  const { units: measureUnits } = useProductCatalogOptions();
+  const itemAllowsFractions = (item: any) => unitAllowsFractions(item?.unit || productCatalog.find((product: any) => String(product.id) === String(item?.productId))?.unit, measureUnits);
   const { canPerform, user } = useAuth();
   const { displayCurrency, displayCurrencyLabel, baseCurrency, displayMode, valuationMode, valuationModeSuffix, toBaseAmount, formatConvertedAmount, formatCurrentAmount, formatExplicitAmount, convertAmount, convertCurrentAmount, convertDisplayAmount, exchangeRate } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
@@ -1088,6 +1091,8 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
                         disabled={!canMutate}
                         type="number" 
                         min="0" 
+                        step={itemAllowsFractions(item) ? 'any' : '1'}
+                        numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantity === 0 ? '' : item.quantity} 
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)} 
                         className="h-8 text-xs text-right" 

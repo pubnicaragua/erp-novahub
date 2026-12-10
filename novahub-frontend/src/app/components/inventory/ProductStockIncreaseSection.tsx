@@ -9,6 +9,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Textarea } from '../ui/textarea';
+import { unitAllowsFractions, useProductCatalogOptions } from './ProductCatalogOptions';
 
 interface ProductStockIncreaseSectionProps {
   product: any;
@@ -20,6 +21,7 @@ type StockIncreasePayload = Parameters<typeof inventoryService.increaseProductSt
 
 export function ProductStockIncreaseSection({ product, baseCurrency, onStockIncreased }: ProductStockIncreaseSectionProps) {
   const { canPerform } = useAuth();
+  const { units: measureUnits } = useProductCatalogOptions();
   const canCreateAdjustment = canPerform('INVENTORY_ADJUSTMENTS', 'create');
   const canApproveAdjustment = canPerform('INVENTORY_ADJUSTMENTS', 'approve');
   const canIncreaseStock = canCreateAdjustment && canApproveAdjustment;
@@ -51,6 +53,7 @@ export function ProductStockIncreaseSection({ product, baseCurrency, onStockIncr
     || product?.serialNumberTracking,
   );
   const currencyOptions = [...new Set([String(baseCurrency || 'NIO').toUpperCase(), 'NIO', 'USD'])];
+  const allowsQuantityFractions = unitAllowsFractions(product?.unit || product?.details?.unit, measureUnits);
 
   useEffect(() => {
     let active = true;
@@ -119,6 +122,10 @@ export function ProductStockIncreaseSection({ product, baseCurrency, onStockIncr
     }
     if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
       toast.error('La cantidad debe ser mayor que cero.');
+      return;
+    }
+    if (!allowsQuantityFractions && !Number.isInteger(parsedQuantity)) {
+      toast.error('Esta unidad de medida solo permite cantidades enteras.');
       return;
     }
     if (trackBatch && !lotNumber.trim()) {
@@ -232,14 +239,14 @@ export function ProductStockIncreaseSection({ product, baseCurrency, onStockIncr
 
             <div className="space-y-1.5">
               <Label htmlFor="manual-stock-quantity" className="flex items-end leading-tight sm:min-h-10">Cantidad a agregar</Label>
-              <Input id="manual-stock-quantity" type="number" min="0.0000001" step="any" value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={saving} inputMode="decimal" />
+              <Input id="manual-stock-quantity" type="number" min={allowsQuantityFractions ? '0.0000001' : '1'} step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={saving} inputMode={allowsQuantityFractions ? 'decimal' : 'numeric'} />
             </div>
 
             {canOverrideCost && (
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="manual-stock-unit-cost" className="flex items-end leading-tight sm:min-h-10">Costo unitario de esta entrada (opcional)</Label>
-                  <Input id="manual-stock-unit-cost" type="number" min="0" step="any" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} disabled={saving} inputMode="decimal" />
+                  <Input id="manual-stock-unit-cost" type="number" min="0" step="any" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} disabled={saving} inputMode="decimal"  currencyPrecision/>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="manual-stock-cost-currency" className="flex items-end leading-tight sm:min-h-10">Moneda del costo indicado</Label>

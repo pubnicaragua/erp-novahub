@@ -68,7 +68,7 @@ function Panel() {
               <NativeSelect value={draft.supplierId} onChange={(event) => setDraft({ ...draft, supplierId: event.target.value })} className="h-9"><option value="">Proveedor…</option>{(suppliers.data || []).map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</NativeSelect>
               <DateField value={draft.validFrom} onChange={(validFrom) => setDraft({ ...draft, validFrom })} maxDate={draft.validTo || undefined} className="h-9" placeholder="Desde" title="Desde" />
               <DateField value={draft.validTo} onChange={(validTo) => setDraft({ ...draft, validTo })} minDate={draft.validFrom || undefined} className="h-9" placeholder="Hasta" title="Hasta" />
-              <Input type="number" min="0" step="0.0001" placeholder="Costo C$/gal" value={draft.unitCost} onChange={(event) => setDraft({ ...draft, unitCost: event.target.value })} className="h-9" />
+              <Input type="number" min="0" step="0.0001" placeholder="Costo C$/gal" value={draft.unitCost} onChange={(event) => setDraft({ ...draft, unitCost: event.target.value })} className="h-9"  currencyPrecision/>
               <div className="md:col-span-6"><Button type="button" onClick={() => void add()} disabled={saving || !draft.supplierId || !draft.validFrom || !draft.validTo || !draft.unitCost}>{saving ? 'Guardando…' : 'Agregar precio de la semana'}</Button></div>
             </div>
           )}

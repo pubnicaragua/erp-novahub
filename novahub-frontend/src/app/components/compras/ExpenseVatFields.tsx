@@ -112,7 +112,7 @@ export function ExpenseVatFields({
             aria-invalid={attempted && (taxAmount < 0 || !Number.isFinite(taxAmount))}
             className="h-9 text-right text-sm"
             placeholder="0.00"
-          />
+           currencyPrecision/>
           {attempted && (taxAmount < 0 || !Number.isFinite(taxAmount)) && (
             <p role="alert" className="text-[10px] text-destructive">Ingresa un monto de IVA válido e igual o mayor que cero.</p>
           )}

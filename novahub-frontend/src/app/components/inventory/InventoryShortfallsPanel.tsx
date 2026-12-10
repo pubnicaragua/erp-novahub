@@ -231,7 +231,7 @@ export function InventoryShortfallsPanel({ active = true }: { active?: boolean }
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] font-bold">Precio unitario (opcional)</Label>
-                <Input type="number" min="0" step="any" value={form.unitPrice ?? ''} placeholder="De la factura" onChange={(e) => setForm((f: any) => ({ ...f, unitPrice: e.target.value }))} />
+                <Input type="number" min="0" step="any" value={form.unitPrice ?? ''} placeholder="De la factura" onChange={(e) => setForm((f: any) => ({ ...f, unitPrice: e.target.value }))}  currencyPrecision/>
               </div>
             </div>
             <div className="space-y-1">

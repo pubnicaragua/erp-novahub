@@ -403,14 +403,14 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                           </NativeSelect>
                         </Field>
                       )}
-                      <Field label="Pago al conductor" htmlFor={id('pay')} hint={draft.driverType === 'PAYROLL' ? 'Monto que se asigna a este viaje.' : 'Monto fijo o por viaje.'}><Input id={id('pay')} inputMode="decimal" disabled={disabled} value={draft.driverPay} onChange={(event) => set({ driverPay: event.target.value })} /></Field>
-                      <Field label="Viático" htmlFor={id('viatico')}><Input id={id('viatico')} inputMode="decimal" disabled={disabled} value={draft.viatico} onChange={(event) => set({ viatico: event.target.value })} /></Field>
-                      <Field label="Depreciación" htmlFor={id('dep')}><Input id={id('dep')} inputMode="decimal" disabled={disabled} value={draft.depreciation} onChange={(event) => set({ depreciation: event.target.value })} /></Field>
-                      <Field label="Otros costos" htmlFor={id('other')}><Input id={id('other')} inputMode="decimal" disabled={disabled} value={draft.otherCosts} onChange={(event) => set({ otherCosts: event.target.value })} /></Field>
-                      <Field label="Parada extra" htmlFor={id('stop')}><Input id={id('stop')} inputMode="decimal" disabled={disabled} value={draft.extraStop} onChange={(event) => set({ extraStop: event.target.value })} /></Field>
+                      <Field label="Pago al conductor" htmlFor={id('pay')} hint={draft.driverType === 'PAYROLL' ? 'Monto que se asigna a este viaje.' : 'Monto fijo o por viaje.'}><Input id={id('pay')} inputMode="decimal" disabled={disabled} value={draft.driverPay} onChange={(event) => set({ driverPay: event.target.value })}  currencyPrecision/></Field>
+                      <Field label="Viático" htmlFor={id('viatico')}><Input id={id('viatico')} inputMode="decimal" disabled={disabled} value={draft.viatico} onChange={(event) => set({ viatico: event.target.value })}  currencyPrecision/></Field>
+                      <Field label="Depreciación" htmlFor={id('dep')}><Input id={id('dep')} inputMode="decimal" disabled={disabled} value={draft.depreciation} onChange={(event) => set({ depreciation: event.target.value })}  currencyPrecision/></Field>
+                      <Field label="Otros costos" htmlFor={id('other')}><Input id={id('other')} inputMode="decimal" disabled={disabled} value={draft.otherCosts} onChange={(event) => set({ otherCosts: event.target.value })}  currencyPrecision/></Field>
+                      <Field label="Parada extra" htmlFor={id('stop')}><Input id={id('stop')} inputMode="decimal" disabled={disabled} value={draft.extraStop} onChange={(event) => set({ extraStop: event.target.value })}  currencyPrecision/></Field>
                       {activeFields.map((field) => (
                         <Field key={field.code} label={field.kind === 'PERCENT' ? `${field.label} (%)` : field.label} htmlFor={id(`cf-${field.code}`)}>
-                          <Input id={id(`cf-${field.code}`)} inputMode="decimal" disabled={disabled} value={draft.custom[field.code] ?? ''} placeholder={field.defaultValue !== null && field.defaultValue !== undefined ? String(field.defaultValue) : ''} onChange={(event) => set({ custom: { ...draft.custom, [field.code]: event.target.value } })} />
+                          <Input id={id(`cf-${field.code}`)} inputMode="decimal" disabled={disabled} value={draft.custom[field.code] ?? ''} placeholder={field.defaultValue !== null && field.defaultValue !== undefined ? String(field.defaultValue) : ''} onChange={(event) => set({ custom: { ...draft.custom, [field.code]: event.target.value } })}  currencyPrecision={field.kind !== 'PERCENT'}/>
                         </Field>
                       ))}
                     </div>
@@ -434,16 +434,16 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                     <p className="text-[13px] font-medium">Armado del precio al cliente (interno)</p>
                     <p className="mt-1 text-[12px] text-muted-foreground">Precio bomba − descuento + flete. El cliente solo ve el precio final; el descuento y el flete nunca salen en la factura.</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <Field label="Precio bomba (por galón)" htmlFor={id('pump')}><Input id={id('pump')} inputMode="decimal" disabled={disabled} value={price.pumpPrice} onChange={(event) => setPrice({ ...price, pumpPrice: event.target.value })} placeholder="163.36" /></Field>
+                      <Field label="Precio bomba (por galón)" htmlFor={id('pump')}><Input id={id('pump')} inputMode="decimal" disabled={disabled} value={price.pumpPrice} onChange={(event) => setPrice({ ...price, pumpPrice: event.target.value })} placeholder="163.36"  currencyPrecision/></Field>
                       <Field label="Descuento" htmlFor={id('disc')} hint="Por cliente y destino.">
                         <div className="flex min-w-0 gap-2">
-                          <Input id={id('disc')} className="min-w-0 flex-1" inputMode="decimal" disabled={disabled} value={price.discount} onChange={(event) => setPrice({ ...price, discount: event.target.value })} placeholder={price.discountMode === 'PERCENT' ? '6.3' : '10.36'} />
+                          <Input id={id('disc')} className="min-w-0 flex-1" inputMode="decimal" disabled={disabled} value={price.discount} onChange={(event) => setPrice({ ...price, discount: event.target.value })} placeholder={price.discountMode === 'PERCENT' ? '6.3' : '10.36'}  currencyPrecision/>
                           <NativeSelect aria-label="Tipo de descuento" disabled={disabled} value={price.discountMode} onChange={(event) => setPrice({ ...price, discountMode: event.target.value as PriceDraft['discountMode'] })}>
                             <option value="AMOUNT">C$ / galón</option><option value="PERCENT">% del bomba</option>
                           </NativeSelect>
                         </div>
                       </Field>
-                      <Field label="Flete por galón" htmlFor={id('freight')} hint={routeMatch ? `Vacío = el de la ruta (${formatNumber(routeMatch.rate, 4)}).` : 'Vacío = el de la ruta si existe.'}><Input id={id('freight')} inputMode="decimal" disabled={disabled} value={price.freight} onChange={(event) => setPrice({ ...price, freight: event.target.value })} /></Field>
+                      <Field label="Flete por galón" htmlFor={id('freight')} hint={routeMatch ? `Vacío = el de la ruta (${formatNumber(routeMatch.rate, 4)}).` : 'Vacío = el de la ruta si existe.'}><Input id={id('freight')} inputMode="decimal" disabled={disabled} value={price.freight} onChange={(event) => setPrice({ ...price, freight: event.target.value })}  currencyPrecision/></Field>
                       <Field label="Fórmula del precio" htmlFor={id('pformula')} hint="Vacío = la de la empresa." className="sm:col-span-2"><Input id={id('pformula')} disabled={disabled} value={price.formula} onChange={(event) => setPrice({ ...price, formula: event.target.value })} placeholder="precio_bomba - descuento + flete" /></Field>
                     </div>
                     {priceError && <p className="mt-2 flex items-center gap-1.5 text-[13px] text-destructive" role="alert"><TriangleAlert className="size-4" aria-hidden="true" />{priceError}</p>}

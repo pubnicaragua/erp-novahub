@@ -41,6 +41,7 @@ import { FacturasProveedorRecView } from './compras/FacturasProveedorRecView';
 import { FacturasProveedorView }   from './compras/FacturasProveedorView';
 import { PagosRealizadosView }     from './compras/PagosRealizadosView';
 import { SolicitudCompraView }     from './compras/SolicitudCompraView';
+import { SupplierLoansView }       from './finanzas/SupplierLoansView';
 import type { PurchaseAlertDetail, PurchaseAlertItem } from './compras/PurchaseAlertsButton';
 import { normalizePurchaseOrderStatus, PURCHASE_ORDER_ACTIONABLE_STATUSES } from '../utils/purchaseOrderStatus';
 
@@ -54,6 +55,7 @@ const COMPRAS_SECTIONS = [
   { id: 'facturas-rec',  label: 'Compras Recurrentes',  icon: RotateCcw,      description: 'Compras de productos periódicas', requiredModules: ['PURCHASES_INVOICES_REC', 'PURCHASES'] },
   { id: 'pagos',         label: 'Pagos Realizados',    icon: Banknote,       description: 'Histórico de pagos', requiredModules: ['PURCHASES_PAYMENTS', 'PURCHASES'] },
   { id: 'creditos',      label: 'Créditos del proveedor', icon: BadgeDollarSign, description: 'Compras recibidas a crédito y cuentas por pagar', requiredModules: ['PURCHASES_RECEIPTS', 'PURCHASES'] },
+  { id: 'prestamos-proveedores', label: 'Préstamos recibidos', icon: Banknote, description: 'Préstamos recibidos de proveedores', requiredModules: ['FINANCIAL_SUPPLIER_LOANS'] },
 ];
 
 interface ComprasPageProps {
@@ -611,7 +613,8 @@ export function ComprasPage({ activeSubModule, onSubModuleChange, isSidebarColla
                       onDraftConsumed={() => setDraftPaymentFromInvoice(null)}
                     />
                   )}
-                   {section.id === 'creditos'      && <FacturasProveedorView {...commonProps} summaryData={creditInvoicesSummaryQuery.data} summaryLoading={creditInvoicesSummaryQuery.isPending || creditInvoicesSummaryQuery.isFetching} summaryError={creditInvoicesSummaryQuery.isError} supplierCatalog={supplierCatalog} selectedBranchId={selectedBranchId || ''} data={filteredData.creditos} pagination={pagination.creditos} onSearchChange={(value) => updateSearch('creditos', value)} onStatusChange={(value) => updateStatus('creditos', value)} onRegisterPaymentFromInvoice={handleRegisterPaymentFromInvoice} />}
+                   {section.id === 'creditos'      && <FacturasProveedorView {...commonProps} summaryData={creditInvoicesSummaryQuery.data} summaryLoading={creditInvoicesSummaryQuery.isPending || creditInvoicesSummaryQuery.isFetching} summaryError={creditInvoicesSummaryQuery.isError} supplierCatalog={supplierCatalog} productCatalog={productCatalog} selectedBranchId={selectedBranchId || ''} data={filteredData.creditos} pagination={pagination.creditos} onSearchChange={(value) => updateSearch('creditos', value)} onStatusChange={(value) => updateStatus('creditos', value)} onRegisterPaymentFromInvoice={handleRegisterPaymentFromInvoice} />}
+                    {section.id === 'prestamos-proveedores' && <SupplierLoansView branchId={selectedBranchId} branches={accessibleBranches as any} />}
                  </motion.div>
                );
             })}

@@ -295,7 +295,7 @@ function PaymentControl({ order, onSave }: { order: AppOrder; onSave: (body: { p
       </select>
       {status === 'ADVANCE' && (
         <>
-          <Input aria-label="Monto del anticipo" type="number" min="0" className="h-9 w-28" placeholder="Monto" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <Input aria-label="Monto del anticipo" type="number" min="0" className="h-9 w-28" placeholder="Monto" value={amount} onChange={(event) => setAmount(event.target.value)}  currencyPrecision/>
           <Button size="sm" disabled={!(Number(amount) > 0)} onClick={() => void onSave({ paymentStatus: 'ADVANCE', advanceAmount: Number(amount) })}>Guardar</Button>
         </>
       )}

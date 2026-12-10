@@ -87,7 +87,7 @@ export function DebitNoteButton({ invoice, customer }: Props) {
                 <label className="block text-xs font-semibold">Número de la nota<Input value={form.number} onChange={(event) => setForm({ ...form, number: event.target.value })} className="mt-1 h-9" placeholder="Del talonario" /></label>
                 <label className="block text-xs font-semibold">Fecha<DateField value={form.date} onChange={(date) => setForm({ ...form, date })} className="mt-1 h-9" placeholder="Fecha" title="Fecha" /></label>
                 <label className="col-span-2 block text-xs font-semibold">Concepto del cargo<Input value={form.concept} onChange={(event) => setForm({ ...form, concept: event.target.value })} className="mt-1 h-9" placeholder="Ej. Comisión por pago con tarjeta" /></label>
-                <label className="block text-xs font-semibold">Monto<Input type="number" min="0" step="0.01" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} className="mt-1 h-9" /></label>
+                <label className="block text-xs font-semibold">Monto<Input type="number" min="0" step="0.01" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} className="mt-1 h-9"  currencyPrecision/></label>
                 <label className="block text-xs font-semibold">El cliente pagó por
                   <NativeSelect value={form.settlement} onChange={(event) => setForm({ ...form, settlement: event.target.value as 'BANK' | 'CASH' | 'RECEIVABLE', bankAccountId: '' })} className="mt-1 h-9"><option value="BANK">Transferencia / banco</option><option value="CASH">Efectivo (caja)</option><option value="RECEIVABLE">Pendiente de cobro (suma a la cartera)</option></NativeSelect>
                 </label>

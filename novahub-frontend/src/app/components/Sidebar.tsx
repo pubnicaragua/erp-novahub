@@ -209,6 +209,7 @@ const menuItems: MenuItem[] = [
       { id: 'facturas-proveedor-rec', label: 'Compras recurrentes', icon: <RotateCcw className="size-4" /> },
       { id: 'pagos-realizados', label: 'Pagos realizados', icon: <Banknote className="size-4" /> },
       { id: 'creditos-proveedor', label: 'Créditos del proveedor', icon: <BadgeDollarSign className="size-4" /> },
+      { id: 'prestamos-proveedores', label: 'Préstamos recibidos', icon: <Banknote className="size-4" /> },
     ]
   },
   {
@@ -308,6 +309,7 @@ const menuItems: MenuItem[] = [
       { id: 'caja-bancos', label: 'Caja y Bancos', icon: <Landmark className="size-4" /> },
       { id: 'cuentas-cobrar', label: 'Cuentas por Cobrar', icon: <BarChart3 className="size-4" /> },
       { id: 'cuentas-pagar', label: 'Cuentas por Pagar', icon: <BarChart3 className="size-4" /> },
+      { id: 'prestamos-proveedores', label: 'Préstamos de proveedores', icon: <Banknote className="size-4" /> },
       { id: 'ingresos', label: 'Ingresos', icon: <TrendingUp className="size-4" /> },
       { id: 'egresos', label: 'Gastos', icon: <Wallet className="size-4" /> },
       { id: 'movimientos-recurrentes', label: 'Movimientos Recurrentes', icon: <RotateCcw className="size-4" /> },

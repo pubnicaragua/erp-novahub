@@ -53,6 +53,7 @@ import type { VoiceSaleLine, VoiceSaleMetadata } from '../../utils/voice-sale-pa
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { firstReadable } from '../../utils/displayText';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface Props { data: PurchaseReceipt[]; summaryData?: PurchaseReceiptSummary; summaryLoading?: boolean; summaryError?: boolean; summarySearch?: string; loading: boolean; onRefresh: () => void; supplierCatalog?: Supplier[]; accountCatalog?: any[]; warehouseCatalog?: Warehouse[]; orderCatalog?: PurchaseOrder[]; productCatalog?: any[]; productCategories?: any[]; selectedBranchId?: string; pagination?: SalesPaginationControls; onSearchChange?: (value: string) => void; purchaseAlert?: PurchaseAlertDetail; targetId?: string | null; onClearTargetId?: () => void; }
 
@@ -615,6 +616,8 @@ function ReceiptPaymentDialog({ draft, onClose, onSaved, onRegisterInvoice, acco
 }
 
 export function RecepcionesCompraView({ data, summaryData, summaryLoading, summaryError, summarySearch, loading, onRefresh, supplierCatalog = [], warehouseCatalog = [], orderCatalog = [], productCatalog = [], productCategories = [], selectedBranchId = '', pagination, onSearchChange, purchaseAlert, targetId, onClearTargetId }: Props) {
+  const { units: measureUnits } = useProductCatalogOptions();
+  const itemAllowsFractions = (item: any) => unitAllowsFractions(item?.unit || productCatalog.find((product: any) => String(product.id) === String(item?.productId))?.unit, measureUnits);
   const { canPerform, user } = useAuth();
   const integrationPolicyQuery = usePurchasesIntegrationPolicy();
   const integrationPolicyReady = !integrationPolicyQuery.isFetching && !integrationPolicyQuery.isError && Boolean(integrationPolicyQuery.data);
@@ -1547,8 +1550,10 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {(creditDraft.receipt.items || []).filter((item: any) => Number(item.quantityReceived || 0) > 0).map((item: any) => {
                   const received = Number(item.quantityReceived || 0);
-                  const maxCreditQuantity = Math.max(0, Math.floor(received));
-                  const quantity = Math.min(maxCreditQuantity, Math.max(0, Math.trunc(Number(creditQuantities[item.id] || 0))));
+                  const allowsFractions = itemAllowsFractions(item);
+                  const maxCreditQuantity = Math.max(0, allowsFractions ? received : Math.floor(received));
+                  const requestedQuantity = Number(creditQuantities[item.id] || 0);
+                  const quantity = Math.min(maxCreditQuantity, Math.max(0, allowsFractions ? requestedQuantity : Math.trunc(requestedQuantity)));
                   return (
                     <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_7rem_7rem] items-center gap-3 rounded-xl border border-border/50 bg-background/80 px-2 py-2">
                       <div className="min-w-0">
@@ -1560,13 +1565,14 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         type="number"
                         min="0"
                         max={maxCreditQuantity}
-                        step="1"
+                        step={allowsFractions ? 'any' : '1'}
+                        numericKind={allowsFractions ? 'decimal' : 'integer'}
                         value={quantity || ''}
                         aria-label={`Cantidad a acreditar de ${item.description || item.name || 'artículo'}`}
                         onChange={(event) => {
                           const parsedValue = Number(event.target.value);
                           const next = Number.isFinite(parsedValue)
-                            ? Math.min(maxCreditQuantity, Math.max(0, Math.trunc(parsedValue)))
+                            ? Math.min(maxCreditQuantity, Math.max(0, allowsFractions ? parsedValue : Math.trunc(parsedValue)))
                             : 0;
                           setCreditQuantities((current) => ({ ...current, [item.id]: next }));
                         }}
@@ -1999,6 +2005,8 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         disabled={!canEditCurrent}
                         type="number"
                         min="0"
+                        step={itemAllowsFractions(item) ? 'any' : '1'}
+                        numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantityOrdered === 0 ? '' : item.quantityOrdered}
                         onChange={(e) => handleItemChange(idx, 'quantityOrdered', e.target.value)}
                         className="h-8 bg-muted/20 text-right text-xs"
@@ -2011,6 +2019,8 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         disabled={!canChangeReceivingDetails}
                         type="number"
                         min="0"
+                        step={itemAllowsFractions(item) ? 'any' : '1'}
+                        numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantityReceived === 0 ? '' : item.quantityReceived}
                         onChange={(e) => handleItemChange(idx, 'quantityReceived', e.target.value)}
                         className={cn('h-8 text-right text-xs font-bold', faltante ? 'border-amber-500/50 text-amber-500' : 'border-emerald-500/50 text-emerald-500')}
@@ -2023,6 +2033,8 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         disabled={!canChangeReceivingDetails}
                         type="number"
                         min="0"
+                        step={itemAllowsFractions(item) ? 'any' : '1'}
+                        numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantityRejected === 0 ? '' : item.quantityRejected}
                         onChange={(e) => handleItemChange(idx, 'quantityRejected', e.target.value)}
                         className={cn('h-8 text-right text-xs font-bold', rechazado ? 'border-amber-500/50 text-amber-700 dark:text-amber-300' : '')}

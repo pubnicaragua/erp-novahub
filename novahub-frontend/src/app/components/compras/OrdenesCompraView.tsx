@@ -61,6 +61,7 @@ import { downloadCanonicalVariantImportTemplate } from '../../utils/variant-impo
 import { priceListsService } from '../../services/price-lists.service';
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { ProductSimilarityAlert } from '../inventory/ProductSimilarityAlert';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 import type { SimilarProductGroup, SimilarProductMatch } from '../../services/inventario.service';
 import { buildVariantDisplayName } from '../../types/variants';
 import { resolveStandardProductPriceLists } from '../../utils/product-price-lists';
@@ -121,6 +122,7 @@ type PurchaseImportRow = {
   brand?: string;
   attributes?: Array<{ attributeName?: string; name?: string; value: string }>;
   commercialNoteSnapshot?: string | null;
+  unit?: string;
   category: string;
   categoryId?: string;
   quantity: string | number;
@@ -233,6 +235,7 @@ const FALLBACK_PURCHASE_PRICE_LISTS = [
 
 interface PurchaseImportPreviewProps {
   rows: PurchaseImportRow[];
+  products?: any[];
   fileName: string;
   isSidebarCollapsed?: boolean;
   importing: boolean;
@@ -259,8 +262,13 @@ interface PurchaseImportPreviewProps {
   hasAdvancedCatalog?: boolean;
 }
 
-function PurchaseImportPreview({ rows, fileName, isSidebarCollapsed = true, importing, progress, currency, importCurrency, warehouseName, conversionRate, categoryOptions, exchangeRate, taxOptions, withholdingOptions, onRowUpdate, onCategoryChange, onCreateCategory, onImportCurrencyChange, onDownloadErrors, onConfirm, onBack, similarityPendingCount = 0, onReviewSimilarities, salePriceCount = 0, salePriceLists = [], hasAdvancedCatalog = false }: PurchaseImportPreviewProps) {
+function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollapsed = true, importing, progress, currency, importCurrency, warehouseName, conversionRate, categoryOptions, exchangeRate, taxOptions, withholdingOptions, onRowUpdate, onCategoryChange, onCreateCategory, onImportCurrencyChange, onDownloadErrors, onConfirm, onBack, similarityPendingCount = 0, onReviewSimilarities, salePriceCount = 0, salePriceLists = [], hasAdvancedCatalog = false }: PurchaseImportPreviewProps) {
   useImportPreviewLayout();
+  const { units: measureUnits } = useProductCatalogOptions();
+  const importRowAllowsFractions = (row: PurchaseImportRow) => {
+    const unit = products.find((product) => String(product?.id) === String(row.productId))?.unit || row.unit;
+    return unitAllowsFractions(unit, measureUnits);
+  };
   const validRows = rows.filter((row) => !row._hasError).length;
   const errorRows = rows.filter((row) => row._hasError).length;
   const warningRows = rows.filter((row) => !row._hasError && row._hasWarning).length;
@@ -441,14 +449,14 @@ function PurchaseImportPreview({ rows, fileName, isSidebarCollapsed = true, impo
           <ImportPreviewField label="Descripción *" className="sm:col-span-2"><Input value={row.description} onChange={(event) => onRowUpdate(index, 'description', event.target.value)} className={`${importPreviewFieldClass} ${!row.description ? 'border-red-500' : ''}`} disabled={importing} /></ImportPreviewField>
           <ImportPreviewField label="Notas"><div><Input value={row.commercialNoteSnapshot || ''} maxLength={100} onChange={(event) => onRowUpdate(index, 'commercialNoteSnapshot', event.target.value)} className={importPreviewFieldClass} disabled={importing} /><p className="mt-1 text-[10px] text-muted-foreground">{Array.from(row.commercialNoteSnapshot || '').length}/100</p></div></ImportPreviewField>
           <ImportPreviewField label="Categoría" className="sm:col-span-2"><div className="flex min-w-0 items-center gap-1"><Combobox options={categoryComboboxOptions} value={categoryValue === '__none__' ? '' : String(categoryValue)} onChange={(value) => onCategoryChange(index, value, categoryComboboxOptions.find((option) => option.value === value)?.label)} placeholder={row.category ? `No existe: ${row.category}` : 'Seleccionar categoría *'} searchPlaceholder="Buscar categoría..." emptyMessage="No se encontró la categoría" maxVisibleOptions={100} ariaLabel={`Categoría de ${row.sku || `fila ${index + 1}`}`} className={`${importPreviewFieldClass} min-w-0 flex-1 ${row._hasError ? 'border-red-500' : matchingCategory ? '' : 'border-amber-500/70 text-amber-700'}`} contentClassName="z-[80] w-[min(24rem,calc(100vw-2rem))]" disabled={importing} /><Button type="button" variant="outline" size="sm" className="size-9 shrink-0 rounded-lg border-amber-500/50 p-0 text-amber-600" title="Crear esta categoría" aria-label="Crear esta categoría" onClick={() => openCategoryDialog(index, row.category || '')} disabled={importing}><Plus className="size-3.5" /></Button></div></ImportPreviewField>
-          <ImportPreviewField label="Cantidad"><Input type="number" min={0} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
+          <ImportPreviewField label="Cantidad"><Input type="number" min={0} step={importRowAllowsFractions(row) ? 'any' : '1'} numericKind={importRowAllowsFractions(row) ? 'decimal' : 'integer'} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
           <ImportPreviewField label={`Costo unitario de compra (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(row.unitPrice)} onChange={(event) => onRowUpdate(index, 'unitPrice', normalizePurchaseDecimalInput(event.target.value))} className={`${importPreviewFieldClass} text-right`} disabled={importing} currencyPrecision /></ImportPreviewField>
           <ImportPreviewField label="Tipo IVA"><select value={taxValue} onChange={(event) => onRowUpdate(index, 'taxType', event.target.value)} className={importPreviewFieldClass} disabled={importing}><option value="">Seleccionar IVA</option>{taxOptions.filter((option) => option.isActive !== false).map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></ImportPreviewField>
           <ImportPreviewField label={`Base IVA (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(isTaxExempt(taxValue) ? 0 : tax.taxBase)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} currencyPrecision /></ImportPreviewField>
           <ImportPreviewField label="IVA %"><Input type="text" inputMode="decimal" value={formatDecimalInput(tax.taxRate, 2)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} /></ImportPreviewField>
           <ImportPreviewField label={`Monto IVA (${currencySymbol})`}><div className="flex h-9 items-center justify-end rounded-lg border border-border/60 bg-muted/20 px-3 text-xs font-bold text-rose-500">{currencySymbol} {tax.taxAmount.toFixed(getCurrencyDecimalPlaces())}</div></ImportPreviewField>
           <ImportPreviewField label="Retención" className="sm:col-span-2"><select value={withholdingValue} onChange={(event) => onRowUpdate(index, 'withholdingType', event.target.value)} className={importPreviewFieldClass} disabled={importing}><option value="NONE">0 · Sin retención</option>{withholdingOptions.filter((option) => option.isActive !== false && option.code !== 'NONE').map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></ImportPreviewField>
-          <ImportPreviewField label={`Base ret. (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(withholdingValue === 'NONE' ? 0 : withholding.withholdingBase)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} /></ImportPreviewField>
+          <ImportPreviewField label={`Base ret. (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(withholdingValue === 'NONE' ? 0 : withholding.withholdingBase)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`}  currencyPrecision/></ImportPreviewField>
           <ImportPreviewField label="Ret. %"><Input type="text" inputMode="decimal" value={formatDecimalInput(withholding.withholdingRate, 2)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} /></ImportPreviewField>
           <ImportPreviewField label={`Monto ret. (${currencySymbol})`}><div className="flex h-9 items-center justify-end rounded-lg border border-border/60 bg-muted/20 px-3 text-xs font-bold text-amber-600">{currencySymbol} {withholding.withholdingTotal.toFixed(getCurrencyDecimalPlaces())}</div></ImportPreviewField>
         </div>
@@ -630,14 +638,14 @@ function PurchaseImportPreview({ rows, fileName, isSidebarCollapsed = true, impo
                     {row._errorMessage?.includes('Categoría') && <p className="mt-1 text-[10px] font-semibold text-red-500">Selecciona una categoría o créala con +</p>}
                   </TableCell>
                   <TableCell className="p-1 text-right text-xs font-black text-primary">{row.currentStock ?? '—'}</TableCell>
-                  <TableCell className="p-1"><Input type="number" min={0} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value)} className="h-8 border-2 border-border bg-background text-right text-xs shadow-sm" /></TableCell>
+                  <TableCell className="p-1"><Input type="number" min={0} step={importRowAllowsFractions(row) ? 'any' : '1'} numericKind={importRowAllowsFractions(row) ? 'decimal' : 'integer'} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value)} className="h-8 border-2 border-border bg-background text-right text-xs shadow-sm" /></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(row.unitPrice)} onChange={(event) => onRowUpdate(index, 'unitPrice', normalizePurchaseDecimalInput(event.target.value))} className="h-8 border-2 border-primary/30 bg-background text-right text-xs shadow-sm" currencyPrecision /></TableCell>
                   <TableCell className="p-1"><select value={taxValue} onChange={(event) => onRowUpdate(index, 'taxType', event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Seleccionar IVA</option>{taxValue && !taxOptionExists && <option value={taxValue}>{taxValue}</option>}{taxOptions.filter((option) => option.isActive !== false).map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(isTaxExempt(taxValue) ? 0 : tax.taxBase)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" currencyPrecision /></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatDecimalInput(tax.taxRate, 2)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" /></TableCell>
                   <TableCell className="p-1 text-right text-xs font-bold text-rose-500">{currencySymbol} {tax.taxAmount.toFixed(getCurrencyDecimalPlaces())}</TableCell>
                   <TableCell className="p-1"><select value={withholdingValue} onChange={(event) => onRowUpdate(index, 'withholdingType', event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="NONE">0 · Sin retención</option>{withholdingValue !== 'NONE' && !withholdingOptionExists && <option value={withholdingValue}>{withholdingValue}</option>}{withholdingOptions.filter((option) => option.isActive !== false && option.code !== 'NONE').map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></TableCell>
-                  <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(withholdingValue === 'NONE' ? 0 : withholding.withholdingBase)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" /></TableCell>
+                  <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(withholdingValue === 'NONE' ? 0 : withholding.withholdingBase)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm"  currencyPrecision/></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatDecimalInput(withholding.withholdingRate, 2)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" /></TableCell>
                   <TableCell className="p-1 text-right text-xs font-bold text-amber-600">{currencySymbol} {withholding.withholdingTotal.toFixed(getCurrencyDecimalPlaces())}</TableCell>
                 </TableRow>
@@ -796,12 +804,6 @@ const formatInputNumber = (value: unknown) => {
 
 const normalizePurchaseDecimalInput = (value: unknown) => {
   return normalizeDecimalInput(value);
-};
-
-const formatInputInteger = (value: unknown) => {
-  if (value === '' || value === null || value === undefined) return '';
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? String(Math.trunc(numeric)) : '';
 };
 
 const getProductListFromResponse = (response: any): any[] => (
@@ -1062,6 +1064,7 @@ const buildPendingPurchaseCatalogFromRow = (row: PurchaseImportRow, priceCurrenc
 
 export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, supplierCatalog = [], warehouseCatalog = [], selectedBranchId = '', productCatalog = [], productCategories = [], isSidebarCollapsed = true, pagination, onSearchChange, onStatusChange, purchaseAlert, targetId, onClearTargetId, initialStatus, prefillDoc, onPrefillHandled, onApprovedToReceipt }: Props) {
   const { canPerform, user } = useAuth();
+  const { units: measureUnits } = useProductCatalogOptions();
   const { data: cancellationRows } = useOrderCancellations('PURCHASE_ORDER');
   const annulledOrderIds = new Set((cancellationRows || []).filter((row) => row.status === 'APPROVED').map((row) => row.documentId));
   // Función por empresa: amarra la compra con las ventas mediante el código de pedido que da el proveedor.
@@ -1099,6 +1102,10 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
   const [cancelLoading, setCancelLoading] = useState(false);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<any[]>([]);
+  const purchaseItemAllowsFractions = (item: any) => {
+    const unit = item?.unit || products.find((product) => String(product?.id) === String(item?.productId))?.unit;
+    return unitAllowsFractions(unit, measureUnits);
+  };
   const importProductIndex = useMemo(() => buildImportProductIndex(products), [products]);
   const [categories, setCategories] = useState<any[]>([]);
   const [purchasePriceLists, setPurchasePriceLists] = useState<Array<{ code: string; name: string }>>([]);
@@ -2841,6 +2848,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       />
         <PurchaseImportPreview
           rows={importData}
+          products={products}
           fileName={importFileName}
           isSidebarCollapsed={isSidebarCollapsed}
           importing={importing}
@@ -3331,9 +3339,10 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                         disabled={!canEditOrderItems}
                         type="number"
                         min="0"
-                        step="1"
-                        inputMode="numeric"
-                        value={formatInputInteger(item.quantity)}
+                        step={purchaseItemAllowsFractions(item) ? 'any' : '1'}
+                        numericKind={purchaseItemAllowsFractions(item) ? 'decimal' : 'integer'}
+                        inputMode={purchaseItemAllowsFractions(item) ? 'decimal' : 'numeric'}
+                        value={item.quantity ?? ''}
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
                         className="h-8 text-xs text-right"
                         placeholder="0"

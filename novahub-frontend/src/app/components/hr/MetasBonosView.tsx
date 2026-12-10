@@ -1,3 +1,4 @@
+import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useState } from 'react';
 import { Archive, Award, CheckCircle2, Loader2, Pencil, Plus, RotateCcw, Target, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -205,7 +206,7 @@ function EntriesDialog({ goal, onClose, onSaved }: { goal: Goal; onClose: () => 
       <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader><DialogTitle>Registrar avance</DialogTitle><DialogDescription>{goal.title}: el avance se suma al de los registros anteriores.</DialogDescription></DialogHeader>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Cantidad" htmlFor="entry-value"><input id="entry-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} className={cn(controlClass, 'w-32')} /></Field>
+          <Field label="Cantidad" htmlFor="entry-value"><FormattedNumericInput id="entry-value"  value={value} onChange={(e) => setValue(e.target.value)} className={cn(controlClass, 'w-32')} /></Field>
           <Field label="Nota (opcional)" htmlFor="entry-note" className="min-w-40 flex-1"><input id="entry-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={controlClass} /></Field>
           <Button type="button" onClick={() => void save()} disabled={busy || !value || Number(value) === 0}>{busy && <Loader2 className="size-4 animate-spin" />}Agregar</Button>
         </div>
@@ -284,9 +285,9 @@ function GoalDialog({ goal, people, departments, onClose, onSaved }: { goal: Goa
         <fieldset className="rounded-xl border border-border p-3">
           <legend className="px-1 text-[12px] font-semibold">Niveles{isAmount ? ` (en ${currency})` : ''}</legend>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Mínima (opcional)" htmlFor="goal-min" hint="Lo mínimo aceptable."><input id="goal-min" type="number" min={0} value={minValue} onChange={(e) => setMinValue(e.target.value)} className={controlClass} /></Field>
-            <Field label="Meta" htmlFor="goal-target" required hint="Lo que se espera."><input id="goal-target" type="number" min={0} value={targetValue} onChange={(e) => setTargetValue(e.target.value)} className={controlClass} /></Field>
-            <Field label="Ambiciosa (opcional)" htmlFor="goal-stretch" hint="El mejor escenario."><input id="goal-stretch" type="number" min={0} value={stretchValue} onChange={(e) => setStretchValue(e.target.value)} className={controlClass} /></Field>
+            <Field label="Mínima (opcional)" htmlFor="goal-min" hint="Lo mínimo aceptable."><FormattedNumericInput id="goal-min"  min={0} value={minValue} onChange={(e) => setMinValue(e.target.value)} className={controlClass} /></Field>
+            <Field label="Meta" htmlFor="goal-target" required hint="Lo que se espera."><FormattedNumericInput id="goal-target"  min={0} value={targetValue} onChange={(e) => setTargetValue(e.target.value)} className={controlClass} /></Field>
+            <Field label="Ambiciosa (opcional)" htmlFor="goal-stretch" hint="El mejor escenario."><FormattedNumericInput id="goal-stretch"  min={0} value={stretchValue} onChange={(e) => setStretchValue(e.target.value)} className={controlClass} /></Field>
           </div>
           {isAmount && <Field label="Moneda" htmlFor="goal-currency" className="mt-3 w-28"><input id="goal-currency" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} className={controlClass} /></Field>}
         </fieldset>
@@ -301,7 +302,7 @@ function GoalDialog({ goal, people, departments, onClose, onSaved }: { goal: Goa
                 return (
                   <li key={level} className="flex flex-wrap items-center gap-3">
                     <span className="w-24 text-[12px] font-semibold">{GOAL_LEVEL_LABEL[level]}</span>
-                    <input type="number" min={0} aria-label={`Bono del nivel ${GOAL_LEVEL_LABEL[level]}`} placeholder="Sin bono" disabled={unavailable} value={unavailable ? '' : rules[level].amount} onChange={(e) => setRules((current) => ({ ...current, [level]: { ...current[level], amount: e.target.value } }))} className={cn(controlClass, 'w-32')} />
+                    <FormattedNumericInput  min={0} aria-label={`Bono del nivel ${GOAL_LEVEL_LABEL[level]}`} placeholder="Sin bono" disabled={unavailable} value={unavailable ? '' : rules[level].amount} onChange={(e) => setRules((current) => ({ ...current, [level]: { ...current[level], amount: e.target.value } }))} className={cn(controlClass, 'w-32')} />
                     <label className="flex items-center gap-2 text-[12px]"><Switch checked={rules[level].requiresApproval} onCheckedChange={(value) => setRules((current) => ({ ...current, [level]: { ...current[level], requiresApproval: value } }))} disabled={unavailable} />Pide aprobación</label>
                     {unavailable && <span className="text-[11px] text-muted-foreground">Define primero ese nivel.</span>}
                   </li>

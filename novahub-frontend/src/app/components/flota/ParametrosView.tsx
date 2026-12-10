@@ -62,7 +62,7 @@ function SettingsForm({ initial }: { initial: FleetSettings }) {
     >
       {error && <div className="mb-3"><ErrorState message={error} /></div>}
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Precio del diésel (por galón)" htmlFor="fl-diesel" hint="Operaciones asume el flete a precio de bomba."><Input id="fl-diesel" inputMode="decimal" disabled={!canEdit} value={diesel} onChange={(event) => setDiesel(event.target.value)} /></Field>
+        <Field label="Precio del diésel (por galón)" htmlFor="fl-diesel" hint="Operaciones asume el flete a precio de bomba."><Input id="fl-diesel" inputMode="decimal" disabled={!canEdit} value={diesel} onChange={(event) => setDiesel(event.target.value)}  currencyPrecision/></Field>
         <Field label="Factor de kilómetros" htmlFor="fl-factor" hint="Para derivar la tarifa a partir de los km."><Input id="fl-factor" inputMode="decimal" disabled={!canEdit} value={factor} onChange={(event) => setFactor(event.target.value)} /></Field>
         <Field label="Rendimiento por defecto (km por galón)" htmlFor="fl-kmg"><Input id="fl-kmg" inputMode="decimal" disabled={!canEdit} value={kmPerGallon} onChange={(event) => setKmPerGallon(event.target.value)} /></Field>
       </div>

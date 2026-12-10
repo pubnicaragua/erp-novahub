@@ -1,3 +1,4 @@
+import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Send, Star } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -164,7 +165,7 @@ function AskDialog({ people, onClose, onDone }: { people: PersonOption[]; onClos
         </DialogHeader>
         <Field label="Tiempo para responder (minutos)" htmlFor="ask-minutes" hint={unlimited ? 'Sin límite: la responden cuando puedan durante el día; nunca cuenta como tardía.' : 'Si no responden en ese tiempo se avisa a su supervisor.'}>
           <div className="flex flex-wrap items-center gap-3">
-            <input id="ask-minutes" type="number" min={1} max={240} value={unlimited ? '' : minutes} disabled={unlimited} onChange={(e) => setMinutes(e.target.value)} className={cn(controlClass, 'w-28')} />
+            <FormattedNumericInput id="ask-minutes"  min={1} max={240} value={unlimited ? '' : minutes} disabled={unlimited} onChange={(e) => setMinutes(e.target.value)} className={cn(controlClass, 'w-28')} />
             <label className="flex cursor-pointer items-center gap-2 text-[13px]"><input type="checkbox" checked={unlimited} onChange={(e) => setMinutes(e.target.checked ? '0' : '10')} />Sin límite de tiempo</label>
           </div>
         </Field>

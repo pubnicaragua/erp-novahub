@@ -120,6 +120,19 @@ export const loanInstallmentsService = {
   pay: (id: string, data: { date?: string; paymentMethod?: string; bankAccountId?: string }) => api.post<any>(`/financials/loan-installments/${id}/pay`, data),
 };
 
+export const supplierLoansService = {
+  getAll: (params?: { branchId?: string; status?: string; supplierId?: string; search?: string }, signal?: AbortSignal) =>
+    api.get<any[]>('/financials/supplier-loans', { params: params as any, signal }),
+  getSuppliers: (signal?: AbortSignal) => api.get<Array<{ id: string; code: string; name: string; isCreditor: boolean }>>('/financials/supplier-loans/suppliers', { signal }),
+  getPayables: (params?: { branchId?: string }, signal?: AbortSignal) =>
+    api.get<any[]>('/financials/supplier-loans/payables', { params: params as any, signal }),
+  create: (data: any) => api.post<any>('/financials/supplier-loans', data),
+  approve: (id: string) => api.post<any>(`/financials/supplier-loans/${id}/approve`, {}),
+  disburse: (id: string) => api.post<any>(`/financials/supplier-loans/${id}/disburse`, {}),
+  pay: (installmentId: string, data: { amount?: number; principalAmount?: number; interestAmount?: number; paidAt?: string; paymentMethod: string; bankAccountId?: string; idempotencyKey: string }) =>
+    api.post<any>(`/financials/supplier-loans/installments/${installmentId}/pay`, data),
+};
+
 export const recurringIncomesService = {
   getAll: (filters?: ApiFilters, signal?: AbortSignal) => api.get<PaginatedResponse<any>>('/financials/recurring-incomes', { params: filters as any, signal }),
   create: (data: any) => api.post<any>('/financials/recurring-incomes', data),

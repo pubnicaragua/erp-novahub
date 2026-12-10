@@ -62,6 +62,7 @@ import { TripCostBlock } from '../flota/TripCostBlock';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
 import { cajaService } from '../../services/caja.service';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface EstimacionesViewProps {
   data: Estimate[];
@@ -114,6 +115,7 @@ const actionButtonClass = 'text-muted-foreground hover:bg-muted/40 hover:text-mu
 const actionIconClass = 'size-4 text-muted-foreground';
 
 export function EstimacionesView({ data, summaryData, summaryLoading, summaryError, loading: _loading, onRefresh, onConvertedToOrder, onConvertedToInvoice, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, selectedBranchId = '', salesAlert }: EstimacionesViewProps) {
+  const { units: measureUnits } = useProductCatalogOptions();
   const { user, canPerform } = useAuth();
   const { themeConfig } = useTheme();
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, toBaseAmount } = useCurrency();
@@ -1115,7 +1117,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                       const tAmount = calculateGlobalTaxAmount(localDoc?.items || [], newRate, localRates.tRate);
                       const newTotal = base + tAmount + additionalChargesTotal();
                       handleUpdate(localDoc!.id, { discountAmount: dAmount, taxAmount: tAmount, total: newTotal });
-                    }} className="w-16 h-8 text-right font-bold text-rose-500 bg-transparent" currencyPrecision /> : null} {pricingMode === 'global' && <span className="ml-1 text-xs font-black">%</span>}</div>
+                    }} className="w-16 h-8 text-right font-bold text-rose-500 bg-transparent" /> : null} {pricingMode === 'global' && <span className="ml-1 text-xs font-black">%</span>}</div>
                     <span className="min-w-[7.5rem] text-right tabular-nums">-{localDoc?.currency === 'USD' ? '$' : 'C$'} {formatSalesAmount(localDoc?.discountAmount)}</span>
                   </div>
                 </div>
@@ -1359,7 +1361,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                           const recalculated = recalcIndividualTotals(nextItems);
                           setLocalDoc({ ...localDoc, ...recalculated });
                           void handleUpdate(localDoc!.id, recalculated as any);
-                        }} className="w-full pr-6 text-left text-xs" currencyPrecision />
+                        }} className="w-full pr-6 text-left text-xs" />
                         <span className="pointer-events-none absolute right-2 text-[10px] text-muted-foreground">%</span>
                       </label>
                     </div>
@@ -1368,6 +1370,8 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                     <Input
                       type="number"
                       min="0"
+                      step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
+                      numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                       value={Number(item.quantity) || ''}
                       placeholder="0"
                       onChange={(e) => {

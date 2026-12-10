@@ -5,7 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
 import { Badge } from '../ui/badge'
 import { useCurrency } from '../../contexts/CurrencyContext'
 import { useAuth } from '../../contexts/AuthContext'
+import { useBranchScope } from '../../hooks/useBranchScope'
 import { sourceDocumentsService } from '../../services/finanzas.service'
+import { SupplierLoanPayablesPanel } from './SupplierLoansView'
 import { toast } from '@/app/services/toast'
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell,
@@ -19,6 +21,7 @@ const COLORS = ['#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#3b82f6']
 export function FinancePayablesView() {
   const { displayCurrency, displayMode, valuationMode, valuationModeSuffix, formatCurrentAmount, convertAmount, convertCurrentAmount, formatExplicitAmount } = useCurrency()
   const { user, canPerform } = useAuth()
+  const { selectedBranchId } = useBranchScope()
   const canReadPurchases = canPerform('PURCHASES', 'view')
     || canPerform('FINANCIAL_PAYABLES', 'view')
     || canPerform('FINANCIAL', 'view')
@@ -216,6 +219,7 @@ export function FinancePayablesView() {
           )}
         </CardContent>
       </Card>
+      <SupplierLoanPayablesPanel branchId={selectedBranchId} />
     </div>
   )
 }

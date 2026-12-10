@@ -1037,7 +1037,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
                     onChange={(e) => setManualTax(parseFloat(e.target.value) || 0)}
                     placeholder="0.00"
                     className="h-7 w-28 text-right font-mono text-xs"
-                  />
+                   currencyPrecision/>
                 </div>
               </div>
 

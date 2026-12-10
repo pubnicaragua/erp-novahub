@@ -39,7 +39,7 @@ export function MovementCostEditor({ movement, onSaved }: { movement: any; onSav
     <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs">
       <p className="text-[10px] font-black uppercase tracking-wider text-primary">Corregir costo</p>
       <label className="block font-semibold">Costo unitario sin IVA (C$)
-        <Input type="number" min={0} step="any" value={cost} onChange={(event) => setCost(event.target.value)} className="mt-1 h-9" disabled={saving} />
+        <Input type="number" min={0} step="any" value={cost} onChange={(event) => setCost(event.target.value)} className="mt-1 h-9" disabled={saving}  currencyPrecision/>
       </label>
       <label className="block font-semibold">Motivo
         <Input value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} className="mt-1 h-9" disabled={saving} placeholder="Ej.: factura del proveedor" />

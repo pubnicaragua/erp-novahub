@@ -1,3 +1,4 @@
+import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useState } from 'react';
 import { Loader2, Send } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -68,7 +69,7 @@ export function CheckinResponseForm({ prompt, tasks, timeZone, onDone }: { promp
             <button key={choice.minutes} type="button" role="radio" aria-checked={custom === '' && remaining === choice.minutes} onClick={() => { setRemaining(choice.minutes); setCustom(''); }}
               className={cn('rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition', custom === '' && remaining === choice.minutes ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted/50')}>{choice.label}</button>
           ))}
-          <input type="number" min={0} max={1440} value={custom} onChange={(e) => { setCustom(e.target.value); setRemaining(null); }} placeholder="Otro (min)" aria-label="Otro tiempo en minutos" className={cn(controlClass, 'w-28')} />
+          <FormattedNumericInput  min={0} max={1440} value={custom} onChange={(e) => { setCustom(e.target.value); setRemaining(null); }} placeholder="Otro (min)" aria-label="Otro tiempo en minutos" className={cn(controlClass, 'w-28')} />
         </div>
       </div>
       <Field label="¿Algo te frena? (opcional)" htmlFor="checkin-blockers">

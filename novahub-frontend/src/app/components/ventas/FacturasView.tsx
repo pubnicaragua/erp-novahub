@@ -76,6 +76,7 @@ import { PoketAppToAppDialog } from './PoketAppToAppDialog';
 import { getAvailableSalesStock, getSingleSalesVariant } from '../../utils/sales-stock';
 import { SalesVariantSelect } from './SalesVariantSelect';
 import { SalesProductPicker, type SalesCatalogItem } from './SalesProductPicker';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 import { SalesCustomerActionButton } from './SalesCustomerActionButton';
 import { getCustomerDebtAmount, getCustomerFavorAmount, getMaximumCustomerFavorToApply } from '../../utils/customerBalance';
 import { printThermalPaymentTicket } from '../../utils/thermalPaymentTicket';
@@ -227,6 +228,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     toBaseAmount,
   } = useCurrency();
   const { user, canPerform } = useAuth();
+  const { units: measureUnits } = useProductCatalogOptions();
   const cashAvailabilityQuery = useQuery({
     queryKey: ['sales', 'open-cash-availability', user?.clientTenantId || user?.tenantId],
     queryFn: async () => {
@@ -2473,7 +2475,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                 <div className="grid gap-3 rounded-2xl border border-border/50 p-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="invoice-credit-limit">Límite de crédito del cliente ({creditCustomerOf(creditInvoice)?.creditLimitCurrency === 'USD' ? '$' : 'C$'})</Label>
-                    <Input id="invoice-credit-limit" type="number" min="0" step="0.01" value={creditNewLimit} onChange={(event) => setCreditNewLimit(event.target.value)} />
+                    <Input id="invoice-credit-limit" type="number" min="0" step="0.01" value={creditNewLimit} onChange={(event) => setCreditNewLimit(event.target.value)} currencyPrecision />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="invoice-credit-days">Plazo del cliente (días)</Label>
@@ -2521,7 +2523,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                   </div>
                   {creditInterestMode !== 'NONE' && <div className="space-y-1.5">
                     <Label htmlFor="invoice-credit-interest" className="flex items-end leading-tight sm:min-h-10">{creditInterestMode === 'PERCENTAGE' ? 'Porcentaje sobre el saldo (%)' : 'Interés fijo'}</Label>
-                    <Input id="invoice-credit-interest" type="number" min="0" step="0.01" max={creditInterestMode === 'PERCENTAGE' ? 100 : undefined} value={creditInterestValue} onChange={(event) => setCreditInterestValue(event.target.value)} />
+                    <Input id="invoice-credit-interest" type="number" min="0" step="0.01" max={creditInterestMode === 'PERCENTAGE' ? 100 : undefined} value={creditInterestValue} onChange={(event) => setCreditInterestValue(event.target.value)} currencyPrecision={creditInterestMode !== 'PERCENTAGE'} />
                   </div>}
                 </div>
                 <p className="text-[10px] text-muted-foreground">El interés se calcula una sola vez sobre el saldo trasladado. El saldo original de la factura no cambia.</p>
@@ -2718,7 +2720,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                         }))}
                       />
                       <div>
-                        <Input type="number" min="0.01" step="0.01" value={line.amount || ''} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value) || 0, Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} autoFocus={index === 0} placeholder="Monto" className="h-9 text-xs tabular-nums" />
+                        <Input type="number" min="0.01" step="0.01" value={line.amount || ''} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value) || 0, Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} autoFocus={index === 0} placeholder="Monto" className="h-9 text-xs tabular-nums"  currencyPrecision/>
                       </div>
                     </div>
                     {(salesAccountingRequired || salesFinanceEnabled) && isBankPaymentMethod(line.method, true) && <BankAccountSelect currency={line.currency} className="mt-2" allowUnlinked={!salesAccountingRequired && salesFinanceEnabled} required={salesAccountingRequired} endpoint="/bank-accounts/payment-options" value={line.bankAccountId} onChange={(bankAccountId) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, bankAccountId } : item))} onAccountSelect={(account) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, cardCommissionPercent: account?.cardCommissionPercent || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(item.amount || 0), account?.cardCommissionPercent || 0) : 0, cardCommissionAccountId: account?.cardCommissionAccountId || undefined } : item))} label={salesAccountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
@@ -3172,7 +3174,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                       const newRate = Number(e.target.value); setLocalRates(p => ({ ...p, dRate: newRate }));
                       const calc = recalcTotals(localDoc?.items || [], newRate, localRates.tRate);
                       setLocalDoc({ ...localDoc, ...calc });
-                     }} className="w-16 h-8 text-right font-bold text-rose-500 bg-transparent" disabled={isInvoiceLocked} currencyPrecision /> : null} {pricingMode === 'global' && <span className="ml-1 text-xs font-black">%</span>}</div>
+                     }} className="w-16 h-8 text-right font-bold text-rose-500 bg-transparent" disabled={isInvoiceLocked} /> : null} {pricingMode === 'global' && <span className="ml-1 text-xs font-black">%</span>}</div>
                     <span className="min-w-[7.5rem] text-right tabular-nums">-{localDoc?.currency === 'USD' ? '$' : 'C$'} {formatSalesAmount(localDoc?.discountAmount)}</span>
                   </div></div>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"><span className="text-muted-foreground">IVA global</span>
@@ -3467,13 +3469,13 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                           const recalculated = recalcTotals(nextItems, 0, 0);
                           setLocalDoc({ ...localDoc, ...recalculated });
                           if (!isCreating) void handleUpdate(localDoc!.id, recalculated as any);
-                        }} className="h-8 w-full rounded-md border border-input bg-background pr-6 text-left text-xs" disabled={isInvoiceLocked} currencyPrecision />
+                        }} className="h-8 w-full rounded-md border border-input bg-background pr-6 text-left text-xs" disabled={isInvoiceLocked} />
                         <span className="pointer-events-none absolute right-2 text-[10px] text-muted-foreground">%</span>
                       </label>
                     </div>
                   )}
                   <div className="min-w-0 xl:col-span-1">
-                    <Input type="number" min="0" max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} value={Number(item.quantity) || ''} placeholder="0"
+                    <Input type="number" min="0" max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="0"
                       onChange={(e) => {
                         let newQty = Number(e.target.value);
                         const p = findProductForItem(item);

@@ -275,7 +275,7 @@ export function DinicoFormButton(props: Props) {
                 <div className="grid grid-cols-2 gap-2">
                   <label className="col-span-2 block text-xs font-semibold">Recibí de<Input value={current.customer} onChange={(event) => saveEdits({ ...edits, customer: event.target.value })} className="mt-1 h-9" /></label>
                   <label className="col-span-2 block text-xs font-semibold">En concepto de<Input value={current.concept} onChange={(event) => saveEdits({ ...edits, concept: event.target.value })} className="mt-1 h-9" /></label>
-                  <label className="block text-xs font-semibold">Monto<Input type="number" step="0.01" value={current.amount} onChange={(event) => saveEdits({ ...edits, amount: Number(event.target.value) })} className="mt-1 h-9" /></label>
+                  <label className="block text-xs font-semibold">Monto<Input type="number" step="0.01" value={current.amount} onChange={(event) => saveEdits({ ...edits, amount: Number(event.target.value) })} className="mt-1 h-9"  currencyPrecision/></label>
                   <label className="block text-xs font-semibold">Moneda
                     <NativeSelect value={String(current.currency).toUpperCase() === 'USD' ? 'USD' : 'NIO'} onChange={(event) => saveEdits({ ...edits, currency: event.target.value })} className="mt-1 h-9"><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (U$)</option></NativeSelect>
                   </label>

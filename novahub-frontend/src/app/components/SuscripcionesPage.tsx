@@ -855,7 +855,7 @@ export function SuscripcionesPage({ activeSubModule, onSubModuleChange, isSideba
                           className="bg-muted/10 border-border/50 h-11 rounded-xl mt-1"
                           value={tenantForm.customPrice || ''}
                           onChange={e => setTenantForm({...tenantForm, customPrice: e.target.value})}
-                        />
+                         currencyPrecision/>
                       </div>
                     )}
                     
@@ -964,7 +964,7 @@ export function SuscripcionesPage({ activeSubModule, onSubModuleChange, isSideba
                   className="bg-muted/10 border-border/50 pl-9"
                   value={requestForm.price}
                   onChange={e => setRequestForm({...requestForm, price: Number(e.target.value)})}
-                />
+                 currencyPrecision/>
               </div>
               <p className="text-[10px] text-muted-foreground italic">Este precio será comunicado al cliente en su facturación.</p>
             </div>

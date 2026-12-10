@@ -1,3 +1,4 @@
+import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useState } from 'react';
 import { Loader2, Settings2, UserCog } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,8 +59,8 @@ function ConfigForm({ config }: { config: CheckinConfig }) {
       <div className={cn('grid gap-4 sm:grid-cols-2 xl:grid-cols-4', !draft.enabled && 'opacity-70')}>
         <Field label="Primera pregunta" htmlFor="cfg-start"><input id="cfg-start" type="time" value={draft.startTime} onChange={(e) => set('startTime', e.target.value)} disabled={busy} className={controlClass} /></Field>
         <Field label="Última pregunta" htmlFor="cfg-end"><input id="cfg-end" type="time" value={draft.endTime} onChange={(e) => set('endTime', e.target.value)} disabled={busy} className={controlClass} /></Field>
-        <Field label="Cada cuántos minutos" htmlFor="cfg-interval" hint="De 5 a 480. Cada hora = 60."><input id="cfg-interval" type="number" min={5} max={480} value={draft.intervalMinutes} onChange={(e) => set('intervalMinutes', Number(e.target.value))} disabled={busy} className={controlClass} /></Field>
-        <Field label="Tiempo para responder (minutos)" htmlFor="cfg-response" hint="De 1 a 240. Escribe 0 para que no tengan límite de tiempo. Puedes cambiarlo por persona o al preguntar."><input id="cfg-response" type="number" min={0} max={240} value={draft.responseMinutes} onChange={(e) => set('responseMinutes', Number(e.target.value))} disabled={busy} className={controlClass} /></Field>
+        <Field label="Cada cuántos minutos" htmlFor="cfg-interval" hint="De 5 a 480. Cada hora = 60."><FormattedNumericInput id="cfg-interval"  min={5} max={480} value={draft.intervalMinutes} onChange={(e) => set('intervalMinutes', Number(e.target.value))} disabled={busy} className={controlClass} /></Field>
+        <Field label="Tiempo para responder (minutos)" htmlFor="cfg-response" hint="De 1 a 240. Escribe 0 para que no tengan límite de tiempo. Puedes cambiarlo por persona o al preguntar."><FormattedNumericInput id="cfg-response"  min={0} max={240} value={draft.responseMinutes} onChange={(e) => set('responseMinutes', Number(e.target.value))} disabled={busy} className={controlClass} /></Field>
         <Field label="Pausa: desde (opcional)" htmlFor="cfg-break-start" hint="Sin preguntas durante la pausa."><input id="cfg-break-start" type="time" value={draft.breakStart ?? ''} onChange={(e) => set('breakStart', e.target.value || null)} disabled={busy} className={controlClass} /></Field>
         <Field label="Pausa: hasta" htmlFor="cfg-break-end"><input id="cfg-break-end" type="time" value={draft.breakEnd ?? ''} onChange={(e) => set('breakEnd', e.target.value || null)} disabled={busy} className={controlClass} /></Field>
         <Field label="A quién se pregunta" htmlFor="cfg-audience" className="sm:col-span-2">
@@ -138,8 +139,8 @@ function UserSettingRow({ user, setting, audience }: { user: { id: string; name:
         <Switch checked={enabled} onCheckedChange={setEnabled} disabled={busy} aria-label={`Preguntar a ${user.name}`} />
         <span className="min-w-0 break-words">{user.name}<span className="block text-[11px] font-normal text-muted-foreground">{user.email}</span></span>
       </label>
-      <Field label="Cada (min)" className="w-24"><input type="number" min={5} max={480} placeholder="Igual" value={interval} onChange={(e) => setIntervalValue(e.target.value)} disabled={busy || !enabled} className={controlClass} aria-label={`Intervalo de ${user.name} en minutos`} /></Field>
-      <Field label="Responder en (min, 0 = sin límite)" className="w-40"><input type="number" min={0} max={240} placeholder="Igual" value={response} onChange={(e) => setResponse(e.target.value)} disabled={busy || !enabled} className={controlClass} aria-label={`Minutos para responder de ${user.name}`} /></Field>
+      <Field label="Cada (min)" className="w-24"><FormattedNumericInput  min={5} max={480} placeholder="Igual" value={interval} onChange={(e) => setIntervalValue(e.target.value)} disabled={busy || !enabled} className={controlClass} aria-label={`Intervalo de ${user.name} en minutos`} /></Field>
+      <Field label="Responder en (min, 0 = sin límite)" className="w-40"><FormattedNumericInput  min={0} max={240} placeholder="Igual" value={response} onChange={(e) => setResponse(e.target.value)} disabled={busy || !enabled} className={controlClass} aria-label={`Minutos para responder de ${user.name}`} /></Field>
       <Button type="button" size="sm" disabled={!changed || busy} onClick={() => void save()}>{busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Guardar</Button>
       {setting && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void reset()}>Quitar ajuste</Button>}
     </li>

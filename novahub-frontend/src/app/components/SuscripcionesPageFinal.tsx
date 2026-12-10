@@ -548,7 +548,7 @@ export function SuscripcionesPageFinal() {
             </div>
             <div className="space-y-2">
               <Label>Precio Mensual (USD)</Label>
-              <Input type="number" value={moduleForm.price} onChange={e => setModuleForm({...moduleForm, price: Number(e.target.value)})} />
+              <Input type="number" value={moduleForm.price} onChange={e => setModuleForm({...moduleForm, price: Number(e.target.value)})}  currencyPrecision/>
             </div>
             <div className="space-y-2">
               <Label>Notas</Label>

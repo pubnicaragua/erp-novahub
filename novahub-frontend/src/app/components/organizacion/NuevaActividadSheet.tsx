@@ -1,3 +1,4 @@
+import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, CalendarDays, ListTodo, Loader2 } from 'lucide-react';
@@ -292,7 +293,7 @@ function NuevaActividadForm({ onOpenChange, initialKind, initialDate, timezone, 
                     </NativeSelect>
                   </Field>
                   <Field label="Tiempo estimado (minutos, opcional)" htmlFor="org-estimate" hint="Se compara con el tiempo realmente registrado para medir qué tareas tardan más de lo previsto.">
-                    <input id="org-estimate" type="number" min={1} max={100000} step={1} inputMode="numeric" className={controlClass} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
+                    <FormattedNumericInput id="org-estimate"  min={1} max={100000} step={1} inputMode="numeric" className={controlClass} value={estimate} onChange={(e) => setEstimate(e.target.value)} />
                   </Field>
                   {canListCustomers && (
                     <Field label="Cliente (opcional)" htmlFor="org-customer" hint="Asocia la tarea a un cliente existente.">

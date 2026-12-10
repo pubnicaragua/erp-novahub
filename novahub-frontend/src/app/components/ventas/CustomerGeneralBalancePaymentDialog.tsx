@@ -129,7 +129,7 @@ function CustomerGeneralBalancePaymentForm({ target, open, onOpenChange, onPaid 
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="force-sales-general-payment-amount">Monto ({baseCurrency})</Label>
-              <Input id="force-sales-general-payment-amount" type="number" min="0.01" max={balanceInBaseCurrency} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" />
+              <Input id="force-sales-general-payment-amount" type="number" min="0.01" max={balanceInBaseCurrency} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal"  currencyPrecision/>
             </div>
           </div>
           {(accountingRequired || financeEnabled) && isBankMethod && <BankAccountSelect currency={baseCurrency} allowUnlinked={!accountingRequired && financeEnabled} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco de destino (opcional)'} />}

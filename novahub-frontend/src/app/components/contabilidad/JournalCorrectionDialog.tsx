@@ -98,8 +98,8 @@ export function JournalCorrectionDialog({ journal, accountOptions, onClose, onDo
                 options={accountOptions} value={row.accountId} onChange={(value) => update(row.key, { accountId: value })} className="h-9"
                 placeholder="Elige la cuenta" searchPlaceholder="Buscar por nombre o código..." emptyMessage="Sin cuentas coincidentes" ariaLabel={`Cuenta de la línea ${index + 1}`}
               />
-              <Input aria-label={`Debe de la línea ${index + 1}`} type="number" inputMode="decimal" min="0" step="0.01" className="h-9 text-right" value={row.debit} onChange={(event) => setDebit(row.key, event.target.value)} placeholder="0.00" />
-              <Input aria-label={`Haber de la línea ${index + 1}`} type="number" inputMode="decimal" min="0" step="0.01" className="h-9 text-right" value={row.credit} onChange={(event) => setCredit(row.key, event.target.value)} placeholder="0.00" />
+              <Input aria-label={`Debe de la línea ${index + 1}`} type="number" inputMode="decimal" min="0" step="0.01" className="h-9 text-right" value={row.debit} onChange={(event) => setDebit(row.key, event.target.value)} placeholder="0.00"  currencyPrecision/>
+              <Input aria-label={`Haber de la línea ${index + 1}`} type="number" inputMode="decimal" min="0" step="0.01" className="h-9 text-right" value={row.credit} onChange={(event) => setCredit(row.key, event.target.value)} placeholder="0.00"  currencyPrecision/>
               <Button type="button" variant="ghost" size="icon" className="size-9" onClick={() => removeRow(row.key)} disabled={rows.length <= 2} title="Quitar línea" aria-label={`Quitar la línea ${index + 1}`}>
                 <Trash2 className="size-4" />
               </Button>

@@ -39,6 +39,7 @@ import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { calculateNextRecurringDate, getMonthlyRecurrenceFactor, RecurrenceScheduleFields, recurrenceFrequencyOptions } from '../ui/RecurrenceScheduleFields';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface Props { data: RecurringSupplierInvoice[]; summaryData?: RecurringSupplierInvoiceSummary; summaryLoading?: boolean; summaryError?: boolean; loading: boolean; onRefresh: () => void; supplierCatalog?: Supplier[]; productCatalog?: any[]; warehouseCatalog?: any[]; pagination?: SalesPaginationControls; onSearchChange?: (value: string) => void; }
 
@@ -132,6 +133,8 @@ function calculateRecurringInvoiceTotals(items: any[]) {
 }
 
 export function FacturasProveedorRecView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, supplierCatalog = [], productCatalog = [], warehouseCatalog = [], pagination, onSearchChange }: Props) {
+  const { units: measureUnits } = useProductCatalogOptions();
+  const itemAllowsFractions = (item: any) => unitAllowsFractions(item?.unit || productCatalog.find((product: any) => String(product.id) === String(item?.productId))?.unit, measureUnits);
   const { canPerform, user } = useAuth();
   const { exchangeRate: globalRate, displayCurrency, displayCurrencyLabel, baseCurrency, displayMode, valuationMode, valuationModeSuffix, formatConvertedAmount, formatCurrentAmount, formatExplicitAmount, convertAmount, convertCurrentAmount, convertDisplayAmount } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
@@ -758,7 +761,7 @@ export function FacturasProveedorRecView({ data, summaryData, summaryLoading, su
                       <div className="min-w-0 xl:col-span-3"><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-foreground">Nombre</p><Input disabled value={snapshot.name} className="h-8 bg-muted/30 text-xs" placeholder="Producto" /></div>
                       <div className="min-w-0 xl:col-span-2"><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-foreground">Categoría</p><Input disabled value={snapshot.category} className="h-8 bg-muted/30 text-xs" placeholder="Sin categoría" /></div>
                       <div className="min-w-0 xl:col-span-1"><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-foreground">Stock actual</p><div className="flex h-8 items-center text-xs font-black tabular-nums text-primary">{snapshot.stock == null ? '—' : Number(snapshot.stock).toLocaleString()}</div></div>
-                      <div className="min-w-0 xl:col-span-2"><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-foreground">Cant.</p><Input disabled={!canEditRecurrence} type="number" min="1" step="1" value={item.quantity ?? 1} onChange={(event) => handleItemChange(idx, 'quantity', event.target.value)} className="h-8 text-xs text-right" /></div>
+                      <div className="min-w-0 xl:col-span-2"><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-foreground">Cant.</p><Input disabled={!canEditRecurrence} type="number" min={itemAllowsFractions(item) ? 0.0000001 : 1} step={itemAllowsFractions(item) ? 'any' : '1'} numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'} value={item.quantity ?? 1} onChange={(event) => handleItemChange(idx, 'quantity', event.target.value)} className="h-8 text-xs text-right" /></div>
                       <div className="min-w-0 xl:col-span-2"><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-foreground">Precio</p><Input disabled={!canEditRecurrence} type="text" inputMode="decimal" min="0" value={item.unitPrice === 0 ? '' : formatDecimalInput(item.unitPrice)} onChange={(event) => handleItemChange(idx, 'unitPrice', event.target.value)} className="h-8 text-xs text-right" currencyPrecision /></div>
                     </div>
                     <div className="mt-3 grid min-w-0 gap-3 border-t border-border/30 pt-3 lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start"><div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-widest text-foreground">Impuestos y retenciones</p><p className="mt-1 text-[10px] text-foreground/70">IVA y retención aplicables a esta línea.</p></div><TaxDetail item={{ ...item, currency: localDoc.currency }} onItemChange={(field, value) => handleItemChange(idx, field, value)} lineTotal={line.lineTotal} currency={localDoc.currency} disabled={!canEditRecurrence} calculatedFieldsReadOnly /></div>

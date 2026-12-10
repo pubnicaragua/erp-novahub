@@ -502,7 +502,7 @@ export function SolicitudesPagoRRHHView({ workflow = 'ACCOUNTING' }: { workflow?
                          onChange={(event) => setConceptPaymentAmounts((current) => ({ ...current, [allocation.id]: event.target.value }))}
                          onBlur={() => setConceptPaymentAmounts((current) => ({ ...current, [allocation.id]: Math.min(outstanding, Math.max(0, Number(current[allocation.id] || 0))).toFixed(getCurrencyDecimalPlaces()) }))}
                          className="h-9 min-w-0 text-right text-xs tabular-nums"
-                       />
+                        currencyPrecision/>
                      </div>
                    );
                  })}

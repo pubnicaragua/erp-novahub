@@ -107,7 +107,7 @@ export function CashDepositDialog({ open, suggestedBankId, onClose, onDone }: Pr
             <div className="space-y-2">
               <Label htmlFor="deposit-amount">Monto ({context.data?.baseCurrency || 'NIO'})</Label>
               <Input id="deposit-amount" data-testid="accounting-deposit-amount" type="number" inputMode="decimal" min="0" step="0.01" autoFocus
-                className="h-11 text-base" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" />
+                className="h-11 text-base" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00"  currencyPrecision/>
             </div>
             <div className="space-y-2">
               <Label htmlFor="deposit-date">Fecha</Label>

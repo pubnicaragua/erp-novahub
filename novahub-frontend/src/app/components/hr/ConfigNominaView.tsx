@@ -335,7 +335,7 @@ export function ConfigNominaView() {
                                 {row.baseKey ? (
                                   <Input type="number" className="w-28 h-8 text-xs text-center mx-auto rounded-lg"
                                     value={(config as any)[row.baseKey]}
-                                    onChange={e => updateConfig({ [row.baseKey!]: Number(e.target.value) } as Partial<PayrollConfigData>)} />
+                                    onChange={e => updateConfig({ [row.baseKey!]: Number(e.target.value) } as Partial<PayrollConfigData>)}  currencyPrecision/>
                                 ) : (
                                   <span className="text-xs font-medium text-muted-foreground">{row.exento ? '—' : String(row.base)}</span>
                                 )}

@@ -5,8 +5,13 @@ import { resolveNumberInputStep } from "../../utils/inputStep";
 import { DateField } from "./DateField";
 import { DateTimePickerField } from "./DateTimePickerField";
 import { MonthField } from "./MonthField";
+import { FormattedNumericInput, type NumericFieldKind } from "./FormattedNumericInput";
 
-type InputProps = React.ComponentProps<"input"> & { currencyPrecision?: boolean; clearable?: boolean };
+type InputProps = React.ComponentProps<"input"> & {
+  currencyPrecision?: boolean;
+  clearable?: boolean;
+  numericKind?: NumericFieldKind;
+};
 
 type SharedDateInputProps = {
   props: InputProps;
@@ -161,9 +166,24 @@ function SharedDateInput({ props, type, forwardedRef }: SharedDateInputProps) {
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, onClick, onWheel, currencyPrecision, clearable, step, ...props }, ref) => {
+  ({ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, step, ...props }, ref) => {
     if (type === 'date' || type === 'datetime-local' || type === 'month') {
-      return <SharedDateInput type={type} props={{ className, type, onClick, onWheel, currencyPrecision, clearable, step, ...props }} forwardedRef={ref} />;
+      return <SharedDateInput type={type} props={{ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, step, ...props }} forwardedRef={ref} />;
+    }
+
+    if (type === 'number' || (currencyPrecision && (type === undefined || type === 'text')) || props.inputMode === 'decimal') {
+      return (
+        <FormattedNumericInput
+          {...props}
+          ref={ref}
+          className={className}
+          currencyPrecision={currencyPrecision}
+          numericKind={numericKind ?? (props.inputMode === 'decimal' ? 'decimal' : undefined)}
+          step={step}
+          onClick={onClick}
+          onWheel={onWheel}
+        />
+      );
     }
 
     const opensNativePicker = type === 'date'

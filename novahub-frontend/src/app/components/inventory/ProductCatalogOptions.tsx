@@ -11,13 +11,18 @@ import { toast } from '@/app/services/toast'
 import { api, getApiErrorMessage } from '../../services/api'
 import { useTenantQuery } from '../../hooks/useTenantQuery'
 
-export interface MeasureUnitOption { value: string; label: string; hidden: boolean }
+export interface MeasureUnitOption { value: string; label: string; hidden: boolean; allowsFractions: boolean }
 export interface ProductClassOption { value: string; label: string; hidden: boolean; units: string[]; presentations: string[] }
 
 const FALLBACK_UNITS: MeasureUnitOption[] = [
   ['unidad', 'Unidad'], ['kilo', 'Kilo'], ['libra', 'Libra'], ['docena', 'Docena'], ['caja', 'Caja'],
   ['litro', 'Litro'], ['galon', 'Galón'], ['metro', 'Metro'], ['par', 'Par'], ['rollo', 'Rollo'], ['pieza', 'Pieza'],
-].map(([value, label]) => ({ value, label, hidden: false }))
+].map(([value, label]) => ({
+  value,
+  label,
+  hidden: false,
+  allowsFractions: ['kilo', 'libra', 'litro', 'galon', 'metro'].includes(value),
+}))
 
 const QUERY_UNITS = ['inventory', 'measure-units']
 const QUERY_CLASSES = ['inventory', 'product-classes']
@@ -36,9 +41,14 @@ export function visibleUnitsFor(units: MeasureUnitOption[], currentValue?: strin
   const current = String(currentValue || '').trim()
   const visible = units.filter((unit) => !unit.hidden || unit.value === current)
   if (current && !visible.some((unit) => unit.value === current)) {
-    return [...visible, { value: current, label: current.charAt(0).toUpperCase() + current.slice(1), hidden: true }]
+    return [...visible, { value: current, label: current.charAt(0).toUpperCase() + current.slice(1), hidden: true, allowsFractions: false }]
   }
   return visible
+}
+
+export function unitAllowsFractions(unitValue: unknown, units: MeasureUnitOption[]): boolean {
+  const normalized = String(unitValue ?? '').trim().toLowerCase()
+  return Boolean(units.find((unit) => unit.value.toLowerCase() === normalized)?.allowsFractions)
 }
 
 export function MeasureUnitItems({ units, current }: { units: MeasureUnitOption[]; current?: string }) {
@@ -118,7 +128,7 @@ export function CatalogOptionsDialog({ open, onOpenChange }: { open: boolean; on
   const addUnit = () => {
     const label = newUnit.trim()
     if (!label) return
-    setDraftUnits((current) => [...current, { value: '', label, hidden: false }])
+    setDraftUnits((current) => [...current, { value: '', label, hidden: false, allowsFractions: false }])
     setNewUnit('')
   }
   const addClass = () => {
@@ -158,8 +168,12 @@ export function CatalogOptionsDialog({ open, onOpenChange }: { open: boolean; on
         <section className="space-y-2">
           <h3 className="text-sm font-bold">Unidades de medida</h3>
           {draftUnits.map((unit, index) => (
-            <div key={`${unit.value}-${index}`} className="flex items-center gap-2">
+            <div key={`${unit.value}-${index}`} className="flex min-w-0 items-center gap-2">
               <Input value={unit.label} onChange={(event) => patchUnit(index, { label: event.target.value })} className={unit.hidden ? 'h-8 text-xs opacity-60' : 'h-8 text-xs'} aria-label="Nombre de la unidad" />
+              <label className="flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+                <input type="checkbox" checked={unit.allowsFractions} onChange={(event) => patchUnit(index, { allowsFractions: event.target.checked })} aria-label={`Permite fracciones en ${unit.label}`} className="size-3.5 accent-primary" />
+                Fracciones
+              </label>
               <Button type="button" variant="outline" size="sm" onClick={() => patchUnit(index, { hidden: !unit.hidden })} title={unit.hidden ? 'Mostrar en los selectores' : 'Ocultar de los selectores'}>
                 {unit.hidden ? <><EyeOff className="mr-1 h-3.5 w-3.5" />Oculta</> : <><Eye className="mr-1 h-3.5 w-3.5" />Visible</>}
               </Button>

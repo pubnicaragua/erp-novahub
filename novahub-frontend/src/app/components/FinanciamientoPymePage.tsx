@@ -328,7 +328,7 @@ function PaymentCalculator() {
           <div className="space-y-1.5">
             <Label className="text-[10px] uppercase font-black tracking-widest">Monto (C$)</Label>
             <Input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))}
-              placeholder="Ingresá el monto" className="h-11 rounded-xl" />
+              placeholder="Ingresá el monto" className="h-11 rounded-xl"  currencyPrecision/>
           </div>
           <div className="space-y-1.5">
             <Label className="text-[10px] uppercase font-black tracking-widest">Plazo (meses)</Label>
@@ -547,19 +547,19 @@ function ApplicationWizard({ tenantId, onBack, onComplete }: { tenantId: string;
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Ingresos mensuales promedio</Label>
-                  <Input type="number" value={form.monthlyRevenue || ''} onChange={(e) => setForm({ ...form, monthlyRevenue: Number(e.target.value) })} placeholder="Ej. 50,000" className="h-11 rounded-xl" />
+                  <Input type="number" value={form.monthlyRevenue || ''} onChange={(e) => setForm({ ...form, monthlyRevenue: Number(e.target.value) })} placeholder="Ej. 50,000" className="h-11 rounded-xl"  currencyPrecision/>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Gastos operativos mensuales</Label>
-                  <Input type="number" value={form.monthlyExpenses || ''} onChange={(e) => setForm({ ...form, monthlyExpenses: Number(e.target.value) })} placeholder="Ej. 30,000" className="h-11 rounded-xl" />
+                  <Input type="number" value={form.monthlyExpenses || ''} onChange={(e) => setForm({ ...form, monthlyExpenses: Number(e.target.value) })} placeholder="Ej. 30,000" className="h-11 rounded-xl"  currencyPrecision/>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Activos totales</Label>
-                  <Input type="number" value={form.totalAssets || ''} onChange={(e) => setForm({ ...form, totalAssets: Number(e.target.value) })} placeholder="Ej. 100,000" className="h-11 rounded-xl" />
+                  <Input type="number" value={form.totalAssets || ''} onChange={(e) => setForm({ ...form, totalAssets: Number(e.target.value) })} placeholder="Ej. 100,000" className="h-11 rounded-xl"  currencyPrecision/>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Pasivos totales</Label>
-                  <Input type="number" value={form.totalLiabilities || ''} onChange={(e) => setForm({ ...form, totalLiabilities: Number(e.target.value) })} placeholder="Ej. 40,000" className="h-11 rounded-xl" />
+                  <Input type="number" value={form.totalLiabilities || ''} onChange={(e) => setForm({ ...form, totalLiabilities: Number(e.target.value) })} placeholder="Ej. 40,000" className="h-11 rounded-xl"  currencyPrecision/>
                 </div>
                 <div className="rounded-2xl bg-muted/30 p-4 border border-border/30">
                   <div className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Patrimonio neto</div>
@@ -567,7 +567,7 @@ function ApplicationWizard({ tenantId, onBack, onComplete }: { tenantId: string;
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Nómina mensual</Label>
-                  <Input type="number" value={form.monthlyPayroll || ''} onChange={(e) => setForm({ ...form, monthlyPayroll: Number(e.target.value) })} placeholder="Ej. 15,000" className="h-11 rounded-xl" />
+                  <Input type="number" value={form.monthlyPayroll || ''} onChange={(e) => setForm({ ...form, monthlyPayroll: Number(e.target.value) })} placeholder="Ej. 15,000" className="h-11 rounded-xl"  currencyPrecision/>
                 </div>
                 <div className="rounded-2xl bg-muted/30 p-4 border border-border/30">
                   <div className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Nivel de endeudamiento</div>
@@ -585,7 +585,7 @@ function ApplicationWizard({ tenantId, onBack, onComplete }: { tenantId: string;
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Monto solicitado (C$)</Label>
-                  <Input type="number" value={form.requestedAmount} onChange={(e) => setForm({ ...form, requestedAmount: Number(e.target.value) })} placeholder="Ej. 100,000" className="h-11 rounded-xl" />
+                  <Input type="number" value={form.requestedAmount} onChange={(e) => setForm({ ...form, requestedAmount: Number(e.target.value) })} placeholder="Ej. 100,000" className="h-11 rounded-xl"  currencyPrecision/>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest">Plazo en meses</Label>

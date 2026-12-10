@@ -81,6 +81,7 @@ import { VoiceSaleComposer } from './VoiceSaleComposer';
 import { SalesImportWizard } from './importacion/SalesImportWizard';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { firstReadable } from '../../utils/displayText';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface CartItem extends PosInvoiceItem {
   productId: string;
@@ -370,9 +371,9 @@ function calculateIndividualLineTotal(item: CartItem) {
   return taxable + tax;
 }
 
-function normalizeQuantity(value: string, fallback: number) {
+function normalizeQuantity(value: string, fallback: number, minimum = MIN_QUANTITY) {
   const quantity = Number(value);
-  return Number.isFinite(quantity) && quantity >= MIN_QUANTITY ? quantity : fallback;
+  return Number.isFinite(quantity) && quantity >= minimum ? quantity : fallback;
 }
 
 function normalizeDiscountPercent(value: string) {
@@ -449,6 +450,7 @@ interface FacturacionCajaViewProps {
 
 export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employees = [] }: FacturacionCajaViewProps) {
   const { formatConvertedAmount: formatCurrency, formatExplicitAmount, displayCurrency, baseCurrency, exchangeRate: globalRate, convertBetweenCurrencies, toBaseAmount } = useCurrency();
+  const { units: measureUnits } = useProductCatalogOptions();
   const { user, canPerform } = useAuth();
   const salesIntegrationQuery = useSalesIntegrationPolicy();
   const salesAccountingRequired = salesIntegrationQuery.data?.accountingRequired ?? true;
@@ -2945,6 +2947,8 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                   <div className="space-y-3" aria-label="Productos y servicios agregados">
                     {cart.map((item) => {
                       const product = productsById.get(item.productId);
+                      const allowsQuantityFractions = unitAllowsFractions((product as any)?.unit || (product as any)?.details?.unit, measureUnits);
+                      const quantityMinimum = allowsQuantityFractions ? 0.0000001 : MIN_QUANTITY;
                       const itemTotal = pricingMode === 'individual' ? calculateIndividualLineTotal(item) : item.lineTotal;
                       return (
                         <article
@@ -3034,7 +3038,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Descuento (%)</Label>
                               {pricingMode === 'individual' ? (
-                                <Input type="number" min={0} max={100} value={item.discount || ''} onChange={(event) => updateCartItemCharges(item.productId, { discount: Number(event.target.value) || 0 }, item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-right text-xs font-mono" placeholder="0" currencyPrecision />
+                                <Input type="number" min={0} max={100} value={item.discount || ''} onChange={(event) => updateCartItemCharges(item.productId, { discount: Number(event.target.value) || 0 }, item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-right text-xs font-mono" placeholder="0" />
                               ) : (
                                 <span className="flex min-h-9 items-center text-xs text-muted-foreground">Global</span>
                               )}
@@ -3042,7 +3046,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
 
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Cantidad</Label>
-                              <Input type="number" value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-center text-xs font-mono" min={1} />
+                              <Input type="number" step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity, quantityMinimum), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-center text-xs font-mono" min={quantityMinimum} />
                             </div>
 
                             <div className="min-w-0 space-y-1.5">
@@ -3531,7 +3535,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                             const nextRate = paymentLineRate(nextCurrency);
                             return { ...item, amount: Number(convertBetweenCurrencies(Number(item.amount || 0), previousCurrency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces())), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: undefined, cardCommissionPercent: 0, cardCommissionAmount: 0, cardCommissionAccountId: undefined };
                           }))} />
-                          <Input type="number" min="0" step="0.01" placeholder={`Monto (${payment.currency || paymentCurrency})`} value={payment.amount || ''} onChange={(event) => setPayments(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value) || 0, Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} />
+                          <Input type="number" min="0" step="0.01" placeholder={`Monto (${payment.currency || paymentCurrency})`} value={payment.amount || ''} onChange={(event) => setPayments(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value) || 0, Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))}  currencyPrecision/>
                           <Button variant="ghost" disabled={payments.length === 1} onClick={() => setPayments(current => current.filter((_, itemIndex) => itemIndex !== index))}>✕</Button>
                         </div>
                         {payment.currency && payment.currency !== paymentCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente pendiente: {formatExplicitAmount(convertBetweenCurrencies(pendingBase, baseCurrency, payment.currency, 1, Number(payment.exchangeRate || globalRate || activeSession.exchangeRateUSD || 1)), payment.currency)}</p>}

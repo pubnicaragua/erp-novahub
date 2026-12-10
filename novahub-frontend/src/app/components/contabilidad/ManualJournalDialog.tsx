@@ -229,11 +229,11 @@ export function ManualJournalDialog({ account, accounts, baseCurrency, exchangeR
               )}
               <div className="space-y-1.5">
                 <Label htmlFor={`manual-journal-debit-${row.key}`} className="sm:sr-only">Debe</Label>
-                <Input id={`manual-journal-debit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.debit} disabled={saving || attempted} onChange={(event) => updateDebit(row, event.target.value)} placeholder={`Debe (${currency})`} aria-label={`Debe de línea ${index + 1} en ${currency}`} />
+                <Input id={`manual-journal-debit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.debit} disabled={saving || attempted} onChange={(event) => updateDebit(row, event.target.value)} placeholder={`Debe (${currency})`} aria-label={`Debe de línea ${index + 1} en ${currency}`}  currencyPrecision/>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`manual-journal-credit-${row.key}`} className="sm:sr-only">Haber</Label>
-                <Input id={`manual-journal-credit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.credit} disabled={saving || attempted} onChange={(event) => updateCredit(row, event.target.value)} placeholder={`Haber (${currency})`} aria-label={`Haber de línea ${index + 1} en ${currency}`} />
+                <Input id={`manual-journal-credit-${row.key}`} type="number" min="0" step="0.01" inputMode="decimal" className="text-right tabular-nums" value={row.credit} disabled={saving || attempted} onChange={(event) => updateCredit(row, event.target.value)} placeholder={`Haber (${currency})`} aria-label={`Haber de línea ${index + 1} en ${currency}`}  currencyPrecision/>
               </div>
               <Button type="button" variant="ghost" size="icon" className="size-10" onClick={() => removeRow(row.key)} disabled={saving || attempted || rows.length <= 2 || index === 0} aria-label={`Quitar línea ${index + 1}`}>
                 <Trash2 className="size-4" />

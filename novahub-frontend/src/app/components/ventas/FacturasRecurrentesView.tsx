@@ -47,6 +47,7 @@ import { normalizeCurrency, type SupportedCurrency } from '../../utils/currency'
 import { normalizeSalesExtraCharges, getSalesExtraChargesPayload, getSalesExtraChargesAmount, getLegacySalesExtraCostFields, type SalesExtraChargeLine } from '../../utils/salesCharges';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { getMonthlyRecurrenceFactor, getRecurrenceFrequencyLabel, RecurrenceScheduleFields, recurrenceFrequencyOptions } from '../ui/RecurrenceScheduleFields';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface FacturasRecurrentesViewProps {
   data: RecurringInvoice[];
@@ -148,6 +149,7 @@ const calculateNextInvoiceDate = (frequency: string, startDate: string, interval
 };
 
 export function FacturasRecurrentesView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, salesAlert }: FacturasRecurrentesViewProps) {
+  const { units: measureUnits } = useProductCatalogOptions();
   const { exchangeRate: globalRate, displayCurrency, displayMode, baseCurrency, formatConvertedAmount, formatExplicitAmount, toBaseAmount } = useCurrency();
   const { user, canPerform } = useAuth();
   const { themeConfig } = useTheme();
@@ -787,7 +789,7 @@ export function FacturasRecurrentesView({ data, summaryData, summaryLoading, sum
                     const dRate = Math.min(100, Math.max(0, Number(event.target.value) || 0));
                     setLocalRates((prev) => ({ ...prev, dRate }));
                     setLocalDoc({ ...localDoc, ...recalcTotals(localDoc.items || [], 'global', { ...localRates, dRate }) });
-                  }} className="h-8 w-16 text-right text-xs" currencyPrecision /><span>%</span></>}
+                  }} className="h-8 w-16 text-right text-xs" /><span>%</span></>}
                   - {formatConvertedAmount(Number(localDoc?.discountAmount || 0), localDoc?.currency || displayCurrency, localDoc?.exchangeRate)}
                 </div></div>
                 <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">IVA</span><div className="flex items-center gap-2">
@@ -916,11 +918,11 @@ export function FacturasRecurrentesView({ data, summaryData, summaryLoading, sum
                         const recalculated = recalcTotals(ni, 'individual');
                         setLocalDoc({ ...localDoc, ...recalculated });
                         if (!isCreating) void handleUpdate(localDoc!.id, recalculated as any);
-                      }} className="w-full pr-6 text-left text-xs" currencyPrecision />
+                      }} className="w-full pr-6 text-left text-xs" />
                       <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">%</span>
                     </div>
                   </div>}
-                  <div className="col-span-1"><Input type="number" min="0" value={Number(item.quantity) || ''} onChange={(e) => {
+                  <div className="col-span-1"><Input type="number" min="0" step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} onChange={(e) => {
                     const ni = [...(localDoc.items || [])]; ni[idx] = { ...ni[idx], quantity: Number(e.target.value), total: Number(e.target.value) * Number(ni[idx].unitPrice || 0) };
                       const calc = recalcTotals(ni); setLocalDoc({ ...localDoc, ...calc }); }} /></div>
                   <div className={cn("col-span-2", pricingMode === 'individual' && "xl:col-span-1")}><Input type="text" value={item.unitPrice === undefined || item.unitPrice === null ? '' : formatSalesAmount(item.unitPrice)} readOnly className="bg-muted/20 text-right" onChange={(e) => {

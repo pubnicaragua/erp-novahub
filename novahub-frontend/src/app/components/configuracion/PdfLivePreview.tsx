@@ -1,3 +1,4 @@
+import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
@@ -135,7 +136,7 @@ export function PdfLivePreview({ sourceUrl, title, isGenerating = false, error =
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-2 py-1.5">
       <div className="flex items-center gap-1" aria-label="Navegación de páginas">
         <Button type="button" variant="ghost" size="icon" className="size-8 cursor-pointer" title="Página anterior" aria-label="Página anterior" onClick={() => setPageNumber(value => Math.max(1, value - 1))} disabled={pageNumber <= 1 || !pageCount}><ChevronLeft className="size-4" /></Button>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="sr-only">Página actual</span><input type="number" min={1} max={pageCount || 1} value={pageNumber} onChange={event => setPageNumber(Math.min(pageCount || 1, Math.max(1, Number(event.target.value) || 1)))} className="h-7 w-12 rounded-md border border-input bg-background px-1 text-center text-xs text-foreground" aria-label="Número de página" disabled={!pageCount} /><span>de {pageCount || '—'}</span></label>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="sr-only">Página actual</span><FormattedNumericInput  min={1} max={pageCount || 1} value={pageNumber} onChange={event => setPageNumber(Math.min(pageCount || 1, Math.max(1, Number(event.target.value) || 1)))} className="h-7 w-12 rounded-md border border-input bg-background px-1 text-center text-xs text-foreground" aria-label="Número de página" disabled={!pageCount} /><span>de {pageCount || '—'}</span></label>
         <Button type="button" variant="ghost" size="icon" className="size-8 cursor-pointer" title="Página siguiente" aria-label="Página siguiente" onClick={() => setPageNumber(value => Math.min(pageCount, value + 1))} disabled={pageNumber >= pageCount || !pageCount}><ChevronRight className="size-4" /></Button>
       </div>
       <div className="flex max-w-full flex-wrap items-center justify-end gap-1">

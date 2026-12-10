@@ -98,7 +98,7 @@ export function AccountBalanceAdjustDialog({ account, counterOptions, onClose, o
             <Input
               id="adjust-amount" data-testid="accounting-adjust-amount" type="number" inputMode="decimal" min="0" step="0.01" autoFocus
               className="h-11 text-base" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00"
-            />
+             currencyPrecision/>
           </div>
           <div className="space-y-2">
             <Label htmlFor="adjust-concept">Concepto</Label>

@@ -145,6 +145,14 @@ const BUILTIN_MODULES: { id: string; label: string; icon: typeof FileText; descr
     ],
   },
   {
+    id: 'supplierLoan', label: 'Préstamos de proveedores', icon: Wallet,
+    description: 'Al recibir el préstamo se reconoce el pasivo; el interés se registra como gasto al pagar cada cuota.',
+    fields: [
+      { key: 'liability', label: 'Préstamos por pagar a proveedores', side: 'both', description: 'Se acredita al recibir el préstamo y se debita por el capital pagado.', defaultCode: '', defaultName: 'Préstamos por pagar a proveedores', defaultType: 'LIABILITY' },
+      { key: 'interestExpense', label: 'Gastos por intereses de préstamos', side: 'debit', description: 'Se debita al pagar el interés de cada cuota.', defaultCode: '', defaultName: 'Gastos por intereses de préstamos', defaultType: 'EXPENSE' },
+    ],
+  },
+  {
      id: 'purchaseReceipt', label: 'Recepciones de compra', icon: Package,
     description: 'Al aprobar la recepción se reconoce la compra; el pago posterior solo cancela CxP. La cuenta de Inventario/Gasto se toma de la bodega destino',
     fields: [
@@ -358,6 +366,7 @@ const ACCOUNTING_MODULE_REQUIRED_FAMILIES: Record<string, string[]> = {
   hrBenefit: ['HR'],
   hrExpense: ['HR'],
   financialIncome: ['FINANCIAL'],
+  supplierLoan: ['FINANCIAL'],
   financialExpense: ['FINANCIAL'],
   currencyRevaluation: ['FINANCIAL'],
   fixedAsset: ['FINANCIAL'],
@@ -398,7 +407,7 @@ const ACCOUNTING_MODULE_GROUPS = [
     label: 'Cuentas contables de Finanzas',
     description: 'Clasificación contable de ingresos y gastos financieros.',
     icon: DollarSign,
-    moduleIds: ['financialIncome', 'financialExpense'],
+    moduleIds: ['financialIncome', 'financialExpense', 'supplierLoan'],
   },
   {
     id: 'banking',

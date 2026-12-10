@@ -158,7 +158,7 @@ function RulesDialog({ onClose }: { onClose: () => void }) {
           <Input placeholder="Quien recibe" value={draft.referrerName} onChange={(event) => setDraft({ ...draft, referrerName: event.target.value })} />
           <Combobox options={options} value={draft.customerId} onChange={(value) => setDraft({ ...draft, customerId: value })} placeholder="Cliente referido" searchPlaceholder="Buscar cliente…" emptyMessage="Sin clientes" />
           <Input placeholder="Producto o FLETE" value={draft.productKey} onChange={(event) => setDraft({ ...draft, productKey: event.target.value })} />
-          <Input type="number" min="0" step="0.0001" placeholder="Tarifa" value={draft.ratePerUnit} onChange={(event) => setDraft({ ...draft, ratePerUnit: event.target.value })} />
+          <Input type="number" min="0" step="0.0001" placeholder="Tarifa" value={draft.ratePerUnit} onChange={(event) => setDraft({ ...draft, ratePerUnit: event.target.value })}  currencyPrecision/>
           <Input type="number" min="0" max="100" step="0.01" placeholder="% retención" value={draft.retentionRate} onChange={(event) => setDraft({ ...draft, retentionRate: event.target.value })} />
         </div>
         <div><Button type="button" onClick={() => void add()} disabled={saving || !draft.referrerName.trim() || !draft.customerId || !draft.productKey.trim() || draft.ratePerUnit === ''}>Agregar tarifa</Button></div>

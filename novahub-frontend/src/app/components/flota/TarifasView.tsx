@@ -130,7 +130,7 @@ export function TarifasView() {
           <Field label="Destino" htmlFor="rt-dest" required><Input id="rt-dest" value={draft.destination} onChange={(event) => setDraft({ ...draft, destination: event.target.value })} placeholder="Estelí" /></Field>
           <Field label="Zona" htmlFor="rt-zone"><Input id="rt-zone" value={draft.zone} onChange={(event) => setDraft({ ...draft, zone: event.target.value })} placeholder="CA" /></Field>
           <Field label="Kilómetros" htmlFor="rt-km"><Input id="rt-km" inputMode="decimal" value={draft.distanceKm} onChange={(event) => setDraft({ ...draft, distanceKm: event.target.value })} /></Field>
-          <Field label="Tarifa" htmlFor="rt-rate" required><Input id="rt-rate" inputMode="decimal" value={draft.rate} onChange={(event) => setDraft({ ...draft, rate: event.target.value })} /></Field>
+          <Field label="Tarifa" htmlFor="rt-rate" required><Input id="rt-rate" inputMode="decimal" value={draft.rate} onChange={(event) => setDraft({ ...draft, rate: event.target.value })}  currencyPrecision/></Field>
           <div className="flex items-end"><Button type="button" className="w-full" onClick={() => void add()} disabled={adding || !draft.origin || !draft.destination || !draft.rate}>{adding ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" aria-hidden="true" />}Agregar</Button></div>
           {error && <div className="sm:col-span-2 lg:col-span-6"><ErrorState message={error} /></div>}
         </div>
@@ -177,7 +177,7 @@ export function TarifasView() {
             <Field label="Destino" htmlFor="edit-rate-destination" required><Input id="edit-rate-destination" value={routeEditDraft.destination} onChange={(event) => setRouteEditDraft({ ...routeEditDraft, destination: event.target.value })} disabled={savingEdit} /></Field>
             <Field label="Zona" htmlFor="edit-rate-zone"><Input id="edit-rate-zone" value={routeEditDraft.zone} onChange={(event) => setRouteEditDraft({ ...routeEditDraft, zone: event.target.value })} disabled={savingEdit} /></Field>
             <Field label="Kilómetros" htmlFor="edit-rate-distance"><Input id="edit-rate-distance" inputMode="decimal" value={routeEditDraft.distanceKm} onChange={(event) => setRouteEditDraft({ ...routeEditDraft, distanceKm: event.target.value })} disabled={savingEdit} /></Field>
-            <Field label="Tarifa" htmlFor="edit-rate-amount" required><Input id="edit-rate-amount" inputMode="decimal" value={routeEditDraft.rate} onChange={(event) => setRouteEditDraft({ ...routeEditDraft, rate: event.target.value })} disabled={savingEdit} /></Field>
+            <Field label="Tarifa" htmlFor="edit-rate-amount" required><Input id="edit-rate-amount" inputMode="decimal" value={routeEditDraft.rate} onChange={(event) => setRouteEditDraft({ ...routeEditDraft, rate: event.target.value })} disabled={savingEdit}  currencyPrecision/></Field>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setEditingRoute(null)} disabled={savingEdit}>Cancelar</Button>

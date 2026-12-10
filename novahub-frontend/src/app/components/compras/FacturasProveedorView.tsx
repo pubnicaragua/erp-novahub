@@ -41,6 +41,7 @@ import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalIn
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { SalesListToolbar } from '../ventas/SalesListToolbar';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface Props {
   data: SupplierInvoice[];
@@ -60,6 +61,7 @@ interface Props {
   targetId?: string | null;
   onClearTargetId?: () => void;
   selectedBranchId?: string;
+  productCatalog?: any[];
 }
 
 const statusOpts = [
@@ -80,7 +82,9 @@ function calcItemTax(item: any): { taxBase: number; taxRate: number; taxAmount: 
   return { taxRate, taxBase, taxAmount: (taxBase * taxRate) / 100 };
 }
 
-export function FacturasProveedorView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, draftInvoiceFromOrder, onDraftConsumed, onRegisterPaymentFromInvoice, supplierCatalog = [], pagination, onSearchChange, onStatusChange, purchaseAlert, targetId, onClearTargetId, selectedBranchId }: Props) {
+export function FacturasProveedorView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, draftInvoiceFromOrder, onDraftConsumed, onRegisterPaymentFromInvoice, supplierCatalog = [], productCatalog = [], pagination, onSearchChange, onStatusChange, purchaseAlert, targetId, onClearTargetId, selectedBranchId }: Props) {
+  const { units: measureUnits } = useProductCatalogOptions();
+  const itemAllowsFractions = (item: any) => unitAllowsFractions(item?.unit || productCatalog.find((product: any) => String(product.id) === String(item?.productId))?.unit, measureUnits);
   const { canPerform, user } = useAuth();
   const integrationPolicyQuery = usePurchasesIntegrationPolicy();
   const integrationPolicyReady = !integrationPolicyQuery.isFetching && !integrationPolicyQuery.isError && Boolean(integrationPolicyQuery.data);
@@ -815,6 +819,8 @@ export function FacturasProveedorView({ data, summaryData, summaryLoading, summa
                       <Input 
                         disabled={isNew ? !canRegisterInvoice : !canEditInvoice}
                         type="number" min="0" 
+                        step={itemAllowsFractions(item) ? 'any' : '1'}
+                        numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantity === 0 ? '' : item.quantity} 
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)} 
                         className="h-8 text-xs text-right" placeholder="0" 

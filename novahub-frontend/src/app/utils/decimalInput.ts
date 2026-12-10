@@ -1,4 +1,5 @@
 import { getCurrencyDecimalPlaces } from './currency';
+import { parseGroupedNumericInput } from './numericInput';
 
 /**
  * Normaliza valores decimales usados en inputs financieros sin permitir más
@@ -8,19 +9,7 @@ import { getCurrencyDecimalPlaces } from './currency';
  * se recorta cualquier dígito posterior al límite configurado.
  */
 export function normalizeDecimalInput(value: unknown, decimals = getCurrencyDecimalPlaces()): string {
-  const raw = String(value ?? '').replace(',', '.');
-  const cleaned = raw.replace(/[^\d.]/g, '');
-  const dotIndex = cleaned.indexOf('.');
-
-  if (dotIndex < 0) return cleaned;
-
-  const integerPart = cleaned.slice(0, dotIndex);
-  const fractionPart = cleaned
-    .slice(dotIndex + 1)
-    .replace(/\./g, '')
-    .slice(0, decimals);
-
-  return `${integerPart}.${fractionPart}`;
+  return parseGroupedNumericInput(value, decimals) ?? '';
 }
 
 export function formatDecimalInput(value: unknown, decimals = getCurrencyDecimalPlaces()): string {

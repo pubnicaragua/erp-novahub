@@ -238,7 +238,7 @@ function PaymentsTab({ data, draft, canEdit, onChange }: TabProps) {
       {group('Cómo entregas', <>
         <Toggle id="catalog-pickup" label="Retiro en el local" checked={draft.allowPickup} disabled={!canEdit} onChange={(allowPickup) => onChange({ allowPickup })} />
         <Toggle id="catalog-delivery" label="Envío" hint="Tú coordinas quién lo lleva." checked={draft.allowDelivery} disabled={!canEdit} onChange={(allowDelivery) => onChange({ allowDelivery })} />
-        {draft.allowDelivery && <Field label="Costo fijo de envío" htmlFor="catalog-fee"><Input id="catalog-fee" type="number" min="0" step="0.01" disabled={!canEdit} value={String(draft.deliveryFee ?? 0)} onChange={(event) => onChange({ deliveryFee: Number(event.target.value) })} /></Field>}
+        {draft.allowDelivery && <Field label="Costo fijo de envío" htmlFor="catalog-fee"><Input id="catalog-fee" type="number" min="0" step="0.01" disabled={!canEdit} value={String(draft.deliveryFee ?? 0)} onChange={(event) => onChange({ deliveryFee: Number(event.target.value) })}  currencyPrecision/></Field>}
       </>)}
       {group('Precios', <>
         <Field label="Lista de precios" htmlFor="catalog-pricelist" hint="Sin lista se usa el precio de venta del producto.">
