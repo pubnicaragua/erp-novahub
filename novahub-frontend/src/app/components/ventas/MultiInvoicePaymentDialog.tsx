@@ -51,6 +51,8 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   const [rate, setRate] = useState('');
   const [keepSurplus, setKeepSurplus] = useState(true);
   const [invoiceSearch, setInvoiceSearch] = useState('');
+  // Si quien cobra escribe el total recibido, no se marca ninguna factura sola ni se le cambia ese total al marcar.
+  const [totalTyped, setTotalTyped] = useState(false);
   const [total, setTotal] = useState('');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [method, setMethod] = useState('TRANSFER');
@@ -73,7 +75,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
         setInvoices(pending);
         setInvoiceSearch('');
         setCurrency(String(pending[0]?.currency || ''));
-        setAmounts({}); setTotal('');
+        setAmounts({}); setTotal(''); setTotalTyped(false);
       })
       .catch(() => toast.error('No se pudieron cargar las facturas del cliente.'))
       .finally(() => live && setLoading(false));
@@ -107,10 +109,9 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   const missingReference = requiresPaymentReference(method) && !reference.trim();
   const missingBank = accountingRequired && bankMethod && !bankAccountId;
 
-  const distribute = (value: string) => {
+  const typeTotal = (value: string) => {
     setTotal(value);
-    const parts = allocateAcrossInvoices(Number(value) || 0, shown.map((invoice) => balancePay(invoice)));
-    setAmounts(Object.fromEntries(shown.map((invoice, index) => [invoice.id, parts[index] ? String(parts[index]) : ''])));
+    setTotalTyped(Boolean(value));
   };
 
   // Marcar una factura aplica todo su saldo (o lo que reste del total recibido); desmarcarla la quita.
@@ -124,7 +125,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       next[invoice.id] = String(Math.max(0, Math.min(balance, remaining > 0 ? remaining : balance)));
     }
     setAmounts(next);
-    if (!total || checked) setTotal(String(round(Object.values(next).reduce((sum, value) => sum + (Number(value) || 0), 0))));
+    if (!totalTyped) setTotal(String(round(Object.values(next).reduce((sum, value) => sum + (Number(value) || 0), 0))));
   };
 
   const submit = async () => {
@@ -162,7 +163,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="!h-[100dvh] !max-h-[100dvh] !w-screen !max-w-none !rounded-none overflow-y-auto px-6 sm:px-10">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Layers className="size-4" />Un pago a varias facturas</DialogTitle>
           <DialogDescription>Marque las facturas que paga (se aplica todo su saldo) o escriba lo recibido y se reparte de la más antigua a la más nueva; puede ajustar cada monto. Cada factura queda con su propio recibo. Si el cliente dejó un pago a favor (anticipo), elija el método «Saldo a favor» para aplicarlo a las facturas con la fecha que indique.</DialogDescription>
@@ -177,16 +178,16 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
         {customerId && !loading && !invoices.length && <p className="text-sm text-muted-foreground">Este cliente no tiene facturas con saldo pendiente.</p>}
         {invoices.length > 0 && <>
           <div className="grid gap-3 md:grid-cols-4">
-            {currencies.length > 1 && <label className="text-xs font-semibold">Moneda<NativeSelect value={currency} onChange={(event) => { setCurrency(event.target.value); setPayCurrencyChoice(''); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{currencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>}
-            <label className="text-xs font-semibold">Moneda del pago<NativeSelect value={payCurrency} onChange={(event) => { setPayCurrencyChoice(event.target.value); if (event.target.value !== currency && !rate) setRate(String(tenantRate || '')); setAmounts({}); setTotal(''); }} className="mt-1 h-9">{payCurrencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>
-            {crossCurrency && <label className="text-xs font-semibold">Tipo de cambio<Input type="number" min="0" step="0.0001" value={rate || String(tenantRate || '')} onChange={(event) => { setRate(event.target.value); setAmounts({}); setTotal(''); }} className="mt-1 h-9" /></label>}
-            <label className="text-xs font-semibold">Total recibido ({payCurrency})<Input type="number" min="0" step="0.01" value={total} onChange={(event) => distribute(event.target.value)} className="mt-1 h-9" />{Number(total) > 0 && <span className="mt-0.5 block text-[11px] font-bold tabular-nums text-primary">{fmt(Number(total))} {payCurrency}</span>}</label>
+            {currencies.length > 1 && <label className="text-xs font-semibold">Moneda<NativeSelect value={currency} onChange={(event) => { setCurrency(event.target.value); setPayCurrencyChoice(''); setAmounts({}); setTotal(''); setTotalTyped(false); }} className="mt-1 h-9">{currencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>}
+            <label className="text-xs font-semibold">Moneda del pago<NativeSelect value={payCurrency} onChange={(event) => { setPayCurrencyChoice(event.target.value); if (event.target.value !== currency && !rate) setRate(String(tenantRate || '')); setAmounts({}); setTotal(''); setTotalTyped(false); }} className="mt-1 h-9">{payCurrencies.map((code) => <option key={code} value={code}>{code}</option>)}</NativeSelect></label>
+            {crossCurrency && <label className="text-xs font-semibold">Tipo de cambio<Input type="number" min="0" step="0.0001" value={rate || String(tenantRate || '')} onChange={(event) => { setRate(event.target.value); setAmounts({}); setTotal(''); setTotalTyped(false); }} className="mt-1 h-9" /></label>}
+            <label className="text-xs font-semibold">Total recibido ({payCurrency})<Input type="number" min="0" step="0.01" value={total} onChange={(event) => typeTotal(event.target.value)} className="mt-1 h-9" />{Number(total) > 0 && <span className="mt-0.5 block text-[11px] font-bold tabular-nums text-primary">{fmt(Number(total))} {payCurrency}</span>}</label>
             <label className="text-xs font-semibold">Método<NativeSelect value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 h-9">{['CASH', 'TRANSFER', 'CHECK', 'CARD', 'CUSTOMER_BALANCE'].map((code) => <option key={code} value={code}>{paymentMethodLabel(code)}</option>)}</NativeSelect></label>
             {requiresPaymentReference(method) && <label className="text-xs font-semibold">Referencia o N.º de cheque<Input value={reference} onChange={(event) => setReference(event.target.value)} className="mt-1 h-9" /></label>}
           </div>
           {bankMethod && <BankAccountSelect currency={payCurrency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
           <Input value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Buscar factura por número, cliente, fecha o monto…" aria-label="Buscar factura" className="h-9" />
-          <div className="max-h-[22rem] max-w-full overflow-auto rounded-xl border border-border/60">
+          <div className="max-h-[calc(100dvh-26rem)] min-h-[16rem] max-w-full overflow-auto rounded-xl border border-border/60">
             <table className="w-full text-xs">
               <thead className="bg-muted/50"><tr>{['', 'Factura', 'Fecha', `Saldo (${payCurrency})`, 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>{visibleInvoices.map((invoice) => {
