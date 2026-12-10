@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, Info, Mail, MessageCircle, MessageSquareText, RefreshCw, Search, X } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, Info, Mail, MessageCircle, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import { customerCreditRemindersService } from '../../services/ventas.service';
 import { toast } from '@/app/services/toast';
 import { Button } from '../ui/button';
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
+import { Textarea } from '../ui/textarea';
 import { formatCurrencyAmount } from '../../utils/currency';
 import { formatDateOnly } from '../../utils/dateFormat';
 
@@ -83,6 +84,9 @@ export function CustomerCreditRemindersDialog({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
+  const [messageDrafts, setMessageDrafts] = useState<Record<string, string>>({});
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [messageEditorValue, setMessageEditorValue] = useState('');
 
   const refresh = async () => {
     setLoading(true);
@@ -137,7 +141,8 @@ export function CustomerCreditRemindersDialog({
     if (draftWindow) draftWindow.opener = null;
     setBusyReminderId(reminder.id);
     try {
-      const draft = await customerCreditRemindersService.openDraft(reminder.id, channel);
+      const customMessage = messageDrafts[reminder.id]?.trim();
+      const draft = await customerCreditRemindersService.openDraft(reminder.id, channel, customMessage || undefined);
       if (Number.isInteger(Number(draft.draftVersion))) {
         setOpenedDraftVersions((current) => ({ ...current, [reminder.id]: Number(draft.draftVersion) }));
       }
@@ -178,6 +183,26 @@ export function CustomerCreditRemindersDialog({
     } finally {
       setBusyReminderId(null);
     }
+  };
+
+  const saveMessageDraft = (reminderId: string) => {
+    const message = messageEditorValue.trim();
+    if (!message) {
+      toast.error('Escribe un mensaje antes de guardarlo.');
+      return;
+    }
+    setMessageDrafts((current) => ({ ...current, [reminderId]: message }));
+    setEditingMessageId(null);
+    toast.success('El mensaje se aplicará al preparar WhatsApp o correo.');
+  };
+
+  const resetMessageDraft = (reminderId: string, suggestedMessage: string) => {
+    setMessageDrafts((current) => {
+      const next = { ...current };
+      delete next[reminderId];
+      return next;
+    });
+    setMessageEditorValue(suggestedMessage);
   };
 
   const clearSearchFilters = () => {
@@ -263,7 +288,7 @@ export function CustomerCreditRemindersDialog({
               viewport
               containerStyle={{ minHeight: 0, maxHeight: 'min(54dvh, 620px)' }}
               containerClassName="rounded-xl border border-border/50 bg-card"
-              className="min-w-[1120px] text-xs"
+              className="min-w-[1360px] text-xs"
             >
               <TableHeader className="sticky top-0 z-20 bg-muted/95 backdrop-blur">
                 <TableRow>
@@ -272,8 +297,9 @@ export function CustomerCreditRemindersDialog({
                   <TableHead>Documento</TableHead>
                   <TableHead>Cuotas y vencimiento</TableHead>
                   <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Saldo pendiente</TableHead>
-                  <TableHead className="w-[250px] text-right">Acciones</TableHead>
+                  <TableHead className="text-right">Abono pendiente</TableHead>
+                  <TableHead className="text-right">Saldo total pendiente</TableHead>
+                  <TableHead className="w-[300px] text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -290,6 +316,7 @@ export function CustomerCreditRemindersDialog({
                   const hasPhone = Boolean(customer.contactPhone || customer.phone);
                   const hasEmail = Boolean(customer.contactEmail || customer.email);
                   const totals = Object.entries(reminder.totalsByCurrency || {}) as Array<[string, unknown]>;
+                  const outstandingTotals = Object.entries(reminder.totalOutstandingByCurrency || {}) as Array<[string, unknown]>;
                   const stateLabel = resolved ? 'Resuelto por pago' : sent ? 'Enviado · confirmado' : opened ? 'Borrador abierto' : 'Pendiente';
                   const dueLabel = dueDates.length > 1
                     ? `${dueDates.length} cuotas · ${formatDateOnly(dueDates[0])} – ${formatDateOnly(dueDates[dueDates.length - 1])}`
@@ -317,21 +344,51 @@ export function CustomerCreditRemindersDialog({
                     <TableCell className="whitespace-normal align-top">
                       <span className="inline-flex max-w-44 rounded-full bg-primary/10 px-2 py-1 text-[9px] font-black uppercase text-primary">{stateLabel}</span>
                     </TableCell>
+                    <TableCell className="whitespace-normal align-top">
+                      <div className="space-y-1.5">
+                        {breakdown.map((line: any, index: number) => <p key={line.installmentId || `${line.contractNumber}-${index}`} className="flex justify-between gap-3 whitespace-nowrap">
+                          <span className="text-muted-foreground">{breakdown.length > 1 ? `Cuota #${line.installmentNumber}` : 'Cuota'}</span>
+                          <span className="font-semibold tabular-nums">{formatCurrencyAmount(Number(line.amount || 0), String(line.currency || 'NIO'))}</span>
+                        </p>)}
+                        {breakdown.length > 1 && <div className="flex justify-between gap-3 border-t border-border/50 pt-1.5">
+                          <span className="text-[10px] font-bold text-muted-foreground">Total vencido</span>
+                          <span className="text-[10px] font-black tabular-nums">{totals.map(([currency, amount]) => formatCurrencyAmount(Number(amount || 0), currency)).join(' + ')}</span>
+                        </div>}
+                      </div>
+                    </TableCell>
                     <TableCell className="whitespace-normal text-right align-top">
-                      {totals.map(([currency, amount]) => <p key={currency} className="whitespace-nowrap font-black tabular-nums">{formatCurrencyAmount(Number(amount || 0), currency)}</p>)}
+                      {outstandingTotals.map(([currency, amount]) => <p key={currency} className="whitespace-nowrap font-black tabular-nums">{formatCurrencyAmount(Number(amount || 0), currency)}</p>)}
                     </TableCell>
                     <TableCell className="align-top">
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button type="button" variant="outline" size="sm" aria-label={`Ver mensaje preparado para ${customer.name || 'cliente'}`}><MessageSquareText className="mr-1.5 size-3.5" /> Mensaje</Button>
-                          </PopoverTrigger>
-                          <PopoverContent align="end" side="left" className="w-[min(28rem,calc(100vw-2rem))] rounded-2xl p-4">
-                            <p className="text-xs font-black">Mensaje preparado</p>
-                            <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-xs text-muted-foreground">{reminder.messageSnapshot}</p>
-                          </PopoverContent>
-                        </Popover>
                         {canSend && !sent && !resolved && <>
+                          <Popover
+                            open={editingMessageId === reminder.id}
+                            onOpenChange={(nextOpen) => {
+                              if (nextOpen) {
+                                setEditingMessageId(reminder.id);
+                                setMessageEditorValue(messageDrafts[reminder.id] ?? String(reminder.messageSnapshot || ''));
+                              } else {
+                                setEditingMessageId((current) => current === reminder.id ? null : current);
+                              }
+                            }}
+                          >
+                            <PopoverTrigger asChild>
+                              <Button type="button" variant="outline" size="sm" disabled={busyReminderId === reminder.id} aria-label={`Editar mensaje para ${customer.name || 'cliente'}`}><Pencil className="mr-1.5 size-3.5" /> Editar mensaje</Button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" side="left" className="w-[min(32rem,calc(100vw-2rem))] space-y-3 rounded-2xl p-4">
+                              <div>
+                                <p className="text-xs font-black">Editar mensaje</p>
+                                <p className="mt-1 text-[11px] text-muted-foreground">El texto editado se usará al preparar WhatsApp o correo.</p>
+                              </div>
+                              <Textarea rows={8} maxLength={4000} value={messageEditorValue} onChange={(event) => setMessageEditorValue(event.target.value)} aria-label={`Texto del aviso para ${customer.name || 'cliente'}`} className="max-h-72 min-h-36 resize-y text-xs leading-relaxed" />
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Button type="button" variant="ghost" size="sm" onClick={() => resetMessageDraft(reminder.id, String(reminder.messageSnapshot || ''))}>Restaurar sugerido</Button>
+                                <Button type="button" size="sm" onClick={() => saveMessageDraft(reminder.id)}>Guardar mensaje</Button>
+                              </div>
+                              <p className="text-right text-[10px] text-muted-foreground">{messageEditorValue.length}/4,000</p>
+                            </PopoverContent>
+                          </Popover>
                           {hasPhone && <Button type="button" variant="outline" size="sm" disabled={busyReminderId === reminder.id} aria-label={`Preparar WhatsApp para ${customer.name || 'cliente'}`} onClick={() => void openDraft(reminder, 'WHATSAPP')}><MessageCircle className="size-3.5" /></Button>}
                           {hasEmail && <Button type="button" variant="outline" size="sm" disabled={busyReminderId === reminder.id} aria-label={`Preparar correo para ${customer.name || 'cliente'}`} onClick={() => void openDraft(reminder, 'EMAIL')}><Mail className="size-3.5" /></Button>}
                           {opened && openedDraftIsCurrent && <Button type="button" size="sm" disabled={busyReminderId === reminder.id} aria-label={`Confirmar envío para ${customer.name || 'cliente'}`} onClick={() => void confirmSent(reminder.id)}><CheckCircle2 className="size-3.5" /></Button>}

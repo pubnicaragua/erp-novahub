@@ -505,7 +505,7 @@ export const customerLoansService = {
 export const customerCreditRemindersService = {
   list: (view: 'CREDIT' | 'LOAN' = 'CREDIT', status: 'PENDING' | 'SENT' | 'RESOLVED_BY_PAYMENT' | 'ALL' = 'PENDING') =>
     api.get<any[]>('/sales/credit-reminders', { params: { view, status } }),
-  openDraft: (id: string, channel: 'WHATSAPP' | 'EMAIL') => api.idempotentPost<any>(`/sales/credit-reminders/${id}/open`, { channel }),
+  openDraft: (id: string, channel: 'WHATSAPP' | 'EMAIL', message?: string) => api.idempotentPost<any>(`/sales/credit-reminders/${id}/open`, { channel, ...(message ? { message } : {}) }),
   confirmSent: (id: string, draftVersion: number) => api.idempotentPatch<any>(`/sales/credit-reminders/${id}/confirm-sent`, { draftVersion }),
 };
 
