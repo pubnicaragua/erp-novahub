@@ -518,6 +518,8 @@ export interface SalesOrderItem {
 
 // ---- Invoices ----
 export interface Invoice {
+  /** Primera impresión del formato oficial; vacío = pendiente de facturar. */
+  printedAt?: string | null;
   customerLoan?: {
     id?: string;
     number: string;

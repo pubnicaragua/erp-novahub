@@ -19,7 +19,7 @@ import { loadRemoteSetting, saveRemoteSetting } from './formSettingsStore';
 
 export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
 
-type Props = { className?: string } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData } | { kind: 'note'; data: NoteFormData });
+type Props = { className?: string; onPrinted?: () => void } & ({ kind: 'invoice'; data: InvoiceFormData } | { kind: 'receipt'; data: ReceiptFormData } | { kind: 'note'; data: NoteFormData });
 
 const storageKey = (kind: string) => `nh-dinico-form4:${kind}`;
 /** Guarda en el navegador y en el servidor de la empresa. */
@@ -231,6 +231,7 @@ export function DinicoFormButton(props: Props) {
       const current = remember ? settings : readSettings(props.kind);
       if (!remember) setSettings(current);
       printHtml(await buildHtml(current));
+      props.onPrinted?.();
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo preparar la impresión.');

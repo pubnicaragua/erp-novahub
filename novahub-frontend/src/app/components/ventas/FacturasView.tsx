@@ -1,3 +1,4 @@
+import { api } from '../../services/api';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { DinicoFormButton } from './dinico/DinicoFormButton';
 import { receiptFormData } from './dinico/formData';
@@ -361,6 +362,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const [creditNewLimit, setCreditNewLimit] = useState('');
   const [creditNewDays, setCreditNewDays] = useState('');
   const raisesCreditEnabled = useEnabledTenantFeatures().has('SALES_DINICO_CASH_FORMS');
+  // Con formatos oficiales, una factura emitida sigue «pendiente de facturar» hasta que se imprime.
+  const awaitingPrint = (invoice: Partial<Invoice>) => raisesCreditEnabled && !invoice.printedAt && !['DRAFT', 'CANCELLED'].includes(String(invoice.status || '').toUpperCase());
   const [creditLoading, setCreditLoading] = useState(false);
   const [detailInvoice, setDetailInvoice] = useState<Invoice | null>(null);
   const [salesImportOpen, setSalesImportOpen] = useState(false);
@@ -2294,9 +2297,9 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         return (
           <Badge variant="outline" className={cn(
             "max-w-full whitespace-normal break-words text-center text-[9px] font-black uppercase leading-tight tracking-widest px-1.5 py-0.5 border-none shadow-none",
-            opt?.color || 'bg-muted/20 text-muted-foreground'
+            awaitingPrint(row) ? 'bg-amber-500/15 text-amber-600' : opt?.color || 'bg-muted/20 text-muted-foreground'
           )}>
-            {invoiceStatusLabel(row)}
+            {awaitingPrint(row) ? 'Pendiente de facturar' : invoiceStatusLabel(row)}
           </Badge>
         );
       }
@@ -3706,7 +3709,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         formatDate={formatDateSafe}
         formatDateTime={formatDateTimeSafe}
         extraActions={detailInvoice ? <>
-          {canPerform('SALES_INVOICES', 'export') && String(detailInvoice.status).toUpperCase() !== 'DRAFT' && <DinicoFormButton kind="invoice" data={invoiceFormData(detailInvoice, detailInvoice.customCustomerName || detailInvoice.customer?.name || customers.find((customer) => customer.id === detailInvoice.customerId)?.name || '')} />}
+          {canPerform('SALES_INVOICES', 'export') && String(detailInvoice.status).toUpperCase() !== 'DRAFT' && <DinicoFormButton kind="invoice" data={invoiceFormData(detailInvoice, detailInvoice.customCustomerName || detailInvoice.customer?.name || customers.find((customer) => customer.id === detailInvoice.customerId)?.name || '')} onPrinted={() => { if (!detailInvoice.printedAt) void api.post(`/sales/invoices/${detailInvoice.id}/mark-printed`, {}).then(() => onRefresh()).catch(() => undefined); }} />}
           {canPerform('SALES_INVOICES', 'export') && String(detailInvoice.status).toUpperCase() !== 'DRAFT' && <DebitNoteButton invoice={detailInvoice as any} customer={{ ...(customers.find((customer) => customer.id === detailInvoice.customerId) || {}), ...(detailInvoice.customer || {}), name: detailInvoice.customCustomerName || detailInvoice.customer?.name || customers.find((customer) => customer.id === detailInvoice.customerId)?.name || '' } as any} />}
           <WhatsAppActionButton
             phone={resolveCustomerPhone(detailInvoice.customerId, detailInvoice.customer, customers, detailInvoice.customCustomerPhone)}
