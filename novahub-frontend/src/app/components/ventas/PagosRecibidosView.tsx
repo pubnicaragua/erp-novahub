@@ -904,21 +904,26 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   };
 
   /** Anula de una vez todos los cobros del recibo único (facturas + anticipo) con la lógica normal de anulación. */
-  const cancelWholeReceipt = async (receipt: PaymentReceived) => {
-    const children = (receipt.payments || []).filter((child) => Number(child.amount || 0) > 0);
-    if (!children.length) return;
-    const reason = window.prompt('Motivo de la anulación del recibo completo (queda en auditoría):', 'Facturas incorrectas')?.trim();
-    if (!reason || reason.length < 3) return;
-    const total = Number(receipt.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (!window.confirm(`Se anularán ${children.length} cobros por ${total} ${receipt.currency} (${children.map((child) => child.number).join(', ')}). Las facturas vuelven a quedar pendientes y se revierten los asientos y el banco. ¿Continuar?`)) return;
+  const [receiptToCancel, setReceiptToCancel] = useState<PaymentReceived | null>(null);
+  const [receiptCancelReason, setReceiptCancelReason] = useState('Facturas incorrectas');
+  const [cancellingReceipt, setCancellingReceipt] = useState(false);
+  const receiptToCancelChildren = (receiptToCancel?.payments || []).filter((child) => Number(child.amount || 0) > 0);
+  const cancelWholeReceipt = async () => {
+    if (!receiptToCancel || receiptCancelReason.trim().length < 3) return false;
+    setCancellingReceipt(true);
     try {
-      const result = await paymentsService.cancelReceipt(children.map((child) => child.id), reason);
-      toast.success(`Recibo anulado: ${result?.count ?? children.length} cobros.`);
+      const result = await paymentsService.cancelReceipt(receiptToCancelChildren.map((child) => child.id), receiptCancelReason.trim());
+      toast.success(`Recibo anulado: ${result?.count ?? receiptToCancelChildren.length} cobros.`);
+      setReceiptToCancel(null);
       setDetailPayment(null);
       onRefresh();
+      return true;
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error?.message || 'No se pudo anular el recibo.');
       onRefresh();
+      return false;
+    } finally {
+      setCancellingReceipt(false);
     }
   };
 
@@ -1341,7 +1346,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {(detailPayment as any).receiptInvoices && canPerform('SALES_PAYMENTS', 'cancel') && (
-                    <Button type="button" variant="outline" size="sm" className="rounded-xl border-rose-300 text-xs font-bold text-rose-700 hover:bg-rose-50" onClick={() => void cancelWholeReceipt(detailPayment)}>
+                    <Button type="button" variant="outline" size="sm" className="rounded-xl border-rose-300 text-xs font-bold text-rose-700 hover:bg-rose-50" onClick={() => { setReceiptCancelReason('Facturas incorrectas'); setReceiptToCancel(detailPayment); }}>
                       Anular recibo completo
                     </Button>
                   )}
@@ -1429,6 +1434,26 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         formatAmount={formatConvertedAmount}
         onPrint={(copies) => paymentReceipt && handlePrintPaymentTicket(paymentReceipt, copies)}
       />
+
+      <ConfirmDialog
+        open={receiptToCancel !== null}
+        onOpenChange={(open) => { if (!open && !cancellingReceipt) setReceiptToCancel(null); }}
+        title="Anular recibo completo"
+        description={receiptToCancel
+          ? `Se anularán ${receiptToCancelChildren.length} cobros por ${Number(receiptToCancel.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${receiptToCancel.currency} (${receiptToCancelChildren.map((child) => child.number).join(', ')}). Las facturas vuelven a quedar pendientes y se revierten los asientos, el banco y el ingreso en Finanzas.`
+          : ''}
+        confirmLabel="Anular recibo"
+        cancelLabel="Cancelar"
+        variant="destructive"
+        loading={cancellingReceipt}
+        disabled={receiptCancelReason.trim().length < 3}
+        closeOnConfirm={false}
+        onConfirm={cancelWholeReceipt}
+      >
+        <label className="block text-left text-xs font-bold text-foreground">Motivo (queda en auditoría)
+          <Input value={receiptCancelReason} onChange={(event) => setReceiptCancelReason(event.target.value)} maxLength={200} className="mt-1.5 h-10" autoFocus />
+        </label>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={bulkCancelIds !== null}
