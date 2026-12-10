@@ -75,7 +75,7 @@ const filterOptions: Array<{ value: ReminderFilter; label: string }> = [
   { value: 'ALL', label: 'Todos' },
 ];
 
-const getRuleLabel = (ruleKey: string) => {
+export const getRuleLabel = (ruleKey: string) => {
   if (ruleKey === 'DAILY_ESCALATION') return 'Escalado · 3 cuotas diarias';
   if (ruleKey === 'DAILY_FIRST') return '2 cuotas diarias vencidas';
   if (ruleKey === 'PERIODIC_BEFORE') return 'Vence mañana';
