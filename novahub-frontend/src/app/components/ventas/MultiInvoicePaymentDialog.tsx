@@ -57,7 +57,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   const [bankAccountId, setBankAccountId] = useState<string | undefined>();
   const [reference, setReference] = useState('');
   const [date, setDate] = useState(today());
-  const [restDate, setRestDate] = useState(today());
+  const [restDate, setRestDate] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
           customerId: (invoice as any).customerId || customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: payCurrency,
           exchangeRate: crossCurrency ? rateNum : Number(invoice.exchangeRate || 1), method, bankAccountId: bankMethod ? bankAccountId : undefined,
           reference: reference.trim() || undefined, notes: `Pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
-          dueDate: partial ? new Date(`${restDate}T12:00:00`).toISOString() : undefined,
+          dueDate: partial && restDate ? new Date(`${restDate}T12:00:00`).toISOString() : undefined,
         } as any);
         done.push(invoice.number);
       }
@@ -208,7 +208,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span>Aplicado: <b>{fmt(appliedTotal)} {payCurrency}</b>{surplus > 0.01 && method !== 'CUSTOMER_BALANCE' ? <label className="ml-3 inline-flex items-center gap-1 font-semibold text-primary"><input type="checkbox" checked={keepSurplus} onChange={(event) => setKeepSurplus(event.target.checked)} /> Sobran {fmt(surplus)} {payCurrency}: dejar como anticipo</label> : surplus < -0.01 ? <span className="ml-2 text-destructive">Faltan {Math.abs(surplus).toFixed(2)} {payCurrency} por repartir</span> : null}</span>
-            {applied.some((row) => row.amount < balancePay(row.invoice) - 0.01) && <label className="flex items-center gap-2 font-semibold">Fecha para cancelar el saldo restante<DateField value={restDate} onChange={setRestDate} className="h-8" /></label>}
+            {applied.some((row) => row.amount < balancePay(row.invoice) - 0.01) && <label className="flex items-center gap-2 font-semibold">Fecha para cancelar el saldo restante (opcional: sin fecha se conserva la de la factura)<DateField value={restDate} onChange={setRestDate} className="h-8" placeholder="Fecha de la factura" /></label>}
           </div>
           {overBalance && <p className="text-xs text-destructive">El monto de la factura {overBalance.invoice.number} supera su saldo.</p>}
         </>}
