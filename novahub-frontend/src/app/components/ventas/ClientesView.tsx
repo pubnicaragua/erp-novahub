@@ -411,6 +411,11 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
   const [pendingCustomers, setPendingCustomers] = useState<Array<CustomerDraft & { id: string }>>([]);
   const [showTutorial, setShowTutorial] = useState(false);
 
+  useEffect(() => {
+    if (tablePreferences.isLoading || tablePreferences.loadError) return;
+    setLayoutMode(tablePreferences.preferences.layoutMode === 'cards' ? 'cards' : 'table');
+  }, [tablePreferences.isLoading, tablePreferences.loadError, tablePreferences.preferences.layoutMode]);
+
   useEffect(() => () => {
     if (importValidationTimerRef.current !== null) window.clearTimeout(importValidationTimerRef.current);
   }, []);

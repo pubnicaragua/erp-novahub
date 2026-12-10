@@ -1069,7 +1069,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
                   </span>}
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2" data-sales-card-fields={useSalesCards || undefined}>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2" data-sales-card-fields={effectiveLayoutMode === 'cards' || undefined}>
                 {displayColumns.map((col) => {
                   const colKey = col.key as string;
                   const value = row[col.key as string];
