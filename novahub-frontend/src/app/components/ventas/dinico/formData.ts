@@ -54,13 +54,17 @@ export function noteFormData(kind: NoteFormData['kind'], note: { number: string;
   };
 }
 
-/** CANCELA FACTURA cuando el pago salda la factura completa; ABONO A FACTURA cuando es parcial o anticipo. */
+/**
+ * CANCELA FACTURA cuando el pago salda la factura completa; ABONA A FACTURA cuando es parcial;
+ * ANTICIPA cuando lo que sobra queda a favor del cliente.
+ */
 export function receiptConcept(payment: PaymentReceived, invoiceNumber?: string | null) {
-  if (payment.creditNote?.number && !invoiceNumber) return `ABONO AL CRÉDITO ${payment.creditNote.number}`.toUpperCase();
-  if (!invoiceNumber) return 'ABONO A CUENTA';
+  if (payment.creditNote?.number && !invoiceNumber) return `ABONA AL CRÉDITO ${payment.creditNote.number}`.toUpperCase();
+  if (!invoiceNumber) return /^Anticipo/i.test(String(payment.notes || '')) ? 'ANTICIPA A CUENTA DEL CLIENTE' : 'ABONA A CUENTA';
   const invoice = payment.invoice;
-  const settles = invoice ? Number(invoice.balance) <= 0.005 && Number(payment.amount) >= Number(invoice.total) - 0.01 : false;
-  return `${settles ? 'CANCELA' : 'ABONO A'} FACTURA ${invoiceNumber}`;
+  const sameCurrency = !invoice?.currency || !payment.currency || invoice.currency === payment.currency;
+  const settles = invoice ? Number(invoice.balance) <= 0.005 && (!sameCurrency || Number(payment.amount) >= Number(invoice.total) - 0.01) : false;
+  return `${settles ? 'CANCELA' : 'ABONA A'} FACTURA ${invoiceNumber}`;
 }
 
 export function receiptFormData(payment: PaymentReceived, customerName: string, baseCurrency: string): ReceiptFormData {
@@ -89,28 +93,33 @@ export function receiptFormData(payment: PaymentReceived, customerName: string, 
   };
 }
 
-const MULTI_NOTE = /^Pago a varias facturas \(([^)]*)\)/;
+const MULTI_NOTE = /^(?:Anticipo del pago|Pago) a varias facturas \(([^)]*)\)/;
 
 /**
  * Recibo único de un pago que cubrió varias facturas: suma los cobros hermanos (mismas facturas, cliente, fecha y referencia)
- * y lista los números de factura. Con una sola factura devuelve el recibo normal.
+ * y dice qué hizo con cada una: CANCELA las que salda, ABONA a las que paga en parte y ANTICIPA lo que queda a favor.
+ * Con una sola factura devuelve el recibo normal.
  */
 export function groupedReceiptData(payment: PaymentReceived, all: PaymentReceived[], customerName: string, baseCurrency: string): ReceiptFormData {
   const single = receiptFormData(payment, customerName, baseCurrency);
   const match = MULTI_NOTE.exec(String(payment.notes || ''));
   if (!match) return single;
   const day = dateOnly(payment.date);
-  const siblings = all.filter((row) => row.isActive !== false && String(row.notes || '').startsWith(`Pago a varias facturas (${match[1]})`)
+  const siblings = all.filter((row) => row.isActive !== false && (MULTI_NOTE.exec(String(row.notes || ''))?.[1] === match[1])
     && dateOnly(row.date) === day && String(row.reference || '') === String(payment.reference || ''));
   const rows = siblings.some((row) => row.id === payment.id) ? siblings : [payment, ...siblings];
   if (rows.length < 2) return single;
-  const settled = rows.map((row) => ({ number: row.invoice?.number || row.invoiceNumber || '', settles: receiptConcept(row, row.invoice?.number || row.invoiceNumber).startsWith('CANCELA') }));
-  const numbers = settled.map((row) => row.number).filter(Boolean);
-  const allSettled = settled.every((row) => row.settles);
-  const noneSettled = settled.every((row) => !row.settles);
-  const list = numbers.join(', ');
-  const concept = allSettled ? `CANCELA FACTURAS ${list}`
-    : noneSettled ? `ABONO A FACTURAS ${list}`
-      : `CANCELA FACTURA ${settled.filter((row) => row.settles).map((row) => row.number).join(', ')} Y ABONO A FACTURA ${settled.filter((row) => !row.settles).map((row) => row.number).join(', ')}`;
+  const numberOf = (row: PaymentReceived) => row.invoice?.number || row.invoiceNumber || '';
+  const applied = rows.filter((row) => numberOf(row));
+  const advances = rows.filter((row) => !numberOf(row));
+  const settledNumbers = applied.filter((row) => receiptConcept(row, numberOf(row)).startsWith('CANCELA')).map(numberOf);
+  const partialNumbers = applied.filter((row) => !receiptConcept(row, numberOf(row)).startsWith('CANCELA')).map(numberOf);
+  const advanceTotal = Math.round(advances.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * 100) / 100;
+  const parts = [
+    settledNumbers.length ? `CANCELA FACTURA${settledNumbers.length > 1 ? 'S' : ''} ${settledNumbers.join(', ')}` : '',
+    partialNumbers.length ? `ABONA A FACTURA${partialNumbers.length > 1 ? 'S' : ''} ${partialNumbers.join(', ')}` : '',
+    advanceTotal > 0 ? `ANTICIPA ${new Intl.NumberFormat('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(advanceTotal)} ${single.currency} A FAVOR DEL CLIENTE` : '',
+  ].filter(Boolean);
+  const concept = parts.join(' · ') || single.concept;
   return { ...single, number: rows.map((row) => row.number).sort()[0] || single.number, amount: Math.round(rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * 100) / 100, concept };
 }

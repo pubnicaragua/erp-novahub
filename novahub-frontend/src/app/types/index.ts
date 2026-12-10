@@ -62,7 +62,7 @@ export interface ApiFilters {
   excludeReturned?: boolean | string;
 }
 
-export type SalesPageSize = 50 | 100 | 200;
+export type SalesPageSize = 50 | 100 | 200 | 400 | 500;
 
 export interface SalesPaginationControls {
   page: number;
@@ -716,6 +716,8 @@ export interface PaymentReceived {
   invoiceId?: string;
   invoiceNumber?: string;
   invoice?: Invoice;
+  /** Remisiones de la venta que cubre este pago (las envía el servidor). */
+  remisionNumbers?: string[];
   creditNoteId?: string;
   creditNote?: CreditNote;
   balanceApplicationType?: 'GENERAL_BALANCE' | null;

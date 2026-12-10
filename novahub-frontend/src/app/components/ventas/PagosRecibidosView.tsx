@@ -6,7 +6,7 @@ import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Plus, TrendingUp, Clock, CheckCircle2, Wallet, Eye, ChevronLeft, Trash2
+  Plus, TrendingUp, Clock, CheckCircle2, Wallet, Eye, ChevronLeft, Trash2, Layers
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -901,7 +901,19 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           {formatConvertedAmount(Number(val || 0), row.currency, row.exchangeRate)}
         </span>)
     },
-    { key: 'reference', header: 'Referencia / Documento', render: (val, row) => <span className="text-xs font-bold text-primary">{paymentDocumentNumber(row) || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : val || 'Anticipo')}</span> },
+    { key: 'reference', header: 'Referencia / Documento', render: (val, row) => {
+      const documentNumber = paymentDocumentNumber(row);
+      const paymentReference = String(val || '').trim();
+      const methodText = paymentMethodLabel(String(row.method || '').toUpperCase());
+      const remissions = (row.remisionNumbers || []).filter(Boolean);
+      return (
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs font-bold text-primary">{documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : paymentReference || 'Anticipo')}</span>
+          {documentNumber && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
+          {remissions.length > 0 && <span className="max-w-[220px] whitespace-normal break-words text-[10px] text-muted-foreground">Remisión: {remissions.join(', ')}</span>}
+        </div>
+      );
+    } },
     {
       key: 'sourceType', header: 'Origen', width: '180px', render: (_val, row) => {
         if (isLoanPayment(row)) return <Badge variant="secondary">Préstamo</Badge>;
@@ -1198,9 +1210,6 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           searchValue={searchTerm}
           onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
           moreLabel="Pagos recibidos"
-          moreOptions={<>
-            {canPerform('SALES_PAYMENTS', 'pay') && <DropdownMenuItem onSelect={() => setMultiInvoiceOpen(true)}>Pago a varias facturas</DropdownMenuItem>}
-          </>}
           notificationAction={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
           preferenceKey="sales.received-payments"
           columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
@@ -1222,9 +1231,10 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
               <ViewLayoutSelect preferenceKey="sales.received-payments" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de pagos recibidos" className="w-full" />
             </label>
           </>}
-          createAction={canPerform('SALES_PAYMENTS', 'pay') && (
+          createAction={canPerform('SALES_PAYMENTS', 'pay') && (<div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => setMultiInvoiceOpen(true)} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Layers className="size-4" /> Pago a varias facturas</Button>
               <Button onClick={startNew} data-toolbar-role="primary" className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-xl shadow-primary/20 border border-primary/20">
-                <Plus className="size-4" /> Registrar Pago</Button>
+                <Plus className="size-4" /> Registrar Pago</Button></div>
           )}
         />
         <EditableDataTable preferenceKey="sales.received-payments" data={filteredData}

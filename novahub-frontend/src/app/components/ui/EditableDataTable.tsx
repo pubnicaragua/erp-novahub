@@ -1203,7 +1203,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">
-                {[50, 100, 200].map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
+                {(pagination.pageSize >= 200 ? [200, 400, 500] : [50, 100, 200, 400, 500]).map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
               </SelectContent>
             </Select>
             <span>por página</span>

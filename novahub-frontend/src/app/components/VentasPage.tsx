@@ -162,7 +162,7 @@ export function VentasPage({ activeSubModule, onSubModuleChange, isSidebarCollap
   const toArray = (response: any) => Array.isArray(response) ? response : (response?.data || []);
   const [paginationState, setPaginationState] = useState<Record<string, { page: number; pageSize: SalesPageSize }>>({});
   const [ordersStatusFilter, setOrdersStatusFilter] = useState<OrderStatusFilter>('ALL');
-  const pageFor = (section: string) => paginationState[section] || { page: 1, pageSize: 50 as SalesPageSize };
+  const pageFor = (section: string) => paginationState[section] || { page: 1, pageSize: 200 as SalesPageSize };
   const updatePage = (section: string, page: number) => setPaginationState((current) => ({
     ...current,
     [section]: { ...pageFor(section), page: Math.max(1, page) },
