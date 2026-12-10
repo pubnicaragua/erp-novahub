@@ -64,10 +64,12 @@ export function CustomerCreditReminderRulesButton({
   canEditCredit,
   canEditLoan,
   loansEnabled,
+  iconOnly = false,
 }: {
   canEditCredit: boolean;
   canEditLoan: boolean;
   loansEnabled: boolean;
+  iconOnly?: boolean;
 }) {
   const editableScopes = useMemo(() => {
     const scopes: CustomerCreditReminderScope[] = [];
@@ -171,8 +173,8 @@ export function CustomerCreditReminderRulesButton({
     : `El primer aviso de mora se genera ${rule.firstOverdueDays} día(s) después y se repite cada ${rule.repeatEveryDays} día(s), hasta ${rule.maxOverdueReminders} aviso(s).`;
 
   return <>
-    <Button type="button" variant="outline" onClick={() => { setOpen(true); void load(); }} className="h-10 rounded-xl px-4 text-xs font-semibold">
-      <Settings2 className="mr-2 size-4" /> Configurar avisos
+    <Button type="button" variant="outline" size={iconOnly ? 'icon' : 'default'} onClick={() => { setOpen(true); void load(); }} className={iconOnly ? 'size-10 shrink-0 rounded-xl' : 'h-10 rounded-xl px-4 text-xs font-semibold'} aria-label="Configurar avisos" title="Configurar avisos">
+      <Settings2 className={iconOnly ? 'size-4' : 'mr-2 size-4'} /> {iconOnly ? null : 'Configurar avisos'}
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] min-w-0 overflow-y-auto rounded-2xl sm:max-w-3xl">

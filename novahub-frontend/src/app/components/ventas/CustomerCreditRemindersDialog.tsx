@@ -13,11 +13,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Textarea } from '../ui/textarea';
 import { formatCurrencyAmount } from '../../utils/currency';
 import { formatDateOnly } from '../../utils/dateFormat';
+import { CustomerCreditReminderRulesButton } from './CustomerCreditReminderRulesButton';
 
 type ReminderView = 'CREDIT' | 'LOAN';
 type ReminderFilter = 'PENDING' | 'SENT' | 'RESOLVED_BY_PAYMENT' | 'ALL';
 
-export function CustomerCreditRemindersButton({ view, canView, canSend, open: controlledOpen, onOpenChange }: { view: ReminderView; canView: boolean; canSend: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function CustomerCreditRemindersButton({ view, canView, canSend, canEditCredit = false, canEditLoan = false, loansEnabled = false, open: controlledOpen, onOpenChange }: { view: ReminderView; canView: boolean; canSend: boolean; canEditCredit?: boolean; canEditLoan?: boolean; loansEnabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const { user, selectedBranchId } = useAuth();
   const queryClient = useQueryClient();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -61,6 +62,9 @@ export function CustomerCreditRemindersButton({ view, canView, canSend, open: co
       onOpenChange={updateOpen}
       view={view}
       canSend={canSend}
+      canEditCredit={canEditCredit}
+      canEditLoan={canEditLoan}
+      loansEnabled={loansEnabled}
       onPendingCountChange={(nextCount) => queryClient.setQueryData(queryKey, nextCount)}
     />
   </>;
@@ -75,11 +79,19 @@ const filterOptions: Array<{ value: ReminderFilter; label: string }> = [
   { value: 'ALL', label: 'Todos' },
 ];
 
-export const getRuleLabel = (ruleKey: string) => {
-  if (ruleKey === 'DAILY_ESCALATION') return 'Escalado · 3 cuotas diarias';
-  if (ruleKey === 'DAILY_FIRST') return '2 cuotas diarias vencidas';
-  if (ruleKey === 'PERIODIC_BEFORE') return 'Vence mañana';
-  if (ruleKey === 'PERIODIC_FOLLOWUP') return '3 días de atraso';
+export const getRuleLabel = (ruleKey: string, ruleContext: any = {}) => {
+  if (ruleKey === 'DAILY_ESCALATION') return `Escalado · ${Number(ruleContext.consecutiveMisses || 3)} cuotas diarias`;
+  if (ruleKey === 'DAILY_FIRST') return `${Number(ruleContext.consecutiveMisses || 2)} cuotas diarias vencidas`;
+  if (ruleKey === 'DAILY_FOLLOWUP') return `Seguimiento diario · ${Number(ruleContext.overdueDays || 0)} día(s)`;
+  if (ruleKey === 'PERIODIC_BEFORE') {
+    const days = Number(ruleContext.daysUntilDue || 0);
+    return days === 1 ? 'Vence mañana' : days > 1 ? `Vence en ${days} días` : 'Pago próximo a vencer';
+  }
+  if (ruleKey === 'PERIODIC_DUE') return 'Vence hoy';
+  if (ruleKey === 'PERIODIC_FOLLOWUP') {
+    const days = Number(ruleContext.overdueDays || 0);
+    return days > 0 ? `${days} día(s) de atraso` : 'Seguimiento de mora';
+  }
   return 'Aviso de pago';
 };
 
@@ -121,12 +133,18 @@ export function CustomerCreditRemindersDialog({
   onOpenChange,
   view,
   canSend,
+  canEditCredit = false,
+  canEditLoan = false,
+  loansEnabled = false,
   onPendingCountChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   view: ReminderView;
   canSend: boolean;
+  canEditCredit?: boolean;
+  canEditLoan?: boolean;
+  loansEnabled?: boolean;
   onPendingCountChange?: (count: number) => void;
 }) {
   const [filter, setFilter] = useState<ReminderFilter>('PENDING');
@@ -274,9 +292,12 @@ export function CustomerCreditRemindersDialog({
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="!flex !max-h-[calc(100dvh-1rem)] !w-[calc(100%-1rem)] !max-w-[min(96vw,1500px)] !flex-col !overflow-hidden rounded-3xl p-4 sm:!w-[calc(100%-2rem)] sm:p-6">
       <DialogHeader className="shrink-0">
-        <div className="min-w-0 space-y-1.5 text-left">
-          <DialogTitle className="flex items-center gap-2 nh-module-title"><Bell className="size-5 text-primary" /> {title}</DialogTitle>
-          <DialogDescription>Revisa un aviso por cliente. NovaHub prepara el borrador; el envío y su confirmación son manuales.</DialogDescription>
+        <div className="flex min-w-0 items-start justify-between gap-3 text-left">
+          <div className="min-w-0 space-y-1.5">
+            <DialogTitle className="flex items-center gap-2 nh-module-title"><Bell className="size-5 text-primary" /> {title}</DialogTitle>
+            <DialogDescription>Revisa un aviso por cliente. NovaHub prepara el borrador; el envío y su confirmación son manuales.</DialogDescription>
+          </div>
+          <CustomerCreditReminderRulesButton canEditCredit={canEditCredit} canEditLoan={canEditLoan} loansEnabled={loansEnabled} iconOnly />
         </div>
       </DialogHeader>
 
@@ -294,10 +315,9 @@ export function CustomerCreditRemindersDialog({
                 <PopoverContent align="start" sideOffset={8} className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl p-4 text-xs leading-5">
                   <p className="font-black text-foreground">Cómo funcionan los avisos</p>
                   <div className="mt-2 space-y-2 text-muted-foreground">
-                    <p><span className="font-bold text-foreground">Cuotas diarias:</span> el primer aviso se prepara tras 2 cuotas consecutivas vencidas y escala al llegar a 3.</p>
-                    <p><span className="font-bold text-foreground">Semanal, quincenal y mensual:</span> se prepara un aviso un día antes y un único seguimiento a los 3 días de atraso.</p>
+                    <p><span className="font-bold text-foreground">Reglas por frecuencia:</span> los avisos previos, el vencimiento y los seguimientos de mora se ajustan desde el engranaje de configuración.</p>
+                    <p><span className="font-bold text-foreground">Cuotas diarias:</span> puedes configurar las cuotas consecutivas que activan el aviso y su escalamiento.</p>
                     <p>Los avisos se agrupan por cliente y el envío se confirma manualmente.</p>
-                    <p className="rounded-lg border border-border/50 bg-muted/30 px-3 py-2"><span className="font-bold text-foreground">En desarrollo:</span> personalizar las reglas; por ahora se aplican igual a créditos y préstamos.</p>
                   </div>
                 </PopoverContent>
               </Popover>
@@ -381,7 +401,7 @@ export function CustomerCreditRemindersDialog({
                   return <TableRow key={reminder.id}>
                     <TableCell className="whitespace-normal align-top">
                       <p className="break-words font-black">{customer.name || 'Cliente'}</p>
-                      <p className="mt-1 text-[10px] font-bold text-primary">{getRuleLabel(String(reminder.ruleKey || ''))}</p>
+                      <p className="mt-1 text-[10px] font-bold text-primary">{getRuleLabel(String(reminder.ruleKey || ''), reminder.ruleContext)}</p>
                     </TableCell>
                     <TableCell className="whitespace-normal align-top">
                       {products.length ? <ul className="space-y-1">

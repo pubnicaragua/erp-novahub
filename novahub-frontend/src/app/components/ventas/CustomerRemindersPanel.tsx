@@ -271,7 +271,7 @@ export function CustomerRemindersPanel({
       const documentNumbers = getReminderDocuments(reminder);
       const amounts = Object.entries(reminder.totalOutstandingByCurrency || reminder.totalsByCurrency || {}) as Array<[string, unknown]>;
       const reminderView = reminder.sourceView === 'LOAN' ? 'Préstamo' : 'Crédito';
-      const ruleLabel = getRuleLabel(String(reminder.ruleKey || ''));
+      const ruleLabel = getRuleLabel(String(reminder.ruleKey || ''), reminder.ruleContext);
       const normalizedStatus = String(reminder.status || '').toUpperCase();
       const isActiveReminder = ['PENDING', 'OPENED'].includes(normalizedStatus);
       const isOpenedReminder = normalizedStatus === 'OPENED';
