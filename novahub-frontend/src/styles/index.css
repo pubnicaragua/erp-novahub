@@ -4014,6 +4014,17 @@ main.module-notificaciones:has([data-message-scroll-layout="contained"]) {
   }
 }
 
+.sales-module [data-sales-card-fields] .customer-balance-summary {
+  min-width: 0;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.sales-module [data-sales-card-fields] .customer-balance-summary > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 639px) {
   .sales-module [data-sales-card-fields] {
     gap: 0;

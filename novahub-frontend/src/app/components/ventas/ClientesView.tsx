@@ -1580,10 +1580,10 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
             ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
             : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
         if (debt <= 0.005 && favor <= 0.005 && !balanceStatusLabel) {
-          return <span className="block w-full text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground">Saldo al día</span>;
+          return <span className="customer-balance-summary block w-full text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground">Saldo al día</span>;
         }
         return (
-          <div className="flex min-w-[11rem] flex-col items-center space-y-1 text-center leading-tight">
+          <div className="customer-balance-summary flex min-w-[11rem] flex-col items-center space-y-1 text-center leading-tight">
             {debt > 0.005 && <span className="text-[12px] font-black tabular-nums text-rose-600 dark:text-rose-400">{renderCustomerAmount(row.balanceDueOriginalCurrencyBreakdown, debt)}</span>}
             {favor > 0.005 && <span className="flex flex-col items-center"><span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">A favor</span><span className="text-[12px] font-black tabular-nums text-emerald-600 dark:text-emerald-400">{renderCustomerAmount(row.balanceFavorOriginalCurrencyBreakdown, favor)}</span></span>}
             {balanceStatusLabel && <Badge variant="outline" className={`text-[10px] font-bold ${balanceStatusClass}`}>{balanceStatusLabel}</Badge>}
@@ -1831,12 +1831,9 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               </Select>
             </label>
             {onDateRangeChange && (
-              <div role="group" aria-label="Filtrar por fecha de ingreso" className="min-w-0 space-y-1.5">
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</span>
-                  {(dateFrom || dateTo) && <span className="text-[10px] font-semibold text-primary">Rango aplicado</span>}
-                </div>
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+              <div role="group" aria-label="Filtrar por fecha de ingreso" className="min-w-0">
+                <div className="grid min-w-0 grid-cols-1 gap-x-1.5 gap-y-1 xl:grid-cols-[max-content_minmax(100px,1fr)_minmax(100px,1fr)_auto] xl:items-end">
+                  <span title={dateFrom || dateTo ? 'Rango de fechas aplicado' : undefined} className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground xl:self-start">Fecha de ingreso</span>
                   <label className="min-w-0 space-y-1">
                     <span className="block text-[9px] font-black uppercase tracking-widest text-muted-foreground">Desde</span>
                     <DateField value={dateFrom} onChange={(value) => onDateRangeChange?.(value, dateTo)} maxDate={dateTo || undefined} ariaLabel="Fecha de ingreso desde" title="Fecha desde" placeholder="Fecha desde" className="h-10 w-full min-w-0 px-2 sm:px-3" />
