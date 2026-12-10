@@ -1,6 +1,6 @@
 import { formatDateOnly } from '../../utils/dateFormat';
 import { useState, useEffect } from 'react';
-import { RotateCcw, Plus, Search, Eye, Pencil, TrendingDown, CheckCircle2, Clock, ChevronLeft, Trash2, Ban, PlayCircle, PauseCircle } from 'lucide-react';
+import { RotateCcw, Plus, Eye, Pencil, TrendingDown, CheckCircle2, Clock, ChevronLeft, Trash2, Ban, PlayCircle, PauseCircle } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -12,7 +12,6 @@ import type { RecurringSupplierInvoice, Supplier } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { toast } from '@/app/services/toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
@@ -23,6 +22,7 @@ import { PurchaseKpiCard } from './PurchaseKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import type { RecurringSupplierInvoiceSummary } from '../../services/compras.service';
 import { PurchaseViewTutorial } from './PurchaseViewTutorial';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { PdfDownloadButton } from '../ui/PdfDownloadButton';
 import type { PdfDownloadFormat, PdfExportScope } from '../../utils/pdfDownloadFormats';
@@ -823,16 +823,25 @@ export function FacturasProveedorRecView({ data, summaryData, summaryLoading, su
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="purchases-list-actions">
-            {canPerform('PURCHASES_INVOICES_REC', 'export') && <PdfDownloadButton label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filtered.length, totalCount: pagination?.total || filtered.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar compra recurrente..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="compras recurrentes"
+          preferenceKey="purchases.recurring-invoices"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={statusFilter !== 'ALL' || layoutMode !== 'table'}
+          filters={<>
+            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Estado" /></SelectTrigger>
+              <SelectContent><SelectItem value="ALL">Todos los estados</SelectItem>{statusOpts.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+            </Select>
             <ViewLayoutSelect preferenceKey="purchases.recurring-invoices" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de compras recurrentes" />
-            <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs w-full sm:w-80" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-            {canPerform('PURCHASES_INVOICES_REC', 'create') && (
-              <Button onClick={() => openEditor('NEW')} className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"><Plus className="size-4" /> Agregar Compra Recurrente</Button>
-            )}
-          </div>
-        </div>
+          </>}
+          moreOptions={canPerform('PURCHASES_INVOICES_REC', 'export') && <PdfDownloadButton asSubmenu label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filtered.length, totalCount: pagination?.total || filtered.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
+          createAction={canPerform('PURCHASES_INVOICES_REC', 'create') && <Button onClick={() => openEditor('NEW')} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Agregar Compra Recurrente</Button>}
+        />
         <EditableDataTable preferenceKey="purchases.recurring-invoices" data={filtered} columns={columns} onRowUpdate={handleUpdate} showRowEditAction={false} onRowClick={(row) => setDetailInvoice(row)} isLoading={loading} pagination={pagination} actionsWidth="w-40" showSelection={canPerform('PURCHASES_INVOICES_REC', 'read') && (canPerform('PURCHASES_INVOICES_REC', 'cancel') || canPerform('PURCHASES_INVOICES_REC', 'delete'))} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} bulkAction={canPerform('PURCHASES_INVOICES_REC', 'cancel') ? 'cancel' : 'delete'}
           isRowSelectable={(row) => canPerform('PURCHASES_INVOICES_REC', 'cancel')
             ? ['ACTIVE', 'PAUSED'].includes(String(row.status || '').toUpperCase())

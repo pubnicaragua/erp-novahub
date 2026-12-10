@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as XLSX from 'xlsx';
-import { Truck, Plus, Search, Eye, TrendingDown, CheckCircle2, Upload, Download, Ban, Pencil, Trash2, X } from 'lucide-react';
+import { Truck, Plus, Eye, TrendingDown, CheckCircle2, Upload, Download, Ban, Pencil, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
@@ -12,7 +12,6 @@ import type { Supplier, EntityStatus } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { toast } from '@/app/services/toast';
 import { cn } from '../ui/utils';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -41,6 +40,8 @@ import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { isNicaraguanRucValid, normalizeNicaraguanRuc } from '../../utils/nicaraguan-ruc';
 import { AccountingAccountSelect } from '../ui/AccountingAccountSelect';
 import { NicaraguanRucInput } from '../ui/NicaraguanRucInput';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 
 interface ProveedoresViewProps { data: Supplier[]; loading: boolean; onRefresh: () => void; pagination?: SalesPaginationControls; onSearchChange?: (value: string) => void; summaryData?: SupplierKpiSummary; summaryLoading?: boolean; summaryError?: boolean; isSidebarCollapsed?: boolean; }
 
@@ -710,46 +711,42 @@ export function ProveedoresView({ data, loading, onRefresh, pagination, onSearch
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="purchases-list-actions">
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar proveedor..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="proveedores"
+          preferenceKey="purchases.suppliers"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={statusFilter !== 'ALL' || layoutMode !== 'table'}
+          filters={<>
+            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Estado del proveedor" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos los estados</SelectItem>
+                <SelectItem value="ACTIVE">Activos</SelectItem>
+                <SelectItem value="INACTIVE">Inactivos</SelectItem>
+              </SelectContent>
+            </Select>
+            <ViewLayoutSelect preferenceKey="purchases.suppliers" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de proveedores" />
+          </>}
+          moreOptions={<>
             {canPerform('PURCHASES_PROVIDERS', 'export') && <PdfDownloadButton
-              label="Exportar"
-              includePageSizes
-              includeRoll={false}
+              asSubmenu label="Exportar" includePageSizes includeRoll={false}
               scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }}
-              filterSelector={{
-                label: 'Estado de proveedores',
-                defaultValue: 'all',
-                options: [
-                  { value: 'all', label: 'Todos los proveedores', description: 'Incluye activos e inactivos' },
-                  { value: 'active', label: 'Solo activos', description: 'Incluye únicamente proveedores activos' },
-                  { value: 'inactive', label: 'Solo inactivos', description: 'Incluye únicamente proveedores inactivos' },
-                ],
-              }}
+              filterSelector={{ label: 'Estado de proveedores', defaultValue: 'all', options: [
+                { value: 'all', label: 'Todos los proveedores', description: 'Incluye activos e inactivos' },
+                { value: 'active', label: 'Solo activos', description: 'Incluye únicamente proveedores activos' },
+                { value: 'inactive', label: 'Solo inactivos', description: 'Incluye únicamente proveedores inactivos' },
+              ] }}
               onDownload={(format, scope, filter) => void handleExportListPdf(format, scope, filter)}
               onExcel={(_scope, filter) => void handleExportListExcel(filter)}
             />}
-            <ViewLayoutSelect preferenceKey="purchases.suppliers" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de proveedores" />
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
-              <Input placeholder="Buscar proveedor..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs w-full sm:w-80" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} />
-            </div>
-            {canPerform('PURCHASES_PROVIDERS', 'import') && (
-              <Button
-                variant="outline"
-                onClick={() => { setImportOpen(true); setImportPreviewOpen(false); setImportRows([]); setImportFile(null); setImportResult(null); }}
-                className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"
-              >
-                <Upload className="size-4" /> Importar
-              </Button>
-            )}
-            {canPerform('PURCHASES_PROVIDERS', 'create') && (
-              <Button onClick={handleAdd} className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2 shadow-sm hover:shadow-md transition-all">
-                <Plus className="size-4" /> Nuevo Proveedor
-              </Button>
-            )}
-          </div>
-        </div>
+            {canPerform('PURCHASES_PROVIDERS', 'import') && <DropdownMenuItem onSelect={() => { setImportOpen(true); setImportPreviewOpen(false); setImportRows([]); setImportFile(null); setImportResult(null); }}><Upload className="size-4" /> Importar</DropdownMenuItem>}
+          </>}
+          createAction={canPerform('PURCHASES_PROVIDERS', 'create') && <Button onClick={handleAdd} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Nuevo Proveedor</Button>}
+        />
         <EditableDataTable preferenceKey="purchases.suppliers" data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setSelectedSupplierDetail(row)} showRowEditAction={false} isLoading={loading} pagination={pagination} actionsWidth="w-40" fitContent showHorizontalControls showSelection={canPerform('PURCHASES_PROVIDERS', 'deactivate')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
           onAddRow={canPerform('PURCHASES_PROVIDERS', 'create') ? handleAdd : undefined}
           bulkActions={canPerform('PURCHASES_PROVIDERS', 'deactivate') ? (ids) => (

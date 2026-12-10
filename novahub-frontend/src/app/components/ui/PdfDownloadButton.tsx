@@ -11,6 +11,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
 import { PDF_DOWNLOAD_OPTIONS, type PdfPaperFormat, type PdfExportScope } from '../../utils/pdfDownloadFormats';
@@ -43,10 +46,11 @@ interface PdfDownloadButtonProps {
     options: Array<{ value: string; label: string; description?: string }>;
   };
   ariaLabel?: string;
+  asSubmenu?: boolean;
 }
 
 /** Menú único para previsualizar una transacción sin ofrecer reportes de la tabla. */
-export function PdfDownloadButton({ onDownload, onExcel, className, disabled = false, size = 'sm', hasImages = false, imagesCount = 0, label = 'Descargar', action = 'download', scopeSelector, filterSelector, ariaLabel }: PdfDownloadButtonProps) {
+export function PdfDownloadButton({ onDownload, onExcel, className, disabled = false, size = 'sm', hasImages = false, imagesCount = 0, label = 'Descargar', action = 'download', scopeSelector, filterSelector, ariaLabel, asSubmenu = false }: PdfDownloadButtonProps) {
   const [scope, setScope] = useState<PdfExportScope>(scopeSelector?.defaultScope || 'page');
   const [filter, setFilter] = useState(filterSelector?.defaultValue || filterSelector?.options[0]?.value || '');
   const [includeAttachedImages, setIncludeAttachedImages] = useState(true);
@@ -63,18 +67,8 @@ export function PdfDownloadButton({ onDownload, onExcel, className, disabled = f
     );
   };
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size={size} disabled={disabled} aria-label={ariaLabel || label || (action === 'print' ? 'Imprimir PDF' : 'Descargar PDF')} className={cn('group gap-1.5 rounded-xl', className)}>
-          {action === 'print'
-            ? <Printer className="size-4 shrink-0 text-primary transition-colors group-hover:text-foreground" />
-            : <Download className="size-4 shrink-0 text-primary transition-colors group-hover:text-foreground" />}
-          {Boolean(label) && <span>{label}</span>}
-          <ChevronDown className="size-3.5 opacity-60" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
+  const menuItems = (
+    <>
         {(hasImages || imagesCount > 0) && (
           <>
             <DropdownMenuLabel className="flex items-center gap-1.5 px-2 py-1.5 text-[9px] uppercase tracking-[0.16em] text-popover-foreground/75">
@@ -160,6 +154,36 @@ export function PdfDownloadButton({ onDownload, onExcel, className, disabled = f
             ))}
           </>
         )}
+    </>
+  );
+
+  if (asSubmenu) {
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger disabled={disabled} aria-label={ariaLabel || label} className={cn('gap-2 rounded-xl', className)}>
+          {action === 'print' ? <Printer className="size-4 text-primary" /> : <Download className="size-4 text-primary" />}
+          {Boolean(label) && <span>{label}</span>}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
+          {menuItems}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" size={size} disabled={disabled} aria-label={ariaLabel || label || (action === 'print' ? 'Imprimir PDF' : 'Descargar PDF')} className={cn('group gap-1.5 rounded-xl', className)}>
+          {action === 'print'
+            ? <Printer className="size-4 shrink-0 text-primary transition-colors group-hover:text-foreground" />
+            : <Download className="size-4 shrink-0 text-primary transition-colors group-hover:text-foreground" />}
+          {Boolean(label) && <span>{label}</span>}
+          <ChevronDown className="size-3.5 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
+        {menuItems}
       </DropdownMenuContent>
     </DropdownMenu>
   );

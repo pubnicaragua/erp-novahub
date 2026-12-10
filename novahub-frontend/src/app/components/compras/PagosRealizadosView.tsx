@@ -1,7 +1,7 @@
 import { CheckFormButton } from './dinico/CheckFormButton';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search, Eye, Pencil, CheckCircle2, TrendingDown, Hash, ChevronLeft, Trash2, Ban } from 'lucide-react';
+import { Plus, Eye, Pencil, CheckCircle2, TrendingDown, Hash, ChevronLeft, Trash2, Ban } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -17,7 +17,6 @@ import type { PaymentMade, Supplier, SupplierInvoice } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
 import { toast } from '@/app/services/toast';
@@ -28,6 +27,7 @@ import { usePurchasesIntegrationPolicy } from '../../hooks/usePurchasesIntegrati
 import { PurchaseKpiCard } from './PurchaseKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { PurchaseViewTutorial } from './PurchaseViewTutorial';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
 import { CurrencySelector } from '../ui/CurrencySelector';
@@ -1111,32 +1111,29 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="purchases-list-actions">
-            {canPerform('PURCHASES_PAYMENTS', 'export') && <PdfDownloadButton
-              label="Exportar"
-              includePageSizes
-              includeRoll={false}
-              scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }}
-              filterSelector={{
-                label: 'Método de pago',
-                defaultValue: 'all',
-                options: [
-                  { value: 'all', label: 'Todos los métodos', description: 'Incluye todos los pagos' },
-                  ...methodOpts.map((method) => ({ value: method.value, label: method.label, description: `Incluye pagos por ${method.label.toLowerCase()}` })),
-                  { value: 'MIXED', label: 'Pago mixto', description: 'Incluye pagos con varios métodos' },
-                ],
-              }}
-              onDownload={(format, scope, filter) => void handleExportListPdf(format, scope, filter)}
-              onExcel={() => void handleExportExcel()}
-            />}
-            <ViewLayoutSelect preferenceKey="purchases.payments" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de pagos a proveedores" />
-            <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs w-full sm:w-80" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-             {canPerform('PURCHASES_PAYMENTS', 'read') && canPerform('PURCHASES_PAYMENTS', 'pay') && (
-               <Button onClick={() => setEditingId('NEW')} className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"><Plus className="size-4" /> Registrar Pago</Button>
-             )}
-          </div>
-        </div>
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar pago..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="pagos"
+          preferenceKey="purchases.payments"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={layoutMode !== 'table'}
+          filters={<ViewLayoutSelect preferenceKey="purchases.payments" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de pagos a proveedores" />}
+          moreOptions={canPerform('PURCHASES_PAYMENTS', 'export') && <PdfDownloadButton
+            asSubmenu label="Exportar" includePageSizes includeRoll={false}
+            scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }}
+            filterSelector={{ label: 'Método de pago', defaultValue: 'all', options: [
+              { value: 'all', label: 'Todos los métodos', description: 'Incluye todos los pagos' },
+              ...methodOpts.map((method) => ({ value: method.value, label: method.label, description: `Incluye pagos por ${method.label.toLowerCase()}` })),
+              { value: 'MIXED', label: 'Pago mixto', description: 'Incluye pagos con varios métodos' },
+            ] }}
+            onDownload={(format, scope, filter) => void handleExportListPdf(format, scope, filter)}
+            onExcel={() => void handleExportExcel()}
+          />}
+          createAction={canPerform('PURCHASES_PAYMENTS', 'read') && canPerform('PURCHASES_PAYMENTS', 'pay') && <Button onClick={() => setEditingId('NEW')} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Registrar Pago</Button>}
+        />
         <EditableDataTable preferenceKey="purchases.payments" data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailPayment(row)} isLoading={loading} pagination={pagination} showSelection={canPerform('PURCHASES_PAYMENTS', 'read') && canPerform('PURCHASES_PAYMENTS', 'cancel')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedTargetId} bulkAction="cancel"
           onBulkDelete={canPerform('PURCHASES_PAYMENTS', 'read') && canPerform('PURCHASES_PAYMENTS', 'cancel') ? async (ids) => {
             const paymentIds = new Set<string>();

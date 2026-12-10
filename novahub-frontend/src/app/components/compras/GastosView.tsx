@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { 
-  Wallet, Plus, Search, Eye, TrendingDown, Clock, Tag, ChevronLeft, CalendarRange, FileText, Upload, FileDown, Ban, Lock, CircleDollarSign, Send, Pencil, Trash2, X
+  Wallet, Plus, Eye, TrendingDown, Clock, Tag, ChevronLeft, CalendarRange, FileText, Upload, FileDown, Ban, Lock, CircleDollarSign, Send, Pencil, Trash2, X
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -20,7 +20,6 @@ import type { Expense, Supplier } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { toast } from '@/app/services/toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
@@ -49,6 +48,8 @@ import type { ExpenseImportBlockResponse, ExpenseImportPreviewResponse, ExpenseI
 import { ExpenseImportPreviewView } from './ExpenseImportPreviewView';
 import { CurrencySelector } from '../ui/CurrencySelector';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 import { isBankPaymentMethod } from '../../utils/paymentMethods';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
@@ -1523,109 +1524,68 @@ export function GastosView({ data, summaryData, summaryLoading, summaryError, lo
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="erp-list-toolbar grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-3" data-tour="purchases-list-actions">
-            {canExportExpenseList && <PdfDownloadButton label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
-            <ViewLayoutSelect preferenceKey="purchases.expenses" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de gastos" className="w-full sm:w-32" />
-            {purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} />}
-            <div className="col-span-1 min-w-0 w-full justify-self-stretch sm:col-span-1 sm:w-auto sm:justify-self-end">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant={datePreset === 'range' ? 'default' : 'outline'} className="h-10 w-full min-w-0 rounded-xl text-[10px] font-black uppercase tracking-widest sm:w-auto">
-                    <CalendarRange className="size-4" />
-                    {datePreset === 'range' && appliedRange ? `${appliedRange.from} → ${appliedRange.to}` : 'Rango de fechas'}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-3" align="end">
-                  <div className="space-y-3">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Desde</p>
-                        <DateField
-                          value={rangeFrom}
-                          onChange={setRangeFrom}
-                          maxDate={rangeTo || undefined}
-                          className="h-9 w-full text-xs sm:w-40"
-                          placeholder="Fecha desde"
-                          title="Fecha desde"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Hasta</p>
-                        <DateField
-                          value={rangeTo}
-                          onChange={setRangeTo}
-                          minDate={rangeFrom || undefined}
-                          className="h-9 w-full text-xs sm:w-40"
-                          placeholder="Fecha hasta"
-                          title="Fecha hasta"
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      className="h-9 w-full rounded-xl text-[10px] font-black uppercase tracking-widest"
-                      disabled={!rangeFrom || !rangeTo || rangeFrom > rangeTo}
-                      onClick={() => {
-                        setAppliedRange({ from: rangeFrom, to: rangeTo });
-                        setDatePreset('range');
-                      }}
-                    >
-                      Aplicar rango
-                    </Button>
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar gasto..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="gastos"
+          preferenceKey="purchases.expenses"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={activeKpiFilter.type !== 'none' || datePreset !== 'all' || layoutMode !== 'table'}
+          filters={<>
+            <Select
+              value={activeKpiFilter.type === 'none' ? 'all' : activeKpiFilter.type}
+              onValueChange={(value) => {
+                if (value === 'all') setActiveKpiFilter({ type: 'none' });
+                else if (value === 'draft') setActiveKpiFilter({ type: 'draft' });
+                else if (value === 'pending') setActiveKpiFilter({ type: 'pending' });
+                else if (value === 'category') {
+                  const category = selectedCategory || uniqueCategories[0];
+                  if (category) { setSelectedCategory(category); setActiveKpiFilter({ type: 'category', category }); }
+                }
+              }}
+            >
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Estado o categoría" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los gastos</SelectItem>
+                <SelectItem value="draft">Borradores</SelectItem>
+                <SelectItem value="pending">Pendientes</SelectItem>
+                <SelectItem value="category" disabled={!uniqueCategories.length}>Por categoría</SelectItem>
+              </SelectContent>
+            </Select>
+            {activeKpiFilter.type === 'category' && <Select value={selectedCategory} onValueChange={(category) => { setSelectedCategory(category); setActiveKpiFilter({ type: 'category', category }); }}>
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Categoría" /></SelectTrigger>
+              <SelectContent>{uniqueCategories.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent>
+            </Select>}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" variant={datePreset === 'range' ? 'secondary' : 'outline'} className="h-10 min-w-0 justify-start gap-2 rounded-xl text-xs">
+                  <CalendarRange className="size-4" />
+                  {datePreset === 'range' && appliedRange ? `${appliedRange.from} → ${appliedRange.to}` : 'Rango de fechas'}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-3" align="start">
+                <div className="space-y-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="space-y-1"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Desde</p><DateField value={rangeFrom} onChange={setRangeFrom} maxDate={rangeTo || undefined} className="h-9 w-full text-xs sm:w-40" placeholder="Fecha desde" title="Fecha desde" /></div>
+                    <div className="space-y-1"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Hasta</p><DateField value={rangeTo} onChange={setRangeTo} minDate={rangeFrom || undefined} className="h-9 w-full text-xs sm:w-40" placeholder="Fecha hasta" title="Fecha hasta" /></div>
                   </div>
-                </PopoverContent>
-              </Popover>
-            </div>
-            {canPerform('PURCHASES_EXPENSES', 'import') && (
-              <Button
-                variant="outline"
-                onClick={() => { setExpenseImportPreviewOpen(false); setImportOpen(true); setImportResult(null); setImportFile(null); setParsedImportRows([]); setExpenseImportPreview(null); setExpenseImportPreviewStale(false); setExpenseImportAttemptId(null); }}
-                className="h-10 min-w-0 w-full gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest sm:w-auto"
-              >
-                <Upload className="size-4" /> Importar
-              </Button>
-            )}
-            {datePreset !== 'all' && (
-              <Button
-                variant="outline"
-                className="col-span-2 h-10 min-w-0 w-full rounded-xl text-[10px] font-black uppercase tracking-widest sm:col-span-1 sm:w-auto"
-                onClick={() => {
-                  setDatePreset('all');
-                  setAppliedRange(null);
-                  setRangeFrom('');
-                  setRangeTo('');
-                }}
-              >
-                Limpiar fechas
-              </Button>
-            )}
-            {activeKpiFilter.type === 'category' && (
-              <Select
-                value={selectedCategory}
-                onValueChange={(category) => {
-                  setSelectedCategory(category);
-                  setActiveKpiFilter({ type: 'category', category });
-                }}
-              >
-                <SelectTrigger className="col-span-2 h-10 min-w-0 w-full rounded-xl text-xs font-bold uppercase sm:col-span-1 sm:w-auto"><SelectValue /></SelectTrigger>
-                <SelectContent>{uniqueCategories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent>
-              </Select>
-            )}
-            {activeKpiFilter.type !== 'none' && (
-              <Button
-                variant="outline"
-                className="col-span-2 h-10 min-w-0 w-full rounded-xl text-[10px] font-black uppercase tracking-widest sm:col-span-1 sm:w-auto"
-                onClick={() => setActiveKpiFilter({ type: 'none' })}
-              >
-                Limpiar filtro
-              </Button>
-            )}
-            <div className="relative min-w-0"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="h-10 w-full min-w-0 rounded-xl border-border/50 bg-background/50 pl-9 text-xs sm:w-80" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-            {canPerform('PURCHASES_EXPENSES', 'create') && (
-              <Button onClick={() => openExpenseEditor('NEW')} className="col-span-1 h-10 min-w-0 w-full gap-2 rounded-xl bg-primary px-3 text-[10px] font-black uppercase tracking-widest text-primary-foreground hover:bg-primary/90 sm:col-span-1 sm:w-auto"><Plus className="size-4" /> Registrar Gasto</Button>
-            )}
-          </div>
-        </div>
+                  <Button type="button" className="h-9 w-full rounded-xl text-[10px] font-black uppercase tracking-widest" disabled={!rangeFrom || !rangeTo || rangeFrom > rangeTo} onClick={() => { setAppliedRange({ from: rangeFrom, to: rangeTo }); setDatePreset('range'); }}>Aplicar rango</Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            {datePreset !== 'all' && <Button type="button" variant="outline" className="h-10 rounded-xl text-xs" onClick={() => { setDatePreset('all'); setAppliedRange(null); setRangeFrom(''); setRangeTo(''); }}>Limpiar fechas</Button>}
+            {activeKpiFilter.type !== 'none' && <Button type="button" variant="outline" className="h-10 rounded-xl text-xs" onClick={() => setActiveKpiFilter({ type: 'none' })}>Limpiar filtro</Button>}
+            <ViewLayoutSelect preferenceKey="purchases.expenses" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de gastos" />
+          </>}
+          notificationAction={purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
+          moreOptions={<>
+            {canExportExpenseList && <PdfDownloadButton asSubmenu label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
+            {canPerform('PURCHASES_EXPENSES', 'import') && <DropdownMenuItem onSelect={() => { setExpenseImportPreviewOpen(false); setImportOpen(true); setImportResult(null); setImportFile(null); setParsedImportRows([]); setExpenseImportPreview(null); setExpenseImportPreviewStale(false); setExpenseImportAttemptId(null); }}><Upload className="size-4" /> Importar</DropdownMenuItem>}
+          </>}
+          createAction={canPerform('PURCHASES_EXPENSES', 'create') && <Button onClick={() => openExpenseEditor('NEW')} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Registrar Gasto</Button>}
+        />
         <div className="min-w-0">
           <div className="min-w-0">
         <EditableDataTable preferenceKey="purchases.expenses" data={filteredData} columns={columns} onRowUpdate={handleUpdate} showRowEditAction={false} isLoading={loading} pagination={pagination} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedAlertId} canEditRow={(row) => canExpensePerform(row, 'edit')} showSelection={filteredData.some((row) => canDeleteExpense(row))} isRowSelectable={(row) => canDeleteExpense(row)} onRowClick={(row) => setSelectedExpenseDetail(row)}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BadgeDollarSign, Plus, Search, Eye, Pencil, TrendingUp, Hash, Ban, ChevronLeft, Send, CheckCircle2, Lock, FileText, Trash2, Boxes, Wrench, FileSpreadsheet, Upload, Download, Percent } from 'lucide-react';
+import { BadgeDollarSign, Plus, Eye, Pencil, TrendingUp, Hash, Ban, ChevronLeft, Send, CheckCircle2, Lock, FileText, Trash2, Boxes, Wrench, FileSpreadsheet, Upload, Download, Percent } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -14,7 +14,6 @@ import type { SupplierCredit, Supplier, SupplierInvoice } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { toast } from '@/app/services/toast';
 import { cn } from '../ui/utils';
 import { useCurrency } from '../../contexts/CurrencyContext';
@@ -39,6 +38,7 @@ import { contabilidadService } from '../../services/contabilidad.service';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 
 interface Props { data: SupplierCredit[]; loading: boolean; onRefresh: () => void; supplierCatalog?: Supplier[]; supplierInvoices?: SupplierInvoice[]; productCatalog?: any[]; selectedBranchId?: string; pagination?: SalesPaginationControls; onSearchChange?: (value: string) => void; }
 
@@ -1222,7 +1222,7 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="min-w-0 max-w-full space-y-6 animate-in fade-in duration-500">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-tour="purchases-list-kpis">
         {displayMode === 'ORIGINAL'
           ? originalDisponibleAmounts.map((summary) => <PurchaseKpiCard key={`available-${summary.currency}`} title={`Crédito Disponible (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} icon={TrendingUp} color="text-emerald-500" bg="bg-emerald-500/10" kind="indicator" />)
@@ -1235,19 +1235,32 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
         ))}
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div><div className="flex min-w-0 items-center gap-2"><h2 className="nh-module-title" data-tour="purchases-list-title">Créditos del proveedor</h2><PurchaseViewTutorial view="credits" /></div></div>
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3" data-tour="purchases-list-actions">
-            {canPerform('PURCHASES_RETURNS', 'export') && <PdfDownloadButton label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
+        <div>
+          <div className="flex min-w-0 items-center gap-2"><h2 className="nh-module-title" data-tour="purchases-list-title">Créditos del proveedor</h2><PurchaseViewTutorial view="credits" /></div>
+          <p className="mt-1 max-w-2xl rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-[10px] font-semibold text-muted-foreground">Los créditos se crean desde una recepción recibida, con sus artículos y cantidades verificadas.</p>
+        </div>
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar por número, proveedor o factura..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="créditos del proveedor"
+          preferenceKey="purchases.supplier-credits"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={statusFilter !== 'ALL' || layoutMode !== 'table'}
+          filters={<>
+            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Estado del crédito" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos los estados</SelectItem>
+                <SelectItem value="ISSUED">Emitidos</SelectItem>
+                <SelectItem value="APPLIED">Aplicados</SelectItem>
+              </SelectContent>
+            </Select>
             <ViewLayoutSelect preferenceKey="purchases.supplier-credits" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de créditos del proveedor" />
-            <div className="max-w-md rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-[10px] font-semibold text-muted-foreground">
-              Los créditos se crean desde una recepción recibida, con sus artículos y cantidades verificadas.
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar por número, proveedor o factura..." className="pl-9 h-10 bg-background/50 border-border/50 rounded-xl text-xs" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-        </div>
+          </>}
+          moreOptions={canPerform('PURCHASES_RETURNS', 'export') && <PdfDownloadButton asSubmenu label="Exportar" includePageSizes includeRoll={false} scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }} onDownload={(format, scope) => void handleExportListPdf(format, scope)} onExcel={() => void handleExportExcel()} />}
+        />
         <EditableDataTable preferenceKey="purchases.supplier-credits" data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setDetailCredit(row)} isLoading={loading} pagination={pagination} showSelection={false} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'}
           onRowDelete={canPerform('PURCHASES_RETURNS', 'read') && canPerform('PURCHASES_RETURNS', 'delete') ? async (id) => {
             if (!canPerform('PURCHASES_RETURNS', 'read') || !canPerform('PURCHASES_RETURNS', 'delete')) return;

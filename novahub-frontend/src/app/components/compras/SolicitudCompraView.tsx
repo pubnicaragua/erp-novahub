@@ -2,11 +2,10 @@ import { formatDateOnly } from '../../utils/dateFormat';
 import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
-  ClipboardList, Search, Eye, X, AlertTriangle, Trash2,
+  ClipboardList, Eye, X, AlertTriangle, Trash2,
   CheckCircle, Send, Ban,
 } from 'lucide-react';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
 import { Label } from '../ui/label';
 import { Card, CardContent } from '../ui/card';
@@ -27,7 +26,6 @@ import { PurchaseKpiCard } from './PurchaseKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { PurchaseViewTutorial } from './PurchaseViewTutorial';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { PurchaseAlertsButton, type PurchaseAlertDetail } from './PurchaseAlertsButton';
@@ -41,6 +39,7 @@ import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { beginNotificationAction, completeNotificationAction } from '../../services/notification-action-coordinator';
 import { WORKFLOW_DEPENDENCIES, workflowDependencyState } from '../../types/workflow-dependencies';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-primary/10 text-primary',
@@ -636,37 +635,37 @@ export function SolicitudCompraView({ data, summaryData, summaryLoading, summary
       </div>
       <div className="flex flex-col gap-4">
 
-      <div className="erp-list-toolbar flex flex-col sm:flex-row gap-3" data-tour="purchases-list-actions">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <Input placeholder="Buscar por número, solicitante, proveedor, bodega..." value={search} onChange={e => { setSearch(e.target.value); onSearchChange?.(e.target.value); }} className="pl-9" />
-        </div>
-        {purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} />}
-        <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); onStatusChange?.(value); }}>
-          <SelectTrigger className="w-full sm:w-[200px]"><SelectValue placeholder="Filtrar por estado" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los estados</SelectItem>
-            {REQUEST_STATUS_OPTIONS.map(s => (<SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>))}
-          </SelectContent>
-        </Select>
-        <PdfDownloadButton
-          label="Exportar"
-          includePageSizes
-          includeRoll={false}
+      <SalesListToolbar
+        dataTourId="purchases-list-actions"
+        searchPlaceholder="Buscar por número, solicitante, proveedor, bodega..."
+        searchValue={search}
+        onSearchChange={(value) => { setSearch(value); onSearchChange?.(value); }}
+        moreLabel="solicitudes"
+        preferenceKey="purchases.requests"
+        columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+        filterActive={statusFilter !== 'all' || layoutMode !== 'table'}
+        filters={<>
+          <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); onStatusChange?.(value); }}>
+            <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Filtrar por estado" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los estados</SelectItem>
+              {REQUEST_STATUS_OPTIONS.map((status) => <SelectItem key={status} value={status}>{STATUS_LABELS[status]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <ViewLayoutSelect preferenceKey="purchases.requests" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de solicitudes de compra" />
+        </>}
+        notificationAction={purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
+        moreOptions={<PdfDownloadButton
+          asSubmenu label="Exportar" includePageSizes includeRoll={false}
           scopeSelector={{ pageCount: filtered.length, totalCount: pagination?.total || filtered.length }}
-          filterSelector={{
-            label: 'Estado de solicitudes',
-            defaultValue: 'all',
-            options: [
-              { value: 'all', label: 'Todas las solicitudes', description: 'Incluye todos los estados' },
-              { value: 'approved', label: 'Solo aprobadas', description: 'Incluye únicamente solicitudes aprobadas' },
-            ],
-          }}
+          filterSelector={{ label: 'Estado de solicitudes', defaultValue: 'all', options: [
+            { value: 'all', label: 'Todas las solicitudes', description: 'Incluye todos los estados' },
+            { value: 'approved', label: 'Solo aprobadas', description: 'Incluye únicamente solicitudes aprobadas' },
+          ] }}
           onDownload={(format, scope, filter) => void handleExportListPdf(format, scope, filter)}
           onExcel={(scope, filter) => void handleExportListExcel(scope, filter)}
-        />
-        <ViewLayoutSelect preferenceKey="purchases.requests" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de solicitudes de compra" />
-      </div>
+        />}
+      />
 
       {loading ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">Cargando...</CardContent></Card>

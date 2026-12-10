@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { 
-  FileStack, Plus, Search, Eye, Pencil, Trash2, Ban, Clock, AlertTriangle, CheckCircle2, ChevronLeft, Banknote, FileDown, Info
+  FileStack, Plus, Eye, Pencil, Trash2, Ban, Clock, AlertTriangle, CheckCircle2, ChevronLeft, Banknote, FileDown, Info
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -16,7 +16,6 @@ import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { PdfDownloadButton } from '../ui/PdfDownloadButton';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { toast } from '@/app/services/toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RequiredReasonField } from '../ui/RequiredReasonField';
@@ -40,6 +39,8 @@ import { CurrencySelector } from '../ui/CurrencySelector';
 import { equivalentInOtherCurrency, formatCurrencyAmount, summarizeAmountsByCurrency } from '../../utils/currency';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 
 interface Props {
   data: SupplierInvoice[];
@@ -162,9 +163,7 @@ export function FacturasProveedorView({ data, summaryData, summaryLoading, summa
   const matchesInvoiceFilters = (b: SupplierInvoice) => {
     const st = (b.status || '').toUpperCase();
     if (statusFilter === 'PENDING') { if (!['PENDING', 'PARTIAL', 'CREDIT', 'OVERDUE'].includes(st)) return false; }
-    else if (statusFilter === 'CREDIT') { if (st !== 'CREDIT') return false; }
-    else if (statusFilter === 'OVERDUE') { if (st !== 'OVERDUE') return false; }
-    else if (statusFilter === 'PAID') { if (st !== 'PAID') return false; }
+    else if (statusFilter !== 'ALL' && st !== statusFilter) return false;
     if (!normalizedSearchTerm) return true;
     const haystack = [
       b.number,
@@ -954,22 +953,38 @@ export function FacturasProveedorView({ data, summaryData, summaryLoading, summa
         </div>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3 w-full sm:w-auto" data-tour="purchases-list-actions">
-            {canPerform('PURCHASES_RECEIPTS', 'export') && <PdfDownloadButton
-              label="Exportar"
-              includePageSizes
-              includeRoll={false}
-              disabled={loading || exportingInvoiceList || (!filtered.length && !Number(pagination?.total || 0))}
-              scopeSelector={{ pageCount: filtered.length, totalCount: pagination?.total ?? filtered.length }}
-              onDownload={(format, scope) => void handleExportInvoiceListPdf(format, scope)}
-              onExcel={(scope) => void handleExportInvoiceListExcel(scope || 'all')}
-            />}
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar factura de proveedor..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="facturas de proveedor"
+          preferenceKey="purchases.invoices"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={statusFilter !== 'ALL' || layoutMode !== 'table'}
+          filters={<>
+            <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); onStatusChange?.(value); }}>
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Estado de factura" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos los estados</SelectItem>
+                <SelectItem value="PENDING">Pendientes</SelectItem>
+                {statusOpts.filter((option) => option.value !== 'PENDING').map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <ViewLayoutSelect preferenceKey="purchases.invoices" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de facturas de proveedor" />
-            <div className="relative flex-1 min-w-0"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs sm:w-80" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-            {purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} />}
-          </div>
-        </div>
+          </>}
+          notificationAction={purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
+          moreOptions={canPerform('PURCHASES_RECEIPTS', 'export') && <PdfDownloadButton
+            asSubmenu
+            label="Exportar"
+            includePageSizes
+            includeRoll={false}
+            disabled={loading || exportingInvoiceList || (!filtered.length && !Number(pagination?.total || 0))}
+            scopeSelector={{ pageCount: filtered.length, totalCount: pagination?.total ?? filtered.length }}
+            onDownload={(format, scope) => void handleExportInvoiceListPdf(format, scope)}
+            onExcel={(scope) => void handleExportInvoiceListExcel(scope || 'all')}
+          />}
+        />
         <EditableDataTable preferenceKey="purchases.invoices" data={filtered} columns={columns} onRowUpdate={handleUpdate} isLoading={loading} pagination={pagination} actionsWidth="w-56" showSelection={canPerform('PURCHASES_RECEIPTS', 'read') && canPerform('PURCHASES_RECEIPTS', 'cancelInvoice')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} showHorizontalControls highlightedRowId={highlightedAlertId} bulkAction="cancel"
           onBulkDelete={canPerform('PURCHASES_RECEIPTS', 'read') && canPerform('PURCHASES_RECEIPTS', 'cancelInvoice') ? async (ids) => {
             const validIds = ids.map(String).filter((id) => !id.startsWith('new-'));

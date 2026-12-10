@@ -31,6 +31,7 @@ export interface SalesListToolbarProps {
   columnOptions?: SalesListColumnOption[];
   preferenceKey?: string;
   createAction?: ReactNode;
+  dataTourId?: string;
 }
 
 /** Barra común para listados de Ventas: búsqueda, filtros, opciones y creación. */
@@ -46,6 +47,7 @@ export function SalesListToolbar({
   columnOptions,
   preferenceKey,
   createAction,
+  dataTourId = 'sales-list-actions',
 }: SalesListToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [columnConfigOpen, setColumnConfigOpen] = useState(false);
@@ -65,7 +67,7 @@ export function SalesListToolbar({
   return (
     <>
       <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen} className="min-w-0 space-y-3">
-        <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 py-2" data-tour="sales-list-actions">
+        <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 py-2" data-tour={dataTourId}>
         <div className="relative min-w-0 w-full flex-1 sm:min-w-[16rem] sm:max-w-[22rem]">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />
           <Input

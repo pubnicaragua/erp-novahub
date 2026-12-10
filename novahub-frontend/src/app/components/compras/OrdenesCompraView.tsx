@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { 
-  ClipboardList, Plus, Search, Eye, Trash2, Ban, CheckCircle2, Clock, ChevronLeft, ChevronRight, Pencil, Download, FileText, X, Upload, AlertTriangle, Check, CircleHelp, ArrowRight
+  ClipboardList, Plus, Eye, Trash2, Ban, CheckCircle2, Clock, ChevronLeft, ChevronRight, Pencil, Download, FileText, X, Upload, AlertTriangle, Check, CircleHelp, ArrowRight
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Card, CardContent } from '../ui/card';
@@ -20,7 +20,6 @@ import type { PurchaseOrder, Supplier, Warehouse } from '../../types';
 import type { SalesPaginationControls } from '../../types';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
-import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { HorizontalTableScroller } from '../ui/HorizontalTableScroller';
 import { useImportPreviewLayout } from '../../hooks/useImportPreviewLayout';
@@ -45,6 +44,7 @@ import { generatePurchaseRecordPDF, generatePurchaseListPDF } from '../../utils/
 import { PurchaseKpiCard } from './PurchaseKpiCard';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { PurchaseViewTutorial } from './PurchaseViewTutorial';
+import { SalesListToolbar } from '../ventas/SalesListToolbar';
 import { PurchaseVariantPickerModal } from './PurchaseVariantPickerModal';
 import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { PurchaseAlertsButton, type PurchaseAlertDetail } from './PurchaseAlertsButton';
@@ -3601,32 +3601,39 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
         )}
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="erp-list-toolbar flex flex-wrap items-center justify-end gap-3 w-full sm:w-auto" data-tour="purchases-list-actions">
-            {canPerform('PURCHASES_ORDERS', 'export') && <PdfDownloadButton
-              label="Exportar"
-              includePageSizes
-              includeRoll={false}
-              scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }}
-              filterSelector={{
-                label: 'Estado de órdenes',
-                defaultValue: 'all',
-                options: [
-                  { value: 'all', label: 'Todas las órdenes', description: 'Incluye todos los estados' },
-                  { value: 'approved', label: 'Solo aprobadas', description: 'Incluye únicamente órdenes aprobadas' },
-                ],
-              }}
-              onDownload={(format, scope, filter) => void handleExportListPdf(format, scope, filter)}
-              onExcel={(scope, filter) => void handleExportListExcel(scope, filter)}
-            />}
+        <SalesListToolbar
+          dataTourId="purchases-list-actions"
+          searchPlaceholder="Buscar orden de compra..."
+          searchValue={searchTerm}
+          onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
+          moreLabel="órdenes de compra"
+          preferenceKey="purchases.orders"
+          columnOptions={columns.map((column) => ({ key: String(column.key), label: typeof column.header === 'string' ? column.header : String(column.key) }))}
+          filterActive={statusFilter !== 'ALL' || layoutMode !== 'table'}
+          filters={<>
+            <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); onStatusChange?.(value); }}>
+              <SelectTrigger className="h-10 min-w-0 rounded-xl text-xs"><SelectValue placeholder="Estado de la orden" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas las órdenes</SelectItem>
+                <SelectItem value="TO_APPROVE">Por aprobar</SelectItem>
+                {statusOptionsForFilter.filter((option) => option.value !== 'ALL').map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <ViewLayoutSelect preferenceKey="purchases.orders" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de órdenes de compra" />
-            <div className="relative flex-1 min-w-0"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" /><Input placeholder="Buscar..." className="pl-9 h-10 w-full bg-background/50 border-border/50 rounded-xl text-xs sm:w-80" value={searchTerm} onChange={e => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }} /></div>
-            {purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} />}
-            {canPerform('PURCHASES_ORDERS', 'create') && (
-              <Button onClick={() => setEditingId('NEW')} className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"><Plus className="size-4" /> Nueva Orden</Button>
-            )}
-          </div>
-        </div>
+          </>}
+          notificationAction={purchaseAlert && <PurchaseAlertsButton alert={purchaseAlert} onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
+          moreOptions={canPerform('PURCHASES_ORDERS', 'export') && <PdfDownloadButton
+            asSubmenu label="Exportar" includePageSizes includeRoll={false}
+            scopeSelector={{ pageCount: filteredData.length, totalCount: pagination?.total || filteredData.length }}
+            filterSelector={{ label: 'Estado de órdenes', defaultValue: 'all', options: [
+              { value: 'all', label: 'Todas las órdenes', description: 'Incluye todos los estados' },
+              { value: 'approved', label: 'Solo aprobadas', description: 'Incluye únicamente órdenes aprobadas' },
+            ] }}
+            onDownload={(format, scope, filter) => void handleExportListPdf(format, scope, filter)}
+            onExcel={(scope, filter) => void handleExportListExcel(scope, filter)}
+          />}
+          createAction={canPerform('PURCHASES_ORDERS', 'create') && <Button onClick={() => setEditingId('NEW')} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Plus className="size-4" /> Nueva Orden</Button>}
+        />
         <EditableDataTable preferenceKey="purchases.orders" data={filteredData} columns={columns} onRowUpdate={handleUpdate} onRowClick={(row) => setPreviewOrder(row)} isLoading={loading} pagination={pagination} showSelection={canPerform('PURCHASES_ORDERS', 'reject')} layoutMode={layoutMode === 'cards' ? 'cards' : 'responsive'} highlightedRowId={highlightedAlertId} bulkAction="cancel" showHorizontalControls actionsWidth="w-56" fitContent
           onBulkDelete={canPerform('PURCHASES_ORDERS', 'reject') ? async (ids) => {
             const validIds = ids.map(String).filter((id) => {
