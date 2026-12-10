@@ -908,8 +908,8 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       const remissions = (row.remisionNumbers || []).filter(Boolean);
       return (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-xs font-bold text-primary">{documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : paymentReference || 'Anticipo')}</span>
-          {documentNumber && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
+          <span className="text-xs font-bold text-primary">{documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : 'Anticipo')}</span>
+          {(documentNumber || row.balanceApplicationType !== 'GENERAL_BALANCE') && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
           {remissions.length > 0 && <span className="max-w-[220px] whitespace-normal break-words text-[10px] text-muted-foreground">Remisión: {remissions.join(', ')}</span>}
         </div>
       );
@@ -918,7 +918,11 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       key: 'sourceType', header: 'Origen', width: '180px', render: (_val, row) => {
         if (isLoanPayment(row)) return <Badge variant="secondary">Préstamo</Badge>;
         if (row.creditNote?.number) return <Badge className="border-none bg-primary/10 px-2 py-0.5 text-[9px] font-black text-primary">Crédito</Badge>;
-        if (!row.invoice?.number) return <span className="text-xs text-muted-foreground">{row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Saldo general' : 'Sin documento'}</span>;
+        if (!row.invoice?.number) return row.balanceApplicationType === 'GENERAL_BALANCE'
+          ? <span className="text-xs text-muted-foreground">Saldo general</span>
+          : Number(row.amount) > 0
+            ? <Badge className="border-none bg-amber-500/10 px-2 py-0.5 text-[9px] font-black text-amber-700">Anticipo</Badge>
+            : <span className="text-xs text-muted-foreground">Sin documento</span>;
           const isCashSale = String(row.invoice?.sourceType ?? row.sourceType ?? '').toUpperCase() === 'CASH_SALE'
             || Boolean(row.invoice?.cashSessionId ?? row.cashSessionId)
 
