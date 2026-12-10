@@ -48,6 +48,7 @@ import {
   TabsContent,
 } from '../ui/tabs';
 import { SalesActionTooltips } from './SalesActionTooltip';
+import { CustomerStatementTab } from './CustomerStatementTab';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -692,6 +693,9 @@ export function CustomerDetailDrawer({
               <TabsTrigger value="general" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
                 <User className="size-3.5" /> General
               </TabsTrigger>
+              <TabsTrigger value="estado-cuenta" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
+                <FileText className="size-3.5" /> Estado de cuenta
+              </TabsTrigger>
               <TabsTrigger value="movimientos" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
                 <Activity className="size-3.5" /> Movimientos ({movementQuery.data?.pages[0]?.total ?? '…'})
               </TabsTrigger>
@@ -897,6 +901,10 @@ export function CustomerDetailDrawer({
                     </div>
                   )}
                 </Card>
+              </TabsContent>
+
+              <TabsContent value="estado-cuenta" className="mt-0 min-w-0 space-y-4 outline-none">
+                {activeTab === 'estado-cuenta' && customerId && <CustomerStatementTab customerId={customerId} customerName={getCustomerDisplayName(customer)} customerDoc={(customer as any)?.taxId || (customer as any)?.ruc || null} />}
               </TabsContent>
 
               {/* Tab Movimientos */}
