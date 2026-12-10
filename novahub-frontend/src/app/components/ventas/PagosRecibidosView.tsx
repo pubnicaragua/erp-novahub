@@ -139,7 +139,7 @@ function groupReceivedPayments(
   const receiptFamily = /^(?:Anticipo del pago|Pago) a varias facturas \(([^)]*)\)/;
   const receiptKeyOf = (row: PaymentReceived) => {
     const list = receiptFamily.exec(String(row.notes || ''))?.[1];
-    return list && Number(row.amount) > 0 ? `receipt:${row.customerId || ''}|${String(row.reference || '').trim().toLowerCase()}|${list}|${row.currency || ''}` : null;
+    return list && Number(row.amount) > 0 ? `receipt:${String(row.reference || '').trim().toLowerCase()}|${list}|${row.currency || ''}|${String(row.date || '').slice(0, 10)}` : null;
   };
   rows.forEach((row) => {
     const key = receiptKeyOf(row) || (row.invoiceId ? `invoice:${row.invoiceId}` : row.creditNoteId ? `credit:${row.creditNoteId}` : `payment:${row.id}`);
