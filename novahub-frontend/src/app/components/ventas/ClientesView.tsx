@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import * as XLSX from 'xlsx';
 import { 
-  Users, UserPlus, Search, CreditCard, CheckCircle2, Eye, Pencil, Upload, Download, Ban, CircleX, Settings2, Check, CircleHelp, X, Plus, Star, Trash2, MoreHorizontal, SlidersHorizontal, FileText, FileSpreadsheet, ReceiptText
+  Users, UserPlus, Search, CreditCard, CheckCircle2, Eye, Loader2, Pencil, Upload, Download, Ban, CircleX, Settings2, Check, CircleHelp, X, Plus, Star, Trash2, MoreHorizontal, SlidersHorizontal, FileText, FileSpreadsheet, ReceiptText
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -13,6 +13,7 @@ import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { customersService, type CustomerKpiSummary } from '../../services/ventas.service';
 import { priceListsService, type PriceList } from '../../services/price-lists.service';
 import { toast } from '@/app/services/toast';
+import { downloadStatementExcel, loadCustomerStatementRows } from '../../utils/customerStatementReport';
 import { cn } from '../ui/utils';
 import { SalesKpiCard } from './SalesKpiCard';
 import { SalesActionTooltip } from './SalesActionTooltip';
@@ -1116,6 +1117,21 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       setExportingCustomers(false);
     }
   };
+  const [statementBusyId, setStatementBusyId] = useState<string | null>(null);
+  /** Cuentas por cobrar del cliente (facturas con saldo, plazo y atraso) en Excel, sin abrir su ficha. */
+  const downloadCustomerReceivables = async (customer: any) => {
+    if (statementBusyId) return;
+    setStatementBusyId(String(customer.id));
+    try {
+      const statementRows = await loadCustomerStatementRows(String(customer.id));
+      if (!statementRows.length) { toast.info('Este cliente no tiene facturas con saldo pendiente.'); return; }
+      await downloadStatementExcel(String(customer.name || customer.code || 'Cliente'), customer.taxId || customer.ruc || null, statementRows);
+    } catch {
+      toast.error('No se pudo generar el estado de cuenta del cliente.');
+    } finally {
+      setStatementBusyId(null);
+    }
+  };
   const hasColumnValueFilters = Object.values(colFilters.state).some((filter) => Boolean(filter.values?.length));
   const columnFilterSummaryQuery = useQuery({
     queryKey: ['sales', 'customers-kpi-filtered-rows', tenantKey, searchTerm, dateFrom, dateTo],
@@ -1887,7 +1903,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               isLoading={loading}
               pagination={pagination}
               showClearSelection={false}
-              actionsWidth="w-28"
+              actionsWidth="w-32"
               fitContent
               layoutMode={layoutMode}
               showHorizontalControls
@@ -1895,6 +1911,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               actions={(row) => (
                 <div className="flex items-center gap-1">
                    <SalesActionTooltip label="Abrir ficha del cliente"><Button type="button" variant="ghost" size="icon" aria-label={`Ver detalle del cliente ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" onClick={() => openCustomerDetail(row)}><Eye className="size-4" /></Button></SalesActionTooltip>
+                   <SalesActionTooltip label="Descargar cuentas por cobrar (Excel)"><Button type="button" variant="ghost" size="icon" aria-label={`Descargar cuentas por cobrar de ${row.name || row.code || ''}`} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors" disabled={statementBusyId === String(row.id)} onClick={() => void downloadCustomerReceivables(row)}>{statementBusyId === String(row.id) ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}</Button></SalesActionTooltip>
                 </div>
               )}
               bulkActions={(selectedIds) => <>
