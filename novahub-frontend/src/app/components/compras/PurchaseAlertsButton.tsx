@@ -36,6 +36,8 @@ interface PurchaseAlertsButtonProps {
   sectionLabel?: string;
   storageNamespace?: string;
   asSubmenu?: boolean;
+  showLabel?: boolean;
+  buttonLabel?: string;
 }
 
 const readStoredAlertIds = (storageKey: string) => {
@@ -53,6 +55,8 @@ export function PurchaseAlertsButton({
   sectionLabel = 'compras',
   storageNamespace = 'erp-purchase-alerts',
   asSubmenu = false,
+  showLabel = false,
+  buttonLabel = 'Novedades',
 }: PurchaseAlertsButtonProps) {
   const { user } = useAuth();
   const storageKey = `${storageNamespace}:${user?.tenantId || 'current'}:${user?.id || 'current'}:${encodeURIComponent(alert.label)}`;
@@ -189,15 +193,18 @@ export function PurchaseAlertsButton({
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          size="icon"
+          size={showLabel ? 'default' : 'icon'}
           data-toolbar-role="alerts"
-          className="relative size-10 shrink-0 rounded-xl border-border/60 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-          aria-label={unreadCount > 0 ? `${alert.label}, ${unreadCount} sin leer` : alert.label}
-          title={alert.label}
+          className={showLabel
+            ? 'relative h-10 shrink-0 gap-2 rounded-xl border-border/60 px-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary'
+            : 'relative size-10 shrink-0 rounded-xl border-border/60 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary'}
+          aria-label={unreadCount > 0 ? `${alert.label}, ${unreadCount > 99 ? '99+' : unreadCount} sin leer` : buttonLabel}
+          title={buttonLabel}
         >
           <BellRing className="size-4" />
+          {showLabel && <span>{buttonLabel}</span>}
           {unreadCount > 0 && (
-            <Badge className="absolute -right-1 -top-1 h-5 min-w-5 justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">
+            <Badge className={`absolute -right-1 -top-1 h-5 min-w-5 justify-center rounded-full px-1 text-[10px] text-primary-foreground ${showLabel ? 'bg-rose-500' : 'bg-primary'}`}>
               {unreadCount > 99 ? '99+' : unreadCount}
             </Badge>
           )}

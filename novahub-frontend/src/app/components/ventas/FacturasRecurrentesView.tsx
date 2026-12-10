@@ -982,7 +982,7 @@ export function FacturasRecurrentesView({ data, summaryData, summaryLoading, sum
           searchValue={searchTerm}
           onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
           moreLabel="Facturas recurrentes"
-          moreOptions={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
+          notificationAction={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
           preferenceKey="sales.recurring-invoices"
           columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
           filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}

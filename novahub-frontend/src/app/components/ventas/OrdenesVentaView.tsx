@@ -1616,9 +1616,9 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
           searchValue={searchTerm}
           onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
           moreLabel="Órdenes de venta"
+          notificationAction={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
           moreOptions={<>
             <AppOrdersButton asMenuItem />
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
             <DropdownMenuItem onSelect={() => setColumnConfigOpen(true)}><Settings2 className="size-4" /> Configurar columnas <span className="ml-auto text-[10px] text-muted-foreground">{visibleColumns.length}</span></DropdownMenuItem>
           </>}
           preferenceKey="sales.orders"

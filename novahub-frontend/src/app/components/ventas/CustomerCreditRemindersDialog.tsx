@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, Info, Mail, MessageCircle, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import { customerCreditRemindersService } from '../../services/ventas.service';
+import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '@/app/services/toast';
 import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
@@ -13,6 +16,55 @@ import { formatDateOnly } from '../../utils/dateFormat';
 
 type ReminderView = 'CREDIT' | 'LOAN';
 type ReminderFilter = 'PENDING' | 'SENT' | 'RESOLVED_BY_PAYMENT' | 'ALL';
+
+export function CustomerCreditRemindersButton({ view, canView, canSend, open: controlledOpen, onOpenChange }: { view: ReminderView; canView: boolean; canSend: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const { user, selectedBranchId } = useAuth();
+  const queryClient = useQueryClient();
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const tenantKey = user?.clientTenantId || user?.tenantId || 'anonymous';
+  const queryKey = ['sales', 'customer-credit-reminders-pending-count', tenantKey, selectedBranchId || 'active-branch', view] as const;
+  const countQuery = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const pending = await customerCreditRemindersService.list(view, 'PENDING');
+      return Array.isArray(pending) ? pending.length : 0;
+    },
+    enabled: canView,
+    retry: 0,
+    staleTime: 30_000,
+  });
+  const count = Number(countQuery.data || 0);
+  const label = 'Avisos pendientes';
+  const updateOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+    if (!nextOpen) void queryClient.invalidateQueries({ queryKey });
+  };
+
+  if (!canView) return null;
+
+  return <>
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => updateOpen(true)}
+      className="relative h-10 shrink-0 gap-2 rounded-xl border-border/60 px-3 text-[10px] font-black uppercase tracking-widest"
+      aria-label={count > 0 ? `${label}, ${count > 99 ? '99+' : count} pendientes` : label}
+      title={label}
+    >
+      <Bell className="size-4" /> {label}
+      {count > 0 && <Badge className="absolute -right-1 -top-1 h-5 min-w-5 justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{count > 99 ? '99+' : count}</Badge>}
+    </Button>
+    <CustomerCreditRemindersDialog
+      open={open}
+      onOpenChange={updateOpen}
+      view={view}
+      canSend={canSend}
+      onPendingCountChange={(nextCount) => queryClient.setQueryData(queryKey, nextCount)}
+    />
+  </>;
+}
 
 const PAGE_SIZE = 20;
 
@@ -69,11 +121,13 @@ export function CustomerCreditRemindersDialog({
   onOpenChange,
   view,
   canSend,
+  onPendingCountChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   view: ReminderView;
   canSend: boolean;
+  onPendingCountChange?: (count: number) => void;
 }) {
   const [filter, setFilter] = useState<ReminderFilter>('PENDING');
   const [reminders, setReminders] = useState<any[]>([]);
@@ -93,6 +147,7 @@ export function CustomerCreditRemindersDialog({
     try {
       const nextReminders = await customerCreditRemindersService.list(view, filter);
       setReminders(Array.isArray(nextReminders) ? nextReminders : []);
+      if (filter === 'PENDING') onPendingCountChange?.(Array.isArray(nextReminders) ? nextReminders.length : 0);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error?.message || 'No se pudieron cargar los avisos.');
     } finally {

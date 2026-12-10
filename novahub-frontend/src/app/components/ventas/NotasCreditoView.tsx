@@ -73,7 +73,7 @@ import { SalesPaymentReceiptDialog } from './SalesPaymentReceiptDialog';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { getLoggedInSellerEmployeeId } from '../../utils/salesSeller';
 import { initialDocumentExchangeRate } from '../../utils/currency';
-import { CustomerCreditRemindersDialog } from './CustomerCreditRemindersDialog';
+import { CustomerCreditRemindersButton } from './CustomerCreditRemindersDialog';
 
 interface NotasCreditoViewProps {
   data: CreditDocument[];
@@ -172,9 +172,9 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
   const [paymentCredit, setPaymentCredit] = useState<CreditDocument | null>(null);
   const [paymentLines, setPaymentLines] = useState<CreditPaymentLine[]>([]);
   const [paymentReceipt, setPaymentReceipt] = useState<PaymentReceived | null>(null);
-  const [remindersOpen, setRemindersOpen] = useState(false);
   const [holidayAdminOpen, setHolidayAdminOpen] = useState(false);
   const [creditConfigurationOpen, setCreditConfigurationOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
   const [creditHolidays, setCreditHolidays] = useState<Array<{ id: string; name: string; date: string }>>([]);
   const [holidayName, setHolidayName] = useState('');
   const [holidayDate, setHolidayDate] = useState('');
@@ -1637,9 +1637,9 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
           onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
           moreLabel="Créditos"
           moreOptions={<>
-            <DropdownMenuItem onSelect={() => setRemindersOpen(true)}><Bell className="size-4" /> Avisos pendientes</DropdownMenuItem>
             {(canPerform('SALES_CREDIT_NOTES', 'edit') || canPerform('SALES_CREDIT_NOTES', 'send')) && <DropdownMenuItem onSelect={() => setCreditConfigurationOpen(true)}><Settings2 className="size-4" /> Configuración</DropdownMenuItem>}
           </>}
+          notificationAction={<CustomerCreditRemindersButton view="CREDIT" canView={canPerform('SALES_CREDIT_NOTES', 'view')} canSend={canPerform('SALES_CREDIT_NOTES', 'send')} open={remindersOpen} onOpenChange={setRemindersOpen} />}
           preferenceKey="sales.credit-notes"
           columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
           filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}
@@ -1897,12 +1897,6 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
         formatAmount={formatConvertedAmount}
         onPrint={(copies) => paymentReceipt && handlePrintPaymentTicket(paymentReceipt, copies)}
         title="Pago del crédito registrado"
-      />
-      <CustomerCreditRemindersDialog
-        open={remindersOpen}
-        onOpenChange={setRemindersOpen}
-        view="CREDIT"
-        canSend={canPerform('SALES_CREDIT_NOTES', 'send')}
       />
     </div>
   );

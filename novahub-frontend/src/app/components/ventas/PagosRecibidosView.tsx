@@ -1199,9 +1199,9 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           onSearchChange={(value) => { setSearchTerm(value); onSearchChange?.(value); }}
           moreLabel="Pagos recibidos"
           moreOptions={<>
-            {salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} asSubmenu />}
             {canPerform('SALES_PAYMENTS', 'pay') && <DropdownMenuItem onSelect={() => setMultiInvoiceOpen(true)}>Pago a varias facturas</DropdownMenuItem>}
           </>}
+          notificationAction={salesAlert && <PurchaseAlertsButton alert={salesAlert} sectionLabel="ventas" storageNamespace="erp-sales-alerts" onItemSelect={setHighlightedAlertId} showLabel buttonLabel="Novedades" />}
           preferenceKey="sales.received-payments"
           columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
           filterActive={paymentSource !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}

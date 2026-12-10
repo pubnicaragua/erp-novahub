@@ -1,82 +1,22 @@
 import { useState, type ReactNode } from 'react';
-import { MoreHorizontal, Search, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Check, MoreHorizontal, Search, Settings2, SlidersHorizontal } from 'lucide-react';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 
 interface SalesListColumnOption {
   key: string;
   label: string;
-}
-
-interface SalesColumnVisibilitySubmenuProps {
-  preferenceKey: string;
-  columns: SalesListColumnOption[];
-}
-
-function SalesColumnVisibilitySubmenu({ preferenceKey, columns }: SalesColumnVisibilitySubmenuProps) {
-  const savedView = useUserViewPreferences(preferenceKey);
-  const columnKeys = columns.map(({ key }) => key);
-  const configuredKeys = Array.from(new Set([
-    ...(columnKeys.length ? [columnKeys[0]] : []),
-    ...(savedView.preferences.visibleColumnKeys?.filter((key) => columnKeys.includes(key)) ?? columnKeys),
-  ]));
-
-  const setColumnVisibility = (key: string, visible: boolean) => {
-    const next = new Set(configuredKeys);
-    if (visible) next.add(key);
-    else next.delete(key);
-    void savedView.save({ visibleColumnKeys: [...next] });
-  };
-
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
-        <Settings2 className="size-4" /> Configurar columnas
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="max-h-[min(70vh,32rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto">
-        <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {columns.map(({ key, label }, index) => (
-          <DropdownMenuCheckboxItem
-            key={key}
-            checked={configuredKeys.includes(key)}
-            disabled={index === 0 || (!configuredKeys.includes(key) && configuredKeys.length === 1) || savedView.isLoading || Boolean(savedView.loadError)}
-            onCheckedChange={(visible) => setColumnVisibility(key, visible)}
-          >
-            {label}
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={savedView.isLoading || Boolean(savedView.loadError)}
-          onSelect={(event) => event.preventDefault()}
-          onClick={() => void savedView.save({ visibleColumnKeys: columnKeys })}
-          className="justify-center font-semibold text-primary"
-        >
-          Mostrar todas las columnas
-        </DropdownMenuItem>
-        {savedView.loadError && (
-          <DropdownMenuItem onSelect={() => void savedView.retry()}>
-            No se pudieron cargar las columnas · Reintentar
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  );
 }
 
 export interface SalesListToolbarProps {
@@ -87,6 +27,7 @@ export interface SalesListToolbarProps {
   filterActive?: boolean;
   moreLabel: string;
   moreOptions?: ReactNode;
+  notificationAction?: ReactNode;
   columnOptions?: SalesListColumnOption[];
   preferenceKey?: string;
   createAction?: ReactNode;
@@ -101,15 +42,30 @@ export function SalesListToolbar({
   filterActive = false,
   moreLabel,
   moreOptions,
+  notificationAction,
   columnOptions,
   preferenceKey,
   createAction,
 }: SalesListToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [columnConfigOpen, setColumnConfigOpen] = useState(false);
+  const savedView = useUserViewPreferences(preferenceKey);
+  const columnKeys = columnOptions?.map(({ key }) => key) || [];
+  const storedColumnKeys = savedView.preferences.visibleColumnKeys?.filter((key) => columnKeys.includes(key));
+  const visibleColumnKeys = storedColumnKeys?.length ? storedColumnKeys : columnKeys;
+
+  const toggleColumn = (key: string) => {
+    const active = visibleColumnKeys.includes(key);
+    const next = active
+      ? visibleColumnKeys.length > 1 ? visibleColumnKeys.filter((columnKey) => columnKey !== key) : visibleColumnKeys
+      : [...visibleColumnKeys, key];
+    void savedView.save({ visibleColumnKeys: next });
+  };
 
   return (
-    <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen} className="min-w-0 space-y-3">
-      <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 py-2" data-tour="sales-list-actions">
+    <>
+      <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen} className="min-w-0 space-y-3">
+        <div className="erp-list-toolbar flex min-w-0 flex-wrap items-center gap-2 py-2" data-tour="sales-list-actions">
         <div className="relative min-w-0 w-full flex-1 sm:min-w-[16rem] sm:max-w-[22rem]">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />
           <Input
@@ -120,7 +76,7 @@ export function SalesListToolbar({
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2 sm:flex-none sm:justify-end">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <CollapsibleTrigger asChild>
             <Button
               type="button"
@@ -131,6 +87,7 @@ export function SalesListToolbar({
               <SlidersHorizontal className="size-4" /> Filtros
             </Button>
           </CollapsibleTrigger>
+          {notificationAction}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -151,19 +108,55 @@ export function SalesListToolbar({
               {columnOptions && preferenceKey && (
                 <>
                   {moreOptions && <DropdownMenuSeparator />}
-                  <SalesColumnVisibilitySubmenu preferenceKey={preferenceKey} columns={columnOptions} />
+                  <DropdownMenuItem onSelect={() => setColumnConfigOpen(true)}>
+                    <Settings2 className="size-4" /> Configurar columnas
+                    <span className="ml-auto text-[10px] text-muted-foreground">{visibleColumnKeys.length}</span>
+                  </DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          {createAction}
+          {createAction && <div className="ml-auto flex shrink-0">{createAction}</div>}
         </div>
-      </div>
-      <CollapsibleContent className="min-w-0 rounded-xl border border-border/50 bg-card/40 p-3 sm:p-4">
-        <div className="grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {filters}
         </div>
-      </CollapsibleContent>
-    </Collapsible>
+        <CollapsibleContent className="min-w-0 rounded-xl border border-border/50 bg-card/40 p-3 sm:p-4">
+          <div className="grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {filters}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+      {columnOptions && preferenceKey && (
+        <Dialog open={columnConfigOpen} onOpenChange={setColumnConfigOpen}>
+          <DialogContent className="w-[calc(100%-2rem)] !max-w-2xl rounded-3xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2"><Settings2 className="size-5 text-primary" /> Configurar columnas</DialogTitle>
+              <DialogDescription>Elige qué información quieres ver. La tabla se ajustará automáticamente y reflejará los cambios al instante.</DialogDescription>
+            </DialogHeader>
+            <div className="grid max-h-[55vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+              {columnOptions.map(({ key, label }) => {
+                const active = visibleColumnKeys.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={savedView.isLoading || Boolean(savedView.loadError)}
+                    onClick={() => toggleColumn(key)}
+                    className={`flex min-h-11 items-center justify-between rounded-xl border px-3 text-left text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${active ? 'border-primary bg-primary/10 text-foreground' : 'border-border/60 bg-muted/10 text-muted-foreground hover:border-primary/50'}`}
+                  >
+                    <span>{label}</span>
+                    {active && <Check className="size-4 text-primary" />}
+                  </button>
+                );
+              })}
+            </div>
+            {savedView.loadError && <p role="alert" className="text-xs text-destructive">No se pudieron cargar las preferencias. <button type="button" className="underline" onClick={() => void savedView.retry()}>Reintentar</button></p>}
+            <DialogFooter className="flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={savedView.isLoading || Boolean(savedView.loadError)} onClick={() => void savedView.save({ visibleColumnKeys: columnKeys })}>Mostrar todas</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }

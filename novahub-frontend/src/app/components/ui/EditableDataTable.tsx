@@ -162,7 +162,9 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const primaryColumnKey = columns.length ? String(columns[0].key) : '';
   const savedColumnKeys = savedView.preferences.visibleColumnKeys;
   const displayColumns = applySavedColumnVisibility && savedColumnKeys
-    ? columns.filter((column) => String(column.key) === primaryColumnKey || savedColumnKeys.includes(String(column.key)))
+    ? columns.filter((column) => savedColumnKeys.includes(String(column.key)))
+    : showColumnVisibility && savedColumnKeys
+      ? columns.filter((column) => String(column.key) === primaryColumnKey || savedColumnKeys.includes(String(column.key)))
     : columns;
   const isBulkCancel = bulkAction === 'cancel';
   const isBulkReject = bulkAction === 'reject';
