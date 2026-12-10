@@ -1,4 +1,4 @@
-import { ArrowUpRight, MessageSquareText, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, MessageSquareText } from 'lucide-react';
 
 interface SupportIncomingMessageToastProps {
   title: string;
@@ -10,7 +10,6 @@ export function SupportIncomingMessageToast({ title, preview, onOpen }: SupportI
   return (
     <div role="status" aria-live="polite" className="w-full max-w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-emerald-500/45 bg-card text-card-foreground shadow-2xl">
       <div className="flex items-center gap-2 bg-emerald-700 px-4 py-2.5 pr-12 text-[10px] font-black uppercase tracking-[0.12em] text-white">
-        <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
         <span>Mensaje oficial de soporte</span>
       </div>
       <div className="flex min-w-0 items-start gap-3 p-4">
