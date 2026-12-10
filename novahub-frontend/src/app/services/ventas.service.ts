@@ -26,6 +26,23 @@ export type CustomerCreditPlanPayload = {
 
 export type CustomerCreditHoliday = { id: string; date: string; name: string };
 
+export type CustomerCreditReminderFrequency = 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
+export type CustomerCreditReminderScope = 'GENERAL' | 'CREDIT' | 'LOAN';
+export type CustomerCreditReminderRule = {
+  beforeDueDays: number | null;
+  dueDayEnabled: boolean;
+  firstOverdueDays: number;
+  repeatEveryDays: number;
+  maxOverdueReminders: number;
+  dailyInstallmentsThreshold: number;
+  dailyEscalationThreshold: number;
+};
+export type CustomerCreditReminderPolicy = {
+  general: Record<CustomerCreditReminderFrequency, CustomerCreditReminderRule>;
+  credit: Partial<Record<CustomerCreditReminderFrequency, CustomerCreditReminderRule | null>>;
+  loan: Partial<Record<CustomerCreditReminderFrequency, CustomerCreditReminderRule | null>>;
+};
+
 export const customerCreditCalendarService = {
   listHolidays: () => api.get<CustomerCreditHoliday[]>('/sales/customer-credit-calendar/holidays'),
   createHoliday: (data: { date: string; name: string }) => api.post<CustomerCreditHoliday>('/sales/customer-credit-calendar/holidays', data),
@@ -503,6 +520,9 @@ export const customerLoansService = {
 };
 
 export const customerCreditRemindersService = {
+  getConfig: () => api.get<any>('/sales/credit-reminders/config'),
+  updateRule: (data: { scope: CustomerCreditReminderScope; frequency: CustomerCreditReminderFrequency; rule: CustomerCreditReminderRule | null }) =>
+    api.put<any>('/sales/credit-reminders/config', data),
   list: (view: 'CREDIT' | 'LOAN' = 'CREDIT', status: 'PENDING' | 'SENT' | 'RESOLVED_BY_PAYMENT' | 'ALL' = 'PENDING') =>
     api.get<any[]>('/sales/credit-reminders', { params: { view, status } }),
   openDraft: (id: string, channel: 'WHATSAPP' | 'EMAIL', message?: string) => api.idempotentPost<any>(`/sales/credit-reminders/${id}/open`, { channel, ...(message ? { message } : {}) }),

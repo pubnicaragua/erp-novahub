@@ -74,6 +74,7 @@ import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { getLoggedInSellerEmployeeId } from '../../utils/salesSeller';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { CustomerCreditRemindersButton } from './CustomerCreditRemindersDialog';
+import { CustomerCreditReminderRulesButton } from './CustomerCreditReminderRulesButton';
 
 interface NotasCreditoViewProps {
   data: CreditDocument[];
@@ -1638,7 +1639,10 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
           moreOptions={<>
             {canPerform('SALES_CREDIT_NOTES', 'edit') && <DropdownMenuItem onSelect={() => setHolidayAdminOpen(true)}>Feriados</DropdownMenuItem>}
           </>}
-          notificationAction={<CustomerCreditRemindersButton view="CREDIT" canView={canPerform('SALES_CREDIT_NOTES', 'view')} canSend={canPerform('SALES_CREDIT_NOTES', 'send')} open={remindersOpen} onOpenChange={setRemindersOpen} />}
+          notificationAction={<>
+            <CustomerCreditRemindersButton view="CREDIT" canView={canPerform('SALES_CREDIT_NOTES', 'view')} canSend={canPerform('SALES_CREDIT_NOTES', 'send')} open={remindersOpen} onOpenChange={setRemindersOpen} />
+            <CustomerCreditReminderRulesButton canEditCredit={canPerform('SALES_CREDIT_NOTES', 'edit')} canEditLoan={canPerform('SALES_CUSTOMER_LOANS', 'edit')} loansEnabled={canPerform('SALES_CUSTOMER_LOANS', 'view')} />
+          </>}
           preferenceKey="sales.credit-notes"
           columnOptions={columns.map((column) => ({ key: String(column.key), label: column.header }))}
           filterActive={statusFilter !== 'ALL' || Boolean(dateFrom || dateTo) || layoutMode !== 'table'}

@@ -15,6 +15,7 @@ import { CustomerLoansPanel } from './CustomerLoansPanel';
 import { CustomerCreditSettingsButton } from './CustomerCreditSettingsButton';
 import { CustomerCreditPaymentDialog, type CustomerPaymentTarget } from './CustomerCreditPaymentDialog';
 import { CustomerCreditRemindersButton } from './CustomerCreditRemindersDialog';
+import { CustomerCreditReminderRulesButton } from './CustomerCreditReminderRulesButton';
 import { customersService, customerLoansService } from '../../services/ventas.service';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
@@ -214,6 +215,7 @@ export function CustomerLoansView({ enabled, selectedBranchId, onRefresh }: { en
       <div className="flex min-w-0 items-center gap-3"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Banknote className="size-6" /></div><div className="min-w-0"><h1 className="nh-module-title break-words">Préstamos a clientes</h1><p className="text-xs text-muted-foreground">Cartera, cuotas, mora y desembolsos por sucursal.</p></div></div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <CustomerCreditRemindersButton view="LOAN" canView={canRead} canSend={canSendLoanReminders} />
+        <CustomerCreditReminderRulesButton canEditCredit={canPerform('SALES_CREDIT_NOTES', 'edit')} canEditLoan={canPerform('SALES_CUSTOMER_LOANS', 'edit')} loansEnabled={canRead} />
         <CustomerCreditSettingsButton canEdit={canEditConfiguration} />
         {canCreateLoan && <Button type="button" onClick={() => { setCreateCustomer(null); setCustomerSearch(''); setCreateCustomerOpen(true); }} className="h-10 rounded-xl px-4"><Plus className="mr-2 size-4" /> Nuevo préstamo</Button>}
       </div>
