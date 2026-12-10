@@ -148,6 +148,9 @@ const isCustomerRucInvalid = (draft: Pick<CustomerDraft, 'ruc' | 'type' | 'count
   return Boolean(ruc) && !isCustomerIdentifierValid(ruc, 'ruc', draft.countryCode);
 };
 
+/** Valor del selector que crea una lista de precios con el nombre del cliente al guardarlo. */
+const NEW_PRICE_LIST = '__new_price_list__';
+
 const DEFAULT_CUSTOMER_COLUMN_KEYS = ['code', 'name', 'taxId', 'ruc', 'type', 'fiscalRegime', 'priceListId', 'email', 'phone', 'department', 'creditLimit', 'creditDays', 'balance', 'customerLoans', 'createdAt', 'status'];
 
 type CustomerColumnPreferences = string[] | { version: number; keys: string[] };
@@ -1268,7 +1271,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     companyName: draft.type === 'company' ? draft.companyName.trim() || null : null,
     type: draft.type,
     fiscalRegime: draft.fiscalRegime.trim() || undefined,
-    priceListId: draft.priceListId || undefined,
+    priceListId: draft.priceListId && draft.priceListId !== NEW_PRICE_LIST ? draft.priceListId : undefined,
     taxId: draft.taxId.trim() || undefined,
     ruc: draft.countryCode.toUpperCase() === 'NI' ? normalizeNicaraguanRuc(draft.ruc) || null : draft.ruc.trim() || null,
     email: draft.email.trim() || undefined,
@@ -1448,11 +1451,24 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     toast.success('Cliente agregado a la lista de espera');
   };
 
+  /** Si se eligió «Crear lista nueva», la crea (o reutiliza la del mismo nombre) y devuelve el borrador con su id. */
+  const withNewPriceList = async <T extends CustomerDraft>(draft: T): Promise<T> => {
+    if (draft.priceListId !== NEW_PRICE_LIST) return draft;
+    const name = draft.name.trim();
+    const existing = priceLists.find((list) => String(list.name || '').trim().toLowerCase() === name.toLowerCase());
+    if (existing) return { ...draft, priceListId: existing.id };
+    const response: any = await priceListsService.create({ name });
+    const created = response?.data?.data ?? response?.data ?? response;
+    if (!created?.id) throw new Error('No se pudo crear la lista de precios del cliente.');
+    setPriceLists((current) => [...current, created]);
+    return { ...draft, priceListId: created.id };
+  };
+
   const handleCreateClient = async () => {
     if (!validateCustomerDraft(newCustomer)) return;
     setCreating(true);
     try {
-      await customersService.create(buildCustomerPayload(newCustomer));
+      await customersService.create(buildCustomerPayload(await withNewPriceList(newCustomer)));
       toast.success('Nuevo cliente creado');
       setNewCustomer(emptyCustomerDraft(displayCurrency, defaultCountryCode, countryNameForForm(defaultCountryCode, countries)));
       if (pendingCustomers.length === 0) setCreateOpen(false);
@@ -1470,7 +1486,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     if (!pendingCustomers.length) return;
     setCreating(true);
     try {
-      const result = await Promise.allSettled(pendingCustomers.map(({ id: _id, ...draft }) => customersService.create(buildCustomerPayload(draft))));
+      const result = await Promise.allSettled(pendingCustomers.map(async ({ id: _id, ...draft }) => customersService.create(buildCustomerPayload(await withNewPriceList(draft)))));
       const created = result.filter((item) => item.status === 'fulfilled').length;
       const failed = result.length - created;
       if (failed) toast.warning(`${created} clientes guardados y ${failed} no se pudieron guardar`);
@@ -2172,7 +2188,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                   <div className="space-y-1.5 sm:col-span-1"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Régimen fiscal</label><Select value={newCustomer.fiscalRegime} onValueChange={(v) => setNewCustomer({ ...newCustomer, fiscalRegime: v })}><SelectTrigger className="h-11 rounded-xl text-sm"><SelectValue placeholder="Seleccionar régimen" /></SelectTrigger><SelectContent>{FISCAL_REGIMES.map((r) => <SelectItem key={r} value={r} className="text-xs">{r}</SelectItem>)}</SelectContent></Select></div>
                   <div className="min-w-0 space-y-1.5 sm:col-span-1"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Límite de crédito</label><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_9rem] gap-2"><Input type="number" min="0" value={newCustomer.creditLimit} onChange={(e) => setNewCustomer({ ...newCustomer, creditLimit: e.target.value })} placeholder="0.00" className="h-11 min-w-0 rounded-xl" currencyPrecision /><Select value={newCustomer.creditLimitCurrency} onValueChange={(value) => setNewCustomer((current) => changeCreditLimitCurrency(current, value as SupportedCurrency))}><SelectTrigger aria-label="Moneda del límite de crédito" className="h-11 w-full min-w-0 rounded-xl whitespace-nowrap"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">NIO · C$</SelectItem><SelectItem value="USD">USD · $</SelectItem></SelectContent></Select></div><p className="text-[10px] text-muted-foreground">Cambiar moneda convierte el límite con la tasa vigente.</p></div>
                   <div className="space-y-1.5 sm:col-span-1"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Plazo de crédito (días)</label><Input type="number" min="0" value={newCustomer.creditDays} onChange={(e) => setNewCustomer({ ...newCustomer, creditDays: e.target.value })} placeholder="0 = vence el mismo día" className="h-11 rounded-xl" /></div>
-                  <div className="space-y-1.5 sm:col-span-1"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Lista de precios</label><Select value={newCustomer.priceListId || '__no_price_list__'} onValueChange={(value) => setNewCustomer({ ...newCustomer, priceListId: value === '__no_price_list__' ? '' : value })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__no_price_list__">Sin lista asignada</SelectItem>{priceLists.map((list) => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1.5 sm:col-span-1"><label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Lista de precios</label><Select value={newCustomer.priceListId || '__no_price_list__'} onValueChange={(value) => setNewCustomer({ ...newCustomer, priceListId: value === '__no_price_list__' ? '' : value })}><SelectTrigger className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__no_price_list__">Sin lista asignada</SelectItem><SelectItem value={NEW_PRICE_LIST}>+ Crear lista nueva con el nombre del cliente</SelectItem>{priceLists.map((list) => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}</SelectContent></Select></div>
                 </div>
               </section>
             </div>

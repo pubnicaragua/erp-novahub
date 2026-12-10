@@ -131,33 +131,33 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
   const submit = async () => {
     if (!applied.length || overBalance || missingReference || missingBank || rateMissing) return;
     setSaving(true);
-    const done: string[] = [];
     try {
-      for (const { invoice, amount } of applied) {
+      const note = `(${applied.map((row) => row.invoice.number).join(', ')})`;
+      const lines: any[] = applied.map(({ invoice, amount }) => {
         const partial = amount < balancePay(invoice) - 0.01;
-        await paymentsService.create({
+        return {
           customerId: (invoice as any).customerId || customerId, invoiceId: invoice.id, date: new Date(`${date}T12:00:00`).toISOString(), amount, currency: payCurrency,
           exchangeRate: crossCurrency ? rateNum : Number(invoice.exchangeRate || 1), method, bankAccountId: bankMethod ? bankAccountId : undefined,
-          reference: reference.trim() || undefined, notes: `Pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
+          reference: reference.trim() || undefined, notes: `Pago a varias facturas ${note}`,
           dueDate: partial && restDate ? new Date(`${restDate}T12:00:00`).toISOString() : undefined,
-        } as any);
-        done.push(invoice.number);
-      }
+        };
+      });
       if (advanceAmount > 0) {
         // Lo que sobra del recibo queda como anticipo (saldo a favor) del cliente, con la misma moneda, método y referencia.
-        await paymentsService.create({
+        lines.push({
           customerId: (applied[0].invoice as any).customerId || customerId, date: new Date(`${date}T12:00:00`).toISOString(), amount: advanceAmount, currency: payCurrency,
           exchangeRate: payCurrency === String(baseCurrency) ? 1 : (crossCurrency ? rateNum : Number(applied[0].invoice.exchangeRate || rateNum || 1)), method, bankAccountId: bankMethod ? bankAccountId : undefined,
-          reference: reference.trim() || undefined, notes: `Anticipo del pago a varias facturas (${applied.map((row) => row.invoice.number).join(', ')})`,
-        } as any);
-        done.push('anticipo');
+          reference: reference.trim() || undefined, notes: `Anticipo del pago a varias facturas ${note}`,
+        });
       }
+      // Un solo envío: o se registran todos los cobros del recibo o no queda ninguno.
+      await paymentsService.createBatch(lines);
       toast.success(`Pago registrado en ${applied.length} factura${applied.length === 1 ? '' : 's'}${advanceAmount > 0 ? ' y anticipo por el sobrante' : ''}.`);
       onDone(); onOpenChange(false);
     } catch (error: any) {
       onDone();
       const message = error?.response?.data?.message || error?.message || 'No se pudo registrar el pago.';
-      toast.error(done.length ? `Se registraron ${done.join(', ')}; falló la siguiente: ${message}` : String(message));
+      toast.error(`No se registró ningún pago. ${Array.isArray(message) ? message.join(' · ') : message}`);
     } finally { setSaving(false); }
   };
 
