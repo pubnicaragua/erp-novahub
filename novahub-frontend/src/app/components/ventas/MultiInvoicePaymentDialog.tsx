@@ -145,7 +145,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
       if (advanceAmount > 0) {
         // Lo que sobra del recibo queda como anticipo (saldo a favor) del cliente, con la misma moneda, método y referencia.
         lines.push({
-          customerId: (applied[0]?.invoice as any)?.customerId || customerId, date: new Date(`${date}T12:00:00`).toISOString(), amount: advanceAmount, currency: payCurrency,
+          customerId: (applied[0]?.invoice as any)?.customerId || (invoices[0] as any)?.customerId || groupMembers[0]?.id || customerId, date: new Date(`${date}T12:00:00`).toISOString(), amount: advanceAmount, currency: payCurrency,
           exchangeRate: payCurrency === String(baseCurrency) ? 1 : (crossCurrency ? rateNum : Number(applied[0]?.invoice.exchangeRate || rateNum || 1)), method, bankAccountId: bankMethod ? bankAccountId : undefined,
           reference: reference.trim() || undefined, notes: applied.length ? `Anticipo del pago a varias facturas ${note}` : 'Anticipo del cliente (saldo a favor)',
         });
