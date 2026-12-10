@@ -20,7 +20,7 @@ import { ModuleErrorBoundary } from './components/ui/ModuleErrorBoundary';
 import { ActionClickGuard } from './components/ui/ActionClickGuard';
 import { useIncomingNotificationAlert } from './hooks/useIncomingNotificationAlert';
 import { BrowserNotificationPrompt } from './components/notificaciones/BrowserNotificationPrompt';
-import { IosInstallPrompt } from './components/notificaciones/IosInstallPrompt';
+import { InstallAppPrompt } from './components/notificaciones/InstallAppPrompt';
 import { CheckinPromptHost } from './components/seguimiento/CheckinPromptHost';
 import { AutoAttendanceEntry } from './components/seguimiento/AutoAttendanceEntry';
 import { safeGetItem, safeSetItem, safeRemoveItem } from './services/safe-storage';
@@ -943,7 +943,7 @@ function AppContent() {
     <>
       <GlobalNotificationAlert />
       <BrowserNotificationPrompt />
-      <IosInstallPrompt />
+      <InstallAppPrompt />
       <CheckinPromptHost />
       <AutoAttendanceEntry />
       {(user?.userType === 'manager' || user?.role === 'manager') && !user.isPlatformAdmin && !isImpersonating ? (

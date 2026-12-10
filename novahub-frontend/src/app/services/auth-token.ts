@@ -37,3 +37,9 @@ export function storeAuthToken(token: string): void {
   }
   safeSetItem('nh-auth-token', token);
 }
+
+/** Milisegundos epoch en que vence el token, o null si no se puede leer. */
+export function getAuthTokenExpiry(token: string): number | null {
+  const exp = Number(decodePayload(token)?.exp);
+  return Number.isFinite(exp) && exp > 0 ? exp * 1000 : null;
+}

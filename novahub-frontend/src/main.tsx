@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import App from './app/App.tsx';
 import './styles/index.css';
+import { startSessionRenewal } from './app/services/session-renewal';
 import { queryClient } from './app/services/query-client';
 import { flushPendingChunkIncident } from './app/utils/chunk-recovery';
 import { reportChunkLoadIncident } from './app/utils/chunk-telemetry';
@@ -50,6 +51,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     });
   });
 }
+
+startSessionRenewal();
 
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
