@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import * as XLSX from 'xlsx';
 import { 
-  Users, UserPlus, Search, CreditCard, CheckCircle2, Eye, Pencil, Upload, Download, Ban, CircleX, Settings2, Check, CircleHelp, X, CalendarDays, ChevronDown, Plus, Star, Trash2
+  Users, UserPlus, Search, CreditCard, CheckCircle2, Eye, Pencil, Upload, Download, Ban, CircleX, Settings2, Check, CircleHelp, X, Plus, Star, Trash2, MoreHorizontal, SlidersHorizontal, FileText, FileSpreadsheet, ReceiptText
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -48,11 +48,11 @@ import { resolveMissingRucCreditDecision } from '../../utils/customer-credit-con
 import { aggregateCustomerHistory, mergeCustomerHistoryByIdentifier, prepareCustomerHistoryForImport, type CustomerHistoryImportOptions, type CustomerHistorySourceRow } from '../../utils/customer-history-import';
 import { buildCustomerHistoryTemplateHeaders, DEFAULT_CUSTOMER_HISTORY_PROFILE, normalizeCustomerHistoryProfile, type CustomerHistoryProfile } from '../../utils/customer-history-profile';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
-import type { PdfPaperFormat } from '../../utils/pdfDownloadFormats';
+import { PDF_DOWNLOAD_OPTIONS, type PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { beginPdfBrowserPreview, closePdfBrowserPreview, showPdfInBrowserPreview, type PdfBrowserPreviewSession } from '../../utils/pdfBrowserPreview';
-import { ExportMenu } from '../ui/ExportMenu';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 interface ClientesViewProps {
   data: Customer[];
@@ -308,10 +308,9 @@ const FISCAL_REGIMES = ['Régimen Simplificado (Cuota Fija)', 'Régimen General'
 const CUSTOMERS_TOUR_STEPS: GuidedTourStep[] = [
   { target: '[data-tour="customers-title"]', title: 'Directorio de Clientes', description: 'Aquí administras los clientes, sus datos fiscales, ubicación, crédito, estado y lista de precios asignada.', placement: 'bottom' },
   { target: '[data-tour="sales-list-kpis"]', title: 'KPIs de clientes', description: 'Total Clientes, Particulares y Empresas son filtros rápidos. Saldo es un indicador monetario para priorizar la cobranza; la tarjeta activa se refleja en la lista.', placement: 'bottom' },
-  { target: '[data-tour="sales-list-actions"]', title: 'Búsqueda y filtros', description: 'Busca por nombre, identificación o contacto y combina el texto con Activos, Inactivos o Todos. Desde aquí también puedes exportar el directorio filtrado.', placement: 'bottom' },
-  { target: '[data-tour="customers-columns"]', title: 'Configurar columnas', description: 'Elige qué campos se muestran en la tabla. La vista se ajusta automáticamente a las columnas seleccionadas.', placement: 'bottom' },
-  { target: '[data-tour="customers-layout"]', title: 'Lista o tarjetas', description: 'Cambia entre una tabla para revisar muchos registros y tarjetas para consultar cada cliente de forma más visual.', placement: 'bottom' },
-  { target: '[data-tour="customers-import"]', title: 'Importar clientes', description: 'Descarga la plantilla, completa los datos sin código de cliente y carga el archivo. La numeración la genera automáticamente el sistema.', tip: 'La importación de clientes puede repetirse. Primero se prepara el archivo y luego puedes abrir una previsualización editable.', placement: 'bottom' },
+  { target: '[data-tour="sales-list-actions"]', title: 'Búsqueda de clientes', description: 'Busca por nombre, identificación o contacto para encontrar clientes rápidamente.', placement: 'bottom' },
+  { target: '[data-tour="customers-filters"]', title: 'Filtros y vista', description: 'Elige el estado, el rango de fecha de ingreso y si quieres consultar los clientes en lista o tarjetas.', placement: 'bottom' },
+  { target: '[data-tour="customers-more-options"]', title: 'Más opciones', description: 'Desde este menú puedes importar saldos o clientes, exportar el directorio y configurar las columnas visibles.', placement: 'bottom' },
   { target: '[data-tour="customers-new"]', title: 'Crear clientes', description: 'Agrega uno o varios clientes desde el formulario. Registra el identificador fiscal que corresponda; la cédula y el RUC pueden registrarse juntos.', placement: 'bottom' },
   { target: '[data-tour="customers-table"]', title: 'Consultar y gestionar', description: 'Abre el detalle desde Ver, edita los campos permitidos y cambia el estado con confirmación. Los clientes inactivos no se pueden usar en nuevas operaciones.', placement: 'top' },
   { target: '[data-tour="sales-list-pagination"]', title: 'Paginación', description: 'Elige 50, 100 o 200 clientes por página. El rango muestra qué registros estás viendo del total y las flechas permiten ir al inicio, anterior, siguiente o final.', placement: 'top' },
@@ -1722,8 +1721,8 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       <div className="flex flex-col gap-4">
         <Collapsible defaultOpen={false} className="min-w-0 space-y-3">
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 py-2" data-tour="sales-list-actions">
-          <div className="customer-search-group grid min-w-0 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:w-auto sm:flex-none sm:flex-nowrap">
-            <div className="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
+          <div className="customer-search-group grid min-w-0 w-full grid-cols-[minmax(0,1fr)] items-center gap-2 sm:w-auto sm:flex-none">
+            <div className="relative min-w-0 w-full sm:w-80">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/40" />
               <Input 
                 placeholder="Buscar cliente..." 
@@ -1732,74 +1731,72 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                 onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}
               />
             </div>
-            <Select value={statusFilter} onValueChange={(nextValue) => setStatusFilter(nextValue as 'ALL' | 'ACTIVE' | 'INACTIVE')}>
-              <SelectTrigger aria-label="Filtrar clientes por estado" className="erp-filter-select h-10 min-w-[7.5rem] rounded-xl border border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest outline-none focus:border-primary">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="ACTIVE">Activos</SelectItem>
-                <SelectItem value="INACTIVE">Inactivos</SelectItem>
-                <SelectItem value="ALL">Todos</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
-          <div className="customer-actions erp-list-toolbar flex flex-wrap items-center justify-start gap-2 lg:justify-end">
-            {onDateRangeChange && (
-              <CollapsibleTrigger asChild>
+          <div className="customer-actions erp-list-toolbar flex min-w-0 flex-wrap items-center justify-start gap-2 lg:justify-end">
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant={statusFilter !== 'ALL' || dateFrom || dateTo || layoutMode !== 'table' ? 'secondary' : 'outline'}
+                data-tour="customers-filters"
+                aria-label="Mostrar filtros de clientes"
+                className="group h-10 shrink-0 rounded-xl border-border/50 px-3 text-[10px] font-black uppercase tracking-widest"
+              >
+                <SlidersHorizontal className="mr-2 size-4" /> Filtros
+              </Button>
+            </CollapsibleTrigger>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
-                  variant={dateFrom || dateTo ? 'secondary' : 'outline'}
-                  data-tour="customers-entry-date-filter"
-                  aria-label="Filtrar por fecha de ingreso"
-                  title={dateFrom || dateTo ? `Rango aplicado: ${dateFrom || 'sin inicio'} – ${dateTo || 'sin fin'}` : 'Filtrar por fecha de ingreso'}
-                  className="group h-10 rounded-xl border-border/50 bg-background/50 px-3 text-[10px] font-black uppercase tracking-widest"
+                  variant="outline"
+                  data-tour="customers-more-options"
+                  aria-label="Más opciones"
+                  title="Más opciones"
+                  className="h-10 shrink-0 gap-1.5 rounded-xl border-border/50 px-3 text-[10px] font-black uppercase tracking-widest"
                 >
-                  <CalendarDays className="mr-2 size-4" />
-                  <span>Fecha</span>
-                  {(dateFrom || dateTo) && <Badge variant="secondary" className="ml-1 px-1.5 py-0.5 text-[9px]">Activa</Badge>}
-                  <ChevronDown className="ml-1 size-3 transition-transform group-data-[state=open]:rotate-180" />
+                  <MoreHorizontal className="size-4" /> <span>Más</span>
                 </Button>
-              </CollapsibleTrigger>
-            )}
-            <Button
-              variant="outline"
-              onClick={() => setColumnConfigOpen(true)}
-              data-tour="customers-columns"
-              className="h-10 rounded-xl border-border/50 bg-background/50 px-3 text-[10px] font-black uppercase tracking-widest"
-            >
-              <Settings2 className="mr-2 size-4" /> Columnas <span className="ml-1 text-muted-foreground">{visibleColumns.length}</span>
-            </Button>
-            <ViewLayoutSelect preferenceKey="sales.customers" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución" dataTour="customers-layout" />
-            {canPerform('SALES_CLIENTS', 'export') && (
-              <ExportMenu
-                label={exportingCustomers ? 'Preparando exportación…' : 'Exportar'}
-                disabled={exportingCustomers || loading}
-                preopenPdfPreview={false}
-                onPdf={(paperFormat) => requestCustomerExport('pdf', paperFormat)}
-                onExcel={() => requestCustomerExport('xlsx')}
-                pdfDescription="Listado de clientes con los filtros activos"
-                excelDescription="Todos los clientes con los filtros activos"
-              />
-            )}
-            {canPerform('SALES_CLIENTS', 'import') && (
-              <Button
-                variant="outline"
-                onClick={() => { setImportOpen(true); setImportResult(null); }}
-                data-tour="customers-import"
-                className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"
-              >
-                <Upload className="size-4" /> Importar
-              </Button>
-            )}
-            {canPerform('SALES_CLIENTS', 'import') && (
-              <Button
-                variant="outline"
-                onClick={() => { setBalanceImportCustomerIds([]); setBalanceImportOpen(true); }}
-                className="font-black uppercase text-[10px] tracking-widest px-4 h-10 rounded-xl gap-2"
-              >
-                <CreditCard className="size-4" /> Importar saldos
-              </Button>
-            )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
+                <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">Opciones de clientes</DropdownMenuLabel>
+                {canPerform('SALES_CLIENTS', 'import') && <>
+                  <DropdownMenuItem onSelect={() => { setBalanceImportCustomerIds([]); setBalanceImportOpen(true); }}>
+                    <CreditCard className="size-4" /> Importar saldos
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { setImportOpen(true); setImportResult(null); }}>
+                    <Upload className="size-4" /> Importar clientes
+                  </DropdownMenuItem>
+                </>}
+                {canPerform('SALES_CLIENTS', 'export') && <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Download className="size-4 text-primary" /> Exportar
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto">
+                    <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Papel</DropdownMenuLabel>
+                    {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'standard').map((option) => (
+                      <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
+                        <FileText className="size-4" /> {option.name} <span className="ml-auto text-[10px] text-muted-foreground">{option.dimensions}</span>
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Rollo / voucher</DropdownMenuLabel>
+                    {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'roll').map((option) => (
+                      <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
+                        <ReceiptText className="size-4" /> {option.name} <span className="ml-auto text-[10px] text-muted-foreground">{option.dimensions}</span>
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('xlsx')}>
+                      <FileSpreadsheet className="size-4 text-primary" /> Excel (.xlsx)
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>}
+                {(canPerform('SALES_CLIENTS', 'import') || canPerform('SALES_CLIENTS', 'export')) && <DropdownMenuSeparator />}
+                <DropdownMenuItem onSelect={() => setColumnConfigOpen(true)}>
+                  <Settings2 className="size-4" /> Configurar columnas <span className="ml-auto text-[10px] text-muted-foreground">{visibleColumns.length}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {canPerform('SALES_CLIENTS', 'create') && (
               <Button 
                 onClick={() => { setNewCustomer(emptyCustomerDraft(displayCurrency, defaultCountryCode, countryNameForForm(defaultCountryCode, countries))); setCreateOpen(true); }}
@@ -1813,15 +1810,36 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
           </div>
         </div>
 
-        {onDateRangeChange && (
-          <CollapsibleContent className="min-w-0 rounded-xl border border-border/50 bg-card/40 p-3 sm:p-4">
-            <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</p>
-              {(dateFrom || dateTo) && <p className="text-xs font-semibold text-primary">Rango aplicado</p>}
+        <CollapsibleContent className="min-w-0 rounded-xl border border-border/50 bg-card/40 p-3 sm:p-4">
+          <div className={cn('grid min-w-0 grid-cols-1 gap-4', onDateRangeChange ? 'md:grid-cols-3' : 'sm:grid-cols-2')}>
+            <label className="min-w-0 space-y-1.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
+              <Select value={statusFilter} onValueChange={(nextValue) => setStatusFilter(nextValue as 'ALL' | 'ACTIVE' | 'INACTIVE')}>
+                <SelectTrigger aria-label="Filtrar clientes por estado" className="erp-filter-select h-10 w-full min-w-0 rounded-xl border border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest outline-none focus:border-primary">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectItem value="ACTIVE">Activos</SelectItem>
+                  <SelectItem value="INACTIVE">Inactivos</SelectItem>
+                  <SelectItem value="ALL">Todos</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            {onDateRangeChange && (
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</p>
+                  {(dateFrom || dateTo) && <p className="text-xs font-semibold text-primary">Rango aplicado</p>}
+                </div>
+                <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange} />
+              </div>
+            )}
+            <div className="min-w-0 space-y-1.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+              <ViewLayoutSelect preferenceKey="sales.customers" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de clientes" dataTour="customers-layout" className="w-full" />
             </div>
-            <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange} />
-          </CollapsibleContent>
-        )}
+          </div>
+        </CollapsibleContent>
         </Collapsible>
 
         <Card className="min-w-0 overflow-hidden rounded-2xl border-border/50 bg-card/40 shadow-sm" data-tour="customers-table">
