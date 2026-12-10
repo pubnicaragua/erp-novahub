@@ -16,7 +16,7 @@ import { toast } from '@/app/services/toast';
 import { cn } from '../ui/utils';
 import { SalesKpiCard } from './SalesKpiCard';
 import { SalesActionTooltip } from './SalesActionTooltip';
-import { SalesDateRangeFilter } from './SalesDateRangeFilter';
+import { DateField } from '../ui/DateField';
 import { formatDateEs } from '../../utils/dateFormat';
 import { KpiSummaryNotice } from '../ui/KpiSummaryNotice';
 import { useAuth } from '../../contexts/AuthContext';
@@ -1814,11 +1814,11 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
 
         <CollapsibleContent className="min-w-0 rounded-xl border border-border/50 bg-card/40 p-3 sm:p-4">
           <div className={cn(
-            'grid w-full min-w-0 grid-cols-1 items-end gap-x-5 gap-y-4 sm:grid-cols-2',
-            onDateRangeChange ? 'xl:max-w-[1040px] xl:grid-cols-[180px_minmax(460px,1fr)_180px]' : 'sm:max-w-[420px]',
+            'grid w-full min-w-0 grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2',
+            onDateRangeChange ? 'xl:max-w-[800px] xl:grid-cols-[160px_minmax(380px,440px)_140px]' : 'sm:max-w-[420px]',
           )}>
-            <label className="min-w-0 space-y-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
+            <label className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado</span>
               <Select value={statusFilter} onValueChange={(nextValue) => setStatusFilter(nextValue as 'ALL' | 'ACTIVE' | 'INACTIVE')}>
                 <SelectTrigger aria-label="Filtrar clientes por estado" className="erp-filter-select h-10 w-full min-w-0 rounded-xl border border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest outline-none focus:border-primary">
                   <SelectValue />
@@ -1831,16 +1831,28 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               </Select>
             </label>
             {onDateRangeChange && (
-              <div role="group" aria-label="Filtrar por fecha de ingreso" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs font-semibold xl:flex-nowrap">
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</span>
+              <div role="group" aria-label="Filtrar por fecha de ingreso" className="min-w-0 space-y-1.5">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha de ingreso</span>
                   {(dateFrom || dateTo) && <span className="text-[10px] font-semibold text-primary">Rango aplicado</span>}
                 </div>
-                <SalesDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={onDateRangeChange} />
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+                  <label className="min-w-0 space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-muted-foreground">Desde</span>
+                    <DateField value={dateFrom} onChange={(value) => onDateRangeChange?.(value, dateTo)} maxDate={dateTo || undefined} ariaLabel="Fecha de ingreso desde" title="Fecha desde" placeholder="Fecha desde" className="h-10 w-full min-w-0 px-2 sm:px-3" />
+                  </label>
+                  <label className="min-w-0 space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-muted-foreground">Hasta</span>
+                    <DateField value={dateTo} onChange={(value) => onDateRangeChange?.(dateFrom, value)} minDate={dateFrom || undefined} ariaLabel="Fecha de ingreso hasta" title="Fecha hasta" placeholder="Fecha hasta" className="h-10 w-full min-w-0 px-2 sm:px-3" />
+                  </label>
+                  <Button type="button" variant="ghost" size="icon" aria-label="Limpiar fechas de ingreso" title="Limpiar fechas" disabled={!dateFrom && !dateTo} onClick={() => onDateRangeChange?.('', '')} className="mb-0.5 size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground">
+                    <X className="size-4" />
+                  </Button>
+                </div>
               </div>
             )}
-            <div className="min-w-0 space-y-2 md:col-start-2 xl:col-start-auto">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
+            <div className="min-w-0 space-y-1.5">
+              <span className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Vista</span>
               <ViewLayoutSelect preferenceKey="sales.customers" value={layoutMode} onChange={(value) => setLayoutMode(value === 'kanban' ? 'table' : value)} ariaLabel="Elegir distribución de clientes" dataTour="customers-layout" className="w-full" />
             </div>
           </div>
