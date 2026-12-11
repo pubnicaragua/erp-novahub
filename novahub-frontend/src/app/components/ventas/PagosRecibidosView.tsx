@@ -259,10 +259,27 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
   const hydratedDraftKeyRef = useRef<string | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
 
+  // Un mismo cliente con varias sedes (p. ej. CETSA, Albuquerque, COOTRAPRICA) comparte el nombre: se elige una vez
+  // y sus facturas pendientes salen juntas; la sede de la factura elegida es el destino del pago.
+  const customerSedeGroups = useMemo(() => {
+    const groups = new Map<string, Customer[]>();
+    for (const customer of customers || []) {
+      if ((customer.status || '').toUpperCase() !== 'ACTIVE' && customer.id !== localDoc?.customerId) continue;
+      const key = String(customer.name || '').trim().toLowerCase();
+      if (!key) continue;
+      groups.set(key, [...(groups.get(key) || []), customer]);
+    }
+    return groups;
+  }, [customers, localDoc?.customerId]);
+  const selectedSedeGroup = localDoc?.customerGroupKey ? customerSedeGroups.get(String(localDoc.customerGroupKey)) : undefined;
+  const queryCustomerIds: string[] = selectedSedeGroup && selectedSedeGroup.length > 1 ? selectedSedeGroup.map((customer) => customer.id) : localDoc?.customerId ? [String(localDoc.customerId)] : [];
   const paymentInvoicesQuery = useQuery({
-    queryKey: ['sales', 'payment-eligible-invoices', user?.tenantId, selectedBranchId, localDoc?.customerId, loansEnabled],
-    queryFn: ({ signal }) => paymentsService.getEligibleInvoices(String(localDoc.customerId), selectedBranchId || undefined, signal),
-    enabled: Boolean(localDoc?.customerId) && canPerform('SALES_PAYMENTS', 'read'),
+    queryKey: ['sales', 'payment-eligible-invoices', user?.tenantId, selectedBranchId, queryCustomerIds.join(','), loansEnabled],
+    queryFn: async ({ signal }) => {
+      const lists = await Promise.all(queryCustomerIds.map((id) => paymentsService.getEligibleInvoices(id, selectedBranchId || undefined, signal)));
+      return lists.flat();
+    },
+    enabled: queryCustomerIds.length > 0 && canPerform('SALES_PAYMENTS', 'read'),
   });
   const invoices = paymentInvoicesQuery.data ?? [];
   const paymentCreditsQuery = useQuery({
@@ -875,6 +892,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
       ...localDoc,
       paymentTarget: kind === 'creditNote' ? 'CREDIT' : localDoc.paymentTarget === 'LOAN' ? 'LOAN' : 'INVOICE',
       balanceApplicationType: '',
+      ...(kind === 'invoice' && (document as Invoice | undefined)?.customerId && selectedSedeGroup ? { customerId: (document as Invoice).customerId } : {}),
       invoiceId: kind === 'invoice' ? id : '',
       creditNoteId: kind === 'creditNote' ? id : '',
       amount,
@@ -1105,11 +1123,12 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
               <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div><p className="text-[10px] text-muted-foreground mb-1">Cliente</p>
                   <Combobox 
-                    options={(customers || [])
-                      .filter(c => (c.status || '').toUpperCase() === 'ACTIVE' || c.id === localDoc.customerId)
-                      .map(c => ({ label: getCustomerDisplayName(c), value: c.id, description: getCustomerPickerDescription(c) || 'Sin datos adicionales' }))}
-                    value={localDoc.customerId} 
-                    onChange={(val) => { setLocalDoc({ ...localDoc, customerId: val, paymentTarget: 'ADVANCE', balanceApplicationType: '', invoiceId: '', creditNoteId: '', amount: 0 }); setPaymentLines((current) => current.map((line, index) => index === 0 ? { ...line, amount: 0 } : line)); }}
+                    options={[...customerSedeGroups.entries()].flatMap(([key, members]) => members.length > 1
+                      ? [{ label: `${members[0].name} (${members.length} sedes)`, value: `group:${key}`, description: members.map((member) => member.companyName || member.name).join(' · ') }]
+                      : members.map(c => ({ label: getCustomerDisplayName(c), value: c.id, description: getCustomerPickerDescription(c) || 'Sin datos adicionales' })))
+                      .sort((a, b) => String(a.label).localeCompare(String(b.label)))}
+                    value={localDoc.customerGroupKey && (customerSedeGroups.get(String(localDoc.customerGroupKey))?.length || 0) > 1 ? `group:${localDoc.customerGroupKey}` : localDoc.customerId} 
+                    onChange={(val) => { const groupKey = String(val).startsWith('group:') ? String(val).slice(6) : ''; const groupMembers = groupKey ? customerSedeGroups.get(groupKey) : undefined; setLocalDoc({ ...localDoc, customerId: groupMembers?.[0]?.id || val, customerGroupKey: groupKey, paymentTarget: 'ADVANCE', balanceApplicationType: '', invoiceId: '', creditNoteId: '', amount: 0 }); setPaymentLines((current) => current.map((line, index) => index === 0 ? { ...line, amount: 0 } : line)); }}
                     placeholder="Seleccionar Cliente" 
                   /></div>
                 <div><p className="text-[10px] text-muted-foreground mb-1">Destino del pago</p>
@@ -1120,7 +1139,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                 </div>
                 {(localDoc.paymentTarget === 'INVOICE' || localDoc.paymentTarget === 'LOAN') && <div><p className="text-[10px] text-muted-foreground mb-1">{localDoc.paymentTarget === 'LOAN' ? 'Préstamo pendiente' : 'Factura pendiente'}</p>
                   <Combobox options={(localDoc.paymentTarget === 'LOAN' && canCollectLoans ? customerLoans : localDoc.paymentTarget === 'INVOICE' ? customerInvoices : []).map(i => ({
-                    label: `${i.customerLoan?.number || i.number} — ${formatConvertedAmount(Number(i.balance || 0), i.currency, i.exchangeRate)} pend.`,
+                    label: `${i.customerLoan?.number || i.number}${selectedSedeGroup ? ` · ${(customers.find((customer) => customer.id === i.customerId)?.companyName) || ''}` : ''} — ${formatConvertedAmount(Number(i.balance || 0), i.currency, i.exchangeRate)} pend.`,
                     value: i.id,
                   }))}
                     value={localDoc.invoiceId} onChange={(val) => setPaymentDocument('invoice', val)}

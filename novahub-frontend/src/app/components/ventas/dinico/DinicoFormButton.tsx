@@ -11,7 +11,7 @@ import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeature
 import logoUrl from './dinico-logo.png';
 import { CheckDragEditor } from '../../compras/dinico/CheckDragEditor';
 import {
-  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, methodGroup, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet, methodGroup,
+  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet, methodGroup,
   type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
