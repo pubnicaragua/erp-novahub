@@ -3408,7 +3408,25 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
     ? sanitizeTemplateDefinition(design.layoutZones.definition, targetKey, settings)
     : null;
   const reportNode = configuredDefinition?.nodes.find(node => node.type === 'report-sections' && node.enabled !== false);
-  const reportSections: PdfTemplateReportSection[] = sections.filter(section => section && section.title && section.headers.length > 0).map((section, sectionIndex) => {
+  const kpiTableSection: PdfTemplateReportSection | null = contentMode !== 'charts' && kpis?.length
+    ? {
+      id: 'report-kpis-summary',
+      title: 'Indicadores principales',
+      columns: [
+        { id: 'metric', label: 'Indicador', token: 'metric', width: 30, align: 'left' },
+        { id: 'value', label: 'Valor', token: 'value', width: 25, align: 'right' },
+        { id: 'detail', label: 'Detalle', token: 'detail', width: 45, align: 'left' },
+      ],
+      rows: kpis.map((kpi, index) => ({
+        metric: String(kpi.label ?? `Indicador ${index + 1}`),
+        value: String(kpi.value ?? '—'),
+        detail: String(kpi.detail ?? '—'),
+      })),
+    }
+    : null;
+  const reportSections: PdfTemplateReportSection[] = [
+    ...(kpiTableSection ? [kpiTableSection] : []),
+    ...sections.filter(section => section && section.title && section.headers.length > 0).map((section, sectionIndex) => {
     const sourceColumns: PdfTemplateColumn[] = section.headers.map((header, columnIndex) => ({
       id: `report-${sectionIndex}-column-${columnIndex}`,
       label: header,
@@ -3422,7 +3440,8 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       return [column.token, /estado|status/i.test(column.label) ? pdfStatusLabel(value) : value];
     })));
     return { id: section.id || `report-section-${sectionIndex + 1}`, title: section.title, columns, rows, color: section.color };
-  });
+  }),
+  ];
   if (contentMode !== 'charts' && !reportSections.length && !kpis?.length && !charts?.length) {
     reportSections.push({
       id: 'empty-report',
@@ -3471,9 +3490,10 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
             meta: periodText,
           },
           reportSections,
-          reportKpis: (kpis || []).map(kpi => ({ label: String(kpi.label ?? ''), value: String(kpi.value ?? ''), detail: String(kpi.detail ?? '') })),
+          reportKpis: contentMode === 'tables' ? [] : (kpis || []).map(kpi => ({ label: String(kpi.label ?? ''), value: String(kpi.value ?? ''), detail: String(kpi.detail ?? '') })),
           dashboardCharts: charts || [],
           reportContentMode: contentMode,
+          reportTemplateCustom: hasCustomReportTemplate,
           dashboardPreferences,
           items: firstRowSet,
           rows: firstRowSet,
@@ -3524,6 +3544,13 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   doc.text(nativePeriodText, margin, contentTop, { baseline: 'top' });
 
   let currentY = contentTop + Math.max(6, 6 * fontRatio);
+  if (contentMode !== 'tables' && kpis?.length) {
+    currentY = drawReportKpiCards({
+      doc, kpis: kpis.map(kpi => ({ ...kpi, color: primary })), marginX: margin, contentWidth, currentY,
+      columns: Math.min(4, Math.max(1, kpis.length)), boxHeight: 22 * Math.max(1, fontRatio),
+      labelFontSize: 7.5 * fontRatio, valueFontSize: 10 * fontRatio, detailFontSize: 6.5 * fontRatio,
+    });
+  }
   const includeCharts = contentMode !== 'tables' && Boolean(charts?.length);
   if (includeCharts) {
     for (const [index, chart] of (charts || []).entries()) {
@@ -3534,9 +3561,11 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10 * fontRatio);
       doc.setTextColor(...text);
-      const chartTitleLines = doc.splitTextToSize(chart.title, contentWidth);
-      doc.text(chartTitleLines, margin, currentY);
-      currentY += chartTitleLines.length * doc.getLineHeight() / doc.internal.scaleFactor + 2;
+      if (!chart.imageIncludesTitle) {
+        const chartTitleLines = doc.splitTextToSize(chart.title, contentWidth);
+        doc.text(chartTitleLines, margin, currentY);
+        currentY += chartTitleLines.length * doc.getLineHeight() / doc.internal.scaleFactor + 2;
+      }
       const maxHeight = Math.max(40, pageHeight - currentY - 18);
       if (!chart.imageDataUrl) throw new Error(`No se encontró la captura de «${chart.title}» para el PDF.`);
       const imageSize = fitPdfImage(doc, chart.imageDataUrl, contentWidth, maxHeight);
@@ -3548,13 +3577,6 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
       doc.addPage();
       currentY = logo ? 26 : 10;
     }
-  }
-  if (kpis?.length) {
-    currentY = drawReportKpiCards({
-      doc, kpis: kpis.map(kpi => ({ ...kpi, color: primary })), marginX: margin, contentWidth, currentY,
-      columns: Math.min(4, Math.max(1, kpis.length)), boxHeight: 22 * Math.max(1, fontRatio),
-      labelFontSize: 7.5 * fontRatio, valueFontSize: 10 * fontRatio, detailFontSize: 6.5 * fontRatio,
-    });
   }
   const tableBottomMargin = 18;
   const continuationTop = logo ? 26 : 10;

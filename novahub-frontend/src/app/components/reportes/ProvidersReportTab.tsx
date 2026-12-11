@@ -252,12 +252,11 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         const boxH = 22;
         checkPage(boxH + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _colorRGB: number[]) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
         const money = (value: unknown) => formatConvertedAmount(Number(value || 0), 'NIO');
         const percent = (value: unknown) => `${Number(value || 0).toFixed(1)}%`;
@@ -275,13 +274,15 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
           { id: 'providers-monthly-chart', title: 'Tendencia de abastecimiento', type: 'area' },
           { id: 'providers-efficiency-chart', title: 'Eficiencia de proveedores', type: 'bar' },
+          { id: 'providers-top-suppliers', title: 'Principales proveedores', type: 'bar' },
+          { id: 'providers-top-products', title: 'Insumos con mayor gasto', type: 'bar' },
         ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.providers', title: 'Reporte de Proveedores', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_proveedores'], 'pdf', dateRange), periodLabel: dateRange,
         });

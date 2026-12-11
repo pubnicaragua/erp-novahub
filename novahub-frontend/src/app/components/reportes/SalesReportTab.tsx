@@ -786,12 +786,11 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
         const kpiColumns = 4;
         const kpiRows = Math.ceil(kpis.length / kpiColumns);
         checkPage(kpiRows * boxH + (kpiRows - 1) * 4 + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: kpiColumns, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: kpiColumns, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _colorRGB: number[]) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
         const money = (value: unknown) => formatConvertedAmount(Number(value || 0), 'NIO');
         const percent = (value: unknown) => `${Number(value || 0).toFixed(1)}%`;
@@ -843,14 +842,17 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
           { id: 'sales-chart-pie', title: 'Distribución de ventas por categoría', type: 'donut' },
           { id: 'sales-chart-trend', title: 'Evolución de ventas y antigüedad de CxC', type: 'area' },
           { id: 'sales-chart-bar', title: 'Ventas facturadas y cobros recibidos', type: 'bar' },
+          { id: 'sales-health-card', title: 'Resumen operativo de ventas', type: 'bar' },
+          { id: 'top-customers-card', title: 'Principales clientes por ventas netas', type: 'bar' },
+          { id: 'top-products-card', title: 'Productos con mayor contribución a ventas', type: 'bar' },
         ]);
 
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.sales', title: 'Reporte de Ventas', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_ventas'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
@@ -1407,7 +1409,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
       {/* ═══ Top Items ═══ */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Principales Clientes */}
-        <Card className="border-blue-500/20 min-w-0">
+        <Card id="top-customers-card" className="border-blue-500/20 min-w-0">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <Users className="size-4 text-blue-500" /> Principales Clientes por Ventas Netas

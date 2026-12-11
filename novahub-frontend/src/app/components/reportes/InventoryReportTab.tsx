@@ -735,12 +735,11 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         const boxH = 22;
         checkPage(boxH + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderTable = (title: string, headers: string[], rows: any[][], _accent: [number, number, number]) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
 
         renderTable('Productos con mayor valor inmovilizado', ['Producto', 'Unidades', 'Costo prom.', 'Valor total', 'Participación', 'Días sin mov.', 'Bodega'], topValued.map((p) => [p.name.substring(0, 32), fmtQty(p.qty), formatConvertedAmount(p.costPrice, 'NIO'), formatConvertedAmount(p.value, 'NIO'), `${valuation.totalValue > 0 ? ((p.value / valuation.totalValue) * 100).toFixed(1) : '0'}%`, p.daysSince === null ? 'N/D' : fmtQty(p.daysSince), p.mainWarehouse]), [16, 185, 129]);
@@ -829,15 +828,18 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         }), [244, 63, 94]);
 
         const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'inventory-operational-status', title: 'Estado operativo del inventario', type: 'bar', elementIncludesTitle: false },
           { id: 'inventory-dynamics-chart', title: 'Dinámica del inventario', type: 'area' },
           { id: 'inventory-distribution-chart', title: 'Distribución del inventario', type: 'donut' },
+          { id: 'inventory-top-valued-card', title: 'Productos con mayor valor inmovilizado', type: 'bar' },
+          { id: 'inventory-top-rotation-card', title: 'Rotación y cobertura de productos', type: 'bar' },
         ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.inventory', title: 'Reporte de Inventario', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_inventario'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
@@ -1088,7 +1090,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
       </div>
 
       {/* ═══ Franja operativa ═══ */}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
+      <div id="inventory-operational-status" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
         {[
           { key: 'existencia', label: 'Con existencia', value: valuation.productsWithStock },
           { key: 'sin-existencia', label: 'Sin existencia', value: risk.sinExistencia.length },
@@ -1301,7 +1303,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
       {/* ═══ Top Lists ═══ */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Productos con mayor valor inmovilizado */}
-        <Card className="border-emerald-500/20">
+        <Card id="inventory-top-valued-card" className="border-emerald-500/20">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <DollarSign className="size-4 text-emerald-500" /> Productos con mayor valor inmovilizado
@@ -1455,7 +1457,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         </Card>
 
         {/* Rotación y cobertura */}
-        <Card className="border-blue-500/20">
+        <Card id="inventory-top-rotation-card" className="border-blue-500/20">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <Gauge className="size-4 text-blue-500" /> Rotación y cobertura de productos

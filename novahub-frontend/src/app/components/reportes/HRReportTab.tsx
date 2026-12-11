@@ -1063,12 +1063,11 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
 
         const boxH = 22;
         checkPage(boxH + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 6, gap: 3, boxHeight: boxH, labelFontSize: 6.5, valueFontSize: 9, detailFontSize: 5.8, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 6, gap: 3, boxHeight: boxH, labelFontSize: 6.5, valueFontSize: 9, detailFontSize: 5.8, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderTable = (title: string, headers: string[], rows: (string | number)[][], widths: number[]) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY, columnWidths: widths });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY, columnWidths: widths });
         };
 
         renderTable('Directorio de Colaboradores',
@@ -1204,13 +1203,15 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
           { id: 'hr-evolution-chart', title: 'Evolución de recursos humanos', type: 'bar' },
           { id: 'hr-movements-chart', title: 'Movimientos de personal', type: 'area' },
           { id: 'hr-distribution-chart', title: 'Distribución de personal', type: 'donut' },
+          { id: 'hr-period-activity', title: 'Actividad operativa del período', type: 'bar', elementIncludesTitle: false },
+          ...(insights.length ? [{ id: 'hr-period-insights', title: 'Insights del período', type: 'bar' as const }] : []),
         ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.hr', title: 'Reporte de Recursos Humanos', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_recursos_humanos'], 'pdf', dateRange), periodLabel: dateRange,
         });
@@ -1519,7 +1520,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
       </div>
 
       {/* ═══ Franja ═══ */}
-      <div className="flex flex-wrap gap-3">
+      <div id="hr-period-activity" className="flex flex-wrap gap-3">
         {chip('altas', <UserPlus className="size-4" />, 'text-emerald-400', 'Altas del período', `+${altasPeriodo.length}`, 'text-emerald-400',
           varBadge(altasPeriodo.length, prevAltas, true), openAltasModal)}
         {chip('bajas', <UserMinus className="size-4" />, 'text-red-400', 'Bajas del período', `−${bajasPeriodo.length}`, 'text-red-400',
@@ -1532,7 +1533,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
 
       {/* ═══ Insights del período ═══ */}
       {insights.length > 0 && (
-        <Card className="border-border/50">
+        <Card id="hr-period-insights" className="border-border/50">
           <CardContent className="pt-5 pb-4">
             <p className="text-[13px] font-black uppercase tracking-wider flex items-center gap-2 mb-3">
               <Lightbulb className="size-4 text-amber-400" /> Insights del período

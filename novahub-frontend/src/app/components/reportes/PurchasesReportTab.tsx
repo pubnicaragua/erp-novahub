@@ -1008,12 +1008,11 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         const boxH = 24;
         checkPage(boxH + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _color: number[]) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
         const money = (value: unknown) => formatConvertedAmount(Number(value || 0), 'NIO');
         const pct = (value: unknown) => `${Number(value || 0).toFixed(1)}%`;
@@ -1091,13 +1090,15 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
           { id: 'purchases-dynamics-chart', title: 'Evolución de compras', type: 'area' },
           { id: 'purchases-distribution-chart', title: 'Distribución de compras', type: 'bar' },
           { id: 'purchases-pie-chart', title: 'Composición de compras', type: 'donut' },
+          { id: 'purchases-top-suppliers', title: 'Proveedores con mayor inversión', type: 'bar' },
+          { id: 'purchases-top-products', title: 'Productos con mayor inversión', type: 'bar' },
         ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.purchases', title: 'Reporte de Compras', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_compras'], 'pdf', dateRange), periodLabel: rangeLabel,
         });

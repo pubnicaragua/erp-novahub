@@ -1664,19 +1664,21 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
   if (!chart) return element;
   if (chart.imageDataUrl) {
     Object.assign(element.style, { display: 'flex', flexDirection: 'column', alignItems: 'stretch', padding: '0', gap: '3px', border: '0', backgroundColor: 'transparent' });
-    const imageTitle = document.createElement('div');
-    imageTitle.textContent = chart.title || node.label;
-    Object.assign(imageTitle.style, {
-      flex: '0 0 auto', minHeight: pdfRelativePointsToCss(8, settings), maxHeight: pdfRelativePointsToCss(18, settings),
-      overflow: 'hidden', fontFamily: browserFontFamily(settings.fontFamily), fontSize: pdfRelativePointsToCss(8, settings),
-      fontWeight: '700', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155'),
-      lineHeight: '1.15', whiteSpace: 'normal', overflowWrap: 'anywhere',
-    });
     const image = document.createElement('img');
     image.src = chart.imageDataUrl;
     image.alt = chart.title;
     Object.assign(image.style, { display: 'block', flex: '1 1 auto', minHeight: '0', width: '100%', height: '0', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', objectPosition: 'center' });
-    element.appendChild(imageTitle);
+    if (!chart.imageIncludesTitle) {
+      const imageTitle = document.createElement('div');
+      imageTitle.textContent = chart.title || node.label;
+      Object.assign(imageTitle.style, {
+        flex: '0 0 auto', minHeight: pdfRelativePointsToCss(8, settings), maxHeight: pdfRelativePointsToCss(18, settings),
+        overflow: 'hidden', fontFamily: browserFontFamily(settings.fontFamily), fontSize: pdfRelativePointsToCss(8, settings),
+        fontWeight: '700', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155'),
+        lineHeight: '1.15', whiteSpace: 'normal', overflowWrap: 'anywhere',
+      });
+      element.appendChild(imageTitle);
+    }
     element.appendChild(image);
     return element;
   }
@@ -2042,6 +2044,11 @@ function renderPage(definition: PdfTemplateDefinition, settings: PdfTemplateRend
     .filter(node => !(useHtmlHeader && isPdfFrameHeaderNode(node)))
     .filter(node => !(useHtmlFooter && isPdfFrameFooterNode(node)))
     .filter(node => !(data.dashboardCover === true && node.type === 'report-sections'))
+    .filter(node => {
+      const kpiNodeIndex = node.id.match(/^report-kpi-(?:card|label|value|detail)-(\d+)$/)?.[1];
+      if (kpiNodeIndex === undefined) return true;
+      return data.reportContentMode !== 'tables' && Number(kpiNodeIndex) < (data.reportKpis?.length || 0);
+    })
     .filter(node => !(isStandardLayout && pageNumber > 1 && (isPdfFirstPageOnlyInfoNode(node.id) || node.id === 'party-section' || node.id.startsWith('party-') || node.id.startsWith('cashier-'))))
     .filter(node => !(isStandardLayout && ['notes', 'document-notes'].includes(node.id)))
     .filter(node => node.type !== 'chart' || Boolean(data.dashboardCharts?.some(chart => chart.id === node.token)))
@@ -2892,7 +2899,13 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
       columns: fallbackColumns,
       rows: fallbackRows,
     }];
-  const indexedReportSections = effectiveReportSections.map((section, sectionIndex) => ({ ...section, templateIndex: sectionIndex }));
+  const hasKpiTableSection = effectiveReportSections.some(section => section.id === 'report-kpis-summary');
+  const indexedReportSections = effectiveReportSections.map((section, sectionIndex) => ({
+    ...section,
+    templateIndex: section.id === 'report-kpis-summary'
+      ? Number.MAX_SAFE_INTEGER
+      : sectionIndex - (hasKpiTableSection ? 1 : 0),
+  }));
   const visibleReportSections = reportNode
     ? indexedReportSections.filter(section => reportNode.reportSectionVisibility?.[String(section.templateIndex)] !== false)
     : indexedReportSections;
@@ -2920,7 +2933,51 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     && !String(settings.paperSize).startsWith('ROLL-');
 
   const dashboardTarget = getPdfTemplateTarget(targetKey).structure === 'dashboard';
-  if (!dashboardTarget && renderData.reportContentMode !== 'tables' && renderData.dashboardCharts?.length) {
+  const includeReportVisuals = !dashboardTarget && renderData.reportContentMode !== 'tables';
+  if (includeReportVisuals && renderData.reportKpis?.length) {
+    const kpiNodePattern = /^report-kpi-(?:card|label|value|detail)-(\d+)$/;
+    const templateKpiNodes = baseDefinition.nodes.filter(node => kpiNodePattern.test(node.id));
+    const visibleTemplateKpiNodes = templateKpiNodes.filter(node => {
+      const index = Number(node.id.match(kpiNodePattern)?.[1]);
+      return Number.isFinite(index) && index < (renderData.reportKpis?.length || 0);
+    });
+    const kpiPalette = ['#01422c', '#2563eb', '#0e7490', '#7c3aed', '#be123c'];
+    const generatedKpiNodes: PdfTemplateNode[] = visibleTemplateKpiNodes.length ? [] : (renderData.reportKpis || []).flatMap((_, index) => {
+      const columns = Math.min(4, renderData.reportKpis?.length || 1);
+      const rows = Math.ceil((renderData.reportKpis?.length || 1) / columns);
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      const itemsInRow = Math.min(columns, (renderData.reportKpis?.length || 1) - row * columns);
+      const width = (90 - (columns - 1) * 2) / columns;
+      const x = 5 + ((columns - itemsInRow) * (width + 2)) / 2 + column * (width + 2);
+      const y = 32 + row * Math.min(21, 54 / rows);
+      const height = Math.min(18, 52 / rows);
+      const shared = { x, y, width, height, enabled: true, borderStyle: 'none' as const, padding: 0 };
+      return [
+        { ...shared, id: `report-kpi-card-${index}`, type: 'section', label: '', text: '', backgroundColor: kpiPalette[index % kpiPalette.length], borderColor: kpiPalette[index % kpiPalette.length] },
+        { ...shared, id: `report-kpi-label-${index}`, type: 'field', label: 'Indicador', token: `reportKpis.${index}.label`, y: y + 1, height: 3, color: '#ffffff', fontSize: 6, align: 'center' as const, firstPageOnly: true },
+        { ...shared, id: `report-kpi-value-${index}`, type: 'field', label: 'Valor', token: `reportKpis.${index}.value`, y: y + 4.5, height: 5, color: '#ffffff', fontSize: 9, bold: true, align: 'center' as const, firstPageOnly: true },
+        { ...shared, id: `report-kpi-detail-${index}`, type: 'field', label: 'Detalle', token: `reportKpis.${index}.detail`, y: y + 10, height: 4, color: '#ffffff', fontSize: 5, align: 'center' as const, firstPageOnly: true },
+      ];
+    });
+    const kpiNodes = visibleTemplateKpiNodes.length ? visibleTemplateKpiNodes : generatedKpiNodes;
+    const reportHeaderIds = new Set(['company-logo', 'company-name', 'company-summary', 'document-title', 'report-meta', 'document-generated']);
+    const visualHeaderNodes = baseDefinition.nodes.filter(node =>
+      isPdfFrameHeaderNode(node) || isPdfFrameFooterNode(node) || reportHeaderIds.has(node.id),
+    );
+    renderJobs.push({
+      definition: { ...baseDefinition, nodes: [...visualHeaderNodes, ...kpiNodes] },
+      data: {
+        ...renderData,
+        dashboardCover: true,
+        dashboardChartsPage: 'report',
+        dashboardCharts: [],
+        reportSections: [],
+        renderScale: 2.5,
+      },
+    });
+  }
+  if (includeReportVisuals && renderData.dashboardCharts?.length) {
     const frameNodes = baseDefinition.nodes.filter(node => isPdfFrameHeaderNode(node) || isPdfFrameFooterNode(node));
     renderData.dashboardCharts.forEach((chart, chartIndex) => {
       const chartNode: PdfTemplateNode = {
@@ -2930,9 +2987,9 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
         token: chart.id,
         chartType: chart.type,
         x: 5,
-        y: 20,
+        y: 14,
         width: 90,
-        height: 66,
+        height: 78,
         enabled: true,
         borderStyle: 'none',
       };
@@ -2991,7 +3048,25 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
         tableColumns: section?.columns,
       }
       : renderData;
-    const effectiveDefinition = reportMode ? baseDefinition : applyRuntimeTableColumns(baseDefinition, sectionData, adaptReportWidths);
+    const useCompactTableLayout = reportMode
+      && renderData.reportContentMode === 'tables'
+      && renderData.reportTemplateCustom !== true;
+    const effectiveDefinition = reportMode
+      ? useCompactTableLayout
+        ? {
+          ...baseDefinition,
+          nodes: baseDefinition.nodes.map(node => node.type === 'report-sections'
+            ? {
+              ...node,
+              y: Math.min(Number(node.y) || 31, 31),
+              height: Math.max(Number(node.height) || 0, 63),
+              subsequentY: Math.min(Number(node.subsequentY) || 31, 31),
+              subsequentHeight: Math.max(Number(node.subsequentHeight) || 0, 63),
+            }
+            : node),
+        }
+        : baseDefinition
+      : applyRuntimeTableColumns(baseDefinition, sectionData, adaptReportWidths);
     const rows = asRows(sectionData);
     const tableNode = effectiveDefinition.nodes.find(node => node.type === 'table' && node.enabled !== false);
     if (reportMode && sectionGroup) {

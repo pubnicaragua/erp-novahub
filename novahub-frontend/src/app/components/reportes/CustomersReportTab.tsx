@@ -267,12 +267,11 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         const boxH = 22;
         checkPage(boxH + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _colorRGB: number[], id?: string) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ id, title, headers, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
         const money = (value: unknown) => formatConvertedAmount(Number(value || 0), 'NIO');
         const percent = (value: unknown) => `${Number(value || 0).toFixed(1)}%`;
@@ -298,14 +297,16 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
           { id: 'customers-chart-trend', title: 'Tendencia de clientes', type: 'area' },
           { id: 'customers-chart-pie', title: 'Composición de clientes', type: 'donut' },
-          { id: 'customers-chart-acquisition', title: 'Adquisición de clientes', type: 'area' },
+          { id: 'customers-chart-acquisition', title: 'Adquisición de clientes', type: 'area', elementIncludesTitle: false },
+          { id: 'customers-health-card', title: 'Estado de la cartera de clientes', type: 'bar' },
+          { id: 'customers-products-card', title: 'Productos preferidos por clientes', type: 'bar' },
         ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.customers', title: 'Reporte de Clientes', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_clientes'], 'pdf', dateRange), periodLabel: dateRange,
         });

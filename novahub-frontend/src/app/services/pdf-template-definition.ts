@@ -54,6 +54,8 @@ export interface PdfTemplateChart {
   unitLabel?: string;
   imageDataUrl?: string;
   imageAspectRatio?: number;
+  /** La imagen captura la tarjeta completa e incluye su título. */
+  imageIncludesTitle?: boolean;
 }
 
 export function formatPdfPageNumber(format: unknown, customTemplate: unknown, page: number, pageCount: number) {
@@ -235,6 +237,7 @@ export interface PdfTemplateData {
   dashboardCharts?: PdfTemplateChart[];
   dashboardPreferences?: { indicators?: string[]; blocks?: string[] };
   reportContentMode?: 'charts' | 'tables' | 'both';
+  reportTemplateCustom?: boolean;
 }
 
 export const TEMPLATE_TOKENS = [

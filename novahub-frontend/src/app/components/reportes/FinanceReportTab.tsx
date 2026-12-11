@@ -579,12 +579,11 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
         const kpiColumns = 4;
         const kpiRows = Math.ceil(kpis.length / kpiColumns);
         checkPage(kpiRows * boxH + (kpiRows - 1) * 4 + 5);
-        currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: kpiColumns, boxHeight: boxH, labelFontSize: 7, valueFontSize: 10, detailFontSize: 6, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
+        if (contentMode !== 'tables') currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: kpiColumns, boxHeight: boxH, labelFontSize: 7, valueFontSize: 10, detailFontSize: 6, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderTable = (title: string, header: string[], rows: (string | number)[][], _color: number[]) => {
-          if (contentMode === 'charts') return;
           reportSections.push({ title, headers: header, rows, color: rgbPrimary });
-          currentY = drawReportTable({ doc, title, headers: header, rows, color: rgbPrimary, marginX, contentWidth, currentY });
+          if (contentMode !== 'charts') currentY = drawReportTable({ doc, title, headers: header, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
 
         const fmt = (v: number) => formatConvertedAmount(Number(v || 0), 'NIO');
@@ -655,13 +654,14 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
           { id: 'finance-trend-chart', title: 'Evolución financiera', type: 'area' },
           { id: 'finance-income-composition', title: 'Composición de ingresos', type: 'donut' },
           { id: 'finance-payment-composition', title: 'Composición de pagos', type: 'donut' },
+          { id: 'finance-position', title: 'Posición financiera', type: 'bar', elementIncludesTitle: false },
         ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.finance', title: 'Reporte Financiero de Negocio', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections,
-          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          sections: contentMode === 'charts' ? [] : reportSections,
+          kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_finanzas'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
