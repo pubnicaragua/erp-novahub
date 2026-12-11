@@ -287,7 +287,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
           inputBaseClassName,
           inputStateClassName,
           className,
-          showStepper && 'h-full w-0 min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 py-0 text-center text-lg font-black tabular-nums text-foreground shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
+          showStepper && 'h-full w-full min-w-0 rounded-none border-0 bg-transparent px-1 py-0 text-center text-lg font-black tabular-nums text-foreground shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
         )}
       />
     );
