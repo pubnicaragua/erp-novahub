@@ -83,7 +83,8 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   const load = useCallback(async () => {
     try {
       const result = await api.get<{ rows: any[]; total: number }>('/inventory/consumption-orders', { search: search || undefined, limit: 300 } as any);
-      const saved = (result?.rows || []).map(fromApi);
+      // Siempre en el orden del consecutivo de la orden (16930, 16931…), no por fecha: así Procesar no las desordena.
+      const saved = (result?.rows || []).map(fromApi).sort((a, b) => a.number.localeCompare(b.number, 'es', { numeric: true }));
       // Lo que aún no se guarda (filas nuevas en pantalla) se conserva debajo de lo ya guardado.
       setRows((current) => {
         const pending = current.filter((row) => !row.id);
