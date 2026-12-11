@@ -34,7 +34,7 @@ type LoanInstallment = {
 type SupplierLoan = {
   id: string; number: string; status: string; principal: number | string; interestAmount: number | string;
   interestMode?: SupplierLoanInterestMode; interestRate?: number | string | null;
-  currency: string; loanDate: string; branchId: string; supplier: SupplierOption; branch?: BranchOption;
+  currency: string; loanDate: string; branchId: string | null; supplier: SupplierOption; branch?: BranchOption;
   installments: LoanInstallment[]; notes?: string | null; financialIncome?: { number: string } | null;
 };
 type ManualDraft = CustomerCreditManualInstallmentDraft;
@@ -148,7 +148,6 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
 
   const saveLoan = async (event: FormEvent) => {
     event.preventDefault();
-    if (!activeBranchId) return toast.error('No se pudo determinar la sucursal activa. Selecciónala en el alcance del módulo.');
     if (!form.supplierId) return toast.error('Selecciona el proveedor acreedor.');
     if (asNumber(form.principal) <= 0) return toast.error('El monto del préstamo debe ser mayor que cero.');
     if (form.scheduleEnabled && (!estimate || !estimate.isValid)) return toast.error(estimate?.validationErrors[0] || 'Completa el plan de pagos.');
@@ -159,7 +158,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
       const scheduleMode = form.scheduleEnabled ? form.calculationMode : 'SINGLE';
       const schedule = form.scheduleEnabled ? estimate!.schedule : [{ dueDate: form.singleDueDate, principal: asNumber(form.principal), interest }];
       await supplierLoansService.create({
-        branchId: activeBranchId, supplierId: form.supplierId, loanDate: form.loanDate,
+        branchId: activeBranchId || undefined, supplierId: form.supplierId, loanDate: form.loanDate,
         principal: asNumber(form.principal), interestMode: form.interestMode,
         interestRate: form.interestMode === 'PERCENTAGE' ? interestValue : undefined,
         interestAmount: interest, currency: form.currency,
@@ -226,7 +225,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
         </div>
         <div className="flex flex-wrap gap-2">
           <CustomerCreditSettingsButton canEdit={canPerform('SALES_CREDIT_NOTES', 'edit')} />
-          {canCreate && <Button onClick={() => { resetForm(); setCreateOpen(true); }} disabled={!activeBranchId} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
+          {canCreate && <Button onClick={() => { resetForm(); setCreateOpen(true); }} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
         </div>
       </div>
 
@@ -290,7 +289,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
           </div>
           <div className="sales-document-actions flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" className="w-full rounded-xl px-6 sm:w-auto" onClick={() => { setCreateOpen(false); resetForm(); }}>Cancelar</Button>
-            <Button type="submit" form="supplier-loan-create-form" disabled={!activeBranchId || suppliersQuery.isLoading || suppliersQuery.isError || loansQuery.isFetching} className="w-full rounded-xl px-6 sm:w-auto">Guardar</Button>
+            <Button type="submit" form="supplier-loan-create-form" disabled={suppliersQuery.isLoading || suppliersQuery.isError || loansQuery.isFetching} className="w-full rounded-xl px-6 sm:w-auto">Guardar</Button>
           </div>
         </header>
         <form id="supplier-loan-create-form" onSubmit={saveLoan} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.75fr)]">
