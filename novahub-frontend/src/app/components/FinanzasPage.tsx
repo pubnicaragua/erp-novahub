@@ -16,7 +16,6 @@ import { FinanceBalanceView } from './finanzas/FinanceBalanceView';
 import { FinanceCashView } from './finanzas/FinanceCashView';
 import { FinanceReceivablesView } from './finanzas/FinanceReceivablesView';
 import { FinancePayablesView } from './finanzas/FinancePayablesView';
-import { SupplierLoansView } from './finanzas/SupplierLoansView';
 import { FinanceCalendarView } from './finanzas/FinanceCalendarView';
 import { FinanceGeneralBalanceView } from './finanzas/FinanceGeneralBalanceView';
 import { FinanceLossesView } from './finanzas/FinanceLossesView';
@@ -153,7 +152,6 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
     'caja-bancos': 'caja-bancos',
     'cuentas-cobrar': 'cuentas-cobrar',
     'cuentas-pagar': 'cuentas-pagar',
-    'prestamos-proveedores': 'prestamos-proveedores',
     'ingresos': 'ingresos', 
     'gastos': 'gastos',
     'egresos': 'gastos', 
@@ -704,7 +702,6 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
     { id: 'caja-bancos', label: 'Caja y Bancos', icon: Landmark, module: 'finanzas', permission: ['FINANCIAL_BANK', 'FINANCIAL_ACCOUNTS'] },
     { id: 'cuentas-cobrar', label: 'CxC', icon: TrendingUp, module: 'finanzas', permission: ['FINANCIAL_RECEIVABLES', 'FINANCIAL_INCOMES'] },
     { id: 'cuentas-pagar', label: 'CxP', icon: TrendingDown, module: 'finanzas', permission: ['FINANCIAL_PAYABLES', 'FINANCIAL_EXPENSES'] },
-    { id: 'prestamos-proveedores', label: 'Préstamos proveedores', icon: CircleDollarSign, module: 'finanzas', permission: ['FINANCIAL_SUPPLIER_LOANS'] },
     { id: 'ingresos', label: 'Ingresos', icon: TrendingUp, module: 'finanzas', permission: ['FINANCIAL_INCOMES'] },
     { id: 'gastos', label: 'Gastos', icon: Wallet, module: 'finanzas', permission: ['FINANCIAL_EXPENSES'] },
     { id: 'recurrentes', label: 'Recurrentes', icon: RotateCcw, module: 'finanzas', permission: ['FINANCIAL_EXPENSES_REC'] },
@@ -840,12 +837,6 @@ export function FinanzasPage({ activeSubModule, onSubModuleChange, isSidebarColl
               <TabsContent value="cuentas-pagar" className="m-0" asChild>
                 <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
                   <FinancePayablesView />
-                </motion.div>
-              </TabsContent>
-
-              <TabsContent value="prestamos-proveedores" className="m-0" asChild>
-                <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-                  <SupplierLoansView branchId={selectedBranchId} branches={accessibleBranches as any} />
                 </motion.div>
               </TabsContent>
 

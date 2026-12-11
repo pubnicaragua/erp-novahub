@@ -1,5 +1,6 @@
 import { formatDateOnly } from './dateFormat';
 import { purchaseOrdersService, supplierInvoicesService, expensesService, recurringExpensesService } from '../services/compras.service';
+import { supplierLoansService } from '../services/finanzas.service';
 import { runWithReportRequestLimit } from './report-request-limiter';
 
 export interface SupplierHistoryItem {
@@ -62,13 +63,15 @@ export async function fetchSupplierHistoryItems(supplierId: string, signal?: Abo
     fetchAllSupplierRecords((filters, requestSignal) => supplierInvoicesService.getAll(filters, requestSignal), supplierId, signal),
     fetchAllSupplierRecords((filters, requestSignal) => expensesService.getAll(filters, requestSignal), supplierId, signal),
     fetchAllSupplierRecords((filters, requestSignal) => recurringExpensesService.getAll(filters, requestSignal), supplierId, signal),
+    supplierLoansService.getAll({ supplierId }, signal),
   ]);
 
-  const [ordersResult, invoicesResult, expensesResult, recurringResult] = results;
+  const [ordersResult, invoicesResult, expensesResult, recurringResult, supplierLoansResult] = results;
   const rawOrders = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
   const rawInvoices = invoicesResult.status === 'fulfilled' ? invoicesResult.value : [];
   const rawExpenses = expensesResult.status === 'fulfilled' ? expensesResult.value : [];
   const rawRecurring = recurringResult.status === 'fulfilled' ? recurringResult.value : [];
+  const rawSupplierLoans = supplierLoansResult.status === 'fulfilled' ? unwrapList(supplierLoansResult.value) : [];
   const historyItems: SupplierHistoryItem[] = [];
 
   rawOrders.filter((order: any) => order.supplierId === supplierId).forEach((order: any) => {
@@ -147,6 +150,40 @@ export async function fetchSupplierHistoryItems(supplierId: string, signal?: Abo
       currency: expense.currency || 'NIO',
       exchangeRate: expense.exchangeRate,
     });
+  });
+
+  rawSupplierLoans.filter((loan: any) => loan.supplierId === supplierId || loan.supplier?.id === supplierId).forEach((loan: any) => {
+    const principal = Number(loan.principal || 0);
+    const interest = Number(loan.interestAmount || 0);
+    historyItems.push({
+      date: formatDateOnly(loan.loanDate || loan.createdAt),
+      rawDate: new Date(loan.loanDate || loan.createdAt),
+      type: 'Préstamo recibido',
+      docNumber: loan.number || '—',
+      description: `Capital recibido${interest > 0 ? ` · interés acordado ${interest}` : ''}`,
+      quantity: 1,
+      unitPrice: principal,
+      total: principal + interest,
+      currency: loan.currency || 'NIO',
+      exchangeRate: loan.exchangeRate,
+    });
+    (loan.installments || []).forEach((installment: any) => (installment.payments || [])
+      .filter((payment: any) => !payment.reversedAt)
+      .forEach((payment: any) => {
+        const amount = Number(payment.principalAmount || 0) + Number(payment.interestAmount || 0);
+        historyItems.push({
+          date: formatDateOnly(payment.paidAt),
+          rawDate: new Date(payment.paidAt),
+          type: 'Abono de préstamo',
+          docNumber: `${loan.number || 'Préstamo'} · cuota ${installment.sequence}`,
+          description: 'Abono pagado al proveedor',
+          quantity: 1,
+          unitPrice: amount,
+          total: amount,
+          currency: loan.currency || 'NIO',
+          exchangeRate: loan.exchangeRate,
+        });
+      }));
   });
 
   return historyItems.sort((left, right) => right.rawDate.getTime() - left.rawDate.getTime());

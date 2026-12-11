@@ -55,7 +55,7 @@ const COMPRAS_SECTIONS = [
   { id: 'facturas-rec',  label: 'Compras Recurrentes',  icon: RotateCcw,      description: 'Compras de productos periódicas', requiredModules: ['PURCHASES_INVOICES_REC', 'PURCHASES'] },
   { id: 'pagos',         label: 'Pagos Realizados',    icon: Banknote,       description: 'Histórico de pagos', requiredModules: ['PURCHASES_PAYMENTS', 'PURCHASES'] },
   { id: 'creditos',      label: 'Créditos del proveedor', icon: BadgeDollarSign, description: 'Compras recibidas a crédito y cuentas por pagar', requiredModules: ['PURCHASES_RECEIPTS', 'PURCHASES'] },
-  { id: 'prestamos-proveedores', label: 'Préstamos recibidos', icon: Banknote, description: 'Préstamos recibidos de proveedores', requiredModules: ['FINANCIAL_SUPPLIER_LOANS'] },
+  { id: 'prestamos-proveedores', label: 'Préstamos recibidos', icon: Banknote, description: 'Préstamos recibidos de proveedores', requiredModules: ['FINANCIAL_SUPPLIER_LOANS', 'PURCHASES'] },
 ];
 
 interface ComprasPageProps {

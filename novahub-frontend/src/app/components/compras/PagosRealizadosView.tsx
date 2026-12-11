@@ -46,6 +46,7 @@ import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { getPaymentLineDocumentAmount } from '../../utils/paymentSettlement';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { SupplierLoanPayablesPanel } from '../finanzas/SupplierLoansView';
 
 interface Props {
   data: PaymentMade[];
@@ -1157,6 +1158,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
           )}
         />
       </div>
+      <SupplierLoanPayablesPanel branchId={selectedBranchId} />
       <SalesDocumentDetailSheet
         document={detailPayment ? {
           id: detailPayment.id,

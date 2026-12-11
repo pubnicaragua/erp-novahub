@@ -1,11 +1,12 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, CircleDollarSign, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Banknote, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, CircleDollarSign, Plus, Search, Settings2 } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { getApiErrorMessage } from '../../services/api';
 import { CustomerCreditCalendarSelector } from '../ventas/CustomerCreditCalendarSelector';
 import { CustomerCreditSettingsButton } from '../ventas/CustomerCreditSettingsButton';
 import { supplierLoansService } from '../../services/finanzas.service';
+import { contabilidadService } from '../../services/contabilidad.service';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -131,6 +132,10 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
     queryClient.invalidateQueries({ queryKey: ['finance', 'supplier-loan-payables'] }),
     queryClient.invalidateQueries({ queryKey: ['finance', 'income'] }),
     queryClient.invalidateQueries({ queryKey: ['finance', 'dashboard-summary'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers-kpi-summary'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers-lookup'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers-kpi-filtered-rows'] }),
   ]);
 
   const resetForm = () => setForm({
@@ -223,7 +228,8 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Registra el capital recibido, prepara el plan de pagos y controla cada abono en Cuentas por Pagar.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <CustomerCreditSettingsButton canEdit={canPerform('SALES_CREDIT_NOTES', 'edit')} />
+          <CustomerCreditSettingsButton canEdit={canCreate} />
+          <SupplierLoanAccountingSettingsButton />
           {canCreate && <Button onClick={() => { resetForm(); setCreateOpen(true); }} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
         </div>
       </div>
@@ -414,17 +420,102 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   );
 }
 
-export function SupplierLoanPayablesPanel({ branchId }: { branchId?: string | null }) {
+function SupplierLoanAccountingSettingsButton() {
+  const { canPerform } = useAuth();
+  const canEdit = canPerform('ACCOUNTING_CONFIG', 'edit');
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [liabilityCode, setLiabilityCode] = useState('');
+  const [interestExpenseCode, setInterestExpenseCode] = useState('');
+
+  useEffect(() => {
+    if (!open || !canEdit) return;
+    let active = true;
+    setLoading(true);
+    void Promise.all([contabilidadService.getConfig(), contabilidadService.getChartOfAccounts()])
+      .then(([configResponse, accountsResponse]) => {
+        if (!active) return;
+        const unwrap = (value: any) => value?.data?.data ?? value?.data ?? value;
+        const configValue = unwrap(configResponse);
+        const config = configValue?.config || configValue || {};
+        const mappings = config.accountMappings?.supplierLoan || {};
+        const mappingCode = (value: unknown) => String(Array.isArray(value) ? value[0] || '' : value || '');
+        setLiabilityCode(mappingCode(mappings.liability));
+        setInterestExpenseCode(mappingCode(mappings.interestExpense));
+        const accountValue = unwrap(accountsResponse);
+        const roots = Array.isArray(accountValue) ? accountValue : Array.isArray(accountValue?.items) ? accountValue.items : [];
+        const flattened: any[] = [];
+        const visit = (items: any[]) => items.forEach((account) => {
+          flattened.push(account);
+          if (Array.isArray(account.children)) visit(account.children);
+        });
+        visit(roots);
+        setAccounts(flattened.filter((account) => !account.children?.length && account.isActive !== false && account.acceptsPostings !== false));
+      })
+      .catch((error: any) => toast.error(getApiErrorMessage(error, 'No se pudo cargar la configuración contable.')))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [open, canEdit]);
+
+  const save = async () => {
+    if (!canEdit) return;
+    setSaving(true);
+    try {
+      await contabilidadService.updateConfig({ accountMappingPatches: [
+        { moduleId: 'supplierLoan', fieldKey: 'liability', value: liabilityCode },
+        { moduleId: 'supplierLoan', fieldKey: 'interestExpense', value: interestExpenseCode },
+      ] });
+      toast.success('Cuentas contables de préstamos recibidos guardadas.');
+      setOpen(false);
+    } catch (error: any) {
+      toast.error(getApiErrorMessage(error, 'No se pudieron guardar las cuentas contables.'));
+    } finally { setSaving(false); }
+  };
+
+  if (!canEdit) return null;
+  const optionsFor = (type: string) => accounts.filter((account) => String(account.type || '').toUpperCase() === type);
+  const renderAccount = (label: string, type: 'LIABILITY' | 'EXPENSE', value: string, onChange: (code: string) => void) => (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <Select value={value || '__UNCONFIGURED__'} onValueChange={(next) => onChange(next === '__UNCONFIGURED__' ? '' : next)}>
+        <SelectTrigger><SelectValue placeholder="Seleccionar cuenta" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__UNCONFIGURED__">Sin configurar</SelectItem>
+          {optionsFor(type).map((account) => <SelectItem key={account.code} value={String(account.code)}>{account.code} · {account.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  return <>
+    <Button type="button" variant="outline" onClick={() => setOpen(true)} className="h-10 gap-2 rounded-xl px-4 text-[10px] font-black uppercase tracking-widest"><Settings2 className="size-4" /> Cuentas contables</Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl sm:max-w-xl">
+        <DialogHeader><DialogTitle>Cuentas contables de préstamos recibidos</DialogTitle><DialogDescription>Configura las cuentas que se usarán al desembolsar el préstamo y al pagar el interés de cada cuota. Si Contabilidad está activa, las operaciones esperarán esta configuración.</DialogDescription></DialogHeader>
+        {loading ? <p role="status" className="py-6 text-sm text-muted-foreground">Cargando cuentas contables…</p> : <div className="grid gap-4 sm:grid-cols-2">
+          {renderAccount('Pasivo por préstamos de proveedores', 'LIABILITY', liabilityCode, setLiabilityCode)}
+          {renderAccount('Gasto por intereses', 'EXPENSE', interestExpenseCode, setInterestExpenseCode)}
+        </div>}
+        <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancelar</Button><Button type="button" onClick={() => void save()} disabled={loading || saving}>{saving ? 'Guardando…' : 'Guardar configuración'}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+
+export function SupplierLoanPayablesPanel({ branchId, readOnly = false }: { branchId?: string | null; readOnly?: boolean }) {
   const { user, canPerform } = useAuth();
   const { formatExplicitAmount } = useCurrency();
   const queryClient = useQueryClient();
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
   const scopedBranchId = branchId || undefined;
-  const canPay = canPerform('FINANCIAL_PAYABLES', 'pay') || canPerform('FINANCIAL_SUPPLIER_LOANS', 'pay');
+  const canPay = !readOnly && canPerform('FINANCIAL_SUPPLIER_LOANS', 'pay');
+  const canRead = canPerform('FINANCIAL_SUPPLIER_LOANS', 'read') || canPerform('FINANCIAL_PAYABLES', 'read');
   const query = useQuery({
     queryKey: ['finance', 'supplier-loan-payables', tenantId, scopedBranchId || 'scoped'],
     queryFn: ({ signal }) => supplierLoansService.getPayables({ branchId: scopedBranchId }, signal),
-    enabled: Boolean(tenantId), staleTime: 30_000, refetchOnWindowFocus: false,
+    enabled: Boolean(tenantId && canRead), staleTime: 30_000, refetchOnWindowFocus: false,
   });
   const [paymentTarget, setPaymentTarget] = useState<{ installment: any; currency: string; loanNumber: string } | null>(null);
   const invalidate = async () => Promise.all([
@@ -432,13 +523,18 @@ export function SupplierLoanPayablesPanel({ branchId }: { branchId?: string | nu
     queryClient.invalidateQueries({ queryKey: ['finance', 'supplier-loans'] }),
     queryClient.invalidateQueries({ queryKey: ['finance', 'income'] }),
     queryClient.invalidateQueries({ queryKey: ['finance', 'dashboard-summary'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers-kpi-summary'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers-lookup'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchases', 'suppliers-kpi-filtered-rows'] }),
   ]);
   const rows = Array.isArray(query.data) ? query.data : [];
+  if (!canRead) return null;
   if (query.isLoading) return <p className="rounded-xl border border-border/50 p-4 text-sm text-muted-foreground">Cargando cuotas de préstamos…</p>;
   if (query.isError) return <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">No se pudieron cargar los préstamos pendientes.</p>;
   return <>
     <Card className="min-w-0 rounded-2xl border-border/50 shadow-sm">
-      <CardHeader className="pb-3"><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle className="text-sm font-black uppercase tracking-wide">Cuotas de préstamos de proveedores</CardTitle><Badge variant="outline">{rows.length} pendientes</Badge></div><p className="text-xs text-muted-foreground">Registra aquí los abonos; el mismo historial aparece en Préstamos de proveedores.</p></CardHeader>
+      <CardHeader className="pb-3"><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle className="text-sm font-black uppercase tracking-wide">Cuotas de préstamos de proveedores</CardTitle><Badge variant="outline">{rows.length} pendientes</Badge></div><p className="text-xs text-muted-foreground">{readOnly ? 'Saldo informativo de préstamos recibidos, incluido en este módulo de Cuentas por Pagar.' : 'Registra aquí los abonos; el mismo historial aparece en Préstamos de proveedores.'}</p></CardHeader>
       <CardContent>
         {rows.length === 0 ? <div className="rounded-xl border border-dashed border-border/60 p-6 text-center text-sm text-muted-foreground">No hay cuotas activas pendientes de pago.</div> : <div className="space-y-2">
           {rows.map((row: any) => <div key={row.id} className="grid min-w-0 gap-3 rounded-xl border border-border/50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(120px,auto)_auto] sm:items-center">
@@ -449,7 +545,7 @@ export function SupplierLoanPayablesPanel({ branchId }: { branchId?: string | nu
         </div>}
       </CardContent>
     </Card>
-    <PaymentDialog key={paymentTarget?.installment.id || 'closed'} target={paymentTarget} onOpenChange={(open) => { if (!open) setPaymentTarget(null); }} onSaved={invalidate} />
+    {!readOnly && <PaymentDialog key={paymentTarget?.installment.id || 'closed'} target={paymentTarget} onOpenChange={(open) => { if (!open) setPaymentTarget(null); }} onSaved={invalidate} />}
   </>;
 }
 

@@ -94,6 +94,7 @@ export const SIDEBAR_PERMISSION_SUBMODULES: SidebarPermissionDefinition[] = [
   { id: 'PURCHASES_INVOICES_REC', label: 'Compras recurrentes', parent: 'PURCHASES' },
   { id: 'PURCHASES_PAYMENTS', label: 'Pagos realizados', parent: 'PURCHASES' },
   { id: 'PURCHASES_RETURNS', label: 'Créditos del proveedor', parent: 'PURCHASES' },
+  { id: 'FINANCIAL_SUPPLIER_LOANS', label: 'Préstamos recibidos', parent: 'PURCHASES' },
 
   // Tracking
   { id: 'TRACKING_TRANSIT', label: 'En tránsito', parent: 'TRACKING' },
@@ -357,7 +358,7 @@ export const SIDEBAR_SUBMENU_MODULE_REQUIREMENTS: Record<string, string[]> = {
   'caja-bancos': ['FINANCIAL_BANK', 'FINANCIAL_ACCOUNTS'],
   'cuentas-cobrar': ['FINANCIAL_RECEIVABLES', 'FINANCIAL_INCOMES'],
   'cuentas-pagar': ['FINANCIAL_PAYABLES', 'FINANCIAL_EXPENSES'],
-  'prestamos-proveedores': ['FINANCIAL_SUPPLIER_LOANS'],
+  'prestamos-proveedores': ['FINANCIAL_SUPPLIER_LOANS', 'PURCHASES'],
   ingresos: ['FINANCIAL_INCOMES'],
   egresos: ['FINANCIAL_EXPENSES'],
   'movimientos-recurrentes': ['FINANCIAL_EXPENSES_REC'],
@@ -550,7 +551,7 @@ export const SIDEBAR_SUBMENU_PERMISSION_MODULES: Record<string, string[]> = {
   'fuerza-comercial-reportes': ['FORCE_SALES'],
   'cuentas-cobrar': ['FINANCIAL_RECEIVABLES', 'FINANCIAL_INCOMES'],
   'cuentas-pagar': ['FINANCIAL_PAYABLES', 'FINANCIAL_EXPENSES'],
-  'prestamos-proveedores': ['FINANCIAL_SUPPLIER_LOANS'],
+  'prestamos-proveedores': ['FINANCIAL_SUPPLIER_LOANS', 'PURCHASES'],
   'caja-bancos': ['FINANCIAL_BANK', 'FINANCIAL_ACCOUNTS'],
   'calendario-financiero': ['FINANCIAL_CALENDAR', 'FINANCIAL_DASHBOARD'],
   'analisis-ingresos-gastos': ['FINANCIAL_ANALYSIS', 'FINANCIAL_BALANCE'],

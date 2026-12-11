@@ -367,7 +367,7 @@ const ACCOUNTING_MODULE_REQUIRED_FAMILIES: Record<string, string[]> = {
   hrBenefit: ['HR'],
   hrExpense: ['HR'],
   financialIncome: ['FINANCIAL'],
-  supplierLoan: ['FINANCIAL'],
+  supplierLoan: ['PURCHASES'],
   financialExpense: ['FINANCIAL'],
   currencyRevaluation: ['FINANCIAL'],
   fixedAsset: ['FINANCIAL'],
@@ -392,9 +392,9 @@ const ACCOUNTING_MODULE_GROUPS = [
   {
     id: 'purchases',
     label: 'Cuentas contables de Compras',
-     description: 'Procesos que generan asiento: gastos pagados, recepciones de compra, pagos a proveedores y créditos aplicados.',
+    description: 'Procesos de Compras que generan asiento: gastos, recepciones, pagos a proveedores, créditos aplicados y préstamos recibidos.',
     icon: Package,
-    moduleIds: ['purchaseReceipt', 'expense', 'supplierCredit'],
+    moduleIds: ['purchaseReceipt', 'expense', 'supplierCredit', 'supplierLoan'],
   },
   {
     id: 'hr',
@@ -408,7 +408,7 @@ const ACCOUNTING_MODULE_GROUPS = [
     label: 'Cuentas contables de Finanzas',
     description: 'Clasificación contable de ingresos y gastos financieros.',
     icon: DollarSign,
-    moduleIds: ['financialIncome', 'financialExpense', 'supplierLoan'],
+    moduleIds: ['financialIncome', 'financialExpense'],
   },
   {
     id: 'banking',

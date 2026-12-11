@@ -6,7 +6,7 @@ import { Badge } from '../ui/badge'
 import { useCurrency } from '../../contexts/CurrencyContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { useBranchScope } from '../../hooks/useBranchScope'
-import { sourceDocumentsService } from '../../services/finanzas.service'
+import { sourceDocumentsService, supplierLoansService } from '../../services/finanzas.service'
 import { SupplierLoanPayablesPanel } from './SupplierLoansView'
 import { toast } from '@/app/services/toast'
 import {
@@ -38,11 +38,23 @@ export function FinancePayablesView() {
     refetchOnWindowFocus: false,
     retry: 1,
   })
+  const canReadLoanPayables = canPerform('FINANCIAL_SUPPLIER_LOANS', 'read') || canPerform('FINANCIAL_PAYABLES', 'read')
+  const loanPayablesQuery = useQuery({
+    queryKey: ['finance', 'supplier-loan-payables', tenantKey, selectedBranchId || 'scoped'],
+    queryFn: ({ signal }) => supplierLoansService.getPayables({ branchId: selectedBranchId || undefined }, signal),
+    enabled: Boolean(canReadPurchases && canReadLoanPayables),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  })
   const invoices = useMemo(() => {
     const response: any = invoicesQuery.data
     return Array.isArray(response) ? response : (Array.isArray(response?.data) ? response.data : [])
   }, [invoicesQuery.data])
-  const loading = invoicesQuery.isLoading
+  const loading = invoicesQuery.isLoading || loanPayablesQuery.isLoading
+  const loanPayables = Array.isArray(loanPayablesQuery.data) ? loanPayablesQuery.data : []
+  const loanBalanceOf = (row: any) => Number(row.outstandingPrincipal || 0) + Number(row.outstandingInterest || 0)
+  const loanBalanceInDisplay = (row: any) => toDisplayAmount(loanBalanceOf(row), row.loan?.currency, row.loan?.exchangeRate)
 
   const pending = invoices.filter((inv: any) => { const s = String(inv.status || '').toUpperCase(); return s !== 'PAID' && s !== 'CANCELLED' && s !== 'CANCELED' })
   const balanceOf = (inv: any) => {
@@ -52,16 +64,24 @@ export function FinancePayablesView() {
   const toDisplayAmount = (amount: number, currency?: string, rate?: number) => valuationMode === 'CURRENT'
     ? convertCurrentAmount(amount, currency)
     : convertAmount(amount, currency, rate)
-  const totalPending = pending.reduce((a: number, inv: any) => a + balanceOf(inv), 0)
   const overdue = pending.filter((inv: any) => { const due = inv.dueDate ? new Date(inv.dueDate) : null; return due && due < new Date() })
-  const totalOverdue = overdue.reduce((a: number, inv: any) => a + balanceOf(inv), 0)
+  const overdueLoanPayables = loanPayables.filter((row: any) => { const due = row.dueDate ? new Date(row.dueDate) : null; return due && due < new Date() })
+  const totalPending = pending.reduce((a: number, inv: any) => a + balanceOf(inv), 0) + loanPayables.reduce((a: number, row: any) => a + loanBalanceInDisplay(row), 0)
+  const totalOverdue = overdue.reduce((a: number, inv: any) => a + balanceOf(inv), 0) + overdueLoanPayables.reduce((a: number, row: any) => a + loanBalanceInDisplay(row), 0)
   const notDue = totalPending - totalOverdue
-  const originalCurrencies = summarizeAmountsByCurrency(pending, () => 0, (inv: any) => inv.currency).map((item) => item.currency)
+  const originalCurrencies = [...new Set([
+    ...summarizeAmountsByCurrency(pending, () => 0, (inv: any) => inv.currency).map((item) => item.currency),
+    ...loanPayables.map((row: any) => normalizeCurrency(row.loan?.currency)),
+  ])] as SupportedCurrency[]
   const originalSum = (rows: any[], currency: SupportedCurrency) => rows
     .filter((inv) => normalizeCurrency(inv.currency) === currency)
     .reduce((sum, inv) => sum + Number(inv.balance ?? inv.balanceDue ?? (Number(inv.total || 0) - Number(inv.amountPaid || 0))), 0)
-  const originalPending = (currency: SupportedCurrency) => originalSum(pending, currency)
-  const originalOverdue = (currency: SupportedCurrency) => originalSum(overdue, currency)
+  const originalPending = (currency: SupportedCurrency) => originalSum(pending, currency) + loanPayables
+    .filter((row: any) => normalizeCurrency(row.loan?.currency) === currency)
+    .reduce((sum: number, row: any) => sum + loanBalanceOf(row), 0)
+  const originalOverdue = (currency: SupportedCurrency) => originalSum(overdue, currency) + overdueLoanPayables
+    .filter((row: any) => normalizeCurrency(row.loan?.currency) === currency)
+    .reduce((sum: number, row: any) => sum + loanBalanceOf(row), 0)
   const renderMoneyKpi = (label: string, total: number, color: string, amountByCurrency: (currency: SupportedCurrency) => number) => displayMode === 'ORIGINAL'
     ? originalCurrencies.map((currency) => <Card key={`${label}-${currency}`} className="min-w-0 rounded-2xl border-border/40 bg-card shadow-sm"><CardContent className="p-4"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label} ({currency})</p><p className={`text-2xl font-black tabular-nums ${color}`}>{formatExplicitAmount(amountByCurrency(currency), currency)}</p></CardContent></Card>)
     : <Card className="min-w-0 rounded-2xl border-border/40 bg-card shadow-sm"><CardContent className="p-4"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}{valuationModeSuffix}</p><p className={`text-2xl font-black tabular-nums ${color}`}>{fmt(total)}</p></CardContent></Card>
@@ -69,18 +89,33 @@ export function FinancePayablesView() {
   const agingData = ['0-30', '31-60', '61-90', '+90'].map(label => {
     const [min, max] = label === '+90' ? [91, Infinity] : label.split('-').map(Number)
     const total = overdue.filter((inv: any) => { const due = inv.dueDate ? new Date(inv.dueDate) : null; if (!due) return false; const days = Math.floor((new Date().getTime() - due.getTime()) / (1000 * 60 * 60 * 24)); return days >= min && days <= max }).reduce((a: number, inv: any) => a + balanceOf(inv), 0)
+      + overdueLoanPayables.filter((row: any) => { const due = row.dueDate ? new Date(row.dueDate) : null; if (!due) return false; const days = Math.floor((new Date().getTime() - due.getTime()) / (1000 * 60 * 60 * 24)); return days >= min && days <= max }).reduce((sum: number, row: any) => sum + loanBalanceInDisplay(row), 0)
     return { label, amount: total }
   })
 
-  const creditorTotals = pending.reduce((acc: Record<string, number>, inv: any) => { const name = inv.supplier?.name || inv.supplierName || inv.supplier?.businessName || 'Proveedor'; acc[name] = (acc[name] || 0) + balanceOf(inv); return acc }, {} as Record<string, number>)
-  const topCreditors = (Object.entries(creditorTotals) as [string, number][]).sort(([, a], [, b]) => b - a).slice(0, 5).map(([name, amount]) => ({ name, amount }))
+  const creditorTotals = new Map<string, { name: string; amount: number }>()
+  pending.forEach((inv: any) => {
+    const name = inv.supplier?.name || inv.supplierName || inv.supplier?.businessName || 'Proveedor'
+    const id = String(inv.supplier?.id || name)
+    const current = creditorTotals.get(id) || { name, amount: 0 }
+    current.amount += balanceOf(inv)
+    creditorTotals.set(id, current)
+  })
+  loanPayables.forEach((row: any) => {
+    const name = row.loan?.supplier?.name || 'Proveedor'
+    const id = String(row.loan?.supplier?.id || name)
+    const current = creditorTotals.get(id) || { name, amount: 0 }
+    current.amount += loanBalanceInDisplay(row)
+    creditorTotals.set(id, current)
+  })
+  const topCreditors = [...creditorTotals.values()].sort((a, b) => b.amount - a.amount).slice(0, 5)
 
   return (
     <div className="min-w-0 space-y-6">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <AlertTriangle className="size-5 text-primary" />
         <h3 className="text-lg font-black uppercase tracking-tight text-foreground">Cuentas por Pagar{valuationModeSuffix}</h3>
-        <Badge variant="outline" className="text-xs">{pending.length} documentos pendientes</Badge>
+        <Badge variant="outline" className="text-xs">{pending.length + loanPayables.length} obligaciones pendientes</Badge>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,9 +124,9 @@ export function FinancePayablesView() {
         {renderMoneyKpi('Por Vencer', notDue, 'text-emerald-500', (currency) => originalPending(currency) - originalOverdue(currency))}
         <Card className="min-w-0 rounded-2xl border-border/40 bg-card shadow-sm">
           <CardContent className="p-4">
-            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Documentos</p>
-            <p className="text-2xl font-black tabular-nums text-foreground">{pending.length} / {invoices.length}</p>
-            <p className="text-[9px] text-muted-foreground">pendientes / totales</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Obligaciones pendientes</p>
+            <p className="text-2xl font-black tabular-nums text-foreground">{pending.length + loanPayables.length}</p>
+            <p className="text-[9px] text-muted-foreground">documentos y cuotas de préstamos</p>
           </CardContent>
         </Card>
       </div>
@@ -214,7 +249,7 @@ export function FinancePayablesView() {
           )}
         </CardContent>
       </Card>
-      <SupplierLoanPayablesPanel branchId={selectedBranchId} />
+      <SupplierLoanPayablesPanel branchId={selectedBranchId} readOnly />
     </div>
   )
 }

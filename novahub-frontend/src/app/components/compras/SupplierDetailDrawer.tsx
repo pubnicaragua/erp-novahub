@@ -40,6 +40,7 @@ import {
   supplierInvoicesService,
 } from '../../services/compras.service';
 import { suppliersService } from '../../services/compras.service';
+import { supplierLoansService } from '../../services/finanzas.service';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -122,7 +123,7 @@ export function SupplierDetailDrawer({
   onOpenChange,
 }: SupplierDetailDrawerProps) {
   const { baseCurrency, formatConvertedAmount, convertBetweenCurrencies, exchangeRate } = useCurrency();
-  const { user } = useAuth();
+  const { user, canPerform } = useAuth();
   const { themeConfig } = useTheme();
   const [activeTab, setActiveTab] = useState<SupplierTab>('general');
   const [detail, setDetail] = useState<Supplier | null>(supplierSnapshot || null);
@@ -163,7 +164,10 @@ export function SupplierDetailDrawer({
       supplierInvoicesService.getAll({ supplierId, page: 1, pageSize: 50, light: true } as any, controller.signal),
       expensesService.getAll({ supplierId, page: 1, pageSize: 50, light: true } as any, controller.signal),
       recurringExpensesService.getAll({ supplierId, page: 1, pageSize: 50, light: true } as any, controller.signal),
-    ]).then(([supplierResult, ordersResult, invoicesResult, expensesResult, recurringResult]) => {
+      canPerform('FINANCIAL_SUPPLIER_LOANS', 'read')
+        ? supplierLoansService.getAll({ supplierId }, controller.signal)
+        : Promise.resolve([]),
+    ]).then(([supplierResult, ordersResult, invoicesResult, expensesResult, recurringResult, loansResult]) => {
       if (cancelled) return;
 
       if (supplierResult.status === 'fulfilled') {
@@ -223,6 +227,32 @@ export function SupplierDetailDrawer({
           exchangeRate: item.exchangeRate,
         }));
       }
+      if (loansResult.status === 'fulfilled') {
+        toList(loansResult.value).forEach((loan: any) => {
+          nextTransactions.push({
+            id: `supplier-loan-${loan.id}`,
+            type: 'Préstamo recibido',
+            number: loan.number || 'Préstamo de proveedor',
+            date: loan.loanDate || loan.createdAt,
+            status: loan.status,
+            amount: Number(loan.principal || 0) + Number(loan.interestAmount || 0),
+            currency: loan.currency,
+            exchangeRate: loan.exchangeRate,
+          });
+          (loan.installments || []).forEach((installment: any) => (installment.payments || [])
+            .filter((payment: any) => !payment.reversedAt)
+            .forEach((payment: any) => nextTransactions.push({
+              id: `supplier-loan-payment-${payment.id}`,
+              type: 'Abono de préstamo',
+              number: `${loan.number || 'Préstamo'} · Cuota ${installment.sequence}`,
+              date: payment.paidAt,
+              status: 'PAID',
+              amount: Number(payment.principalAmount || 0) + Number(payment.interestAmount || 0),
+              currency: loan.currency,
+              exchangeRate: loan.exchangeRate,
+            })));
+        });
+      }
       nextTransactions.sort((left, right) => new Date(right.date || 0).getTime() - new Date(left.date || 0).getTime());
       setTransactions(nextTransactions);
       setLoadingTransactions(false);
@@ -241,12 +271,13 @@ export function SupplierDetailDrawer({
   const TypeIcon = currentType.icon;
   const supplierDebt = getSupplierDebtAmount(supplier);
   const supplierFavor = getSupplierFavorAmount(supplier);
-  const totalCommitted = useMemo(() => transactions.reduce(
+  const totalCommitted = useMemo(() => transactions.filter((item) => item.type !== 'Abono de préstamo').reduce(
     (sum, item) => sum + convertBetweenCurrencies(item.amount, item.currency, baseCurrency, item.exchangeRate, item.exchangeRate),
     0,
   ), [baseCurrency, convertBetweenCurrencies, transactions]);
   const orderCount = transactions.filter((item) => item.type === 'Orden de compra').length;
   const invoiceCount = transactions.filter((item) => item.type === 'Factura de proveedor').length;
+  const loanCount = transactions.filter((item) => item.type === 'Préstamo recibido').length;
   const historyExportTypeOptions = Array.from(new Set(historyExportItems.map((item) => item.type).filter(Boolean)));
   const selectedHistoryItems = historyExportScope === 'FILTERED' && historyExportFilter !== 'ALL'
     ? historyExportItems.filter((item) => item.type === historyExportFilter)
@@ -352,11 +383,12 @@ export function SupplierDetailDrawer({
               {error && <Card className="flex items-center gap-3 border-destructive/20 bg-destructive/10 p-4 text-destructive"><Activity className="size-5 shrink-0" /><p className="text-xs font-bold">{error}</p></Card>}
 
               <TabsContent value="general" className="mt-0 space-y-6 outline-none">
-                <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                   <MetricCard label="Saldo pendiente" value={formatConvertedAmount(supplierDebt, baseCurrency)} icon={CircleDollarSign} accent="text-rose-600 dark:text-rose-400" loading={loading} />
                   <MetricCard label="Saldo a favor" value={formatConvertedAmount(supplierFavor, baseCurrency)} icon={Banknote} accent="text-emerald-600 dark:text-emerald-400" loading={loading} />
                   <MetricCard label="Órdenes" value={String(orderCount)} icon={ReceiptText} accent="text-primary" loading={loadingTransactions} />
                   <MetricCard label="Facturas" value={String(invoiceCount)} icon={FileText} accent="text-primary" loading={loadingTransactions} />
+                  <MetricCard label="Préstamos" value={String(loanCount)} icon={Banknote} accent="text-primary" loading={loadingTransactions} />
                   <MetricCard label="Estado" value={currentStatus.label} icon={CheckCircle2} accent={currentStatus.label === 'Activo' ? 'text-primary' : 'text-muted-foreground'} loading={loading} />
                 </div>
 
@@ -393,7 +425,7 @@ export function SupplierDetailDrawer({
               <TabsContent value="historial" className="mt-0 space-y-4 outline-none">
                 {supplier && <AuditHistoryDisclosure entity="SUPPLIER" entityId={supplier.id} createdAt={supplier.createdAt} />}
                 <Card className="rounded-2xl border-border/60 bg-card p-5 shadow-sm">
-                  <div className="flex items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground/80"><History className="size-4 text-primary" /> Operaciones recientes</h3><p className="mt-1 text-[11px] text-muted-foreground">Órdenes, facturas y gastos relacionados con este proveedor.</p></div><Badge variant="outline" className="shrink-0 text-[9px] font-black">{transactions.length}</Badge></div>
+                  <div className="flex items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground/80"><History className="size-4 text-primary" /> Operaciones recientes</h3><p className="mt-1 text-[11px] text-muted-foreground">Órdenes, facturas, gastos, préstamos y abonos relacionados con este proveedor.</p></div><Badge variant="outline" className="shrink-0 text-[9px] font-black">{transactions.length}</Badge></div>
                   {loadingTransactions ? <div className="mt-4 space-y-2"><Skeleton className="h-12 w-full rounded-xl" /><Skeleton className="h-12 w-full rounded-xl" /><Skeleton className="h-12 w-full rounded-xl" /></div> : transactions.length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-border/50 p-4 text-xs text-muted-foreground">Aún no hay operaciones registradas para este proveedor.</p> : <div className="mt-4 divide-y divide-border/40 rounded-xl border border-border/50">{transactions.slice(0, 50).map((item) => <div key={item.id} className="flex items-center justify-between gap-3 p-3"><div className="flex min-w-0 items-center gap-3"><div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/40 text-muted-foreground"><FileText className="size-4" /></div><div className="min-w-0"><p className="truncate text-xs font-bold">{item.type}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{item.number}</p></div></div><div className="shrink-0 text-right"><p className="text-[10px] font-bold text-muted-foreground">{item.date ? format(new Date(item.date), 'dd/MM/yyyy') : '—'}</p><p className="text-[10px] font-black">{formatConvertedAmount(item.amount, item.currency, item.exchangeRate)}</p><p className="text-[9px] text-muted-foreground">{transactionStatus(item.status)}</p></div></div>)}</div>}
                 </Card>
               </TabsContent>
