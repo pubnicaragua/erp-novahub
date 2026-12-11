@@ -48,7 +48,7 @@ export interface PdfTemplateChart {
   type: PdfTemplateChartType;
   labels: string[];
   values?: number[];
-  series?: Array<{ label: string; values: number[]; color?: string }>;
+  series?: Array<{ label: string; values: number[]; color?: string; style?: 'bar' }>;
   colors?: string[];
   valueFormat?: 'currency' | 'count' | 'percent';
   unitLabel?: string;

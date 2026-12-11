@@ -3455,11 +3455,11 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   // vectorial para mantenerlos buscables y evitar rasterizar cada hoja.
   const reportRowCount = reportSections.reduce((total, section) => total + section.rows.length, 0);
   const hasCustomReportTemplate = Boolean(configuredDefinition || baseSettings.curatedTemplateSelection);
-  const useNativeVectorTables = (reportRowCount >= 100 && !hasCustomReportTemplate)
+  const useNativeVectorTables = !charts?.length && ((reportRowCount >= 100 && !hasCustomReportTemplate)
     || (useVectorTables && (
       reportRowCount > 500
       || !hasCustomReportTemplate
-    ));
+    )));
   const vectorReportSections = reportSections
     .map((section, templateIndex) => ({ section, templateIndex }))
     .filter(({ templateIndex }) => !reportNode || reportNode.reportSectionVisibility?.[String(templateIndex)] !== false);

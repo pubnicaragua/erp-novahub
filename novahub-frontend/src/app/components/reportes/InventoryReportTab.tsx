@@ -838,7 +838,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
           format,
           contentMode,
           targetKey: 'reportes.inventory', title: 'Reporte de Inventario', tenantName: companyName, tenantLogo: logoUrl,
-          sections: contentMode === 'charts' ? [] : reportSections,
+          sections: reportSections,
           kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_inventario'], 'pdf', dateRange), periodLabel: rangeLabel,

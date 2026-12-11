@@ -806,7 +806,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
           category.name, money(category.value), percent(catComposition.total > 0 ? (category.value / catComposition.total) * 100 : 0), formatQuantityNumber(category.unidades, category.allowsFractions), category.productos,
         ]), [59, 130, 246]);
 
-        renderSection('Evolución de Ventas', ['Período', 'Ventas netas', 'Cobros totales', 'Cobros del período', 'Acumulado'], serie.points.slice(-24).map(point => [
+        renderSection('Evolución de Ventas', ['Período', 'Ventas netas', 'Cobros totales', 'Cobros del período', 'Acumulado'], serie.points.map(point => [
           point.label, money(point.ventas), money(point.cobrado), money(point.cobradoPeriodo), money(point.acumulado),
         ]), [16, 185, 129]);
 
@@ -838,6 +838,12 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
           product.name, money(product.revenue), formatQuantityNumber(product.qty, product.allowsFractions), money(product.profit), product.margin === null ? 'N/D' : percent(product.margin),
         ]), [168, 85, 247]);
 
+        if (projection?.data.length) {
+          renderSection('Detalle de la Proyección de Cierre', ['Período', 'Venta acumulada real', 'Proyección de cierre'], projection.data.map(point => [
+            point.label, point.acumulado == null ? '—' : money(point.acumulado), point.cierre == null ? '—' : money(point.cierre),
+          ]), [59, 130, 246]);
+        }
+
         const customers = topCustomers.list.slice(0, 5);
         const products = visibleProducts.slice(0, 5);
         const pointLabels = serie.points.map(point => point.label);
@@ -861,14 +867,14 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
           } : {
             id: 'sales-chart-trend', title: 'Evolución de ventas', type: 'area', valueFormat: 'currency',
             labels: pointLabels,
-            series: [{ label: 'Ventas netas', values: serie.points.map(point => point.ventas) }, { label: 'Acumulado', values: serie.points.map(point => point.acumulado) }],
+            series: [{ label: 'Ventas netas', style: 'bar', values: serie.points.map(point => point.ventas) }, { label: 'Acumulado', values: serie.points.map(point => point.acumulado) }],
           },
           {
             id: 'sales-chart-bar', title: 'Ventas facturadas y cobros recibidos', type: 'area', valueFormat: 'currency',
             labels: pointLabels,
             series: [
-              { label: 'Ventas facturadas', color: '#2563eb', values: serie.points.map(point => point.ventas) },
-              { label: cobroMode === 'todos' ? 'Cobros totales' : 'Cobros del período', color: '#059669', values: serie.points.map(point => cobroMode === 'todos' ? point.cobrado : point.cobradoPeriodo) },
+              { label: 'Ventas facturadas', style: 'bar', color: '#2563eb', values: serie.points.map(point => point.ventas) },
+              { label: cobroMode === 'todos' ? 'Cobros totales' : 'Cobros del período', style: 'bar', color: '#059669', values: serie.points.map(point => cobroMode === 'todos' ? point.cobrado : point.cobradoPeriodo) },
             ],
           },
           {
@@ -886,7 +892,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
           format,
           contentMode,
           targetKey: 'reportes.sales', title: 'Reporte de Ventas', tenantName: companyName, tenantLogo: logoUrl,
-          sections: contentMode === 'charts' ? reportSections.filter((_, index) => index === 1 || index >= 5) : reportSections,
+          sections: reportSections,
           kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartData,
           fileName: buildReportDownloadFileName(['reporte_ventas'], 'pdf', dateRange), periodLabel: rangeLabel,

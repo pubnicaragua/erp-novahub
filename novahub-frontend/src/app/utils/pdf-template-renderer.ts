@@ -1722,10 +1722,11 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
   const lineColor = safeHtml2CanvasColor(settings.lineColor, '#e2e8f0');
   const safeValues = values.map(value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
   const formatChartValue = (value: number, compact = false) => {
+    if (data.dashboardChartsPage === 'report') compact = false;
     const isCurrency = chart.valueFormat === 'currency';
     const maximumFractionDigits = isCurrency ? getCurrencyDecimalPlaces() : chart.valueFormat === 'percent' ? 1 : 0;
     const formatted = new Intl.NumberFormat('es-NI', {
-      maximumFractionDigits: compact ? 1 : maximumFractionDigits,
+      maximumFractionDigits: compact ? 1 : chart.valueFormat === 'count' ? 6 : maximumFractionDigits,
       minimumFractionDigits: compact ? 0 : isCurrency ? getCurrencyDecimalPlaces() : 0,
       ...(compact ? { notation: 'compact' as const } : {}),
     }).format(value);
@@ -1815,6 +1816,7 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
       unit.textContent = chart.unitLabel;
       svg.appendChild(unit);
     }
+    const barSeries = series.slice(0, 3).filter(item => item.style === 'bar');
     series.slice(0, 3).forEach((item, seriesIndex) => {
       const legendStep = series.length > 2 ? 112 : 166;
       const legendX = 72 + seriesIndex * legendStep;
@@ -1837,6 +1839,15 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
       const color = item.color || palette[seriesIndex % palette.length];
       const points = item.values.slice(0, labels.length).flatMap((value, index, source) => Number.isFinite(value) ? [{ x: source.length === 1 ? (plotLeft + plotRight) / 2 : plotLeft + index * ((plotRight - plotLeft) / (source.length - 1)), y: toY(value), value }] : []);
       if (!points.length) return;
+      if (item.style === 'bar') {
+        const barWidth = Math.min(18, (plotRight - plotLeft) / Math.max(1, labels.length) * 0.72 / barSeries.length);
+        const offset = (barSeries.indexOf(item) - barSeries.length / 2) * barWidth;
+        points.forEach(point => svg.appendChild(svgElement('rect', {
+          x: point.x + offset, y: Math.min(point.y, toY(0)), width: barWidth,
+          height: Math.abs(point.y - toY(0)), fill: color, rx: 1,
+        })));
+        return;
+      }
       const linePath = points.map((point, index) => `${index ? 'L' : 'M'}${point.x},${point.y}`).join(' ');
       const areaPath = `${linePath} L${points[points.length - 1].x},${toY(0)} L${points[0].x},${toY(0)} Z`;
       svg.appendChild(svgElement('path', { d: areaPath, fill: color, opacity: 0.12 }));
@@ -1848,9 +1859,11 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
         svg.appendChild(callout);
       }
     });
-    [0, Math.floor((labels.length - 1) / 2), labels.length - 1].filter((index, at, array) => index >= 0 && array.indexOf(index) === at).forEach((index, position) => {
-      const x = position === 0 ? plotLeft : position === 1 ? (plotLeft + plotRight) / 2 : plotRight;
-      const label = svgElement('text', { x, y: 211, fill: textColor, 'font-size': 9, 'text-anchor': position === 0 ? 'start' : position === 2 ? 'end' : 'middle' });
+    const slots = Math.min(labels.length, data.dashboardChartsPage === 'report' ? 8 : 3);
+    Array.from({ length: slots }, (_, index) => Math.round(index * (labels.length - 1) / Math.max(1, slots - 1))).forEach(index => {
+      const x = labels.length === 1 ? (plotLeft + plotRight) / 2 : plotLeft + index * (plotRight - plotLeft) / (labels.length - 1);
+      const anchor = labels.length === 1 ? 'middle' : index === 0 ? 'start' : index === labels.length - 1 ? 'end' : 'middle';
+      const label = svgElement('text', { x, y: 211, fill: textColor, 'font-size': 9, 'text-anchor': anchor });
       const timeLabel = String(labels[index] || '');
       label.textContent = timeLabel.length > 18 ? `${timeLabel.slice(0, 17)}…` : timeLabel;
       svg.appendChild(label);
@@ -3163,9 +3176,17 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     : null;
   try {
     const fontSetup = await preparePdfDocumentFonts(renderDocument, settings.fontFamily);
+    const getJobSize = (job: PdfRenderJob) => {
+      const landscape = job.data.dashboardChartsPage === 'report'
+        && job.definition.nodes.some(node => node.type === 'chart');
+      return landscape
+        ? { width: Math.max(width, height), height: Math.min(width, height), orientation: 'l' as const }
+        : { width, height, orientation: settings.orientation === 'landscape' ? 'l' as const : 'p' as const };
+    };
     const layoutPage = async (job: PdfRenderJob, pageNumber: number, pageCount: number) => {
+      const size = getJobSize(job);
       const pageData = normalizeData(job.data, settings, targetKey, pageNumber, pageCount);
-      const page = renderPage(job.definition, settings, pageData, width, height, targetKey);
+      const page = renderPage(job.definition, settings, pageData, size.width, size.height, targetKey);
       wrapper.appendChild(page);
       await waitForImages(page);
       reflowCompanyIdentitySummary(page, job.definition);
@@ -3183,6 +3204,7 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
       onProgress?.({ page: index + 1, totalPages: renderJobs.length });
       await yieldToBrowser();
       const job = renderJobs[index];
+      const { width, height, orientation } = getJobSize(job);
       const page = await layoutPage(job, index + 1, renderJobs.length);
       page.id = `pdf-template-page-${index}`;
       const logoOverlayRect = logoImageProperties?.width && logoImageProperties?.height
@@ -3218,7 +3240,7 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
           clonedElement.prepend(fontStyle);
         },
       });
-      if (index > 0) pdf.addPage([width, height], settings.orientation === 'landscape' ? 'l' : 'p');
+      if (index > 0) pdf.addPage([width, height], orientation);
       try {
         pdf.addImage(canvas, 'PNG', 0, 0, width, height, undefined, 'FAST');
         if (chartSnapshot?.imageDataUrl && chartBounds && chartWidth > 0) {

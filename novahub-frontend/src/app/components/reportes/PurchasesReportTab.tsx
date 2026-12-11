@@ -1097,7 +1097,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
           format,
           contentMode,
           targetKey: 'reportes.purchases', title: 'Reporte de Compras', tenantName: companyName, tenantLogo: logoUrl,
-          sections: contentMode === 'charts' ? [] : reportSections,
+          sections: reportSections,
           kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_compras'], 'pdf', dateRange), periodLabel: rangeLabel,

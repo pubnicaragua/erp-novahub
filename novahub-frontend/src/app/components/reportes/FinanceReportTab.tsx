@@ -660,7 +660,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
           format,
           contentMode,
           targetKey: 'reportes.finance', title: 'Reporte Financiero de Negocio', tenantName: companyName, tenantLogo: logoUrl,
-          sections: contentMode === 'charts' ? [] : reportSections,
+          sections: reportSections,
           kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_finanzas'], 'pdf', dateRange), periodLabel: rangeLabel,

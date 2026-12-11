@@ -1210,7 +1210,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
           format,
           contentMode,
           targetKey: 'reportes.hr', title: 'Reporte de Recursos Humanos', tenantName: companyName, tenantLogo: logoUrl,
-          sections: contentMode === 'charts' ? [] : reportSections,
+          sections: reportSections,
           kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
           charts: chartSnapshots,
           fileName: buildReportDownloadFileName(['reporte_recursos_humanos'], 'pdf', dateRange), periodLabel: dateRange,
