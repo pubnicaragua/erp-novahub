@@ -293,6 +293,7 @@ const menuItems: MenuItem[] = [
       { id: 'transferencias', label: 'Transferencias', icon: <Truck className="size-4" /> },
       { id: 'ajustes', label: 'Ajustes', icon: <Scale className="size-4" /> },
       { id: 'auditorias', label: 'Auditorías', icon: <ClipboardCheck className="size-4" /> },
+      { id: 'ordenes-consumo', label: 'Órdenes de Consumo', icon: <ClipboardCheck className="size-4" /> },
       { id: 'perdidas', label: 'Pérdidas', icon: <TrendingDown className="size-4" /> },
       { id: 'movimientos', label: 'Movimientos', icon: <History className="size-4" /> },
       { id: 'mobiliario-equipos', label: 'Mobiliario y Equipos', icon: <Building2 className="size-4" /> },

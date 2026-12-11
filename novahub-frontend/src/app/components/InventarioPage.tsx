@@ -36,6 +36,7 @@ import { MobiliarioEquiposView } from './inventory/MobiliarioEquiposView';
 import { ConfiguracionInventarioView } from './inventory/ConfiguracionInventarioView';
 import { InventoryAuditsView } from './inventory/InventoryAuditsView';
 import { InventoryLossesView } from './inventory/InventoryLossesView';
+import { ConsumptionOrdersView } from './inventory/ConsumptionOrdersView';
 import { AtributosView } from './inventory/AtributosView';
 import { LinkedWarehouseProductsView } from './inventory/LinkedWarehouseProductsView';
 import { MarcasClienteView } from './inventory/MarcasClienteView';
@@ -60,6 +61,7 @@ const INVENTORY_SECTIONS = [
   { id: 'transferencias',  label: 'Transferencias',  icon: Truck,     requiredModules: ['INVENTORY_TRANSFERS'] },
   { id: 'ajustes',         label: 'Ajustes',         icon: Scale,     requiredModules: ['INVENTORY_ADJUSTMENTS'] },
   { id: 'auditorias',      label: 'Auditorías',      icon: ClipboardCheck, requiredModules: ['INVENTORY_AUDITS'] },
+  { id: 'ordenes-consumo',  label: 'Órdenes de Consumo', icon: ClipboardCheck, requiredModules: ['INVENTORY_ADJUSTMENTS'] },
   { id: 'perdidas',        label: 'Pérdidas',        icon: TrendingDown, requiredModules: ['INVENTORY_LOSSES'] },
   { id: 'movimientos',     label: 'Movimientos',     icon: History,   requiredModules: ['INVENTORY_MOVEMENTS'] },
   { id: 'mobiliario-equipos', label: 'Mobiliario y Equipos', icon: Building2, requiredModules: ['INVENTORY_ASSETS'] },
@@ -399,7 +401,7 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
     refetchOnMount: 'always',
     queryKey: ['inventory', 'warehouses', tenantKey],
     queryFn: ({ signal }) => inventoryService.getWarehouses(signal),
-    enabled: Boolean(user) && ['almacenes', 'transferencias', 'ajustes', 'auditorias', 'perdidas', 'movimientos', 'configuracion'].some((section) => canViewInventorySection(section)),
+    enabled: Boolean(user) && ['almacenes', 'transferencias', 'ajustes', 'auditorias', 'ordenes-consumo', 'perdidas', 'movimientos', 'configuracion'].some((section) => canViewInventorySection(section)),
   });
   const refreshWarehouses = useCallback(() => warehousesQuery.refetch(), [warehousesQuery.refetch]);
   const categoriesQuery = useQuery({
@@ -1020,6 +1022,15 @@ export function InventarioPage({ activeSubModule, onSubModuleChange, isSidebarCo
                     onRefreshWarehouses={refreshWarehouses}
                     pagination={auditsPagination}
                   />
+                </motion.div>
+              </TabsContent>
+              <TabsContent value="ordenes-consumo" className="m-0" asChild>
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+                >
+                  <ConsumptionOrdersView warehouses={scopedWarehouses} active={activeTab === 'ordenes-consumo'} />
                 </motion.div>
               </TabsContent>
               <TabsContent value="perdidas" className="m-0" asChild>

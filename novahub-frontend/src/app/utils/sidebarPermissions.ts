@@ -383,6 +383,7 @@ export const SIDEBAR_SUBMENU_MODULE_REQUIREMENTS: Record<string, string[]> = {
   transferencias: ['INVENTORY_TRANSFERS'],
   ajustes: ['INVENTORY_ADJUSTMENTS'],
   auditorias: ['INVENTORY_AUDITS'],
+  'inventario:ordenes-consumo': ['INVENTORY_ADJUSTMENTS'],
   'inventario:perdidas': ['INVENTORY_LOSSES'],
   'mobiliario-equipos': ['INVENTORY_ASSETS'],
   // La reposición se apoya en el permiso de Productos (misma lectura de existencias y costos).
@@ -561,6 +562,7 @@ export const SIDEBAR_SUBMENU_PERMISSION_MODULES: Record<string, string[]> = {
   'inventario:servicios': ['INVENTORY_SERVICES'],
   'inventario:atributos': ['INVENTORY_ATTRIBUTES'],
   'inventario:auditorias': ['INVENTORY_AUDITS'],
+  'inventario:ordenes-consumo': ['INVENTORY_ADJUSTMENTS'],
   'inventario:perdidas': ['INVENTORY_LOSSES'],
   'inventario:mobiliario-equipos': ['INVENTORY_ASSETS'],
   'inventario:configuracion': ['INVENTORY_CONFIG'],
