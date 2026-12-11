@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
 import { Separator } from "../ui/separator"
 import { useAuth } from '../../contexts/AuthContext'
 import { InventoryViewTutorial } from './InventoryViewTutorial'
-import { formatCurrencyNumber } from '../../utils/currency'
+import { formatCurrencyNumber, formatQuantityNumber } from '../../utils/currency'
 
 interface InventoryDetailPanelProps {
   kind: "transfer" | "adjustment"
@@ -59,7 +59,7 @@ function TransferDetail({ data }: { data: any }) {
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Unidades</p>
-            <p className="mt-1 text-2xl font-black tabular-nums tracking-tight">{totalUnits}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums tracking-tight">{formatQuantityNumber(totalUnits, true)}</p>
           </div>
           <Badge variant="outline" className={`shrink-0 ${statusClass} text-[9px] font-black uppercase tracking-widest`}>
             {status === 'COMPLETED' && <Check className="mr-1 size-3" />} {statusLabel}
@@ -86,10 +86,10 @@ function TransferDetail({ data }: { data: any }) {
       <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
         <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Movimiento de stock</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 text-[10px] font-black">-{totalUnits}</Badge>
+          <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 text-[10px] font-black">-{formatQuantityNumber(totalUnits, true)}</Badge>
           <span className="min-w-0 max-w-36 truncate text-xs font-semibold" title={data.from?.name}>{data.from?.name || '—'}</span>
           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
-          <Badge variant="outline" className="bg-success/10 text-success border-success/20 text-[10px] font-black">+{totalUnits}</Badge>
+          <Badge variant="outline" className="bg-success/10 text-success border-success/20 text-[10px] font-black">+{formatQuantityNumber(totalUnits, true)}</Badge>
           <span className="min-w-0 max-w-36 truncate text-xs font-semibold" title={data.to?.name}>{data.to?.name || '—'}</span>
         </div>
       </div>
@@ -119,14 +119,14 @@ function TransferDetail({ data }: { data: any }) {
                       {[product.code, variantName].filter(Boolean).join(' · ') || 'Sin referencia'}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                      <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-black text-destructive">-{itemQty}</span>
+                      <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-black text-destructive">-{formatQuantityNumber(itemQty, true)}</span>
                       <span className="max-w-28 truncate text-[9px] text-muted-foreground">{data.from?.name || '—'}</span>
                       <ArrowRight className="size-2.5 text-muted-foreground" />
-                      <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-black text-success">+{itemQty}</span>
+                      <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-black text-success">+{formatQuantityNumber(itemQty, true)}</span>
                       <span className="max-w-28 truncate text-[9px] text-muted-foreground">{data.to?.name || '—'}</span>
                     </div>
                   </div>
-                  <div className="shrink-0 text-right font-mono text-[11px] font-bold tabular-nums">×{itemQty}</div>
+                  <div className="shrink-0 text-right font-mono text-[11px] font-bold tabular-nums">×{formatQuantityNumber(itemQty, true)}</div>
                 </div>
               );
             })}
@@ -184,7 +184,7 @@ function AdjustmentDetail({ data, canViewInventoryCost }: { data: any; canViewIn
       <div className="grid gap-3 sm:grid-cols-2">
         <StatCard
           label="Cantidad neta"
-          value={`${totalDelta >= 0 ? '+' : ''}${totalDelta}`}
+          value={`${totalDelta >= 0 ? '+' : ''}${formatQuantityNumber(totalDelta, true)}`}
           className={totalDelta >= 0 ? 'border-success/20 bg-success/5' : 'border-destructive/20 bg-destructive/5'}
           valueClassName={totalDelta >= 0 ? 'text-success' : 'text-destructive'}
         />
@@ -219,8 +219,8 @@ function AdjustmentDetail({ data, canViewInventoryCost }: { data: any; canViewIn
                     </p>
                   </div>
                   <div className="shrink-0 text-right font-mono text-[11px] font-bold tabular-nums">
-                    <p className={isEntry ? 'text-success' : 'text-destructive'}>{isEntry ? '+' : ''}{delta}</p>
-                    <p className="mt-0.5 text-[9px] font-medium text-muted-foreground">real {Number(item.actualStock || 0)}</p>
+                    <p className={isEntry ? 'text-success' : 'text-destructive'}>{isEntry ? '+' : ''}{formatQuantityNumber(delta, true)}</p>
+                    <p className="mt-0.5 text-[9px] font-medium text-muted-foreground">real {formatQuantityNumber(item.actualStock, true)}</p>
                   </div>
                 </div>
               );

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { cn } from '../../ui/utils';
+import { formatQuantityNumber } from '../../../utils/currency';
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { toast } from '../../../services/toast';
 import { SIGNAL_LABEL, businessLeadsService, type SearchResult } from '../../../services/business-leads.service';
@@ -62,7 +63,7 @@ export function MapsSearch({ isAdmin, onSaved }: { isAdmin: boolean; onSaved: ()
 
       {result && (
         <div className="space-y-2" aria-label="Resultados de la búsqueda">
-          <p className="text-xs text-muted-foreground">{result.summary.total} encontrados · <b>{result.summary.ready} listos para guardar</b>{result.summary.closed ? ` · ${result.summary.closed} cerrados (no se guardan)` : ''}{result.summary.duplicates ? ` · ${result.summary.duplicates} ya los tienes` : ''}. Te quedan {result.remainingToday} búsquedas hoy.</p>
+          <p className="text-xs text-muted-foreground">{formatQuantityNumber(result.summary.total)} encontrados · <b>{formatQuantityNumber(result.summary.ready)} listos para guardar</b>{result.summary.closed ? ` · ${formatQuantityNumber(result.summary.closed)} cerrados (no se guardan)` : ''}{result.summary.duplicates ? ` · ${formatQuantityNumber(result.summary.duplicates)} ya los tienes` : ''}. Te quedan {formatQuantityNumber(result.remainingToday)} búsquedas hoy.</p>
           <ul className="space-y-2">
             {result.items.map((item) => (
               <li key={item.placeId} className={cn('flex min-w-0 items-start gap-3 rounded-xl border border-border/60 p-3', !item.ready && 'opacity-60')}>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Clock, CreditCard, MessageCircle, XCircle } from 'lucide-react';
 import { catalogStoreService, type StoreInfo, type StoreOrder } from '../../../services/catalog-store.service';
 import { formatPrice, whatsappLink } from './storeUtils';
+import { formatQuantityNumber } from '../../../utils/currency';
 
 const POLL_MS = 10_000;
 const MAX_POLLS = 36;
@@ -55,7 +56,7 @@ export function OrderStatus({ store, token, initial, onBack }: { store: StoreInf
       <h1 role="status">{title}</h1>
       <p className="nvs-order-number">{order.number}</p>
       <ul>
-        {order.items.map((item, index) => <li key={index}><span>{item.quantity} × {item.name}{item.variantName ? ` · ${item.variantName}` : ''}</span><b>{formatPrice(item.total, order.currency)}</b></li>)}
+        {order.items.map((item, index) => <li key={index}><span>{formatQuantityNumber(item.quantity, true)} × {item.name}{item.variantName ? ` · ${item.variantName}` : ''}</span><b>{formatPrice(item.total, order.currency)}</b></li>)}
         {order.deliveryFee > 0 && <li><span>Envío</span><b>{formatPrice(order.deliveryFee, order.currency)}</b></li>}
         <li className="nvs-order-total"><span>Total</span><b>{formatPrice(order.total, order.currency)}</b></li>
       </ul>

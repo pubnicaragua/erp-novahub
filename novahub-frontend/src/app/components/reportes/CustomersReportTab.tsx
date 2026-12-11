@@ -508,8 +508,8 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
       </Card>
 
       {/* ═══ Charts Row ═══ */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card id="customers-chart-trend" className="lg:col-span-2 border-border/50">
+      <div className="grid grid-cols-1 gap-6">
+        <Card id="customers-chart-trend" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" /> Dinámica de Crecimiento
@@ -567,7 +567,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
       </div>
 
       {/* ═══ Distribution Charts ═══ */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6">
         <Card id="customers-chart-pie" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">

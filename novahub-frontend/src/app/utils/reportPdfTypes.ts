@@ -35,8 +35,34 @@ export async function captureReportPdfCharts(
         ...await capturePdfChartSnapshot(element, 2.5),
       });
     } catch (error) {
-      console.error(error);
-      throw new Error(`No se pudo preparar el gráfico «${descriptor.title}».`, { cause: error });
+      const plotElements = element.matches('.recharts-responsive-container')
+        ? [element as HTMLElement]
+        : Array.from(element.querySelectorAll<HTMLElement>('.recharts-responsive-container'));
+      if (!plotElements.length) {
+        console.error(error);
+        throw new Error(`No se pudo preparar el gráfico «${descriptor.title}».`, { cause: error });
+      }
+
+      console.warn(`Falló la captura completa de «${descriptor.title}»; se usará el área del gráfico.`, error);
+      try {
+        for (const [index, plotElement] of plotElements.entries()) {
+          const plotBounds = plotElement.getBoundingClientRect();
+          if (plotBounds.width <= 0 || plotBounds.height <= 0) {
+            throw new Error(`El área del gráfico «${descriptor.title}» no está visible para capturarlo.`);
+          }
+          charts.push({
+            ...chartDescriptor,
+            id: plotElements.length > 1 ? `${descriptor.id}-${index + 1}` : descriptor.id,
+            title: plotElements.length > 1 ? `${descriptor.title} (${index + 1})` : descriptor.title,
+            labels: [],
+            imageIncludesTitle: false,
+            ...await capturePdfChartSnapshot(plotElement, 2.5),
+          });
+        }
+      } catch (fallbackError) {
+        console.error(fallbackError);
+        throw new Error(`No se pudo preparar el gráfico «${descriptor.title}».`, { cause: fallbackError });
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import { cn } from "./utils";
 import { Button } from "./button";
 import { toast } from "@/app/services/toast";
 import { getCopyTextFromNode, normalizeCopyText } from "../../utils/table-copy";
+import { formatQuantityNumber } from "../../utils/currency";
 
 /** Lo provee DataTableViewport: dentro de él las flechas de desplazamiento ya existen y no se duplican. */
 export const TableViewportContext = React.createContext(false);
@@ -291,6 +292,9 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 }
 
 function TableCell({ className, children, ...props }: React.ComponentProps<"td">) {
+  const formattedChildren = React.Children.map(children, (child) =>
+    typeof child === "number" && Number.isFinite(child) ? formatQuantityNumber(child, true) : child,
+  );
   const { ["data-copy-value"]: copyValueProp, ["data-copy-label"]: copyLabelProp, ...cellProps } = props as React.ComponentProps<"td"> & {
     "data-copy-value"?: string;
     "data-copy-label"?: string;
@@ -322,7 +326,7 @@ function TableCell({ className, children, ...props }: React.ComponentProps<"td">
       )}
       {...cellProps}
     >
-      {children}
+      {formattedChildren}
       {copyValue && (
         <Button
           type="button"

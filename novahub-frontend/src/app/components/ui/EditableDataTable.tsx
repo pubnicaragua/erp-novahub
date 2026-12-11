@@ -28,6 +28,7 @@ import { getCopyTextFromNode, normalizeCopyText } from '../../utils/table-copy';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
 import { ViewLayoutSelect } from './ViewLayoutSelect';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
+import { formatQuantityNumber } from '../../utils/currency';
 
 const EMPTY_SELECT_VALUE = '__erp_empty_select_value__';
 const toRadixSelectValue = (value: unknown) => value === '' || value === null || value === undefined ? EMPTY_SELECT_VALUE : String(value);
@@ -1208,7 +1209,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
             </Select>
             <span>por página</span>
             <span className="ml-2 rounded-lg border border-border/40 px-2 py-1">
-              {pagination.total === 0 ? 0 : `${(pagination.page - 1) * pagination.pageSize + 1}-${Math.min(pagination.page * pagination.pageSize, pagination.total)}`} de {pagination.total}
+              {pagination.total === 0 ? '0' : `${formatQuantityNumber((pagination.page - 1) * pagination.pageSize + 1)}-${formatQuantityNumber(Math.min(pagination.page * pagination.pageSize, pagination.total))}`} de {formatQuantityNumber(pagination.total)}
             </span>
           </div>
           <div className="flex items-center gap-1">

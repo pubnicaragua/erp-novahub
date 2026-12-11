@@ -10,6 +10,7 @@ import { toast } from '@/app/services/toast';
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { digitalCatalogService, type CatalogOrderRow } from '../../../services/digital-catalog.service';
 import { formatPrice, whatsappLink } from '../../public/catalog/storeUtils';
+import { formatQuantityNumber } from '../../../utils/currency';
 
 const STATUS: Record<CatalogOrderRow['status'], string> = { NEW: 'Nuevo', ACCEPTED: 'Aceptado', COMPLETED: 'Entregado', CANCELLED: 'Cancelado' };
 const PAYMENT: Record<CatalogOrderRow['paymentMethod'], string> = { CARD: 'Tarjeta', TRANSFER: 'Transferencia', ON_DELIVERY: 'Al recibir' };
@@ -66,7 +67,7 @@ export function CatalogOrdersTab({ canEdit, canConvert, onChanged }: { canEdit: 
             <br />{order.fulfillment === 'DELIVERY' ? `Envío a: ${order.address}` : 'Retira en el local'}{order.notes ? ` · Nota: ${order.notes}` : ''}
           </p>
           <ul className="text-sm text-muted-foreground">
-            {order.items.map((item, index) => <li key={index}>{item.quantity} × {item.name}{item.variantName ? ` · ${item.variantName}` : ''} — {formatPrice(item.total, order.currency)}</li>)}
+            {order.items.map((item, index) => <li key={index}>{formatQuantityNumber(item.quantity, true)} × {item.name}{item.variantName ? ` · ${item.variantName}` : ''} — {formatPrice(item.total, order.currency)}</li>)}
             {order.deliveryFee > 0 && <li>Envío — {formatPrice(order.deliveryFee, order.currency)}</li>}
           </ul>
           {order.paidNote && <p className="text-xs text-muted-foreground">{order.paidNote}</p>}

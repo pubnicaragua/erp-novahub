@@ -275,7 +275,7 @@ function InvoiceImportPreviewView({
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Archivo cargado</p>
             <p className="truncate text-sm font-bold text-foreground" title={fileName}>{fileName}</p>
-            {progress && <p className="mt-1 text-xs font-semibold text-primary" role="status" aria-live="polite">Confirmando factura {progress.current} de {progress.total}…</p>}
+            {progress && <p className="mt-1 text-xs font-semibold text-primary" role="status" aria-live="polite">Confirmando factura {formatQuantityNumber(progress.current)} de {formatQuantityNumber(progress.total)}…</p>}
             {validationPending && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300" role="status" aria-live="polite">Recalculando cambios y validando con el servidor…</p>}
           </div>
           <div className="flex flex-wrap gap-2 text-[10px] font-bold">
@@ -1317,7 +1317,7 @@ export function SalesImportWizard({
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {batch.summary.total} documento(s) · {batch.summary.ready}{" "}
+                    {formatQuantityNumber(batch.summary.total)} documento(s) · {formatQuantityNumber(batch.summary.ready)}{" "}
                     listo(s) · {batch.summary.blocked} con errores ·{" "}
                     {batch.summary.completed} confirmado(s) ·{" "}
                     {batch.summary.failed +
@@ -1375,7 +1375,7 @@ export function SalesImportWizard({
                             Bloque {block.blockNumber}
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {block.total} documento(s) · {block.ready} listo(s)
+                            {formatQuantityNumber(block.total)} documento(s) · {formatQuantityNumber(block.ready)} listo(s)
                             · {block.blocked} bloqueado(s) · {block.confirmed}{" "}
                             confirmado(s)
                           </p>
@@ -1619,7 +1619,7 @@ export function SalesImportWizard({
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">
-                  Página {page} de {pageCount} · {batch.page.total} documento(s)
+                  Página {formatQuantityNumber(page)} de {formatQuantityNumber(pageCount)} · {formatQuantityNumber(batch.page.total)} documento(s)
                 </p>
                 <div className="flex items-center gap-2">
                   <Button

@@ -671,7 +671,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
         );
       }
 
-      toast.success(`Recepción registrada: ${newReception.totalQuantity} unidades${imeiList.length ? ` + ${imeiList.length} IMEI/series` : ''}`);
+      toast.success(`Recepción registrada: ${formatAdjustmentQuantity(newReception.totalQuantity)} unidades${imeiList.length ? ` + ${formatAdjustmentQuantity(imeiList.length)} IMEI/series` : ''}`);
       completeNotificationAction(actionToken);
       setIsReceptionOpen(false);
       resetReception();
@@ -1340,7 +1340,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Total distribuido</span>
                 <span className={totalAllocated === Number(newReception.totalQuantity || 0) ? 'font-black text-success' : 'font-black text-destructive'}>
-                  {totalAllocated} / {Number(newReception.totalQuantity || 0)}
+                  {formatAdjustmentQuantity(totalAllocated)} / {formatAdjustmentQuantity(newReception.totalQuantity)}
                 </span>
               </div>
             </div>

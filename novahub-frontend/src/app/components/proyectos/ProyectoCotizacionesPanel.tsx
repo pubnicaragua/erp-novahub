@@ -38,7 +38,7 @@ import {
 import { suppliersService } from '../../services/compras.service';
 import { queryClient } from '../../services/query-client';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatCurrencyAmount, getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber, getCurrencyDecimalPlaces } from '../../utils/currency';
 
 interface ProyectoCotizacionesPanelProps {
   projectId: string;
@@ -798,7 +798,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
                         <span className="font-mono text-[10px] text-muted-foreground">{item.unit}</span>
                       </td>
                       <td className="p-3 text-right font-mono font-bold align-top w-28">
-                        {item.quantity} {item.unit}
+                        {formatQuantityNumber(item.quantity, true)} {item.unit}
                       </td>
                       <td className="p-3">
                         {item.offers.length === 0 ? (
@@ -991,7 +991,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
                         return (
                           <tr key={m.id}>
                             <td className="p-2 font-medium">{m.description}</td>
-                            <td className="p-2 text-right font-mono">{m.quantity} {m.unit}</td>
+                            <td className="p-2 text-right font-mono">{formatQuantityNumber(m.quantity, true)} {m.unit}</td>
                             <td className="p-2 text-right">
                               <Input
                                 type="number"

@@ -262,7 +262,7 @@ export function OriginWarehouseTab({
           <div className="min-w-0 flex-1 text-left">
             <span className="text-[11px] sm:text-xs font-medium text-muted-foreground block truncate">Disponibles Retiro</span>
             <span className="text-base sm:text-lg font-bold font-mono text-foreground tabular-nums block truncate">
-              {kpis.available}
+              {formatQuantityNumber(kpis.available, true)}
             </span>
           </div>
         </Card>

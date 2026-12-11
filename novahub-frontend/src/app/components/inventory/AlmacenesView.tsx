@@ -21,6 +21,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { InventoryViewTutorial } from './InventoryViewTutorial';
 import { WarehouseSupplyPanel } from './WarehouseSupplyPanel';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
+import { formatQuantityNumber } from '../../utils/currency';
 interface AlmacenesViewProps {
   warehouses: any[];
   onRefresh: () => void;
@@ -363,7 +364,7 @@ export function AlmacenesView({ warehouses, onRefresh, accountingConnectionEnabl
             <span className="text-[10px] font-medium tabular-nums text-muted-foreground">0</span>
           ) : (
             <span className="text-[10px] font-medium tabular-nums">
-              {getStockCount(warehouses.find((w: any) => w.id === warehouse.id))}
+              {formatQuantityNumber(getStockCount(warehouses.find((w: any) => w.id === warehouse.id)), true)}
             </span>
           )}
         </TableCell>
@@ -444,7 +445,7 @@ export function AlmacenesView({ warehouses, onRefresh, accountingConnectionEnabl
         </div>
         <div className={`mt-4 grid grid-cols-2 gap-3 border-t border-border/40 pt-3 text-xs ${accountingConnectionEnabled ? 'sm:grid-cols-3' : ''}`}>
           {accountingConnectionEnabled && <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Cuenta</p><p className="truncate font-medium">{warehouse.inventoryAccount?.code || 'Sin asignar'}</p></div>}
-          <div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Stock</p><p className="font-bold tabular-nums">{stockCount}</p></div>
+          <div><p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Stock</p><p className="font-bold tabular-nums">{formatQuantityNumber(stockCount, true)}</p></div>
         </div>
         <div className="mt-3 flex justify-end gap-1 border-t border-border/40 pt-3">
           {canEditWarehouse && <Button type="button" variant="ghost" size="icon" className="size-9" onClick={() => handleEditRow(warehouse)} aria-label={`Editar ${warehouse.name}`}><Edit2 className="size-4" /></Button>}
@@ -553,7 +554,7 @@ export function AlmacenesView({ warehouses, onRefresh, accountingConnectionEnabl
                         <span className="text-[10px] text-muted-foreground">No asignada</span>
                       )}
                     </TableCell>}
-                    <TableCell className="text-right font-medium tabular-nums">{stockCount}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{formatQuantityNumber(stockCount, true)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1 transition-opacity">
                         {canEditWarehouse && <Button variant="ghost" size="icon" className="size-7" onClick={() => handleEditRow(wh)}>
@@ -622,7 +623,7 @@ export function AlmacenesView({ warehouses, onRefresh, accountingConnectionEnabl
                 </div>}
                 <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
                   <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Productos con stock</p>
-                  <p className="mt-1 text-2xl font-black tabular-nums">{getStockCount(detailWarehouse)}</p>
+                  <p className="mt-1 text-2xl font-black tabular-nums">{formatQuantityNumber(getStockCount(detailWarehouse), true)}</p>
                 </div>
               </div>
             </Card>

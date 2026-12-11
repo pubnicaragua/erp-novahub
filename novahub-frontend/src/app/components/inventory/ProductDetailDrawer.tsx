@@ -69,6 +69,7 @@ import { beginNotificationAction, completeNotificationAction, failNotificationAc
 import { InventoryViewTutorial } from './InventoryViewTutorial';
 import { useAuth } from '../../contexts/AuthContext';
 import { AuditHistoryModal } from '../ui/AuditHistoryModal';
+import { formatQuantityNumber } from '../../utils/currency';
 
 // ============================================================================
 // Tipos del componente
@@ -943,7 +944,7 @@ export function ProductDetailDrawer({
                                         {variant.sku && <p className="mt-1 font-mono text-[9px] text-muted-foreground/80">SKU: {variant.sku}</p>}
                                       </div>
                                       <Badge variant={variant.quantity > 0 ? 'secondary' : 'outline'} className="shrink-0 font-mono text-[10px]">
-                                        {variant.quantity} u.
+                                        {formatQuantityNumber(variant.quantity, true)} u.
                                       </Badge>
                                     </div>
                                     {canViewInventoryCost && (
@@ -1052,7 +1053,7 @@ export function ProductDetailDrawer({
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <span className="font-mono font-bold tabular-nums">
-                                    {item.quantity}
+                                    {formatQuantityNumber(item.quantity, true)}
                                   </span>
                                 </TableCell>
                                 <TableCell>
@@ -1184,14 +1185,14 @@ export function ProductDetailDrawer({
                                 <TableCell className="text-right">
                                   <span className={`font-mono font-bold tabular-nums ${String(move.type).toUpperCase() === 'OUT' ? 'text-destructive' : 'text-success'}`}>
                                     {String(move.type).toUpperCase() === 'OUT' ? '-' : '+'}
-                                    {Number(move.quantity || 0)}
+                                    {formatQuantityNumber(move.quantity, true)}
                                   </span>
                                 </TableCell>
                                 <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-                                  {move.previousQty != null ? Number(move.previousQty) : '—'}
+                                  {move.previousQty != null ? formatQuantityNumber(move.previousQty, true) : '—'}
                                 </TableCell>
                                 <TableCell className="text-right text-xs tabular-nums font-medium">
-                                  {move.resultingQty != null ? Number(move.resultingQty) : '—'}
+                                  {move.resultingQty != null ? formatQuantityNumber(move.resultingQty, true) : '—'}
                                 </TableCell>
                                  {canViewInventoryCost && <TableCell className="text-right text-xs">
                                   {move.unitCost !== undefined && move.unitCost !== null ? (

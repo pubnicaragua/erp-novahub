@@ -4,6 +4,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 import type { SimilarProductGroup, SimilarProductMatch } from '../../services/inventario.service';
 
 type SimilarProductVariant = NonNullable<SimilarProductMatch['variants']>[number];
@@ -130,15 +131,15 @@ export function ProductSimilarityAlert({
                       </div>
                       <div className="sm:col-span-2">
                         <span className="font-bold text-muted-foreground">Precios:</span>{' '}
-                        {match.prices?.length ? match.prices.map((price) => `${price.list}: ${price.price}${price.currency ? ` ${price.currency}` : ''}`).join(' · ') : 'Sin precios configurados'}
+                        {match.prices?.length ? match.prices.map((price) => `${price.list}: ${formatCurrencyAmount(price.price, price.currency || 'NIO')}`).join(' · ') : 'Sin precios configurados'}
                         <span className="mx-1 text-muted-foreground">·</span>
-                        <span className="font-bold text-muted-foreground">Costo:</span> {match.costPrice === null || match.costPrice === undefined ? 'No disponible' : match.costPrice}
+                        <span className="font-bold text-muted-foreground">Costo:</span> {match.costPrice === null || match.costPrice === undefined ? 'No disponible' : formatCurrencyAmount(match.costPrice, lineDetails?.currency || 'NIO')}
                       </div>
                       {lineDetails && (
                         <div className="sm:col-span-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <span><span className="font-bold text-muted-foreground">Costo de entrada:</span> {lineDetails.unitPrice ?? '—'} {lineDetails.currency || ''}</span>
-                            {lineDetails.currentStock !== undefined && <span><span className="font-bold text-muted-foreground">Stock actual:</span> {lineDetails.currentStock}</span>}
+                            <span><span className="font-bold text-muted-foreground">Costo de entrada:</span> {lineDetails.unitPrice == null ? '—' : formatCurrencyAmount(lineDetails.unitPrice, lineDetails.currency || 'NIO')}</span>
+                            {lineDetails.currentStock !== undefined && <span><span className="font-bold text-muted-foreground">Stock actual:</span> {formatQuantityNumber(lineDetails.currentStock, true)}</span>}
                           </div>
                           <p className="mt-2 text-[11px] leading-4 text-muted-foreground">Costo después de recibir: (stock actual × costo actual + cantidad × costo de entrada) ÷ existencias totales.</p>
                         </div>

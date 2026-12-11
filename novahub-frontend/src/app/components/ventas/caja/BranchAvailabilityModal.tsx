@@ -8,6 +8,7 @@ import { Label } from '../../ui/label';
 import { Switch } from '../../ui/switch';
 import { cn } from '../../ui/utils';
 import type { PosProduct, BranchProductAvailability } from '../../../services/caja.service';
+import { formatQuantityNumber } from '../../../utils/currency';
 
 export interface HoldReservationSelection {
   deliveryClientTenantId: string;
@@ -133,8 +134,8 @@ export function BranchAvailabilityModal({
                           </div>
                           {row.warehouseName && <p className="pl-5 text-[10px] text-muted-foreground">{row.warehouseName}</p>}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold">{row.currentStock}</td>
-                        <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">{row.requestedQuantity}</td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold">{formatQuantityNumber(row.currentStock, true)}</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">{formatQuantityNumber(row.requestedQuantity, true)}</td>
                         <td className="px-3 py-2.5 text-center">
                           {row.available ? (
                             <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/5 text-[9px] text-emerald-600 dark:text-emerald-400">Sí</Badge>

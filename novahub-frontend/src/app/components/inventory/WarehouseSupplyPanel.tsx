@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from '../ui/textarea';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { useNotificationDomainRefresh } from '../../hooks/useNotificationDomainRefresh';
+import { formatQuantityNumber } from '../../utils/currency';
 
 type SupplyWarehouse = {
   id: string;
@@ -205,7 +206,7 @@ export function WarehouseSupplyPanel() {
                     <SelectTrigger><SelectValue placeholder="Selecciona un producto del almacén" /></SelectTrigger>
                     <SelectContent>
                       {sourceLevels.map((level) => <SelectItem key={level.id} value={level.id}>
-                        {level.product?.code || 'Producto'} · {level.product?.name || 'Sin nombre'} · {level.variant?.sku || level.variant?.name || 'Estándar'} · disponible {Number(level.available || 0)}
+                        {level.product?.code || 'Producto'} · {level.product?.name || 'Sin nombre'} · {level.variant?.sku || level.variant?.name || 'Estándar'} · disponible {formatQuantityNumber(level.available, true)}
                       </SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -219,7 +220,7 @@ export function WarehouseSupplyPanel() {
                   <Label htmlFor="supply-notes">Observaciones</Label>
                   <Textarea id="supply-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Opcional" />
                 </div>
-                {selectedLevel && <div className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2"><PackageSearch className="size-4" /> Existencia actual en la bodega origen: <span className="font-bold text-foreground">{Number(selectedLevel.available || 0)}</span><ArrowRight className="size-3.5" /> la transferencia moverá stock al completarse.</div>}
+                {selectedLevel && <div className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2"><PackageSearch className="size-4" /> Existencia actual en la bodega origen: <span className="font-bold text-foreground">{formatQuantityNumber(selectedLevel.available, true)}</span><ArrowRight className="size-3.5" /> la transferencia moverá stock al completarse.</div>}
               </div>
 
               <div className="space-y-3">
@@ -227,7 +228,7 @@ export function WarehouseSupplyPanel() {
                 {levels.length === 0 ? <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">No hay existencias catalogadas en el alcance visible.</p> : (
                   <div className="max-h-64 overflow-auto rounded-xl border">
                     <table className="w-full min-w-[760px] text-sm"><thead className="sticky top-0 bg-muted/80 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Ubicación</th><th className="px-3 py-2">Sucursal</th><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Disponible</th></tr></thead><tbody>
-                      {levels.slice(0, 100).map((level) => <tr key={level.id} className="border-t"><td className="px-3 py-2 font-medium">{level.warehouse?.name || 'Bodega'}</td><td className="px-3 py-2 text-muted-foreground">{level.warehouse?.clientTenant?.name || 'Almacén corporativo'}</td><td className="px-3 py-2">{level.product?.code || '—'} · {level.product?.name || 'Sin nombre'}{level.variant?.sku ? ` · ${level.variant.sku}` : ''}</td><td className="px-3 py-2"><Badge variant="outline">{level.warehouse?.scopeType === 'BUSINESS_UNIT' ? 'Almacén' : 'Bodega'}</Badge></td><td className="px-3 py-2 text-right font-bold tabular-nums">{Number(level.available || 0)}</td></tr>)}
+                      {levels.slice(0, 100).map((level) => <tr key={level.id} className="border-t"><td className="px-3 py-2 font-medium">{level.warehouse?.name || 'Bodega'}</td><td className="px-3 py-2 text-muted-foreground">{level.warehouse?.clientTenant?.name || 'Almacén corporativo'}</td><td className="px-3 py-2">{level.product?.code || '—'} · {level.product?.name || 'Sin nombre'}{level.variant?.sku ? ` · ${level.variant.sku}` : ''}</td><td className="px-3 py-2"><Badge variant="outline">{level.warehouse?.scopeType === 'BUSINESS_UNIT' ? 'Almacén' : 'Bodega'}</Badge></td><td className="px-3 py-2 text-right font-bold tabular-nums">{formatQuantityNumber(level.available, true)}</td></tr>)}
                     </tbody></table>
                   </div>
                 )}

@@ -24,6 +24,7 @@ import { GuidedTour, type GuidedTourStep } from '../ui/GuidedTour';
 import { HistoricalCashReport } from './caja/HistoricalCashReport';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotificationDomainRefresh } from '../../hooks/useNotificationDomainRefresh';
+import { formatCurrencyNumber, formatQuantityNumber } from '../../utils/currency';
 
 type SectionType = 'dashboard' | 'session' | 'history' | 'report' | 'normas' | 'deficits';
 
@@ -549,7 +550,7 @@ export function ControlDashboardCajaView({
                                       {h.denominations.filter((d: any) => d.phase === 'OPEN').map((d: any, i: number) => (
                                         <Fragment key={i}>
                                           <div className="flex items-center">
-                                            {d.currency === 'NIO' ? 'C$' : '$'} {d.value} x {d.quantity}
+                                            {d.currency === 'NIO' ? 'C$' : '$'} {formatCurrencyNumber(d.value)} x {formatQuantityNumber(d.quantity, true)}
                                           </div>
                                           <div className="font-mono text-right font-medium">
                                             {formatSalesAmount(d.subtotal)}
@@ -620,7 +621,7 @@ export function ControlDashboardCajaView({
                                         {h.denominations.filter((d: any) => d.phase === 'CLOSE').map((d: any, i: number) => (
                                           <Fragment key={i}>
                                             <div className="flex items-center">
-                                              {d.currency === 'NIO' ? 'C$' : '$'} {d.value} x {d.quantity}
+                                              {d.currency === 'NIO' ? 'C$' : '$'} {formatCurrencyNumber(d.value)} x {formatQuantityNumber(d.quantity, true)}
                                             </div>
                                             <div className="font-mono text-right font-medium">
                                               {formatSalesAmount(d.subtotal)}

@@ -477,8 +477,8 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
       </div>
 
       {/* ═══ Charts Row ═══ */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card id="providers-monthly-chart" className="lg:col-span-2 border-border/50">
+      <div className="grid grid-cols-1 gap-6">
+        <Card id="providers-monthly-chart" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" /> Tendencia de Abastecimiento

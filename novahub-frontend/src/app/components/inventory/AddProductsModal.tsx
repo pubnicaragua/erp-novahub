@@ -37,6 +37,7 @@ interface AddProductsModalProps {
 
 import { MarginPriceSuggestion, BulkMarginBar } from './MarginPricing';
 import { priceFromCost, type MarginMode } from '../../utils/marginPricing';
+import { formatQuantityNumber } from '../../utils/currency';
 
 const makeDefaultDraft = (categoryId: string, itemType: string) => ({
   id: `draft-${Date.now()}`,
@@ -1831,7 +1832,7 @@ export function AddProductsModal({ open, onOpenChange, categories, warehouses, b
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      <Badge variant="secondary" className="text-[9px] tabular-nums">{allocatedVariantStock} unidades</Badge>
+                      <Badge variant="secondary" className="text-[9px] tabular-nums">{formatQuantityNumber(allocatedVariantStock, true)} unidades</Badge>
                       <ChevronDown className={`size-4 text-muted-foreground transition-transform ${variantsExpanded ? 'rotate-180' : ''}`} />
                     </span>
                   </button>
@@ -1934,7 +1935,7 @@ export function AddProductsModal({ open, onOpenChange, categories, warehouses, b
                           {allCategories.find(c => c.id === product.categoryId)?.name}
                        </TableCell>
                         <TableCell className="text-xs text-right p-2 tabular-nums">
-                          {product.itemType === 'SERVICE' ? '-' : product.isVariable ? `${Number(product.initialStock || 0)} total · ${(() => {
+                          {product.itemType === 'SERVICE' ? '-' : product.isVariable ? `${formatQuantityNumber(product.initialStock, true)} total · ${(() => {
                             const attrs = catalogAttributes.filter((a: any) => product.linkedAttributes?.some((la: any) => la.attributeId === a.id));
                             return attrs.length > 0 ? attrs.reduce((acc: number, attr: any) => {
                               const linked = product.linkedAttributes?.find((la: any) => la.attributeId === attr.id);

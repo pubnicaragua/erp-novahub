@@ -17,6 +17,7 @@ import { Textarea } from '../ui/textarea';
 import { Skeleton } from '../ui/skeleton';
 import { projectsService } from '../../services/projects.service';
 import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
+import { formatQuantityNumber } from '../../utils/currency';
 
 interface MaterialOfferRow {
   materialId: string;
@@ -401,7 +402,7 @@ export function PublicSupplierQuotationPage() {
                             ) : null}
                           </td>
                           <td className="p-3 text-center font-mono">{row.unit}</td>
-                          <td className="p-3 text-right font-mono font-bold">{row.quantity}</td>
+                          <td className="p-3 text-right font-mono font-bold">{formatQuantityNumber(row.quantity, true)}</td>
                           <td className="p-3 text-right">
                             <Input
                               type="number"

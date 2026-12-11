@@ -1061,8 +1061,8 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
       </div>
 
       {/* ═══ Charts Row: Proyección + Composición ═══ */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card id="sales-chart-projection" className="lg:col-span-2 border-border/50">
+      <div className="grid grid-cols-1 gap-6">
+        <Card id="sales-chart-projection" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" /> Proyección de Cierre de Ventas
@@ -1211,7 +1211,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
       </div>
 
       {/* ═══ Evolution & Billing Comparison ═══ */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6">
         <Card id="sales-chart-trend" className="border-border/50">
           <CardHeader className="pb-2">
             <div className="flex flex-col gap-2">

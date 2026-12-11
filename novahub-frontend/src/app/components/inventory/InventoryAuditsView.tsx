@@ -9,6 +9,7 @@ import { Badge } from '../ui/badge';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { cn } from '../ui/utils';
+import { formatQuantityNumber } from '../../utils/currency';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -1590,7 +1591,7 @@ export function InventoryAuditsView({ audits, warehouses, products, onRefresh, o
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             <span>Página {pagination.page} de {pagination.totalPages}</span>
             <span>·</span>
-            <span>{pagination.total} acta(s)</span>
+            <span>{formatQuantityNumber(pagination.total)} acta(s)</span>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" className="h-8" disabled={pagination.page <= 1} onClick={() => pagination.onPageChange(pagination.page - 1)}>Anterior</Button>

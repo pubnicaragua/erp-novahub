@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { catalogStoreService, type PaymentMethod, type StoreInfo, type StoreOrder } from '../../../services/catalog-store.service';
 import { formatPrice, newIdempotencyKey, type Cart } from './storeUtils';
+import { formatQuantityNumber } from '../../../utils/currency';
 import { useDialog } from './useDialog';
 
 const METHOD_LABEL: Record<PaymentMethod, [string, string]> = {
@@ -73,7 +74,7 @@ export function CartDrawer({ store, cart, onClose, onOrdered }: { store: StoreIn
                   </div>
                   <div className="nvs-stepper" role="group" aria-label={`Cantidad de ${line.product.name}`}>
                     <button type="button" onClick={() => cart.setQuantity(line.key, line.quantity - 1)} aria-label="Quitar uno"><Minus aria-hidden="true" /></button>
-                    <output>{line.quantity}</output>
+                    <output>{formatQuantityNumber(line.quantity, true)}</output>
                     <button type="button" onClick={() => cart.setQuantity(line.key, line.quantity + 1)} disabled={line.quantity >= line.max} aria-label="Sumar uno"><Plus aria-hidden="true" /></button>
                   </div>
                   <b>{formatPrice(line.total, store.currency)}</b>

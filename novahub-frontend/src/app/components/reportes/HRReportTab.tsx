@@ -1551,8 +1551,8 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
       )}
 
       {/* ═══ Evolución del costo de nómina + Movimientos ═══ */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card id="hr-evolution-chart" className="lg:col-span-2 border-border/50">
+      <div className="grid grid-cols-1 gap-6">
+        <Card id="hr-evolution-chart" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" /> Evolución del costo de nómina
@@ -1813,7 +1813,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
       </div>
 
       {/* ═══ Distribución de la plantilla + Ranking ═══ */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6">
         <Card id="hr-distribution-chart" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">

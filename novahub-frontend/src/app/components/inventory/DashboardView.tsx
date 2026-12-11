@@ -2,7 +2,7 @@ import { Package, Warehouse, AlertTriangle, TrendingUp, Clock } from 'lucide-rea
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatQuantityNumber, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 
 export function DashboardView({ products, warehouses, movements = [], transfers = [], adjustments = [] }: any) {
   const { displayCurrency, displayMode, valuationMode, formatExplicitAmount, convertAmount, convertCurrentAmount } = useCurrency();
@@ -51,7 +51,7 @@ export function DashboardView({ products, warehouses, movements = [], transfers 
   const recentActivity = [
     ...movements.slice(0, 4).map((m: any) => ({
       type: m.type === 'IN' ? 'Entrada' : m.type === 'OUT' ? 'Salida' : 'Mov',
-      desc: `${m.product?.name || 'Producto'} (${m.quantity} uds)`,
+      desc: `${m.product?.name || 'Producto'} (${formatQuantityNumber(m.quantity, true)} uds)`,
       location: m.warehouse?.name || '',
       date: new Date(m.date),
       alert: false
@@ -112,7 +112,7 @@ export function DashboardView({ products, warehouses, movements = [], transfers 
                       <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest truncate">{p.code}</p>
                     </div>
                     <span className={`text-sm font-bold shrink-0 ${stockInfo(p).outOfStock ? 'text-destructive' : 'text-warning'}`}>
-                      {stockInfo(p).stock} uds
+                      {formatQuantityNumber(stockInfo(p).stock, true)} uds
                     </span>
                   </div>
                 ))}

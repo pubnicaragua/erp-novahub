@@ -11,7 +11,7 @@ import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { Textarea } from '../ui/textarea';
-import { formatCurrencyAmount } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 import { formatDateOnly } from '../../utils/dateFormat';
 import { CustomerCreditReminderRulesButton } from './CustomerCreditReminderRulesButton';
 
@@ -407,7 +407,7 @@ export function CustomerCreditRemindersDialog({
                       {products.length ? <ul className="space-y-1">
                         {products.map((product) => <li key={product.key} className="break-words">
                           <span className="font-semibold">{product.name}</span>
-                          <span className="text-muted-foreground"> × {product.quantity}</span>
+                          <span className="text-muted-foreground"> × {formatQuantityNumber(product.quantity, true)}</span>
                           {product.documentNumber && <span className="ml-1 block text-[10px] text-muted-foreground">{product.documentNumber}</span>}
                         </li>)}
                       </ul> : <span className="text-muted-foreground">{view === 'LOAN' ? 'Desembolso de préstamo' : 'Sin productos'}</span>}

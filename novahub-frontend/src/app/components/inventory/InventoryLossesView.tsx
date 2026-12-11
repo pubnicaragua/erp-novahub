@@ -11,7 +11,7 @@ import { inventoryService } from '../../services/inventario.service';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatQuantityNumber, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { InventoryViewTutorial } from './InventoryViewTutorial';
 import { InventoryLossDetailSheet } from './InventoryLossDetailSheet';
 import { InventoryShortfallsPanel } from './InventoryShortfallsPanel';
@@ -143,7 +143,7 @@ export function InventoryLossesView({ warehouses, warehouseId, active = true }: 
             <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
               <PackageX className="size-3.5 text-destructive" /> Pérdidas registradas
             </div>
-            <p className="mt-1 text-2xl font-black tabular-nums">{meta.total}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums">{formatQuantityNumber(meta.total)}</p>
           </CardContent>
         </Card>
         {canViewInventoryCost && <Card className="rounded-2xl border-border/50">
@@ -340,7 +340,7 @@ export function InventoryLossesView({ warehouses, warehouseId, active = true }: 
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
           <span>Página {meta.page} de {meta.totalPages}</span>
           <span>·</span>
-          <span>{meta.total} pérdida(s)</span>
+          <span>{formatQuantityNumber(meta.total)} pérdida(s)</span>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <Button variant="outline" size="sm" className="h-8 w-full" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</Button>

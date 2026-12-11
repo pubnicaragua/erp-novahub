@@ -7,7 +7,7 @@ import { Textarea } from '../ui/textarea';
 import { toast } from '@/app/services/toast';
 import { parseSpanishSalesDictation, type VoiceSaleCatalogProduct, type VoiceSaleLine, type VoiceSaleMetadata, type VoiceSaleSuggestion } from '../../utils/voice-sale-parser';
 import { NovaHubLogo } from '../NovaHubLogo';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatQuantityNumber, getCurrencyDecimalPlaces } from '../../utils/currency';
 
 interface RecognitionResultLike {
   0?: { transcript?: string };
@@ -287,7 +287,7 @@ export function VoiceSaleComposer<TProduct extends VoiceSaleCatalogProduct>({
                 <div className="min-w-0"><p className="truncate text-xs font-bold text-foreground">{line.product.name}</p>{line.variantName && <p className="truncate text-[10px] text-amber-700">Variante: {line.variantName}</p>}{needsVariant && <p className="mt-1 text-[10px] font-semibold text-amber-800">Elegí una variante para continuar</p>}</div>
                 <div className="flex shrink-0 items-center gap-2">
                   {variants.length > 1 && <label className="relative"><span className="sr-only">Variante de {line.product.name}</span><select value={line.variantName || ''} onChange={(event) => selectVariant(lineIndex, event.target.value)} className="h-8 max-w-36 appearance-none rounded-lg border border-amber-300 bg-background px-2 pr-7 text-[11px] font-semibold text-foreground outline-none focus:border-primary"><option value="">Variante…</option>{variants.map((variant) => <option key={variant.id} value={variant.name}>{variant.name}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2 top-2 size-3.5 text-muted-foreground" /></label>}
-                  <Badge className="bg-primary/10 text-primary">× {line.quantity}</Badge>
+                  <Badge className="bg-primary/10 text-primary">× {formatQuantityNumber(line.quantity, true)}</Badge>
                 </div>
               </div>;
             })}

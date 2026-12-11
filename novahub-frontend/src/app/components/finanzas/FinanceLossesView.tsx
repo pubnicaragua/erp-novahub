@@ -12,7 +12,7 @@ import { inventoryService } from '../../services/inventario.service';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatQuantityNumber, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { useCardsOnlyBelowTableBreakpoint } from '../ui/ViewLayoutSelect';
 import { useUserViewLayoutMode } from '../../hooks/useUserViewLayoutMode';
@@ -199,7 +199,7 @@ export function FinanceLossesView({ globalDateRange, onClearGlobalDateRange }: F
             <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
               <PackageX className="size-3.5 text-red-500" /> Pérdidas registradas
             </div>
-            <p className="mt-1 text-2xl font-black tabular-nums">{meta.total}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums">{formatQuantityNumber(meta.total)}</p>
           </CardContent>
         </Card>
         <Card className="rounded-2xl border-border/50">
@@ -293,7 +293,7 @@ export function FinanceLossesView({ globalDateRange, onClearGlobalDateRange }: F
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
           <span>Página {meta.page} de {meta.totalPages}</span>
           <span>·</span>
-          <span>{meta.total} pérdida(s) · {Number(totalQty).toLocaleString('es-NI', { maximumFractionDigits: getCurrencyDecimalPlaces() })} unidades</span>
+          <span>{formatQuantityNumber(meta.total)} pérdida(s) · {formatQuantityNumber(totalQty, true, getCurrencyDecimalPlaces())} unidades</span>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" className="h-8" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</Button>

@@ -266,6 +266,9 @@ export async function capturePdfChartSnapshot(element: HTMLElement, scale = 2.5)
       scrollX: 0,
       scrollY: 0,
       onclone: clonedDocument => {
+        // html2canvas analiza ambos fondos aunque se capture solo una tarjeta.
+        clonedDocument.documentElement.style.setProperty('background-color', 'transparent', 'important');
+        clonedDocument.body.style.setProperty('background-color', 'transparent', 'important');
         const clonedRoot = clonedDocument.querySelector<HTMLElement>(`[data-pdf-chart-snapshot="${snapshotId}"]`);
         if (!clonedRoot) return;
         const sourceNodes = [element, ...Array.from(element.querySelectorAll<HTMLElement | SVGElement>('*'))];

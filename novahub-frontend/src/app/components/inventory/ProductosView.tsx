@@ -65,7 +65,7 @@ import type { PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { ExportMenu } from '../ui/ExportMenu';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import { ServicePriceListsDialog } from './ServicePriceListsDialog';
-import { formatCurrencyAmount, getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber, getCurrencyDecimalPlaces } from '../../utils/currency';
 
 const WAREHOUSE_TYPES = [
   { value: 'MAIN', label: 'Principal' },
@@ -110,6 +110,8 @@ const formatImportAmount = (value: unknown) => {
     ? amount.toLocaleString('en-US', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })
     : '—';
 };
+
+const formatInventoryQuantity = (value: unknown) => formatQuantityNumber(value, true);
 
 type ImportMoneyInputProps = ComponentProps<typeof Input> & { currencySymbol: string };
 
@@ -561,7 +563,7 @@ const ProductImportPreviewRow = memo(function ProductImportPreviewRow({
         <TableCell className="p-1 text-center"><span className="text-[10px] text-muted-foreground">—</span></TableCell>
         <TableCell className="p-1 text-center" title={advancedWarehouseSummary}><span className={`block min-w-0 whitespace-normal break-words text-[10px] font-semibold leading-tight ${row._hasError ? 'text-destructive' : 'text-muted-foreground'}`}>{advancedWarehouseSummary}</span></TableCell>
       </> : isAdvanced ? <>
-        <TableCell className="p-1 text-right"><span className="text-xs tabular-nums">{Number(row.initialStock || 0)}</span></TableCell>
+        <TableCell className="p-1 text-right"><span className="text-xs tabular-nums">{formatInventoryQuantity(row.initialStock || 0)}</span></TableCell>
         <TableCell className="p-1 text-center"><span className="text-[10px] text-muted-foreground">Por bodega</span></TableCell>
         <TableCell className="p-1" title={advancedWarehouseSummary}><span className="block min-w-0 whitespace-normal break-words text-[10px] leading-tight text-muted-foreground">{advancedWarehouseSummary}</span></TableCell>
       </> : <>
@@ -648,7 +650,7 @@ const ProductImportVariantPreviewRow = memo(function ProductImportVariantPreview
           </div>
           <div className="min-w-[180px] max-w-[240px] flex-[0_1_240px]">
             <p className="text-[9px] font-black uppercase tracking-[0.14em] text-muted-foreground">Costo / stock</p>
-            <p className="mt-1 font-bold tabular-nums">{effectiveCost === undefined ? 'Costo no indicado' : `${currencySymbol} ${formatImportAmount(effectiveCost)}`} · {formatImportAmount(stockTotal)} uds.</p>
+            <p className="mt-1 font-bold tabular-nums">{effectiveCost === undefined ? 'Costo no indicado' : `${currencySymbol} ${formatImportAmount(effectiveCost)}`} · {formatInventoryQuantity(stockTotal)} uds.</p>
             <p className="mt-1 min-w-0 max-w-full whitespace-normal break-words text-[10px] leading-tight text-muted-foreground" title={warehouseNames.length ? warehouseNames.join(' · ') : 'Sin distribución'}>{warehouseNames.length ? warehouseNames.join(' · ') : 'Sin distribución'}</p>
           </div>
         </div>
@@ -844,7 +846,7 @@ function ImportPreviewPage({
           {isService ? <>
             <ImportPreviewField label="Disponibilidad"><Select value={row.isActive === false ? 'false' : 'true'} onValueChange={(value) => onRowUpdate(index, 'isActive', value === 'true')} disabled={importing}><SelectTrigger className={importPreviewFieldClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="true">Disponible</SelectItem><SelectItem value="false">No disponible</SelectItem></SelectContent></Select></ImportPreviewField>
           </> : isAdvanced ? <>
-            <ImportPreviewField label={hasVariants ? 'Stock total del padre' : 'Stock inicial'}><div className={`${importPreviewFieldClass} flex items-center text-muted-foreground`}>{hasVariants ? 'Se calcula por variante' : Number(row.initialStock || 0)}</div></ImportPreviewField>
+            <ImportPreviewField label={hasVariants ? 'Stock total del padre' : 'Stock inicial'}><div className={`${importPreviewFieldClass} flex items-center text-muted-foreground`}>{hasVariants ? 'Se calcula por variante' : formatInventoryQuantity(row.initialStock || 0)}</div></ImportPreviewField>
             <ImportPreviewField label="Stock mínimo"><div className={`${importPreviewFieldClass} flex items-center text-muted-foreground`}>{hasVariants ? 'Por SKU variante' : 'Por bodega'}</div></ImportPreviewField>
             <ImportPreviewField label="Bodega" className="sm:col-span-2"><div className={`${importPreviewFieldClass} flex items-center truncate text-muted-foreground`} title={advancedWarehouseSummary}>{advancedWarehouseSummary}</div></ImportPreviewField>
           </> : <>
@@ -995,7 +997,7 @@ function ImportPreviewPage({
               const stockCount = advancedCatalog.stock.filter((stock) => String(stock.variantSku).toLowerCase() === String(variant.sku).toLowerCase()).length;
               const parentPrices = advancedPrices.productPrices.get(String(variant.productCode).trim().toUpperCase()) || {};
               const ownPrices = advancedPrices.variantPrices.get(String(variant.sku).trim().toUpperCase()) || {};
-              return <div key={`${variant.productCode}-${variant.sku}`} className="grid min-w-[620px] gap-2 border-b border-border/30 px-3 py-2 text-xs last:border-b-0" style={{ gridTemplateColumns: summaryGridTemplate }}><span className="font-mono">{variant.productCode}</span><span className="font-mono font-semibold">{variant.sku}</span><span className="flex flex-wrap gap-1">{variant.attributes.length ? variant.attributes.map((attribute) => <Badge key={`${attribute.attributeName}-${attribute.value}`} variant="secondary" className="text-[9px]">{attribute.attributeName}: {attribute.value}</Badge>) : <span className="text-muted-foreground">Sin atributos</span>}</span>{summaryPriceLists.map((list) => { const ownPrice = ownPrices[String(list.code).toUpperCase()]; const effectivePrice = ownPrice ?? parentPrices[String(list.code).toUpperCase()]; return <span key={list.code} className="tabular-nums">{effectivePrice === undefined ? '—' : <>{currencySymbol} {formatImportAmount(effectivePrice)}{ownPrice !== undefined && <span className="ml-1 text-[9px] text-primary" title="Precio específico de esta variante">*</span>}</>}</span>; })}<span>{variant.costPrice === undefined ? 'Hereda base' : `${currencySymbol} ${formatImportAmount(variant.costPrice)}`}</span><span className="tabular-nums">{stockCount}</span></div>;
+              return <div key={`${variant.productCode}-${variant.sku}`} className="grid min-w-[620px] gap-2 border-b border-border/30 px-3 py-2 text-xs last:border-b-0" style={{ gridTemplateColumns: summaryGridTemplate }}><span className="font-mono">{variant.productCode}</span><span className="font-mono font-semibold">{variant.sku}</span><span className="flex flex-wrap gap-1">{variant.attributes.length ? variant.attributes.map((attribute) => <Badge key={`${attribute.attributeName}-${attribute.value}`} variant="secondary" className="text-[9px]">{attribute.attributeName}: {attribute.value}</Badge>) : <span className="text-muted-foreground">Sin atributos</span>}</span>{summaryPriceLists.map((list) => { const ownPrice = ownPrices[String(list.code).toUpperCase()]; const effectivePrice = ownPrice ?? parentPrices[String(list.code).toUpperCase()]; return <span key={list.code} className="tabular-nums">{effectivePrice === undefined ? '—' : <>{currencySymbol} {formatImportAmount(effectivePrice)}{ownPrice !== undefined && <span className="ml-1 text-[9px] text-primary" title="Precio específico de esta variante">*</span>}</>}</span>; })}<span>{variant.costPrice === undefined ? 'Hereda base' : `${currencySymbol} ${formatImportAmount(variant.costPrice)}`}</span><span className="tabular-nums">{formatInventoryQuantity(stockCount)}</span></div>;
             })}
           </div>
           {advancedCatalog.variants.length > 80 && <p className="text-[11px] text-muted-foreground">Se muestran 80 variantes en el resumen; la carga conserva todas las filas del archivo.</p>}
@@ -1015,7 +1017,7 @@ function ImportPreviewPage({
                 return <div key={`${stockRow.productCode || ''}-${stockRow.variantSku}-${stockIndex}`} className="grid min-w-[720px] grid-cols-[minmax(130px,1fr)_minmax(170px,1.2fr)_80px_minmax(220px,1fr)_100px] items-center gap-2 border-b border-border/30 px-3 py-2 last:border-b-0">
                   <span className="truncate font-mono text-xs">{stockRow.productCode || '—'}</span>
                   <span className="truncate font-mono text-xs font-semibold">{stockRow.variantSku || '—'}</span>
-                  <span className="text-right text-xs tabular-nums">{Number(stockRow.quantity || 0)}</span>
+                  <span className="text-right text-xs tabular-nums">{formatInventoryQuantity(stockRow.quantity || 0)}</span>
                   <Select value={selectValue} onValueChange={(value) => onStockWarehouseUpdate(stockIndex, value)} disabled={importing}>
                     <SelectTrigger className={`h-8 min-w-0 text-xs ${warehouseExists ? '' : 'border-warning/60 text-warning'}`}><SelectValue placeholder="Seleccionar bodega" /></SelectTrigger>
                     <SelectContent>
@@ -2914,7 +2916,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                 ))}
                 <div className="pt-1 flex justify-end">
                   <Badge className={`text-[10px] tabular-nums h-6 flex items-center ${totalAllocated > 0 ? 'bg-success/10 text-success' : 'bg-muted/20 text-muted-foreground'}`}>
-                    Total: {totalAllocated}
+                    Total: {formatInventoryQuantity(totalAllocated)}
                   </Badge>
                 </div>
               </div>
@@ -4730,12 +4732,12 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                      {isServiceView && canViewInventoryCost && <div><span className="text-muted-foreground">Costo servicio</span><CurrencyValuationAmount amount={costPrice} sourceCurrency={baseCurrency} sourceExchangeRate={1} className="font-medium" /></div>}
                     {!isServiceView && <div>
                       <span className="text-muted-foreground">Existencias</span>
-                      <p className={`font-bold tabular-nums ${getStockAlertColor(product)}`}>{getProductStock(product)}</p>
+                      <p className={`font-bold tabular-nums ${getStockAlertColor(product)}`}>{formatInventoryQuantity(getProductStock(product))}</p>
                     </div>}
                     {!isServiceView && <>
                       <div className="min-w-0"><span className="text-muted-foreground">U. medida</span><p className="truncate font-medium">{product.unit || 'unidad'}</p></div>
-                      <div><span className="text-muted-foreground">Mínimo</span><p className="font-bold tabular-nums">{product.minStock || 0}</p></div>
-                      <div><span className="text-muted-foreground">Máximo</span><p className="font-bold tabular-nums">{maxStock}</p></div>
+                      <div><span className="text-muted-foreground">Mínimo</span><p className="font-bold tabular-nums">{formatInventoryQuantity(product.minStock || 0)}</p></div>
+                      <div><span className="text-muted-foreground">Máximo</span><p className="font-bold tabular-nums">{formatInventoryQuantity(maxStock)}</p></div>
                        {canViewInventoryCost && <div><span className="text-muted-foreground">Precio costo</span><CurrencyValuationAmount amount={costPrice} sourceCurrency={(product as any).costCurrency || product.priceCurrency || baseCurrency} sourceExchangeRate={(product as any).costExchangeRate || product.priceExchangeRate} className="font-medium" /></div>}
                     </>}
                   </div>
@@ -4969,7 +4971,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                       </div>
                     </TableCell>}
                     {!isServiceView && visibleColumns.stock !== false && <TableCell className={`text-right font-medium tabular-nums ${getStockAlertColor(product)}`}>
-                      {getProductStock(product)}
+                      {formatInventoryQuantity(getProductStock(product))}
                     </TableCell>}
                     {isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="text-right text-muted-foreground"><CurrencyValuationAmount amount={Number(product.costPrice || 0)} sourceCurrency={baseCurrency} sourceExchangeRate={1} className="font-medium" /></TableCell>}
                     {!isServiceView && canViewInventoryCost && visibleColumns.cost !== false && <TableCell className="text-right text-muted-foreground"><CurrencyValuationAmount amount={getProductInventoryValuation(product).costPrice} sourceCurrency={(product as any).costCurrency || product.priceCurrency || baseCurrency} sourceExchangeRate={(product as any).costExchangeRate || product.priceExchangeRate} className="font-medium" /></TableCell>}
@@ -4998,11 +5000,11 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                       <span className="text-xs text-muted-foreground capitalize">{product.unit || 'unidad'}</span>
                     </TableCell>}
                     {!isServiceView && visibleColumns.min !== false && <TableCell>
-                      <span className="text-xs text-muted-foreground text-right block">{Number(product.minStock || 0)}</span>
+                      <span className="text-xs text-muted-foreground text-right block">{formatInventoryQuantity(product.minStock || 0)}</span>
                     </TableCell>}
                     {!isServiceView && visibleColumns.max !== false && <TableCell>
                       <span className="text-xs text-muted-foreground text-right block">
-                        {getProductMaxStock(product) > 0 ? getProductMaxStock(product) : '-'}
+                        {getProductMaxStock(product) > 0 ? formatInventoryQuantity(getProductMaxStock(product)) : '-'}
                       </span>
                     </TableCell>}
                     {!isServiceView && visibleColumns.brand !== false && <TableCell>
@@ -5843,7 +5845,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                       <span className="block truncate font-mono text-[9px] text-muted-foreground" title={item.code || undefined}>{item.code || 'Sin código'}</span>
                     </div>
                     {item.isVariable ? (
-                      <Badge variant="outline" className="shrink-0 text-[9px]">{item.quantity} uds. · variantes</Badge>
+                      <Badge variant="outline" className="shrink-0 text-[9px]">{formatInventoryQuantity(item.quantity)} uds. · variantes</Badge>
                     ) : (
                       <Input type="number" min={1} showStepper stepperWrapperClassName="w-20 shrink-0" className="h-8 w-20 shrink-0 pr-9 text-right text-xs tabular-nums" value={item.quantity} onChange={(event) => updateSolicitudQuantity(item.productId, Number(event.target.value))} disabled={solicitudCreating} aria-label={`Cantidad de ${item.productName}`} />
                     )}
@@ -6043,12 +6045,12 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                                   </div>
                                 </TableCell>
                                 <TableCell className="max-w-0 whitespace-normal align-middle text-xs text-muted-foreground"><span className="block break-words">{product.category?.name || product.categoryName || 'Sin categoría'}</span></TableCell>
-                                <TableCell className={`align-middle text-right text-xs tabular-nums ${snapshot.currentStock !== null && snapshot.currentStock <= Number(snapshot.minStock || 0) ? 'font-bold text-warning' : ''}`}>{snapshot.currentStock === null ? '—' : snapshot.currentStock}</TableCell>
-                                <TableCell className="align-middle text-right text-xs tabular-nums">{snapshot.minStock === null ? '—' : snapshot.minStock}</TableCell>
+                                <TableCell className={`align-middle text-right text-xs tabular-nums ${snapshot.currentStock !== null && snapshot.currentStock <= Number(snapshot.minStock || 0) ? 'font-bold text-warning' : ''}`}>{snapshot.currentStock === null ? '—' : formatInventoryQuantity(snapshot.currentStock)}</TableCell>
+                                <TableCell className="align-middle text-right text-xs tabular-nums">{snapshot.minStock === null ? '—' : formatInventoryQuantity(snapshot.minStock)}</TableCell>
                                 <TableCell className="align-middle text-right">
                                   {isSelected && selectedItem.isVariable ? (
                                     <span className="ml-auto block w-full max-w-[6rem] rounded-md border border-primary/20 bg-primary/5 px-2 py-1.5 text-right text-xs font-black tabular-nums text-primary" aria-label={`Total por variantes de ${product.name}`}>
-                                      {selectedItem.quantity} uds.
+                                      {formatInventoryQuantity(selectedItem.quantity)} uds.
                                     </span>
                                   ) : (
                                     <Input type="number" min={1} showStepper stepperWrapperClassName="ml-auto w-full max-w-[6rem]" className="ml-auto h-8 w-full max-w-[6rem] pr-9 text-right text-xs" value={isSelected ? selectedItem.quantity : ''} onChange={(event) => updateSolicitudQuantity(product.id, Number(event.target.value))} disabled={!isSelected || solicitudCreating} placeholder="—" aria-label={`Cantidad total a solicitar de ${product.name}`} />
@@ -6078,11 +6080,11 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                               <div className="rounded-lg border border-border/50 bg-muted/20 px-2.5 py-2">
                                 <span className="block text-[10px] font-black uppercase tracking-wide text-muted-foreground">Stock actual</span>
-                                <span className={`mt-1 block font-bold tabular-nums ${snapshot.currentStock !== null && snapshot.currentStock <= Number(snapshot.minStock || 0) ? 'text-warning' : ''}`}>{snapshot.currentStock === null ? '—' : snapshot.currentStock}</span>
+                                <span className={`mt-1 block font-bold tabular-nums ${snapshot.currentStock !== null && snapshot.currentStock <= Number(snapshot.minStock || 0) ? 'text-warning' : ''}`}>{snapshot.currentStock === null ? '—' : formatInventoryQuantity(snapshot.currentStock)}</span>
                               </div>
                               <div className="rounded-lg border border-border/50 bg-muted/20 px-2.5 py-2">
                                 <span className="block text-[10px] font-black uppercase tracking-wide text-muted-foreground">Mínimo</span>
-                                <span className="mt-1 block font-bold tabular-nums">{snapshot.minStock === null ? '—' : snapshot.minStock}</span>
+                                <span className="mt-1 block font-bold tabular-nums">{snapshot.minStock === null ? '—' : formatInventoryQuantity(snapshot.minStock)}</span>
                               </div>
                             </div>
                             {!isSelected || !selectedItem.isVariable ? (

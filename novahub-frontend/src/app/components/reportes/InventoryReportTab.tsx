@@ -1109,9 +1109,9 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
       </div>
 
       {/* ═══ Charts Row ═══ */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6">
         {/* Dinámica de movimientos + Ajustes + Transferencias */}
-        <Card id="inventory-dynamics-chart" className="lg:col-span-2 border-border/50">
+        <Card id="inventory-dynamics-chart" className="border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
               <ArrowUpRight className="size-4 text-primary" /> Entradas, salidas y ajustes

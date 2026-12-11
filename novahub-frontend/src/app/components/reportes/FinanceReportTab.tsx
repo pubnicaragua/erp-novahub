@@ -914,8 +914,8 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
       )}
 
       {/* ═══ Cobros, Pagos y Flujo Neto + Acumulado/Proyección ═══ */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card id="finance-monthly-chart" className="lg:col-span-2 border-border/50">
+      <div className="grid grid-cols-1 gap-6">
+        <Card id="finance-monthly-chart" className="border-border/50">
           <CardHeader className="pb-2">
             <div className="flex flex-col gap-2">
               <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
@@ -1086,7 +1086,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
       </div>
 
       {/* ═══ Composición de Ingresos + Composición de Pagos ═══ */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6">
         <Card id="finance-income-composition" className="border-emerald-500/20 min-w-0">
           <CardHeader className="pb-2">
             <div className="flex flex-col gap-2">

@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Activity, type LucideIcon } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { cn } from '../ui/utils';
-import { replaceCurrencyCodesWithSymbols } from '../../utils/currency';
+import { formatQuantityNumber, replaceCurrencyCodesWithSymbols } from '../../utils/currency';
 
 export interface SalesKpiCardProps {
   title: string;
@@ -29,6 +29,7 @@ export interface SalesKpiCardProps {
  */
 export function SalesKpiCard({ title, value, icon: Icon = Activity, onClick, active = false, sub, tone = 'default', hint, className }: SalesKpiCardProps) {
   const interactive = Boolean(onClick);
+  const displayValue = typeof value === 'number' && Number.isFinite(value) ? formatQuantityNumber(value, true) : value;
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (interactive && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
@@ -60,7 +61,7 @@ export function SalesKpiCard({ title, value, icon: Icon = Activity, onClick, act
           </div>
           <div className="min-w-0 flex-1">
             <p className="break-words text-[13px] font-semibold italic leading-tight text-muted-foreground" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{replaceCurrencyCodesWithSymbols(title)}</p>
-            <div data-kpi-value="" className={cn('min-w-0 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums', tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-warning' : 'text-accent')}>{value}</div>
+            <div data-kpi-value="" className={cn('min-w-0 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums', tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-warning' : 'text-accent')}>{displayValue}</div>
             {sub && <p className="text-[11px] font-medium text-muted-foreground">{sub}</p>}
           </div>
         </div>
