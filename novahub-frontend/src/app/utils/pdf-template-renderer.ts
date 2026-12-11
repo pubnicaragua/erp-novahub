@@ -317,8 +317,13 @@ export async function capturePdfChartSnapshot(element: HTMLElement, scale = 2.5)
           if (!cloneNode) return;
           const computed = window.getComputedStyle(sourceNode);
           const cloneStyle = (cloneNode as HTMLElement).style;
-          if (computed.color) cloneStyle.setProperty('color', normalizeColor(computed.color, '#334155'), 'important');
-          if (computed.backgroundColor && computed.backgroundColor !== 'transparent') cloneStyle.setProperty('background-color', normalizeColor(computed.backgroundColor, '#ffffff'), 'important');
+          cloneStyle.setProperty('color', '#111827', 'important');
+          if (computed.backgroundColor && computed.backgroundColor !== 'transparent') {
+            const background = normalizeColor(computed.backgroundColor, '#ffffff');
+            const [red, green, blue] = background.match(/[\d.]+/g)?.map(Number) ?? [];
+            const darkSurface = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128;
+            cloneStyle.setProperty('background-color', darkSurface && sourceNode.textContent?.trim() ? '#f3f4f6' : background, 'important');
+          }
           ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'].forEach(property => {
             const color = computed.getPropertyValue(property);
             if (color) cloneStyle.setProperty(property, normalizeColor(color, '#e2e8f0'), 'important');
@@ -1680,8 +1685,9 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
     Object.assign(element.style, { display: 'flex', flexDirection: 'column', alignItems: 'stretch', padding: '0', gap: '3px', border: '0', backgroundColor: 'transparent' });
     const image = document.createElement('img');
     image.src = chart.imageDataUrl;
+    image.dataset.pdfChartSnapshotImage = chart.id;
     image.alt = chart.title;
-    Object.assign(image.style, { display: 'block', flex: '1 1 auto', minHeight: '0', width: '100%', height: '0', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', objectPosition: 'center' });
+    Object.assign(image.style, { display: 'block', flex: '1 1 auto', minHeight: '0', width: '100%', height: '0', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', objectPosition: data.dashboardChartsPage === 'report' ? 'center top' : 'center' });
     if (!chart.imageIncludesTitle) {
       const imageTitle = document.createElement('div');
       imageTitle.textContent = chart.title || node.label;
@@ -3173,7 +3179,19 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
         : null;
       const requestedRenderScale = Number((job.data as Record<string, unknown>).renderScale);
       const pageHasCharts = Boolean(page.querySelector('[data-pdf-node-type="chart"]'));
-      const renderScale = Math.max(0.9, Math.min(2.5, requestedRenderScale || (pageHasCharts ? 2.5 : 1.5)));
+      const chartImage = job.data.dashboardChartsPage === 'report'
+        ? page.querySelector<HTMLImageElement>('img[data-pdf-chart-snapshot-image]')
+        : null;
+      const chartSnapshot = job.data.dashboardCharts?.find(chart => chart.id === chartImage?.dataset.pdfChartSnapshotImage);
+      const pageBounds = page.getBoundingClientRect();
+      const chartBounds = chartImage?.getBoundingClientRect();
+      const ratio = Number(chartSnapshot?.imageAspectRatio);
+      const chartWidth = chartBounds && ratio > 0 ? Math.min(chartBounds.width, chartBounds.height * ratio) : 0;
+      const renderScale = chartWidth > 0 ? 1.5 : Math.max(0.9, Math.min(2.5, requestedRenderScale || (pageHasCharts ? 2.5 : 1.5)));
+      if (chartImage && chartWidth > 0) {
+        chartImage.removeAttribute('src');
+        chartImage.style.visibility = 'hidden';
+      }
       const canvas = await html2canvas(page, {
         scale: renderScale,
         backgroundColor: safeHtml2CanvasColor(job.definition.page.background, '#ffffff'),
@@ -3192,6 +3210,11 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
       if (index > 0) pdf.addPage([width, height], settings.orientation === 'landscape' ? 'l' : 'p');
       try {
         pdf.addImage(canvas, 'PNG', 0, 0, width, height, undefined, 'FAST');
+        if (chartSnapshot?.imageDataUrl && chartBounds && chartWidth > 0) {
+          const x = (chartBounds.left - pageBounds.left + (chartBounds.width - chartWidth) / 2) * width / pageBounds.width;
+          const y = (chartBounds.top - pageBounds.top) * height / pageBounds.height;
+          pdf.addImage(chartSnapshot.imageDataUrl, 'PNG', x, y, chartWidth * width / pageBounds.width, chartWidth / ratio * height / pageBounds.height, undefined, 'FAST');
+        }
         if (safeLogo && logoImageProperties?.fileType && logoOverlayRect) {
           pdf.addImage(safeLogo, logoImageProperties.fileType, logoOverlayRect.x, logoOverlayRect.y, logoOverlayRect.width, logoOverlayRect.height, undefined, 'FAST');
         }
