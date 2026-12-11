@@ -1733,8 +1733,8 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
     return chart.unitLabel && !compact ? `${formatted} ${chart.unitLabel}` : formatted;
   };
   const allChartValues = [...safeValues, ...(chart.series || []).flatMap(series => series.values.map(value => Math.max(0, Number(value) || 0)))];
-  const hasChartData = allChartValues.some(value => value > 0);
-  const maxValue = Math.max(1, ...safeValues, ...(chart.series || []).flatMap(series => series.values.map(value => Math.max(0, Number(value) || 0))));
+  const hasChartData = allChartValues.some(value => value > 0)
+    || (chartType !== 'donut' && [values, ...(chart.series || []).map(series => series.values)].some(series => series.some(value => value < 0)));
   if (!labels.length || !hasChartData) {
     const empty = svgElement('text', { x: chartType === 'area' ? 210 : 180, y: 112, fill: '#64748b', 'font-size': 13, 'text-anchor': 'middle' });
     empty.textContent = 'Sin datos para este período';
@@ -1772,7 +1772,10 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
       svg.appendChild(itemValue);
     });
   } else if (chartType === 'bar') {
-    const chartValues = safeValues.slice(0, 5);
+    const chartValues = values.slice(0, 5).map(value => Number.isFinite(value) ? value : 0);
+    const magnitude = Math.max(1, ...chartValues.map(Math.abs));
+    const signed = chartValues.some(value => value < 0);
+    const baseline = signed ? 235 : 146;
     const chartLabels = labels.slice(0, chartValues.length);
     const rowHeight = Math.min(38, 188 / Math.max(1, chartValues.length));
     if (chart.unitLabel) {
@@ -1784,21 +1787,29 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
       const y = 14 + index * rowHeight;
       const label = svgElement('text', { x: 3, y: y + 13, fill: textColor, 'font-size': 9 });
       const fullLabel = String(chartLabels[index] || '');
-      label.textContent = fullLabel.length > 21 ? `${fullLabel.slice(0, 20)}…` : fullLabel;
+      const words = fullLabel.match(/.{1,28}(?:\s|$)|.{1,28}/g) ?? [];
+      words.slice(0, 3).forEach((line, lineIndex) => {
+        const part = svgElement('tspan', { x: 3, dy: lineIndex ? 9 : 0 });
+        part.textContent = line;
+        label.appendChild(part);
+      });
       svg.appendChild(label);
-      svg.appendChild(svgElement('rect', { x: 146, y: y + 3, width: Math.max(2, (value / maxValue) * 145), height: Math.max(8, rowHeight - 8), rx: 3, fill: palette[index % palette.length], opacity: 0.88 }));
+      const barWidth = Math.abs(value) / magnitude * (signed ? 80 : 145);
+      svg.appendChild(svgElement('rect', { x: value < 0 ? baseline - barWidth : baseline, y: y + 3, width: barWidth, height: Math.max(8, rowHeight - 8), rx: 3, fill: value < 0 ? '#b91c1c' : palette[index % palette.length], opacity: 0.88 }));
       const valueLabel = svgElement('text', { x: 356, y: y + 13, fill: textColor, 'font-size': 9, 'text-anchor': 'end', 'font-weight': '700' });
       valueLabel.textContent = formatChartValue(value, true);
       svg.appendChild(valueLabel);
     });
   } else {
     const series = chart.series?.length ? chart.series : [{ label: chart.title, values: safeValues, color: palette[0] }];
-    const allValues = series.flatMap(item => item.values.map(value => Math.max(0, Number(value) || 0)));
+    const allValues = series.flatMap(item => item.values.filter(Number.isFinite));
+    const chartMin = Math.min(0, ...allValues);
     const chartMax = Math.max(1, ...allValues);
     const plotTop = chart.unitLabel ? 52 : 43;
     const plotBottom = 178;
     const plotLeft = 64;
     const plotRight = 410;
+    const toY = (value: number) => plotBottom - (value - chartMin) / (chartMax - chartMin) * (plotBottom - plotTop);
     if (chart.unitLabel) {
       const unit = svgElement('text', { x: plotLeft, y: 36, fill: textColor, 'font-size': 9, 'font-weight': '700' });
       unit.textContent = chart.unitLabel;
@@ -1819,21 +1830,21 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
       const y = plotBottom - fraction * (plotBottom - plotTop);
       svg.appendChild(svgElement('line', { x1: plotLeft, y1: y, x2: plotRight, y2: y, stroke: lineColor, 'stroke-width': 0.7 }));
       const axis = svgElement('text', { x: 57, y: y + 3, fill: textColor, 'font-size': 8, 'text-anchor': 'end' });
-      axis.textContent = formatChartValue(chartMax * fraction, true);
+      axis.textContent = formatChartValue(chartMin + (chartMax - chartMin) * fraction, true);
       svg.appendChild(axis);
     });
     series.slice(0, 3).forEach((item, seriesIndex) => {
       const color = item.color || palette[seriesIndex % palette.length];
-      const points = item.values.slice(0, labels.length).map((value, index, source) => ({ x: source.length === 1 ? (plotLeft + plotRight) / 2 : plotLeft + index * ((plotRight - plotLeft) / (source.length - 1)), y: plotBottom - (Math.max(0, Number(value) || 0) / chartMax) * (plotBottom - plotTop) }));
+      const points = item.values.slice(0, labels.length).flatMap((value, index, source) => Number.isFinite(value) ? [{ x: source.length === 1 ? (plotLeft + plotRight) / 2 : plotLeft + index * ((plotRight - plotLeft) / (source.length - 1)), y: toY(value), value }] : []);
       if (!points.length) return;
       const linePath = points.map((point, index) => `${index ? 'L' : 'M'}${point.x},${point.y}`).join(' ');
-      const areaPath = `${linePath} L${points[points.length - 1].x},${plotBottom} L${points[0].x},${plotBottom} Z`;
+      const areaPath = `${linePath} L${points[points.length - 1].x},${toY(0)} L${points[0].x},${toY(0)} Z`;
       svg.appendChild(svgElement('path', { d: areaPath, fill: color, opacity: 0.12 }));
       svg.appendChild(svgElement('path', { d: linePath, fill: 'none', stroke: color, 'stroke-width': 2.5 }));
       points.forEach(point => svg.appendChild(svgElement('circle', { cx: point.x, cy: point.y, r: 2.5, fill: color })));
       if (points.length === 1) {
         const callout = svgElement('text', { x: points[0].x, y: points[0].y - 9, fill: textColor, 'font-size': 9, 'font-weight': '700', 'text-anchor': 'middle' });
-        callout.textContent = formatChartValue(Number(item.values[0]) || 0, true);
+        callout.textContent = formatChartValue(points[0].value, true);
         svg.appendChild(callout);
       }
     });
@@ -2937,7 +2948,7 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   const continuationPageCapacity = (base: number) => Math.max(3, Math.floor(base / fontSpaceRatio));
   const reportPagination = getPdfReportPagination(targetKey, height);
   const reportChartPage = String(renderData.dashboardChartsPage || '') === 'report';
-  const sectionGroups: Array<PdfTemplateReportSection[] | null> = reportChartPage || renderData.reportContentMode === 'charts'
+  const sectionGroups: Array<PdfTemplateReportSection[] | null> = reportChartPage || (renderData.reportContentMode === 'charts' && !visibleReportSections.length)
     ? []
     : reportNode
     ? (visibleReportSections.length ? paginatePdfReportSections(visibleReportSections, {

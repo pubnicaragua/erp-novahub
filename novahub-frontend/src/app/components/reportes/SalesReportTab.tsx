@@ -23,7 +23,8 @@ import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
 import { formatCompactChartValue } from '../../utils/chartFormatting';
-import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
+import type { PdfTemplateChart } from '../../services/pdf-template-definition';
+import type { ReportPdfContentMode } from '../../utils/reportPdfTypes';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const DAY_MS = 86400000;
@@ -837,23 +838,57 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
           product.name, money(product.revenue), formatQuantityNumber(product.qty, product.allowsFractions), money(product.profit), product.margin === null ? 'N/D' : percent(product.margin),
         ]), [168, 85, 247]);
 
-        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
-          { id: 'sales-chart-projection', title: 'Proyección de cierre de ventas', type: 'area' },
-          { id: 'sales-chart-pie', title: 'Distribución de ventas por categoría', type: 'donut' },
-          { id: 'sales-chart-trend', title: 'Evolución de ventas y antigüedad de CxC', type: 'area' },
-          { id: 'sales-chart-bar', title: 'Ventas facturadas y cobros recibidos', type: 'bar' },
-          { id: 'sales-health-card', title: 'Resumen operativo de ventas', type: 'bar' },
-          { id: 'top-customers-card', title: 'Principales clientes por ventas netas', type: 'bar' },
-          { id: 'top-products-card', title: 'Productos con mayor contribución a ventas', type: 'bar' },
-        ]);
+        const customers = topCustomers.list.slice(0, 5);
+        const products = visibleProducts.slice(0, 5);
+        const pointLabels = serie.points.map(point => point.label);
+        const chartData: PdfTemplateChart[] = contentMode === 'tables' ? [] : [
+          {
+            id: 'sales-chart-projection', title: 'Proyección de cierre de ventas', type: 'area', valueFormat: 'currency',
+            labels: projection?.data.map(point => point.label) ?? [],
+            series: [
+              { label: 'Venta acumulada real', color: '#2563eb', values: projection?.data.map(point => point.acumulado ?? NaN) ?? [] },
+              { label: 'Proyección de cierre', color: '#d97706', values: projection?.data.map(point => point.cierre ?? NaN) ?? [] },
+            ],
+          },
+          {
+            id: 'sales-chart-pie', title: 'Distribución de ventas por categoría', type: 'donut', valueFormat: 'currency',
+            labels: catComposition.data.map(category => category.name), values: catComposition.data.map(category => category.value),
+            colors: [...SALES_CATEGORY_COLORS],
+          },
+          evolutionTab === 'aging' ? {
+            id: 'sales-chart-trend', title: 'Antigüedad de cuentas por cobrar', type: 'bar', valueFormat: 'currency',
+            labels: cxcAging.map(bucket => bucket.label), values: cxcAging.map(bucket => bucket.monto),
+          } : {
+            id: 'sales-chart-trend', title: 'Evolución de ventas', type: 'area', valueFormat: 'currency',
+            labels: pointLabels,
+            series: [{ label: 'Ventas netas', values: serie.points.map(point => point.ventas) }, { label: 'Acumulado', values: serie.points.map(point => point.acumulado) }],
+          },
+          {
+            id: 'sales-chart-bar', title: 'Ventas facturadas y cobros recibidos', type: 'area', valueFormat: 'currency',
+            labels: pointLabels,
+            series: [
+              { label: 'Ventas facturadas', color: '#2563eb', values: serie.points.map(point => point.ventas) },
+              { label: cobroMode === 'todos' ? 'Cobros totales' : 'Cobros del período', color: '#059669', values: serie.points.map(point => cobroMode === 'todos' ? point.cobrado : point.cobradoPeriodo) },
+            ],
+          },
+          {
+            id: 'top-customers-card', title: 'Principales clientes por ventas netas', type: 'bar', valueFormat: 'currency',
+            labels: customers.map(customer => customer.name), values: customers.map(customer => customer.ventas),
+          },
+          {
+            id: 'top-products-card', title: `Productos con mayor contribución · ${sortKey === 'qty' ? 'Unidades' : sortKey === 'profit' ? 'Utilidad bruta' : 'Facturación'}`,
+            type: 'bar', valueFormat: sortKey === 'qty' ? 'count' : 'currency',
+            labels: products.map(product => product.name), values: products.map(product => product[sortKey]),
+          },
+        ];
 
         const configured = await generateConfiguredReportSectionsPDF({
           format,
           contentMode,
           targetKey: 'reportes.sales', title: 'Reporte de Ventas', tenantName: companyName, tenantLogo: logoUrl,
-          sections: contentMode === 'charts' ? [] : reportSections,
+          sections: contentMode === 'charts' ? reportSections.filter((_, index) => index === 1 || index >= 5) : reportSections,
           kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })),
-          charts: chartSnapshots,
+          charts: chartData,
           fileName: buildReportDownloadFileName(['reporte_ventas'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
         if (configured) { toast.success("PDF generado exitosamente"); return; }
