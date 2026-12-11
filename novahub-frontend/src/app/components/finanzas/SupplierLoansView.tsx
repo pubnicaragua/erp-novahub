@@ -348,46 +348,6 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
               {form.paymentMethod !== 'CASH' && <BankAccountSelect value={form.bankAccountId} onChange={(value) => setForm((current) => ({ ...current, bankAccountId: value }))} currency={form.currency} label="Cuenta bancaria de destino" />}
             </section>
 
-            <section className="min-w-0 space-y-3 rounded-2xl border border-border/50 p-3 sm:p-4">
-              {!form.scheduleEnabled ? <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,260px)] sm:items-end">
-                <div className="flex items-start gap-2"><input id="supplier-loan-plan-enabled" type="checkbox" checked={form.scheduleEnabled} onChange={(event) => setForm((current) => ({ ...current, scheduleEnabled: event.target.checked }))} className="mt-1 size-4 accent-primary" /><div><Label htmlFor="supplier-loan-plan-enabled" className="cursor-pointer text-sm font-semibold">Definir un plan de pagos</Label><p className="mt-1 text-xs text-muted-foreground">Sin un plan, se genera una cuota única en la fecha de vencimiento.</p></div></div>
-                <Field label="Fecha de vencimiento"><Input type="date" value={form.singleDueDate} onChange={(event) => setForm((current) => ({ ...current, singleDueDate: event.target.value }))} required /></Field>
-              </div> : <>
-                <CustomerCreditPlanEditor
-                  idPrefix="supplier-loan"
-                  enabled={form.scheduleEnabled}
-                  onEnabledChange={(enabled) => setForm((current) => ({ ...current, scheduleEnabled: enabled }))}
-                  calculationMode={form.calculationMode}
-                  onCalculationModeChange={(calculationMode) => setForm((current) => ({ ...current, calculationMode }))}
-                  frequency={form.frequency}
-                  onFrequencyChange={(frequency) => setForm((current) => ({ ...current, frequency }))}
-                  firstInstallmentDate={form.firstInstallmentDate}
-                  onFirstInstallmentDateChange={(firstInstallmentDate) => setForm((current) => ({ ...current, firstInstallmentDate }))}
-                  finalDueDate={form.finalDueDate}
-                  onFinalDueDateChange={(finalDueDate) => setForm((current) => ({ ...current, finalDueDate }))}
-                  installmentAmount={form.installmentAmount}
-                  onInstallmentAmountChange={(installmentAmount) => setForm((current) => ({ ...current, installmentAmount }))}
-                  estimate={estimate}
-                  currency={form.currency}
-                  formatAmount={(amount) => formatExplicitAmount(amount, form.currency)}
-                  manualInstallments={manualDrafts}
-                  onManualInstallmentChange={updateManualInstallment}
-                  onAddManualInstallment={() => setForm((current) => ({ ...current, manualInstallments: [...current.manualInstallments, emptyManualInstallment()] }))}
-                  onRemoveManualInstallment={(index) => setForm((current) => ({ ...current, manualInstallments: current.manualInstallments.filter((_, rowIndex) => rowIndex !== index) }))}
-                />
-                {form.calculationMode !== 'MANUAL' && <HolidayPicker
-                  holidays={holidayRows} loading={holidaysQuery.isLoading} error={holidaysQuery.isError}
-                  excludedWeekdays={form.excludedWeekdays} excludedDates={form.excludedDates}
-                  onWeekdaysChange={(excludedWeekdays) => setForm((current) => ({ ...current, excludedWeekdays }))}
-                  onDatesChange={(excludedDates) => setForm((current) => ({ ...current, excludedDates }))}
-                />}
-              </>}
-              {!form.scheduleEnabled && <CustomerCreditInstallmentSchedule
-                installments={singleSchedule} currency={form.currency} formatAmount={(amount) => formatExplicitAmount(amount, form.currency)}
-                principalAmount={asNumber(form.principal)} interestAmount={interest} totalAmount={asNumber(form.principal) + interest} finalDueDate={form.singleDueDate}
-              />}
-            </section>
-
             <Field label="Notas"><Input value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Condiciones u observaciones del préstamo" maxLength={2000} /></Field>
             </CardContent>
           </Card>
@@ -400,6 +360,53 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
               <div className="rounded-xl border border-border/50 bg-muted/20 p-3 text-xs"><p className="font-semibold text-foreground">{form.scheduleEnabled ? 'Plan de pagos' : 'Pago único'}</p><p className="mt-1 text-muted-foreground">{paymentPlanSummary}</p></div>
               <p className="text-[11px] leading-relaxed text-muted-foreground">El saldo se enviará a Cuentas por Pagar al desembolsar. El interés se reconoce contablemente al registrar cada abono.</p>
             </div>
+          </Card>
+          <Card className="col-span-full min-w-0 rounded-2xl border-border/50 shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-black uppercase tracking-wide">Plan de abonos</CardTitle>
+              <p className="text-xs text-muted-foreground">Configura una fecha única, cuotas automáticas o un plan a medida.</p>
+            </CardHeader>
+            <CardContent>
+              <section className="min-w-0 space-y-3 rounded-2xl border border-border/50 p-3 sm:p-4">
+                {!form.scheduleEnabled ? <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,260px)] sm:items-end">
+                  <div className="flex items-start gap-2"><input id="supplier-loan-plan-enabled" type="checkbox" checked={form.scheduleEnabled} onChange={(event) => setForm((current) => ({ ...current, scheduleEnabled: event.target.checked }))} className="mt-1 size-4 accent-primary" /><div><Label htmlFor="supplier-loan-plan-enabled" className="cursor-pointer text-sm font-semibold">Definir un plan de pagos</Label><p className="mt-1 text-xs text-muted-foreground">Sin un plan, se genera una cuota única en la fecha de vencimiento.</p></div></div>
+                  <Field label="Fecha de vencimiento"><Input type="date" value={form.singleDueDate} onChange={(event) => setForm((current) => ({ ...current, singleDueDate: event.target.value }))} required /></Field>
+                </div> : <>
+                  <CustomerCreditPlanEditor
+                    idPrefix="supplier-loan"
+                    enabled={form.scheduleEnabled}
+                    onEnabledChange={(enabled) => setForm((current) => ({ ...current, scheduleEnabled: enabled }))}
+                    calculationMode={form.calculationMode}
+                    onCalculationModeChange={(calculationMode) => setForm((current) => ({ ...current, calculationMode }))}
+                    frequency={form.frequency}
+                    onFrequencyChange={(frequency) => setForm((current) => ({ ...current, frequency }))}
+                    firstInstallmentDate={form.firstInstallmentDate}
+                    onFirstInstallmentDateChange={(firstInstallmentDate) => setForm((current) => ({ ...current, firstInstallmentDate }))}
+                    finalDueDate={form.finalDueDate}
+                    onFinalDueDateChange={(finalDueDate) => setForm((current) => ({ ...current, finalDueDate }))}
+                    installmentAmount={form.installmentAmount}
+                    onInstallmentAmountChange={(installmentAmount) => setForm((current) => ({ ...current, installmentAmount }))}
+                    estimate={estimate}
+                    currency={form.currency}
+                    formatAmount={(amount) => formatExplicitAmount(amount, form.currency)}
+                    manualInstallments={manualDrafts}
+                    onManualInstallmentChange={updateManualInstallment}
+                    onAddManualInstallment={() => setForm((current) => ({ ...current, manualInstallments: [...current.manualInstallments, emptyManualInstallment()] }))}
+                    onRemoveManualInstallment={(index) => setForm((current) => ({ ...current, manualInstallments: current.manualInstallments.filter((_, rowIndex) => rowIndex !== index) }))}
+                  />
+                  {form.calculationMode !== 'MANUAL' && <HolidayPicker
+                    holidays={holidayRows} loading={holidaysQuery.isLoading} error={holidaysQuery.isError}
+                    excludedWeekdays={form.excludedWeekdays} excludedDates={form.excludedDates}
+                    onWeekdaysChange={(excludedWeekdays) => setForm((current) => ({ ...current, excludedWeekdays }))}
+                    onDatesChange={(excludedDates) => setForm((current) => ({ ...current, excludedDates }))}
+                  />}
+                </>}
+                {!form.scheduleEnabled && <CustomerCreditInstallmentSchedule
+                  installments={singleSchedule} currency={form.currency} formatAmount={(amount) => formatExplicitAmount(amount, form.currency)}
+                  principalAmount={asNumber(form.principal)} interestAmount={interest} totalAmount={asNumber(form.principal) + interest} finalDueDate={form.singleDueDate}
+                />}
+              </section>
+            </CardContent>
           </Card>
         </form>
       </section>}
