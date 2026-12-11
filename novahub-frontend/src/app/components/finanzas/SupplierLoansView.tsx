@@ -612,7 +612,10 @@ function PaymentDialog({ target, onOpenChange, onSaved }: { target: { installmen
     <DialogContent className="max-w-xl">
       <DialogHeader><DialogTitle>Registrar abono</DialogTitle><DialogDescription>Préstamo {target?.loanNumber} · cuota {installment?.sequence}</DialogDescription></DialogHeader>
       <form onSubmit={pay} className="min-w-0 space-y-4">
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-border/50 bg-muted/20 p-3 text-sm"><div><p className="text-[10px] font-bold uppercase text-muted-foreground">Capital pendiente</p><p className="font-bold">{target && formatExplicitAmount(balance.principalDue, target.currency as any)}</p></div><div><p className="text-[10px] font-bold uppercase text-muted-foreground">Interés pendiente</p><p className="font-bold">{target && formatExplicitAmount(balance.interestDue, target.currency as any)}</p></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/20 p-3">
+          <p className="text-[10px] font-bold uppercase text-muted-foreground">Abono total pendiente de la cuota</p>
+          <p className="text-lg font-black tabular-nums">{target && formatExplicitAmount(totalDue, target.currency as any)}</p>
+        </div>
         <Field label={`Monto del abono (${target?.currency || 'NIO'})`}><Input type="number" inputMode="decimal" min="0.01" max={totalDue} step="0.01" currencyPrecision value={amount} onChange={(event) => setAmount(event.target.value)} required /></Field>
         <Field label="Fecha del pago"><Input type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} required /></Field>
         <Field label="Sale de"><Select value={paymentMethod} onValueChange={(value) => { setPaymentMethod(value as typeof paymentMethod); if (value === 'CASH') setBankAccountId(''); }}><SelectTrigger aria-label="Medio del pago"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CASH">Caja en efectivo</SelectItem><SelectItem value="TRANSFER">Transferencia</SelectItem><SelectItem value="CHECK">Cheque</SelectItem><SelectItem value="CARD">Tarjeta</SelectItem></SelectContent></Select></Field>
