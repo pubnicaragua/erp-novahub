@@ -270,18 +270,21 @@
 .executive-donut-wrap { position: relative; height: 206px; padding: 0 18px; }
 .executive-donut-center { position: absolute; top: 50%; left: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; width: 96px; text-align: center; transform: translate(-50%, -50%); pointer-events: none; }
 .executive-donut-center strong { color: var(--foreground); font-size: 21px; font-weight: 850; letter-spacing: -.04em; }
-.executive-donut-center span { margin-top: 2px; color: var(--muted-foreground); font-size: 9px; }
+.executive-donut-center span { max-width: 76px; margin-top: 2px; color: var(--foreground); font-size: .75rem; font-weight: 600; line-height: 1.25; }
 
 .executive-chart-legend {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px 12px;
   padding: 0 20px 17px;
-  color: var(--muted-foreground);
-  font-size: 10px;
+  color: var(--foreground);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-.executive-chart-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.executive-chart-legend > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.executive-chart-legend > span > span { min-width: 0; overflow-wrap: anywhere; }
 .executive-chart-legend i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; }
 .executive-chart-legend strong { margin-left: auto; color: var(--foreground); font-weight: 800; }
 .executive-attention-grid { grid-template-columns: minmax(0, 1fr); }
@@ -592,8 +595,8 @@
 .executive-outlook-range button[aria-pressed="true"] { color: var(--primary); background: var(--card); box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 10%, transparent); }
 .executive-outlook-status { display: flex; align-items: flex-start; gap: 12px; margin: 0 20px 14px; padding: 12px 14px; border: 1px solid var(--executive-line); border-left-width: 4px; border-radius: 12px; background: var(--card); }
 .executive-outlook-status > svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
-.executive-outlook-status strong { display: block; font-family: Montserrat, sans-serif; font-size: 13px; font-style: normal; font-weight: 800; }
-.executive-outlook-status p { margin: 3px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.executive-outlook-status strong { display: block; font-family: Montserrat, sans-serif; font-size: .875rem; font-style: normal; font-weight: 800; }
+.executive-outlook-status p { margin: 3px 0 0; color: var(--foreground); font-size: .875rem; line-height: 1.5; }
 .executive-outlook-status p b { color: var(--foreground); }
 .executive-outlook-status.is-covered { border-left-color: #129a68; } .executive-outlook-status.is-covered > svg { color: #129a68; }
 .executive-outlook-status.is-tight { border-left-color: #d97706; } .executive-outlook-status.is-tight > svg { color: #d97706; }
