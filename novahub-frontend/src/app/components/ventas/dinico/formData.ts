@@ -59,13 +59,19 @@ export function noteFormData(kind: NoteFormData['kind'], note: { number: string;
  * CANCELA FACTURA cuando el pago salda la factura completa; ABONA A FACTURA cuando es parcial;
  * ANTICIPA cuando lo que sobra queda a favor del cliente.
  */
+/** En el recibo se imprime solo el número de la factura (25963), sin el prefijo largo de la serie (FAC-CASA-MAT-). */
+export function shortInvoiceNumber(value?: string | null) {
+  const text = String(value || '').trim();
+  return /(\d+)$/.exec(text)?.[1] || text;
+}
+
 export function receiptConcept(payment: PaymentReceived, invoiceNumber?: string | null) {
   if (payment.creditNote?.number && !invoiceNumber) return `ABONA AL CRÉDITO ${payment.creditNote.number}`.toUpperCase();
   if (!invoiceNumber) return /^Anticipo/i.test(String(payment.notes || '')) ? 'ANTICIPA A CUENTA DEL CLIENTE' : 'ABONA A CUENTA';
   const invoice = payment.invoice;
   const sameCurrency = !invoice?.currency || !payment.currency || invoice.currency === payment.currency;
   const settles = invoice ? Number(invoice.balance) <= 0.005 && (!sameCurrency || Number(payment.amount) >= Number(invoice.total) - 0.01) : false;
-  return `${settles ? 'CANCELA' : 'ABONA A'} FACTURA ${invoiceNumber}`;
+  return `${settles ? 'CANCELA' : 'ABONA A'} FACTURA ${shortInvoiceNumber(invoiceNumber)}`;
 }
 
 export function receiptFormData(payment: PaymentReceived, customerName: string, baseCurrency: string): ReceiptFormData {
@@ -87,7 +93,7 @@ export function receiptFormData(payment: PaymentReceived, customerName: string, 
     concept: receiptConcept(payment, invoiceNumber),
     method: String(payment.method || ''),
     methods: rows.map((row) => String(row.method || '')),
-    bankName: join(banked.map((row) => [row.bankAccount?.bankName, row.bankAccount?.accountNumber].filter(Boolean).join(' · '))),
+    bankName: join(banked.map((row) => String(row.bankAccount?.bankName || ''))),
     bankAccountIds: banked.map((row) => String(row.bankAccountId || '')).filter(Boolean),
     reference: join(banked.filter((row) => methodGroup(String(row.method)) !== 'CHECK').map((row) => row.reference)),
     checkNumber: join(rows.filter((row) => methodGroup(String(row.method)) === 'CHECK').map((row) => row.reference)),
@@ -117,8 +123,8 @@ export function groupedReceiptData(payment: PaymentReceived, all: PaymentReceive
   const partialNumbers = applied.filter((row) => !receiptConcept(row, numberOf(row)).startsWith('CANCELA')).map(numberOf);
   const advanceTotal = Math.round(advances.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * 100) / 100;
   const parts = [
-    settledNumbers.length ? `CANCELA FACTURA${settledNumbers.length > 1 ? 'S' : ''} ${settledNumbers.join(', ')}` : '',
-    partialNumbers.length ? `ABONA A FACTURA${partialNumbers.length > 1 ? 'S' : ''} ${partialNumbers.join(', ')}` : '',
+    settledNumbers.length ? `CANCELA FACTURA${settledNumbers.length > 1 ? 'S' : ''} ${settledNumbers.map(shortInvoiceNumber).join(', ')}` : '',
+    partialNumbers.length ? `ABONA A FACTURA${partialNumbers.length > 1 ? 'S' : ''} ${partialNumbers.map(shortInvoiceNumber).join(', ')}` : '',
     advanceTotal > 0 ? `ANTICIPA ${formatCurrencyAmount(advanceTotal, single.currency || 'NIO')} A FAVOR DEL CLIENTE` : '',
   ].filter(Boolean);
   const concept = parts.join(' · ') || single.concept;

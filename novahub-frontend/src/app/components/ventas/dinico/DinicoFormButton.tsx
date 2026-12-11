@@ -18,19 +18,20 @@ import {
 import { loadRemoteSetting, saveRemoteSetting } from './formSettingsStore';
 import { CONCEPT_TEMPLATE_KEY, FormSettingsHistory, recordConfigSnapshot } from './formSettingsHistory';
 
-const INVOICE_TOKEN = /FAC-[A-Z0-9-]*\d+/gi;
+/** Los números de factura de un concepto: lo que sigue a «FACTURA» o «FACTURAS» (25963 o 25963, 25970). */
+const invoiceList = (text: string) => /FACTURAS?\s+([\dA-Z][\dA-Z-]*(?:,\s*[\dA-Z][\dA-Z-]*)*)/i.exec(String(text || ''))?.[1] || '';
 /** Cambia el número de factura del concepto por {factura} para poder reutilizarlo en otros recibos. */
 function toConceptTemplate(typed: string, baseConcept: string) {
-  const numbers = [...String(baseConcept || '').matchAll(INVOICE_TOKEN)].map((match) => match[0]);
-  let template = typed;
-  for (const number of numbers) template = template.split(number).join('{factura}');
-  return template.replace(INVOICE_TOKEN, '{factura}');
+  const list = invoiceList(baseConcept);
+  if (list && typed.includes(list)) return typed.split(list).join('{factura}');
+  const typedList = invoiceList(typed);
+  return typedList ? typed.replace(typedList, '{factura}') : typed;
 }
 /** Aplica la plantilla guardada al recibo: pone el número de factura de este recibo donde dice {factura}. */
 function applyConceptTemplate(template: string, baseConcept: string) {
-  const numbers = [...new Set([...String(baseConcept || '').matchAll(INVOICE_TOKEN)].map((match) => match[0]))];
-  if (!template || !template.includes('{factura}') || !numbers.length) return baseConcept;
-  return template.split('{factura}').join(numbers.join(', '));
+  const list = invoiceList(baseConcept);
+  if (!template || !template.includes('{factura}') || !list) return baseConcept;
+  return template.split('{factura}').join(list);
 }
 
 export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
@@ -173,7 +174,7 @@ export function DinicoFormButton(props: Props) {
     api.get<any[]>('/bank-accounts/payment-options').then((accounts) => {
       if (!live) return;
       const names = bankIds.split(',').map((id) => (accounts || []).find((account) => account.id === id)).filter(Boolean)
-        .map((account: any) => [account.bankName || account.name, account.accountNumber].filter(Boolean).join(' · '));
+        .map((account: any) => String(account.bankName || account.name || ''));
       setResolvedBank([...new Set(names)].join(' / '));
     }).catch(() => undefined);
     return () => { live = false; };
