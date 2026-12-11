@@ -8,8 +8,8 @@
 const BUILD_ID = __NOVAHUB_BUILD_ID__;
 
 export const VERSION_FILE_PATH = '/version.json';
-export const VERSION_CHECK_INTERVAL_MS = 5 * 60_000;
-export const VERSION_CHECK_MIN_GAP_MS = 60_000;
+export const VERSION_CHECK_INTERVAL_MS = 60_000;
+export const VERSION_CHECK_MIN_GAP_MS = 30_000;
 export const NEW_BUILD_WAIT_MS = 45_000;
 export const NEW_BUILD_POLL_MS = 3_000;
 
@@ -96,8 +96,8 @@ export async function checkForNewBuild(fetchLatest: () => Promise<string | null>
 }
 
 /**
- * Consulta la versión publicada con poca frecuencia: cada 5 minutos con la pestaña visible, y al volver a ella
- * o recuperar la conexión (con un mínimo de un minuto entre consultas). Devuelve la función que lo detiene.
+ * Consulta la versión publicada con poca frecuencia: cada minuto con la pestaña visible, y al volver a ella
+ * o recuperar la conexión (con un mínimo de 30 segundos entre consultas). Devuelve la función que lo detiene.
  */
 export function startVersionWatcher(): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !isComparableBuildId(BUILD_ID)) {
