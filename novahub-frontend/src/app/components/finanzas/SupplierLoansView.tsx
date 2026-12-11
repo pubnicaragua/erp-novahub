@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { CustomerCreditPlanEditor } from '../ventas/CustomerCreditPlanEditor';
 import { CustomerCreditInstallmentSchedule } from '../ventas/CustomerCreditInstallmentSchedule';
 import { calculateCustomerCreditPlanEstimate, type CustomerCreditFrequency, type CustomerCreditManualInstallmentDraft, type CustomerCreditPlanCalculationMode } from '../../utils/customerCreditInstallmentPlan';
+import { roundCurrencyNumber } from '../../utils/currency';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
@@ -24,12 +25,14 @@ import { formatDateEs } from '../../utils/dateFormat';
 
 type BranchOption = { id: string; name: string; code?: string };
 type SupplierOption = { id: string; code: string; name: string; isCreditor?: boolean };
+type SupplierLoanInterestMode = 'NONE' | 'FIXED_AMOUNT' | 'PERCENTAGE';
 type LoanInstallment = {
   id: string; sequence: number; dueDate: string; principal: number | string; interest: number | string;
   principalPaid?: number | string; interestPaid?: number | string; status: string; payments?: any[];
 };
 type SupplierLoan = {
   id: string; number: string; status: string; principal: number | string; interestAmount: number | string;
+  interestMode?: SupplierLoanInterestMode; interestRate?: number | string | null;
   currency: string; loanDate: string; branchId: string; supplier: SupplierOption; branch?: BranchOption;
   installments: LoanInstallment[]; notes?: string | null; financialIncome?: { number: string } | null;
 };
@@ -78,7 +81,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   const [busyId, setBusyId] = useState<string | null>(null);
   const [form, setForm] = useState({
     supplierId: '', loanDate: today(), singleDueDate: '',
-    principal: '', interestAmount: '0', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
+    principal: '', interestMode: 'NONE' as SupplierLoanInterestMode, interestValue: '', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
     scheduleEnabled: false, calculationMode: 'AMOUNT' as CustomerCreditPlanCalculationMode,
     frequency: 'WEEKLY' as CustomerCreditFrequency, firstInstallmentDate: '', finalDueDate: '', installmentAmount: '',
     manualInstallments: [emptyManualInstallment()], excludedWeekdays: [] as number[], excludedDates: [] as string[],
@@ -103,7 +106,11 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
 
   const holidayRows = Array.isArray(holidaysQuery.data) ? holidaysQuery.data as CustomerCreditHoliday[] : [];
   const excludedDates = useMemo(() => holidayRows.filter((holiday) => form.excludedDates.includes(dateOnly(holiday.date))).map((holiday) => dateOnly(holiday.date)), [holidayRows, form.excludedDates]);
-  const interest = asNumber(form.interestAmount);
+  const interestValue = asNumber(form.interestValue);
+  const interest = form.interestMode === 'NONE' ? 0
+    : form.interestMode === 'PERCENTAGE'
+      ? roundCurrencyNumber(asNumber(form.principal) * interestValue / 100)
+      : roundCurrencyNumber(interestValue);
   const estimate = useMemo(() => form.scheduleEnabled ? calculateCustomerCreditPlanEstimate({
     principal: asNumber(form.principal), interest, calculationMode: form.calculationMode, frequency: form.frequency,
     firstInstallmentDate: form.calculationMode === 'MANUAL' ? undefined : form.firstInstallmentDate,
@@ -135,7 +142,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
 
   const resetForm = () => setForm({
     supplierId: '', loanDate: today(), singleDueDate: '',
-    principal: '', interestAmount: '0', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
+    principal: '', interestMode: 'NONE', interestValue: '', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
     scheduleEnabled: false, calculationMode: 'AMOUNT', frequency: 'WEEKLY', firstInstallmentDate: '', finalDueDate: '', installmentAmount: '',
     manualInstallments: [emptyManualInstallment()], excludedWeekdays: [], excludedDates: [], paymentMethod: 'CASH', bankAccountId: '', notes: '',
   });
@@ -159,7 +166,9 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
       const schedule = form.scheduleEnabled ? estimate!.schedule : [{ dueDate: form.singleDueDate, principal: asNumber(form.principal), interest }];
       await supplierLoansService.create({
         branchId: activeBranchId, supplierId: form.supplierId, loanDate: form.loanDate,
-        principal: asNumber(form.principal), interestAmount: interest, currency: form.currency,
+        principal: asNumber(form.principal), interestMode: form.interestMode,
+        interestRate: form.interestMode === 'PERCENTAGE' ? interestValue : undefined,
+        interestAmount: interest, currency: form.currency,
         exchangeRate: Number(form.exchangeRate || 1), scheduleMode,
         ...(form.scheduleEnabled && form.calculationMode !== 'MANUAL' ? {
           frequency: form.frequency, firstInstallmentDate: form.firstInstallmentDate,
@@ -206,6 +215,11 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   }] : [];
   const supplierOptions = (Array.isArray(suppliersQuery.data) ? suppliersQuery.data : []) as SupplierOption[];
   const supplierSearchOptions = supplierOptions.map((supplier) => ({ label: supplier.name, value: supplier.id, description: supplier.code }));
+  const paymentPlanSummary = form.scheduleEnabled
+    ? form.calculationMode === 'MANUAL'
+      ? `${manualDrafts.length} abono(s) definidos manualmente`
+      : `${({ DAILY: 'Diaria', WEEKLY: 'Semanal', BIWEEKLY: 'Quincenal', MONTHLY: 'Mensual' } as const)[form.frequency]} · ${estimate?.schedule.length || 0} abonos`
+    : 'Una fecha de vencimiento';
 
   return (
     <div className="min-w-0 space-y-5">
@@ -283,7 +297,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
             <Button type="submit" form="supplier-loan-create-form" disabled={!activeBranchId || suppliersQuery.isLoading || suppliersQuery.isError || loansQuery.isFetching} className="w-full rounded-xl px-6 sm:w-auto">Guardar borrador</Button>
           </div>
         </header>
-        <form id="supplier-loan-create-form" onSubmit={saveLoan} className="min-w-0 space-y-5">
+        <form id="supplier-loan-create-form" onSubmit={saveLoan} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.75fr)]">
           <Card className="min-w-0 rounded-2xl border-border/50 shadow-sm">
             <CardHeader className="pb-3"><CardTitle className="text-sm font-black uppercase tracking-wide">Datos del préstamo</CardTitle><p className="text-xs text-muted-foreground">El desembolso activará las cuotas y el registro contable correspondiente.</p></CardHeader>
             <CardContent className="space-y-5">
@@ -306,7 +320,28 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
               </Field>
               <Field label="Fecha del préstamo"><Input type="date" value={form.loanDate} onChange={(event) => setForm((current) => ({ ...current, loanDate: event.target.value }))} required /></Field>
               <Field label="Monto recibido"><Input type="number" inputMode="decimal" min="0.01" step="0.01" currencyPrecision value={form.principal} onChange={(event) => setForm((current) => ({ ...current, principal: event.target.value }))} required /></Field>
-              <Field label="Interés total"><Input type="number" inputMode="decimal" min="0" step="0.01" currencyPrecision value={form.interestAmount} onChange={(event) => setForm((current) => ({ ...current, interestAmount: event.target.value }))} /></Field>
+              <Field label="Interés">
+                <Select value={form.interestMode} onValueChange={(value) => setForm((current) => ({
+                  ...current,
+                  interestMode: value as SupplierLoanInterestMode,
+                  interestValue: value === 'NONE' ? '' : current.interestValue,
+                }))}>
+                  <SelectTrigger aria-label="Tipo de interés"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NONE">Sin interés</SelectItem>
+                    <SelectItem value="FIXED_AMOUNT">Monto fijo</SelectItem>
+                    <SelectItem value="PERCENTAGE">Porcentaje único</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {form.interestMode !== 'NONE' && <Field label={form.interestMode === 'PERCENTAGE' ? 'Porcentaje sobre el principal (%)' : 'Monto de interés'}>
+                <Input
+                  type="number" inputMode="decimal" min="0" max={form.interestMode === 'PERCENTAGE' ? 100 : undefined}
+                  step="0.01" currencyPrecision value={form.interestValue}
+                  onChange={(event) => setForm((current) => ({ ...current, interestValue: event.target.value }))}
+                  required
+                />
+              </Field>}
               <Field label="Moneda"><Select value={form.currency} onValueChange={(value) => setForm((current) => ({ ...current, currency: value as 'NIO' | 'USD', exchangeRate: value === baseCurrency ? '1' : String(exchangeRate || 1) }))}><SelectTrigger aria-label="Moneda"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NIO">NIO · Córdoba</SelectItem><SelectItem value="USD">USD · Dólar</SelectItem></SelectContent></Select></Field>
               {form.currency !== baseCurrency && <Field label="Tasa de cambio"><Input type="number" inputMode="decimal" min="0.000001" step="0.000001" value={form.exchangeRate} onChange={(event) => setForm((current) => ({ ...current, exchangeRate: event.target.value }))} required /></Field>}
               <Field label="Se recibe en"><Select value={form.paymentMethod} onValueChange={(value) => setForm((current) => ({ ...current, paymentMethod: value as typeof current.paymentMethod, bankAccountId: value === 'CASH' ? '' : current.bankAccountId }))}><SelectTrigger aria-label="Medio de desembolso"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CASH">Caja en efectivo</SelectItem><SelectItem value="TRANSFER">Transferencia bancaria</SelectItem><SelectItem value="CHECK">Cheque</SelectItem><SelectItem value="CARD">Tarjeta</SelectItem></SelectContent></Select></Field>
@@ -355,6 +390,16 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
 
             <Field label="Notas"><Input value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Condiciones u observaciones del préstamo" maxLength={2000} /></Field>
             </CardContent>
+          </Card>
+          <Card className="h-fit min-w-0 self-start rounded-2xl border-border/50 p-4 sm:p-5">
+            <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Resumen financiero</p>
+            <div className="mt-4 space-y-3">
+              <div className="flex min-w-0 items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Principal recibido</span><span className="shrink-0 font-semibold tabular-nums">{formatExplicitAmount(asNumber(form.principal), form.currency)}</span></div>
+              <div className="flex min-w-0 items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Interés</span><span className="shrink-0 font-semibold tabular-nums">{formatExplicitAmount(interest, form.currency)}</span></div>
+              <div className="flex min-w-0 items-center justify-between gap-3 border-t border-border/50 pt-3 text-base"><span className="font-bold">Total por pagar</span><span className="shrink-0 font-black tabular-nums text-primary">{formatExplicitAmount(roundCurrencyNumber(asNumber(form.principal) + interest), form.currency)}</span></div>
+              <div className="rounded-xl border border-border/50 bg-muted/20 p-3 text-xs"><p className="font-semibold text-foreground">{form.scheduleEnabled ? 'Plan de pagos' : 'Pago único'}</p><p className="mt-1 text-muted-foreground">{paymentPlanSummary}</p></div>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">El saldo se enviará a Cuentas por Pagar al desembolsar. El interés se reconoce contablemente al registrar cada abono.</p>
+            </div>
           </Card>
         </form>
       </section>}
