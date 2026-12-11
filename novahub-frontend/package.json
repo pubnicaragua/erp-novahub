@@ -90,7 +90,7 @@
     "architecture:check": "depcruise --config .dependency-cruiser.cjs src",
     "architecture:graph": "depcruise --config .dependency-cruiser.cjs --output-type mermaid src",
     "dev": "vite",
-    "lint": "eslint src --max-warnings 0 --cache",
+    "lint": "eslint src --max-warnings 0 --cache --concurrency 4",
     "lint:fix": "eslint src --fix --max-warnings 0 --cache",
     "validate:theme-contrast": "node scripts/validate-theme-contrast.mjs",
     "test:e2e": "playwright test",
