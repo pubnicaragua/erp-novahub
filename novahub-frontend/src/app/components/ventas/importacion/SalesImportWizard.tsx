@@ -59,7 +59,8 @@ import {
   paymentMethodLabel,
   requiresPaymentReference,
 } from "../../../utils/paymentMethods";
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyNumber, formatQuantityNumber, getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { unitAllowsFractions, useProductCatalogOptions } from '../../inventory/ProductCatalogOptions';
 
 const NO_REGISTER = "__no_cash_session__";
 const BATCH_STORAGE_PREFIX = "novahub-sales-import-batch:";
@@ -173,7 +174,7 @@ function statusClass(status?: string) {
 }
 
 function currencyLabel(currency?: string) {
-  return currency === "USD" ? "US$" : "C$";
+  return currency === "USD" ? "$" : "C$";
 }
 
 function InvoiceImportPreviewSection({
@@ -323,6 +324,7 @@ function InvoiceImportDocumentCard({
   confirming: boolean;
   onSourceUpdate: (sourceRowNumber: number, update: InvoiceSourceUpdate) => void;
 }) {
+  const { units: measureUnits } = useProductCatalogOptions();
   const data = document.preview;
   const method = normalizeInvoicePaymentMethod(document.source.paymentMethod);
   const ready = invoiceDocumentReady(document, accountingEnabled);
@@ -335,7 +337,7 @@ function InvoiceImportDocumentCard({
         <span className="text-[11px] text-muted-foreground">{document.lineCount} línea(s)</span>
         <Badge variant="outline" className={statusClass(ready ? "READY" : document.status)}>{statusLabel(ready && document.status === "BLOCKED" ? "READY" : document.status)}</Badge>
         {document.result?.invoiceNumber && <Badge variant="outline" className="font-mono text-[10px]">{document.result.invoiceNumber}</Badge>}
-        {data?.totals?.total !== undefined && <span className="w-full text-right text-sm font-black text-primary sm:w-auto">{currencyLabel(data.currency)} {Number(data.totals.total).toLocaleString("es-NI", { minimumFractionDigits: getCurrencyDecimalPlaces() })}</span>}
+        {data?.totals?.total !== undefined && <span className="w-full text-right text-sm font-black text-primary sm:w-auto">{currencyLabel(data.currency)} {formatCurrencyNumber(data.totals.total, getCurrencyDecimalPlaces())}</span>}
       </summary>
       <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.55fr)]">
         <div className="min-w-0 space-y-3">
@@ -414,8 +416,8 @@ function InvoiceImportDocumentCard({
                           </Select>
                         )}
                       </td>
-                      <td className="p-2">{sourceItem.quantity}</td>
-                      <td className="p-2">{item?.priceMissing ? "Sin precio" : `${currencyLabel(data?.currency)} ${Number(item?.unitPrice || 0).toLocaleString("es-NI", { minimumFractionDigits: getCurrencyDecimalPlaces() })}`}</td>
+                      <td className="p-2">{formatQuantityNumber(sourceItem.quantity, unitAllowsFractions(item?.unit, measureUnits))}</td>
+                      <td className="p-2">{item?.priceMissing ? "Sin precio" : `${currencyLabel(data?.currency)} ${formatCurrencyNumber(item?.unitPrice || 0, getCurrencyDecimalPlaces())}`}</td>
                       <td className="p-2">{Number(sourceItem.discount || 0)}%</td>
                       <td className="p-2">{Number(item?.taxRate || 0)}%</td>
                       <td className="min-w-[190px] p-2">
@@ -432,7 +434,7 @@ function InvoiceImportDocumentCard({
                           </Select>
                         )}
                       </td>
-                      <td className="p-2">{isService || !sourceItem.warehouseName ? "—" : item?.availableStock === undefined ? "Vuelve a validar" : Number(item.availableStock).toLocaleString("es-NI")}</td>
+                      <td className="p-2">{isService || !sourceItem.warehouseName ? "—" : item?.availableStock === undefined ? "Vuelve a validar" : formatQuantityNumber(item.availableStock, unitAllowsFractions(item.unit, measureUnits))}</td>
                     </tr>
                   );
                 })}
@@ -446,7 +448,7 @@ function InvoiceImportDocumentCard({
                 <p className="text-[10px] text-muted-foreground">Se suman al total y al pago; heredan la moneda y no mueven inventario ni llevan IVA propio.</p>
               </div>
               {Number(data?.chargeTotals?.total || 0) > 0 && (
-                <span className="text-xs font-semibold">Total cargos: {currencyLabel(data?.currency)} {Number(data?.chargeTotals?.total).toLocaleString("es-NI", { minimumFractionDigits: getCurrencyDecimalPlaces() })}</span>
+                <span className="text-xs font-semibold">Total cargos: {currencyLabel(data?.currency)} {formatCurrencyNumber(data?.chargeTotals?.total, getCurrencyDecimalPlaces())}</span>
               )}
             </div>
             {(document.source.charges || []).length === 0 ? (
@@ -511,6 +513,7 @@ export function SalesImportWizard({
   onFinished,
 }: SalesImportWizardProps) {
   const salesIntegrationQuery = useSalesIntegrationPolicy();
+  const { units: measureUnits } = useProductCatalogOptions(open);
   const [file, setFile] = useState<File | null>(null);
   const [batch, setBatch] = useState<SalesImportBatch | null>(null);
   const [invoicePreview, setInvoicePreview] =
@@ -1437,10 +1440,7 @@ export function SalesImportWizard({
                         {preview?.totals?.total !== undefined && (
                           <span className="w-full text-right text-sm font-black text-primary sm:w-auto">
                             {currencyLabel(preview.currency)}{" "}
-                            {Number(preview.totals.total).toLocaleString(
-                              "es-NI",
-                              { minimumFractionDigits: getCurrencyDecimalPlaces() },
-                            )}
+                            {formatCurrencyNumber(preview.totals.total, getCurrencyDecimalPlaces())}
                           </span>
                         )}
                       </summary>
@@ -1499,14 +1499,10 @@ export function SalesImportWizard({
                                         ? "Catálogo"
                                         : item.priceListName || "Predeterminada"}
                                     </td>
-                                    <td className="p-2">{item.quantity}</td>
+                                    <td className="p-2">{formatQuantityNumber(item.quantity, unitAllowsFractions(item.unit, measureUnits))}</td>
                                     <td className="p-2">
                                       {currencyLabel(preview.currency)}{" "}
-                                      {Number(
-                                        item.unitPrice || 0,
-                                      ).toLocaleString("es-NI", {
-                                        minimumFractionDigits: getCurrencyDecimalPlaces(),
-                                      })}
+                                      {formatCurrencyNumber(item.unitPrice || 0, getCurrencyDecimalPlaces())}
                                     </td>
                                     <td className="p-2">
                                       {Number(item.discount || 0)}%
@@ -1523,9 +1519,7 @@ export function SalesImportWizard({
                                         ? "—"
                                         : item.availableStock === undefined
                                           ? "No disponible"
-                                          : Number(
-                                              item.availableStock,
-                                            ).toLocaleString("es-NI")}
+                                          : formatQuantityNumber(item.availableStock, unitAllowsFractions(item.unit, measureUnits))}
                                     </td>
                                   </tr>
                                 ))}
@@ -1601,9 +1595,7 @@ export function SalesImportWizard({
                                 >
                                   {match.number} ·{" "}
                                   {currencyLabel(match.currency)}{" "}
-                                  {Number(match.total).toLocaleString("es-NI", {
-                                    minimumFractionDigits: getCurrencyDecimalPlaces(),
-                                  })}
+                                  {formatCurrencyNumber(match.total, getCurrencyDecimalPlaces())}
                                 </p>
                               ))}
                             </div>

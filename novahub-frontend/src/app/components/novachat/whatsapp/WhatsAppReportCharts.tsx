@@ -96,11 +96,11 @@ export function DailyChart({ data, from, to }: { data: WaReport['daily']; from: 
           {ticks.map((t) => (
             <g key={t}>
               <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="currentColor" strokeOpacity={t === 0 ? 0.25 : 0.1} strokeDasharray={t === 0 ? undefined : '3 4'} />
-              <text x={L - 8} y={y(t) + 3} textAnchor="end" fontSize="10" fill="currentColor" fillOpacity="0.55">{nf(t)}</text>
+              <text x={L - 8} y={y(t) + 3} textAnchor="end" fontSize="10" fill="var(--contrast-text)">{nf(t)}</text>
             </g>
           ))}
           {days.map((d, i) => (i % step === 0 || i === days.length - 1) && (
-            <text key={d.day} x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'} fontSize="10" fill="currentColor" fillOpacity="0.55">{dayLabel(d.day)}</text>
+            <text key={d.day} x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'} fontSize="10" fill="var(--contrast-text)">{dayLabel(d.day)}</text>
           ))}
           <path d={area('in')} fill="url(#wa-in)" />
           <path d={area('out')} fill="url(#wa-out)" />
@@ -219,7 +219,7 @@ export function ResponseByHour({ data }: { data: WaReport['responseByHour'] }) {
           const row = rows.find((r) => r.hour === h);
           return (
             <div key={h} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title={row ? `${h}:00 · ${row.conversations} conversaciones nuevas · respuesta ${formatDuration(row.avgSec)}${row.unanswered ? ` · ${row.unanswered} sin responder` : ''}` : `${h}:00 · sin conversaciones nuevas`}>
-              <div className="w-full rounded-t-[4px] transition-opacity group-hover:opacity-75" style={{ height: row && row.avgSec != null ? `${Math.max(4, (row.avgSec / max) * 100)}%` : row ? '4%' : '0%', backgroundColor: color(row?.avgSec ?? null) }} />
+              <div className="w-full rounded-t-[4px] transition-[filter] group-hover:brightness-110" style={{ height: row && row.avgSec != null ? `${Math.max(4, (row.avgSec / max) * 100)}%` : row ? '4%' : '0%', backgroundColor: color(row?.avgSec ?? null) }} />
             </div>
           );
         })}

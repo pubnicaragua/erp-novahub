@@ -1,3 +1,5 @@
+import { formatCurrencyAmount, formatCurrencyNumber, getCurrencyDecimalPlaces } from '../../../utils/currency';
+
 /**
  * Motor de fórmulas de las hojas de cálculo de Organización > Documentos. Sin dependencias ni acceso a React,
  * para poder probarlo aparte. Soporta operadores (+ - * / ^ & % y comparaciones), referencias (A1, $A$1, A1:B5,
@@ -502,12 +504,12 @@ export function formatValue(value: Evaluated, format: NumberFormat = 'general'):
   if (!Number.isFinite(value)) return '#NUM!';
   switch (format) {
     case 'integer': return new Intl.NumberFormat('es-NI', { maximumFractionDigits: 0 }).format(value);
-    case 'usd': return new Intl.NumberFormat('es-NI', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(value);
-    case 'number': return new Intl.NumberFormat('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-    case 'currency': return new Intl.NumberFormat('es-NI', { style: 'currency', currency: 'NIO', currencyDisplay: 'narrowSymbol' }).format(value);
+    case 'usd': return formatCurrencyAmount(value, 'USD', false, getCurrencyDecimalPlaces());
+    case 'number': return formatCurrencyNumber(value);
+    case 'currency': return formatCurrencyAmount(value, 'NIO', false, getCurrencyDecimalPlaces());
     case 'percent': return new Intl.NumberFormat('es-NI', { style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
     case 'date': { const d = new Date(Math.round((value - 25_569) * 86_400_000)); return Number.isNaN(d.getTime()) ? String(value) : new Intl.DateTimeFormat('es-NI', { timeZone: 'UTC', dateStyle: 'short' }).format(d); }
-    default: return new Intl.NumberFormat('es-NI', { maximumFractionDigits: 10, useGrouping: false }).format(value);
+    default: return new Intl.NumberFormat('es-NI', { maximumFractionDigits: 10 }).format(value);
   }
 }
 

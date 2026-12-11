@@ -1162,10 +1162,10 @@ export function FinanceBalanceView({ incomes, expenses, recurringIncomes, recurr
                 <BarChart data={monthlyData} barGap={4} margin={{ top: 12, right: 20, left: 8, bottom: 14 }}>
                   <CartesianGrid strokeDasharray="4 4" stroke={FINANCE_GRID} opacity={0.45} vertical={false} />
                   <XAxis dataKey="month" tick={FINANCE_AXIS_TICK} tickLine={false} axisLine={false} tickMargin={8} />
-                  <YAxis tick={FINANCE_AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v: number) => sym + (Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'K' : v.toFixed(0))} width={64} />
+                  <YAxis tick={FINANCE_AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v: number) => fmtNum(v)} width={100} />
                   <Tooltip content={({active, payload, label}: any) => {
                     if (!active || !payload?.length) return null
-                    return <FinanceTooltipCard active={active} payload={payload} label={label} formatter={(value) => `${sym}${Number(value).toLocaleString(undefined,{minimumFractionDigits:getCurrencyDecimalPlaces(),maximumFractionDigits:getCurrencyDecimalPlaces()})}`} />
+                    return <FinanceTooltipCard active={active} payload={payload} label={label} formatter={(value) => fmtNum(Number(value))} />
                   }} wrapperStyle={FINANCE_TOOLTIP_WRAPPER} cursor={{ fill: 'var(--muted)', fillOpacity: 0.35 }} />
                   <Legend verticalAlign="bottom" height={28} formatter={(value:string) => <span style={{color:'var(--foreground)', fontWeight:600, fontSize:11}}>{value}</span>} />
                   {(viewType !== 'solo-gastos') && <Bar dataKey="ingresos" fill="#10b981" radius={[5,5,0,0]} maxBarSize={32} name="Ingresos" />}
@@ -1192,10 +1192,10 @@ export function FinanceBalanceView({ incomes, expenses, recurringIncomes, recurr
               ) : (
               <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
-                    <Pie data={categoryData} cx="50%" cy="44%" innerRadius="52%" outerRadius="76%" startAngle={90} endAngle={-270} paddingAngle={categoryData.length > 1 ? 2 : 0} dataKey="value">
+                    <Pie data={categoryData} cx="50%" cy="44%" innerRadius="52%" outerRadius="76%" startAngle={90} endAngle={-270} paddingAngle={0} dataKey="value">
                       {categoryData.map((_,i) => <Cell key={i} fill={COLORS[i%COLORS.length]} />)}
                     </Pie>
-                    <Tooltip content={<FinanceTooltipCard formatter={(value) => `${sym}${Number(value).toLocaleString(undefined,{minimumFractionDigits:getCurrencyDecimalPlaces(),maximumFractionDigits:getCurrencyDecimalPlaces()})}`} />} wrapperStyle={FINANCE_TOOLTIP_WRAPPER} />
+                    <Tooltip content={<FinanceTooltipCard formatter={(value) => fmtNum(Number(value))} />} wrapperStyle={FINANCE_TOOLTIP_WRAPPER} />
                     <Legend verticalAlign="bottom" height={36} iconType="circle" formatter={(value: string) => <span style={{ color: 'var(--foreground)', fontSize: 11, fontWeight: 600 }}>{value}</span>} />
                   </PieChart>
                 </ResponsiveContainer>
@@ -1223,11 +1223,11 @@ export function FinanceBalanceView({ incomes, expenses, recurringIncomes, recurr
               <p className="text-xs text-muted-foreground uppercase font-bold">Proyección Recurrente</p>
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-emerald-500/10"><TrendingUp className="size-4 text-emerald-500" /></div>
-                <div><p className="text-sm font-bold">Ingresos Recurrentes</p><p className="text-xs text-muted-foreground">{recIncActive.length} fuentes · {sym}{totalRecInc.toLocaleString(undefined,{maximumFractionDigits:0})}/ciclo</p></div>
+                <div><p className="text-sm font-bold">Ingresos Recurrentes</p><p className="text-xs text-muted-foreground">{recIncActive.length} fuentes · {fmtNum(totalRecInc)}/ciclo</p></div>
               </div>
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-rose-500/10"><TrendingDown className="size-4 text-rose-500" /></div>
-                <div><p className="text-sm font-bold">Gastos Recurrentes</p><p className="text-xs text-muted-foreground">{recExpActive.length} compromisos · {sym}{totalRecExp.toLocaleString(undefined,{maximumFractionDigits:0})}/ciclo</p></div>
+                <div><p className="text-sm font-bold">Gastos Recurrentes</p><p className="text-xs text-muted-foreground">{recExpActive.length} compromisos · {fmtNum(totalRecExp)}/ciclo</p></div>
               </div>
             </div>
           </CardContent>

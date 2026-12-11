@@ -24,6 +24,8 @@ export interface CustomerPortalInventoryVariant {
   id: string;
   sku: string;
   name: string;
+  unit?: string;
+  allowsFractions?: boolean;
   attributes: Array<{ attributeName?: string; name?: string; value?: string }>;
   baseCost: number;
   configuredCost: number;
@@ -40,6 +42,8 @@ export interface CustomerPortalInventoryRow {
   id: string;
   code: string;
   name: string;
+  unit?: string;
+  allowsFractions?: boolean;
   brandId?: string | null;
   brandName?: string | null;
   costPrice: number;

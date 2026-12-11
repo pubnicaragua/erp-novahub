@@ -19,7 +19,7 @@ import { ConfirmDialog } from './ui/ConfirmDialog';
 import { RequiredReasonField } from './ui/RequiredReasonField';
 import { HotelRoomsView } from './hospedaje/HotelRoomsView';
 import { ModuleSubnavigation } from './ui/ModuleSubnavigation';
-import { getCurrencyDecimalPlaces } from '../utils/currency';
+import { formatCurrencyAmount } from '../utils/currency';
 
 type HotelTab = 'calendario' | 'habitaciones' | 'reservas';
 const tabToSubmodule: Record<HotelTab, string> = { calendario: 'calendario-hospedaje', habitaciones: 'habitaciones', reservas: 'reservas' };
@@ -33,7 +33,7 @@ const notifyHotelSaveError = (error: unknown, fallback: string) => {
   if (isDuplicateHotelCodeNotice(error)) toast.info(message);
   else toast.error(message);
 };
-const money = (value: number, currency = 'NIO') => `${currency === 'USD' ? '$' : 'C$'} ${Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+const money = (value: number, currency = 'NIO') => formatCurrencyAmount(value, currency);
 const dateOnly = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const addCalendarDays = (value: string, days: number) => { const date = new Date(`${value}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
 const stayNights = (reservation: HotelReservation) => Math.max(1, Math.round((new Date(`${reservation.checkOut.slice(0, 10)}T00:00:00Z`).getTime() - new Date(`${reservation.checkIn.slice(0, 10)}T00:00:00Z`).getTime()) / 86_400_000));

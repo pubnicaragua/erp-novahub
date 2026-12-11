@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { toast } from '@/app/services/toast';
 import { invoicesService } from '../services/ventas.service';
 import type { Invoice } from '../types';
+import { formatCurrencyAmount, getCurrencySymbol } from './currency';
 
 const OPEN = new Set(['PENDING', 'PARTIAL', 'OVERDUE', 'CREDIT', 'ISSUED', 'SENT', 'UNPAID']);
 const DAY = 86_400_000;
@@ -10,8 +11,8 @@ export type StatementRow = { id: string; date: string; number: string; order: st
 
 const dayOnly = (value?: string | null) => String(value || '').slice(0, 10);
 export const shortDate = (value: string) => { const [y, m, d] = value.split('-'); return d && m && y ? `${d}/${m}/${y}` : value; };
-export const statementMoney = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const currencyName = (code: string) => (code === 'USD' ? 'Dólares' : code === 'NIO' ? 'Córdobas' : code);
+export const statementMoney = (value: number, currency = 'NIO') => formatCurrencyAmount(value, currency);
+export const currencyName = (code: string) => getCurrencySymbol(code);
 
 /** Facturas con saldo de un cliente, con plazo, vencimiento y días de atraso. */
 export async function loadCustomerStatementRows(customerId: string): Promise<StatementRow[]> {
@@ -78,7 +79,7 @@ export function printStatementPdf(customerName: string, customerDoc: string | nu
   const groups = groupStatementByCurrency(rows);
   const money = statementMoney;
   const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-  const body = groups.map(([currency, list]) => `<h3>${esc(currencyName(currency))}</h3><table><thead><tr><th>Fecha</th><th>Factura</th><th>Pedido</th><th>Plazo</th><th>Vencimiento</th><th class="n">Total</th><th class="n">Pagos</th><th class="n">Saldo</th><th class="n">Atraso</th></tr></thead><tbody>${list.map((row) => `<tr><td>${shortDate(row.date)}</td><td>${esc(row.number)}</td><td>${esc(row.order)}</td><td>${row.terms}</td><td>${shortDate(row.due)}</td><td class="n">${money(row.total)}</td><td class="n">${money(row.paid)}</td><td class="n">${money(row.balance)}</td><td class="n">${row.late}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="5"></td><td class="n">${money(sum(list, 'total'))}</td><td class="n">${money(sum(list, 'paid'))}</td><td class="n">${money(sum(list, 'balance'))}</td><td></td></tr></tfoot></table>`).join('');
+  const body = groups.map(([currency, list]) => `<h3>${esc(currencyName(currency))}</h3><table><thead><tr><th>Fecha</th><th>Factura</th><th>Pedido</th><th>Plazo</th><th>Vencimiento</th><th class="n">Total</th><th class="n">Pagos</th><th class="n">Saldo</th><th class="n">Atraso</th></tr></thead><tbody>${list.map((row) => `<tr><td>${shortDate(row.date)}</td><td>${esc(row.number)}</td><td>${esc(row.order)}</td><td>${row.terms}</td><td>${shortDate(row.due)}</td><td class="n">${money(row.total, currency)}</td><td class="n">${money(row.paid, currency)}</td><td class="n">${money(row.balance, currency)}</td><td class="n">${row.late}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="5"></td><td class="n">${money(sum(list, 'total'), currency)}</td><td class="n">${money(sum(list, 'paid'), currency)}</td><td class="n">${money(sum(list, 'balance'), currency)}</td><td></td></tr></tfoot></table>`).join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Estado de cuenta</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h2{margin:0}h3{margin:18px 0 6px}table{width:100%;border-collapse:collapse}th,td{padding:3px 6px;text-align:left}th{border-bottom:1px solid #000}.n{text-align:right}tfoot td{border-top:1px solid #000;font-weight:bold}</style></head><body><h2>${esc(title)}</h2><div>Corte al ${shortDate(new Date().toISOString().slice(0, 10))}</div>${body}</body></html>`;
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
@@ -124,11 +125,10 @@ export async function loadCustomerBilling(customerId: string): Promise<BillingRo
     .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
 }
 
-const symbol = (currency: string) => (currency === 'USD' ? '$' : 'C$');
 const totalsText = (rows: BillingRow[], key: 'total' | 'paid' | 'balance') => {
   const byCurrency = new Map<string, number>();
   rows.forEach((row) => byCurrency.set(row.currency, (byCurrency.get(row.currency) || 0) + row[key]));
-  return [...byCurrency.entries()].map(([currency, amount]) => `${symbol(currency)} ${statementMoney(amount)}`).join(' · ') || '—';
+  return [...byCurrency.entries()].map(([currency, amount]) => statementMoney(amount, currency)).join(' · ') || '—';
 };
 
 /** PDF profesional: por cliente, lo facturado, lo pagado y lo pendiente con su factura y remisión. */
@@ -148,12 +148,12 @@ export async function downloadReceivablesPdf(input: { customers: ReceivablesCust
   const overdue = pending.filter((row) => row.late > 0);
   const sections = withData.flatMap(({ customer, rows }) => groupStatementByCurrency(rows).map(([currency, list]) => ({
     id: `${customer.id}-${currency}`,
-    title: `${customer.name}${customer.doc ? ` · ${customer.doc}` : ''} — ${currencyName(currency)} · Facturado ${symbol(currency)} ${statementMoney(sum(list, 'total'))} · Pendiente ${symbol(currency)} ${statementMoney(sum(list, 'balance'))}`,
+    title: `${customer.name}${customer.doc ? ` · ${customer.doc}` : ''} — ${currencyName(currency)} · Facturado ${statementMoney(sum(list, 'total'), currency)} · Pendiente ${statementMoney(sum(list, 'balance'), currency)}`,
     headers: ['Fecha', 'Factura', 'Remisión', 'Pedido', 'Vence', 'Estado', 'Facturado', 'Pagado', 'Saldo', 'Atraso (días)'],
     widths: [8, 15, 13, 8, 8, 10, 11, 11, 11, 5],
     rows: [
-      ...list.map((row) => [shortDate(row.date), row.number, row.remisions, row.order, shortDate(row.due), row.status, statementMoney(row.total), statementMoney(row.paid), statementMoney(row.balance), row.late || '']),
-      ['', '', '', '', '', 'TOTAL', statementMoney(sum(list, 'total')), statementMoney(sum(list, 'paid')), statementMoney(sum(list, 'balance')), ''],
+      ...list.map((row) => [shortDate(row.date), row.number, row.remisions, row.order, shortDate(row.due), row.status, statementMoney(row.total, currency), statementMoney(row.paid, currency), statementMoney(row.balance, currency), row.late || '']),
+      ['', '', '', '', '', 'TOTAL', statementMoney(sum(list, 'total'), currency), statementMoney(sum(list, 'paid'), currency), statementMoney(sum(list, 'balance'), currency), ''],
     ],
   })));
   const customerName = withData.length === 1 ? withData[0].customer.name : 'clientes';

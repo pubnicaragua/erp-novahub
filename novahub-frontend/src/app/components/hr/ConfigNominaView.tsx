@@ -19,7 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { HRViewTutorial } from './HRViewTutorial';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { useNotificationDomainRefresh } from '../../hooks/useNotificationDomainRefresh';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, formatCurrencyNumber } from '../../utils/currency';
 
 interface PayrollConfigData {
   id?: string;
@@ -215,7 +215,7 @@ export function ConfigNominaView() {
 
   const sim = calculateSimulation();
 
-  const formatC = (v: number) => `C$ ${v.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+  const formatC = (v: number) => formatCurrencyAmount(v, 'NIO');
 
   if (loading) {
     return (
@@ -323,11 +323,11 @@ export function ConfigNominaView() {
                         </thead>
                         <tbody>
                           {[
-                            { label: `0.01 – ${config.irTramo1Limite.toLocaleString()}`, base: '0', pctKey: 'irTramo1Pct', baseKey: null, limiteKey: 'irTramo1Limite', exento: true },
-                            { label: `${config.irTramo1Limite.toLocaleString()} – ${config.irTramo2Limite.toLocaleString()}`, base: config.irTramo2Base, pctKey: 'irTramo2Pct', baseKey: 'irTramo2Base', limiteKey: 'irTramo2Limite' },
-                            { label: `${config.irTramo2Limite.toLocaleString()} – ${config.irTramo3Limite.toLocaleString()}`, base: config.irTramo3Base, pctKey: 'irTramo3Pct', baseKey: 'irTramo3Base', limiteKey: 'irTramo3Limite' },
-                            { label: `${config.irTramo3Limite.toLocaleString()} – ${config.irTramo4Limite.toLocaleString()}`, base: config.irTramo4Base, pctKey: 'irTramo4Pct', baseKey: 'irTramo4Base', limiteKey: 'irTramo4Limite' },
-                            { label: `${config.irTramo4Limite.toLocaleString()}+`, base: config.irTramo5Base, pctKey: 'irTramo5Pct', baseKey: 'irTramo5Base', limiteKey: null },
+                            { label: `0.01 – ${formatCurrencyNumber(config.irTramo1Limite)}`, base: '0', pctKey: 'irTramo1Pct', baseKey: null, limiteKey: 'irTramo1Limite', exento: true },
+                            { label: `${formatCurrencyNumber(config.irTramo1Limite)} – ${formatCurrencyNumber(config.irTramo2Limite)}`, base: config.irTramo2Base, pctKey: 'irTramo2Pct', baseKey: 'irTramo2Base', limiteKey: 'irTramo2Limite' },
+                            { label: `${formatCurrencyNumber(config.irTramo2Limite)} – ${formatCurrencyNumber(config.irTramo3Limite)}`, base: config.irTramo3Base, pctKey: 'irTramo3Pct', baseKey: 'irTramo3Base', limiteKey: 'irTramo3Limite' },
+                            { label: `${formatCurrencyNumber(config.irTramo3Limite)} – ${formatCurrencyNumber(config.irTramo4Limite)}`, base: config.irTramo4Base, pctKey: 'irTramo4Pct', baseKey: 'irTramo4Base', limiteKey: 'irTramo4Limite' },
+                            { label: `${formatCurrencyNumber(config.irTramo4Limite)}+`, base: config.irTramo5Base, pctKey: 'irTramo5Pct', baseKey: 'irTramo5Base', limiteKey: null },
                           ].map((row, i) => (
                             <tr key={i} className="border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
                               <td className="p-3 font-medium text-xs">{row.label}</td>

@@ -12,7 +12,8 @@ import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { TrendingUp, ShoppingCart, ArrowUpRight, Activity, Scale, BarChart3, PieChart as PieChartIcon, Users, Eye, Clock, DollarSign, Percent, CalendarDays, AlertTriangle, Package, CreditCard, Receipt, Info } from 'lucide-react';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, formatQuantityNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 import type { ReportExportRef, ReportProps } from './types';
 import { useTenantQuery, fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, finalizeExcelKpiRows, fitExcelImageDimensions, getBase64Image, prepareExcelCanvasClone, prepareExcelKpiColumns, sanitizeHtml2CanvasOklch, shouldIgnoreExcelCanvasElement } from '../../utils/reportExportUtils';
@@ -21,6 +22,7 @@ import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfi
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
+import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const DAY_MS = 86400000;
@@ -68,6 +70,7 @@ interface CustomerRow {
 interface ProductRow {
   name: string;
   qty: number;
+  allowsFractions: boolean;
   revenue: number;
   profit: number;
   margin: number | null;
@@ -206,11 +209,11 @@ function getBucketMode(days: number): BucketMode {
 
 const DARK_TOOLTIP = {
   borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(12,14,20,0.97)',
+  border: '1px solid var(--border)',
+  background: 'var(--popover)',
   fontSize: 12,
-  color: '#f4f4f5',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+  color: 'var(--contrast-text)',
+  boxShadow: '0 10px 30px color-mix(in srgb, var(--contrast-text) 16%, transparent)',
   padding: '10px 12px',
 } as const;
 
@@ -221,8 +224,9 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
   const { themeConfig } = useTheme();
   const { canPerform } = useAuth();
   const canViewSales = canPerform('REPORTS_SALES', 'view');
+  const { units: measureUnits } = useProductCatalogOptions(canPerform('SALES', 'view'));
   const reportCurrency = displayMode === 'ORIGINAL' ? baseCurrency : displayCurrency;
-  const currencySymbol = reportCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(reportCurrency);
   const formatConvertedAmount = (amount: number, sourceCurrency?: string, sourceExchangeRate?: number) =>
     formatAmountBySource(amount, sourceCurrency === 'NIO' ? baseCurrency : sourceCurrency, sourceExchangeRate);
   const [comparison, setComparison] = useState<'anterior' | 'anio-anterior'>('anterior');
@@ -255,11 +259,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
     const num = Number(v);
     if (!Number.isFinite(num)) return `${currencySymbol}0`;
     const converted = toBaseAmount(num, baseCurrency);
-    if (!Number.isFinite(converted)) return `${currencySymbol}0`;
-    const abs = Math.abs(converted);
-    if (abs >= 1_000_000) return `${currencySymbol}${(converted / 1_000_000).toLocaleString('es-NI', { maximumFractionDigits: 1 })} millones`;
-    if (abs >= 1_000) return `${currencySymbol}${(converted / 1_000).toLocaleString('es-NI', { maximumFractionDigits: 1 })} mil`;
-    return `${currencySymbol}${converted.toLocaleString('es-NI', { maximumFractionDigits: 0 })}`;
+    return `${currencySymbol} ${formatCurrencyNumber(converted)}`;
   };
 
   const { start: currentStart, prevStart, prevEnd, durationDays } = useMemo(() => getRangeDates(dateRange), [dateRange]);
@@ -566,13 +566,15 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
   }, [fInvAll, exchangeRate]);
 
   const catComposition = useMemo(() => {
-    const catMap: Record<string, { value: number; unidades: number; productos: Set<string> }> = {};
+    const catMap: Record<string, { value: number; unidades: number; allowsFractions: boolean; productos: Set<string> }> = {};
     let allUncategorized = true;
     fInv.forEach(inv => {
       (inv.items || []).forEach((item: any) => {
         const cat = item.product?.category?.name || item.category || 'Sin categoría';
         const val = toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
-        if (!catMap[cat]) catMap[cat] = { value: 0, unidades: 0, productos: new Set() };
+        const allowsFractions = unitAllowsFractions(item.product?.unit || item.product?.details?.unit || item.unit, measureUnits);
+        if (!catMap[cat]) catMap[cat] = { value: 0, unidades: 0, allowsFractions, productos: new Set() };
+        else catMap[cat].allowsFractions = catMap[cat].allowsFractions && allowsFractions;
         catMap[cat].value += val;
         catMap[cat].unidades += Number(item.quantity || 0);
         catMap[cat].productos.add(item.product?.name || item.description || 'Producto');
@@ -580,15 +582,15 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
       });
     });
     const entries = Object.entries(catMap)
-      .map(([name, v]) => ({ name, value: v.value, unidades: v.unidades, productos: v.productos.size }))
+      .map(([name, v]) => ({ name, value: v.value, unidades: v.unidades, allowsFractions: v.allowsFractions, productos: v.productos.size }))
       .sort((a, b) => b.value - a.value);
     const valid = entries.filter(e => e.name !== 'Sin categoría');
     const top = entries.slice(0, 6);
     const rest = entries.slice(6);
-    if (rest.length > 0) top.push({ name: 'Otras categorías', value: rest.reduce((a, r) => a + r.value, 0), unidades: rest.reduce((a, r) => a + r.unidades, 0), productos: rest.reduce((a, r) => a + r.productos, 0) });
+    if (rest.length > 0) top.push({ name: 'Otras categorías', value: rest.reduce((a, r) => a + r.value, 0), unidades: rest.reduce((a, r) => a + r.unidades, 0), allowsFractions: rest.every((row) => row.allowsFractions), productos: rest.reduce((a, r) => a + r.productos, 0) });
     const catTotal = entries.reduce((a, e) => a + e.value, 0);
     return { data: top, validCount: valid.length, onlyUncategorized: entries.length > 0 && allUncategorized, hasData: entries.length > 0, total: catTotal };
-  }, [fInv, exchangeRate]);
+  }, [fInv, exchangeRate, measureUnits]);
 
   const cxcAging = useMemo(() => {
     const pend = fInv.filter(i => String(i.status || '').toUpperCase() !== 'PAID');
@@ -640,7 +642,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
     list.sort((a, b) => b.ventas - a.ventas);
     const top5Share = list.slice(0, 5).reduce((a, c) => a + c.ventas, 0);
     return { list, top5Share: customerTotal > 0 ? (top5Share / customerTotal) * 100 : 0 };
-  }, [fInv, pInv, exchangeRate]);
+  }, [fInv, pInv, exchangeRate, measureUnits]);
 
   const topProducts = useMemo(() => {
     const map = new Map<string, ProductRow>();
@@ -654,11 +656,14 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
         // El costo unitario ya está en la moneda base; solo la venta viene en
         // la moneda original de la factura.
         const cost = unitCost * q;
-        const row = map.get(name) || { name, qty: 0, revenue: 0, profit: 0, margin: null, priceAvg: 0, trendPct: null };
-        row.qty += q;
-        row.revenue += rev;
-        row.profit += rev - cost;
-        map.set(name, row);
+        const allowsFractions = unitAllowsFractions(item.product?.unit || item.product?.details?.unit || item.unit, measureUnits);
+        const row = map.get(name);
+        if (row) row.allowsFractions = row.allowsFractions && allowsFractions;
+        const current = row || { name, qty: 0, allowsFractions, revenue: 0, profit: 0, margin: null, priceAvg: 0, trendPct: null };
+        current.qty += q;
+        current.revenue += rev;
+        current.profit += rev - cost;
+        map.set(name, current);
       });
     });
     const prevMap = new Map<string, number>();
@@ -679,49 +684,55 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
       p.trendPct = prev > 0 ? ((p.revenue - prev) / prev) * 100 : null;
     });
     return { list, prodTotal };
-  }, [fInv, pInv, exchangeRate]);
+  }, [fInv, pInv, exchangeRate, measureUnits]);
 
   const sortKey = productMetric === 'qty' ? 'qty' : productMetric === 'profit' ? 'profit' : 'revenue';
   const visibleProducts = useMemo(() => [...topProducts.list].sort((a, b) => (b[sortKey] as number) - (a[sortKey] as number)), [topProducts.list, sortKey]);
 
   const missingCostProducts = useMemo(() => {
-    const map = new Map<string, { name: string; qty: number; revenue: number }>();
+    const map = new Map<string, { name: string; qty: number; revenue: number; allowsFractions: boolean }>();
     fInv.forEach(inv => {
       (inv.items || []).forEach((item: any) => {
         if (!isInventorySalesItem(item)) return;
         const cost = getSalesItemCost(item);
         if (cost !== null && cost > 0) return;
         const name = item.product?.name || item.description || 'Producto';
-        const row = map.get(name) || { name, qty: 0, revenue: 0 };
-        row.qty += Number(item.quantity || 0);
-        row.revenue += toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
-        map.set(name, row);
+        const allowsFractions = unitAllowsFractions(item.product?.unit || item.product?.details?.unit || item.unit, measureUnits);
+        const row = map.get(name);
+        if (row) row.allowsFractions = row.allowsFractions && allowsFractions;
+        const current = row || { name, qty: 0, revenue: 0, allowsFractions };
+        current.qty += Number(item.quantity || 0);
+        current.revenue += toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
+        map.set(name, current);
       });
     });
     return Array.from(map.values()).sort((a, b) => b.qty - a.qty);
-  }, [fInv, exchangeRate]);
+  }, [fInv, exchangeRate, measureUnits]);
 
   const uncategorizedProducts = useMemo(() => {
-    const map = new Map<string, { name: string; qty: number; revenue: number }>();
+    const map = new Map<string, { name: string; qty: number; revenue: number; allowsFractions: boolean }>();
     fInv.forEach(inv => {
       (inv.items || []).forEach((item: any) => {
         const cat = item.product?.category?.name || item.category || 'Sin categoría';
         if (cat !== 'Sin categoría') return;
         const name = item.product?.name || item.description || 'Producto';
-        const row = map.get(name) || { name, qty: 0, revenue: 0 };
-        row.qty += Number(item.quantity || 0);
-        row.revenue += toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
-        map.set(name, row);
+        const allowsFractions = unitAllowsFractions(item.product?.unit || item.product?.details?.unit || item.unit, measureUnits);
+        const row = map.get(name);
+        if (row) row.allowsFractions = row.allowsFractions && allowsFractions;
+        const current = row || { name, qty: 0, revenue: 0, allowsFractions };
+        current.qty += Number(item.quantity || 0);
+        current.revenue += toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
+        map.set(name, current);
       });
     });
     return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue);
-  }, [fInv, exchangeRate]);
+  }, [fInv, exchangeRate, measureUnits]);
 
   const sortedInvoices = useMemo(() => [...fInv].sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()), [fInv]);
   const sortedPending = useMemo(() => fInv.filter(i => String(i.status || '').toUpperCase() !== 'PAID').sort((a, b) => new Date(a.dueDate || a.date).getTime() - new Date(b.dueDate || b.date).getTime()), [fInv]);
 
   useImperativeHandle(ref, () => ({
-    exportPDF: async (format) => {
+    exportPDF: async (format, contentMode: ReportPdfContentMode = 'tables') => {
       try {
         toast.info("Generando PDF (Ventas), por favor espere...");
         const pdfSettings = await getPdfDesignSettings('reportes.sales');
@@ -752,7 +763,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
 
         const now = new Date();
         doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(120, 120, 120);
-        const currencyLabel = displayMode === 'ORIGINAL' ? `Original por operación · totales en ${baseCurrency}` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `Original por operación · totales en ${getCurrencySymbol(baseCurrency)}` : currencySymbol;
         doc.text(`Generado: ${now.toLocaleDateString('es-NI')} ${now.toLocaleTimeString('es-NI')}  |  Período: ${rangeLabel}  |  Moneda: ${currencyLabel}`, pageWidth / 2, currentY, { align: 'center' });
         currentY += 5;
         currentY = drawReportBrandMeta({ doc, settings: pdfSettings, pageWidth, contentWidth, currentY });
@@ -775,6 +786,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
         currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: kpiColumns, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _colorRGB: number[]) => {
+          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
           currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
@@ -788,7 +800,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
         ] : [['Proyección', 'N/D', 'Seleccione un período con duración definida']], [16, 185, 129]);
 
         renderSection('Distribución de Ventas por Categoría', ['Categoría', 'Ventas netas', 'Participación', 'Unidades', 'Productos'], catComposition.data.map(category => [
-          category.name, money(category.value), percent(catComposition.total > 0 ? (category.value / catComposition.total) * 100 : 0), category.unidades, category.productos,
+          category.name, money(category.value), percent(catComposition.total > 0 ? (category.value / catComposition.total) * 100 : 0), formatQuantityNumber(category.unidades, category.allowsFractions), category.productos,
         ]), [59, 130, 246]);
 
         renderSection('Evolución de Ventas', ['Período', 'Ventas netas', 'Cobros totales', 'Cobros del período', 'Acumulado'], serie.points.slice(-24).map(point => [
@@ -820,13 +832,24 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
         ]), [59, 130, 246]);
 
         renderSection('Productos con Mayor Contribución', ['Producto', 'Ventas netas', 'Unidades', 'Utilidad', 'Margen'], visibleProducts.slice(0, 8).map(product => [
-          product.name, money(product.revenue), product.qty, money(product.profit), product.margin === null ? 'N/D' : percent(product.margin),
+          product.name, money(product.revenue), formatQuantityNumber(product.qty, product.allowsFractions), money(product.profit), product.margin === null ? 'N/D' : percent(product.margin),
         ]), [168, 85, 247]);
+
+        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'sales-chart-projection', title: 'Proyección de cierre de ventas', type: 'area' },
+          { id: 'sales-chart-pie', title: 'Distribución de ventas por categoría', type: 'donut' },
+          { id: 'sales-chart-trend', title: 'Evolución de ventas y antigüedad de CxC', type: 'area' },
+          { id: 'sales-chart-bar', title: 'Ventas facturadas y cobros recibidos', type: 'bar' },
+        ]);
 
         const configured = await generateConfiguredReportSectionsPDF({
           format,
+          contentMode,
           targetKey: 'reportes.sales', title: 'Reporte de Ventas', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections, kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })), fileName: buildReportDownloadFileName(['reporte_ventas'], 'pdf', dateRange), periodLabel: rangeLabel,
+          sections: reportSections,
+          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          charts: chartSnapshots,
+          fileName: buildReportDownloadFileName(['reporte_ventas'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
         if (configured) { toast.success("PDF generado exitosamente"); return; }
 
@@ -848,7 +871,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
         const companyName = themeConfig.tenantName || 'Mi Empresa';
         const logoUrl = getPdfTemplateLogo(pdfSettings, themeConfig.logo, 'reportes.sales');
         const primaryHex = (themeConfig.colors.primary || '#10b981').replace('#', '');
-        const currencyLabel = displayMode === 'ORIGINAL' ? `${baseCurrency} · totales agregados en moneda base` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `${getCurrencySymbol(baseCurrency)} · totales agregados en moneda base` : currencySymbol;
 
         const ws = wb.addWorksheet('Reporte de Ventas');
         ws.getColumn(1).width = 8; ws.getColumn(2).width = 35; ws.getColumn(3).width = 25; ws.getColumn(4).width = 25;
@@ -874,7 +897,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
 
         ws.mergeCells(`A${currentRow}:E${currentRow}`);
         const cellCurrency = ws.getCell(`A${currentRow}`);
-        cellCurrency.value = `Moneda: ${currencyLabel} (${currencySymbol})  |  Período: ${rangeLabel}  |  ${new Date().toLocaleDateString('es-NI')}`;
+        cellCurrency.value = `Moneda: ${currencyLabel}  |  Período: ${rangeLabel}  |  ${new Date().toLocaleDateString('es-NI')}`;
         cellCurrency.font = { size: 10, italic: true, color: { argb: 'FF888888' } }; cellCurrency.alignment = { horizontal: 'center' }; currentRow += 2;
 
         const kpis = [
@@ -1068,7 +1091,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                       <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11, fontWeight: 600 }} />
                       <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={(v) => fmtShort(v)} />
                       <Tooltip contentStyle={DARK_TOOLTIP} formatter={(v: any) => [v === null || v === undefined ? '—' : formatConvertedAmount(Number(v), 'NIO'), 'Acumulado']} labelFormatter={() => `Período: ${rangeLabel}`} cursor={{ stroke: 'rgba(148,163,184,0.4)', strokeDasharray: '4 4' }} />
-                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'hsl(var(--foreground))' }} />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
                       {projection.estCount > 0 && <ReferenceLine x={projection.data[Math.max(0, projection.data.length - projection.estCount - 1)]?.label} stroke="#f59e0b" strokeDasharray="6 3" label={{ value: 'Proyección', position: 'top', style: { fontSize: '10px', fill: '#f59e0b', fontWeight: 700 } }} />}
                       <Line type="monotone" dataKey="acumulado" name="Venta acumulada real" stroke="#3b82f6" strokeWidth={3} dot={{ r: 3.5, fill: '#3b82f6' }} connectNulls />
                       <Line type="monotone" dataKey="cierre" name="Proyección de cierre" stroke="#f59e0b" strokeWidth={3} strokeDasharray="6 3" dot={{ r: 3.5, fill: '#f59e0b' }} connectNulls />
@@ -1130,7 +1153,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                       data={catComposition.data}
                       innerRadius={60}
                       outerRadius={90}
-                      paddingAngle={4}
+                      paddingAngle={0}
                       dataKey="value"
                       nameKey="name"
                     >
@@ -1139,7 +1162,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                       ))}
                     </Pie>
                     <Tooltip
-                      contentStyle={{ ...DARK_TOOLTIP, backgroundColor: '#0c0e14' }}
+                      contentStyle={DARK_TOOLTIP}
                       labelStyle={{ color: '#f4f4f5', fontWeight: 700 }}
                       itemStyle={{ color: '#f4f4f5' }}
                       formatter={(v: number, name: string, item: any) => {
@@ -1148,7 +1171,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                         const categoryIndex = catComposition.data.findIndex((category) => category.name === String(name));
                         const categoryColor = item?.color || SALES_CATEGORY_COLORS[Math.max(0, categoryIndex) % SALES_CATEGORY_COLORS.length];
                         const unitsValue = Number(raw?.unidades);
-                        const units = Number.isFinite(unitsValue) ? Math.round(unitsValue).toLocaleString('es-NI') : '0';
+                        const units = Number.isFinite(unitsValue) ? formatQuantityNumber(unitsValue, raw?.allowsFractions) : '0';
                         return [
                           <span key="v" style={{ color: '#f4f4f5' }}>
                             {formatConvertedAmount(Number(v), 'NIO')} · Participación: {pct}%<br />
@@ -1159,7 +1182,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                       }}
                       cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                     />
-                    <Legend verticalAlign="bottom" height={36} formatter={(value: string) => <span style={{ color: 'hsl(var(--foreground))', fontSize: 11 }}>{value}</span>} />
+                    <Legend verticalAlign="bottom" height={36} formatter={(value: string) => <span style={{ color: 'var(--contrast-text)', fontSize: 11 }}>{value}</span>} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -1173,7 +1196,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                       <span className="min-w-0 break-words font-bold">{category.name}</span>
                     </div>
                     <p className="mt-1 break-words font-black">{formatConvertedAmount(category.value, 'NIO')} · {catComposition.total > 0 ? ((category.value / catComposition.total) * 100).toFixed(1) : '0.0'}%</p>
-                    <p className="text-muted-foreground">{Math.round(category.unidades).toLocaleString('es-NI')} unidades · {category.productos} productos</p>
+                    <p className="text-muted-foreground">{formatQuantityNumber(category.unidades, category.allowsFractions)} unidades · {category.productos.toLocaleString('es-NI')} productos</p>
                   </div>
                 ))}
               </div>
@@ -1219,7 +1242,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                         }}
                         labelFormatter={(l: any) => `${l} · ${rangeLabel}`}
                       />
-                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'hsl(var(--foreground))' }} />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
                       <Bar dataKey="ventas" name="Ventas netas" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={26} />
                       <Line type="monotone" dataKey="acumulado" name="Acumulado" stroke="#10b981" strokeWidth={2.5} dot={false} />
                     </ComposedChart>
@@ -1288,7 +1311,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                     }}
                     labelFormatter={(l: any) => `${l} · ${rangeLabel}`}
                   />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'hsl(var(--foreground))' }} />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
                   <Bar dataKey="ventas" name="Ventas netas facturadas" fill="#3b82f6" radius={[6, 6, 0, 0]}>
                     <LabelList dataKey="ventas" position="top" formatter={(v: any) => Number(v) > 0 ? fmtShort(Number(v)) : ''} style={{ fontSize: 8, fill: '#3b82f6', fontWeight: 700 }} />
                   </Bar>
@@ -1483,10 +1506,10 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                         <p className="text-sm font-bold truncate">{p.name}</p>
                         <p className="text-[10px] text-muted-foreground truncate">
                           {productMetric === 'qty'
-                            ? `${p.qty} unidades · ${formatConvertedAmount(p.revenue, 'NIO')} · precio promedio ${formatConvertedAmount(p.priceAvg, 'NIO')}`
+                            ? `${formatQuantityNumber(p.qty, p.allowsFractions)} unidades · ${formatConvertedAmount(p.revenue, 'NIO')} · precio promedio ${formatConvertedAmount(p.priceAvg, 'NIO')}`
                             : productMetric === 'profit'
                             ? `Utilidad bruta: ${formatConvertedAmount(p.profit, 'NIO')} · margen ${p.margin === null ? 'N/D' : `${p.margin.toFixed(1)}%`}`
-                            : `${formatConvertedAmount(p.revenue, 'NIO')} · ${p.qty} unidades · participación ${topProducts.prodTotal > 0 ? ((p.revenue / topProducts.prodTotal) * 100).toFixed(1) : '0.0'}%`}
+                            : `${formatConvertedAmount(p.revenue, 'NIO')} · ${formatQuantityNumber(p.qty, p.allowsFractions)} unidades · participación ${topProducts.prodTotal > 0 ? ((p.revenue / topProducts.prodTotal) * 100).toFixed(1) : '0.0'}%`}
                         </p>
                       </div>
                     </div>
@@ -1497,7 +1520,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                         </span>
                       )}
                       <span className="text-xs font-black text-purple-500">
-                        {productMetric === 'qty' ? `${p.qty} uds.` : productMetric === 'profit' ? formatConvertedAmount(p.profit, 'NIO') : formatConvertedAmount(p.revenue, 'NIO')}
+                        {productMetric === 'qty' ? `${formatQuantityNumber(p.qty, p.allowsFractions)} uds.` : productMetric === 'profit' ? formatConvertedAmount(p.profit, 'NIO') : formatConvertedAmount(p.revenue, 'NIO')}
                       </span>
                       <Eye className="size-4 text-purple-400 shrink-0 opacity-50" />
                     </div>
@@ -1609,7 +1632,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                     <div key={p.name} className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-muted/30">
                       <p className="text-xs font-bold truncate">{p.name}</p>
                       <div className="text-right shrink-0">
-                        <p className="text-xs font-black">{p.qty} unidades</p>
+                        <p className="text-xs font-black">{formatQuantityNumber(p.qty, p.allowsFractions)} unidades</p>
                         <p className="text-[10px] text-muted-foreground">{formatConvertedAmount(p.revenue, 'NIO')}</p>
                       </div>
                     </div>
@@ -1668,7 +1691,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                   <div className="min-w-0">
                     <p className="text-xs font-bold truncate">#{idx + 1} {p.name}</p>
                     <p className="text-[10px] text-muted-foreground">
-                      {productMetric === 'qty' ? `${p.qty} unidades` : productMetric === 'profit' ? `Utilidad: ${formatConvertedAmount(p.profit, 'NIO')} · margen ${p.margin === null ? 'N/D' : `${p.margin.toFixed(1)}%`}` : `${p.qty} unidades · participación ${topProducts.prodTotal > 0 ? ((p.revenue / topProducts.prodTotal) * 100).toFixed(1) : '0.0'}%`}
+                      {productMetric === 'qty' ? `${formatQuantityNumber(p.qty, p.allowsFractions)} unidades` : productMetric === 'profit' ? `Utilidad: ${formatConvertedAmount(p.profit, 'NIO')} · margen ${p.margin === null ? 'N/D' : `${p.margin.toFixed(1)}%`}` : `${formatQuantityNumber(p.qty, p.allowsFractions)} unidades · participación ${topProducts.prodTotal > 0 ? ((p.revenue / topProducts.prodTotal) * 100).toFixed(1) : '0.0'}%`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1689,7 +1712,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                   <div key={p.name} className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-muted/30">
                     <p className="text-xs font-bold truncate">{p.name}</p>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-black">{p.qty} unidades</p>
+                      <p className="text-xs font-black">{formatQuantityNumber(p.qty, p.allowsFractions)} unidades</p>
                       <p className="text-[10px] text-muted-foreground">{formatConvertedAmount(p.revenue, 'NIO')}</p>
                     </div>
                   </div>
@@ -1702,14 +1725,17 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
             const c = modal.data;
             const invs = fInv.filter(i => (i.customer?.name || i.customerName || 'Consumidor Final') === c.name);
             const cobros = fPay.filter(p => (p.customer?.name || p.customerName || 'Consumidor Final') === c.name);
-            const prodMap = new Map<string, { name: string; qty: number; revenue: number }>();
+            const prodMap = new Map<string, { name: string; qty: number; revenue: number; allowsFractions: boolean }>();
             invs.forEach(inv => {
               (inv.items || []).forEach((item: any) => {
                 const name = item.product?.name || item.description || 'Producto';
-                const row = prodMap.get(name) || { name, qty: 0, revenue: 0 };
-                row.qty += Number(item.quantity || 0);
-                row.revenue += toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
-                prodMap.set(name, row);
+                const allowsFractions = unitAllowsFractions(item.product?.unit || item.product?.details?.unit || item.unit, measureUnits);
+                const row = prodMap.get(name);
+                if (row) row.allowsFractions = row.allowsFractions && allowsFractions;
+                const current = row || { name, qty: 0, revenue: 0, allowsFractions };
+                current.qty += Number(item.quantity || 0);
+                current.revenue += toNioAmt(Number((item.total ?? item.unitPrice * (item.quantity || 1)) || 0), inv.currency, inv.exchangeRate);
+                prodMap.set(name, current);
               });
             });
             const cobrosTotal = cobros.reduce((a, p) => a + toNioAmt(p.amount, p.currency, p.exchangeRate), 0);
@@ -1745,7 +1771,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                       {Array.from(prodMap.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 10).map(p => (
                         <div key={p.name} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-muted/30">
                           <p className="text-xs font-bold truncate">{p.name}</p>
-                          <p className="text-xs font-black shrink-0">{p.qty} uds · {formatConvertedAmount(p.revenue, 'NIO')}</p>
+                          <p className="text-xs font-black shrink-0">{formatQuantityNumber(p.qty, p.allowsFractions)} uds · {formatConvertedAmount(p.revenue, 'NIO')}</p>
                         </div>
                       ))}
                     </div>
@@ -1767,7 +1793,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/10 text-center">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Unidades</p>
-                    <p className="text-xl font-black text-emerald-500">{qty}</p>
+                    <p className="text-xl font-black text-emerald-500">{formatQuantityNumber(qty, p.allowsFractions)}</p>
                   </div>
                   <div className="p-3 rounded-lg bg-blue-500/5 border border-blue-500/10 text-center">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Ingresos</p>

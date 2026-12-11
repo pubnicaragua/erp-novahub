@@ -19,10 +19,12 @@ import { customersService } from '../../services/ventas.service';
 import { referralCommissionsService, type ReferralRow, type ReferralRule } from '../../services/referral-commissions.service';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const day = (value: string) => String(value).slice(0, 10).split('-').reverse().join('/');
-const num = (value: number) => value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (value: number) => `${Math.round(value * 10000) / 100} %`;
 
 /** Comisiones de quienes refirieron clientes (cantidad × tarifa, menos retención). Solo para empresas con las funciones de DINICO. */
@@ -34,6 +36,10 @@ export function ReferralCommissionsReport() {
 
 function ReferralCommissionsPanel() {
   const { canPerform } = useAuth();
+  const { baseCurrency } = useCurrency();
+  const { units } = useProductCatalogOptions();
+  const quantity = (value: number, unit?: string) => formatQuantityNumber(value, unitAllowsFractions(unit, units));
+  const commissionMoney = (value: number) => formatCurrencyAmount(value, baseCurrency);
   const today = new Date();
   const [from, setFrom] = useState(isoDay(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(isoDay(today));
@@ -58,7 +64,7 @@ function ReferralCommissionsPanel() {
   const printReport = () => printContent(generateTableHtml({
     title: 'Comisiones por referido',
     columns: [{ key: 'a', label: 'Quien recibe' }, { key: 'b', label: 'Cliente' }, { key: 'c', label: 'Producto' }, { key: 'd', label: 'Fecha' }, { key: 'e', label: 'Factura' }, { key: 'f', label: 'Cantidad' }, { key: 'g', label: 'Comisión' }, { key: 'h', label: 'Retención' }, { key: 'i', label: 'Neto' }],
-    rows: rows.map((row) => ({ a: row.referrer, b: row.customerName, c: row.product, d: day(row.date), e: row.invoiceNumber, f: num(row.quantity), g: num(row.commission), h: num(row.retention), i: num(row.net) })),
+    rows: rows.map((row) => ({ a: row.referrer, b: row.customerName, c: row.product, d: day(row.date), e: row.invoiceNumber, f: row.product === 'FLETE' ? commissionMoney(row.quantity) : quantity(row.quantity, row.unit), g: commissionMoney(row.commission), h: commissionMoney(row.retention), i: commissionMoney(row.net) })),
     filters: { Desde: from, Hasta: to, ...(referrer ? { 'Quien recibe': referrer } : {}) },
   }), { title: 'Comisiones por referido' });
 
@@ -90,14 +96,14 @@ function ReferralCommissionsPanel() {
         <>
           <dl className="grid gap-2 sm:grid-cols-3">
             {([['Comisión', totals.commission], ['Retención', totals.retention], ['Neto a pagar', totals.net]] as Array<[string, number]>).map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-border/60 p-3"><dt className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}</dt><dd className="text-lg font-black tabular-nums">{num(value)}</dd></div>
+              <div key={label} className="rounded-xl border border-border/60 p-3"><dt className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}</dt><dd className="text-lg font-black tabular-nums">{commissionMoney(value)}</dd></div>
             ))}
           </dl>
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
             <table className="w-max min-w-full text-xs">
               <thead className="bg-muted/50"><tr>{['Quien recibe', 'Cantidad', 'Comisión', 'Retención', 'Neto a pagar'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>
-                {summary.map((item) => <tr key={item.referrer} className="border-t border-border/40"><td className="px-3 py-2 font-semibold">{item.referrer}</td><td className="px-3 py-2 tabular-nums">{num(item.quantity)}</td><td className="px-3 py-2 tabular-nums">{num(item.commission)}</td><td className="px-3 py-2 tabular-nums">{num(item.retention)}</td><td className="px-3 py-2 font-bold tabular-nums">{num(item.net)}</td></tr>)}
+                {summary.map((item) => <tr key={item.referrer} className="border-t border-border/40"><td className="px-3 py-2 font-semibold">{item.referrer}</td><td className="px-3 py-2 tabular-nums">{quantity(item.quantity)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(item.commission)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(item.retention)}</td><td className="px-3 py-2 font-bold tabular-nums">{commissionMoney(item.net)}</td></tr>)}
                 {!summary.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted-foreground">Sin comisiones en esas fechas.</td></tr>}
               </tbody>
             </table>
@@ -111,7 +117,7 @@ function ReferralCommissionsPanel() {
                   {rows.map((row: ReferralRow, index) => (
                     <tr key={`${row.invoiceNumber}-${row.product}-${index}`} className="border-t border-border/40">
                       <td className="whitespace-nowrap px-3 py-2">{row.referrer}</td><td className="whitespace-nowrap px-3 py-2">{row.customerName}</td><td className="whitespace-nowrap px-3 py-2">{row.product}</td><td className="whitespace-nowrap px-3 py-2">{day(row.date)}</td><td className="whitespace-nowrap px-3 py-2">{row.invoiceNumber}</td>
-                      <td className="px-3 py-2 tabular-nums">{num(row.quantity)}</td><td className="px-3 py-2 tabular-nums">{num(row.rate)}</td><td className="px-3 py-2 tabular-nums">{num(row.commission)}</td><td className="px-3 py-2 tabular-nums">{pct(row.retentionRate)}</td><td className="px-3 py-2 tabular-nums">{num(row.retention)}</td><td className="px-3 py-2 font-bold tabular-nums">{num(row.net)}</td>
+                      <td className="px-3 py-2 tabular-nums">{row.product === 'FLETE' ? commissionMoney(row.quantity) : quantity(row.quantity, row.unit)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(row.rate)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(row.commission)}</td><td className="px-3 py-2 tabular-nums">{pct(row.retentionRate)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(row.retention)}</td><td className="px-3 py-2 font-bold tabular-nums">{commissionMoney(row.net)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1103,7 +1103,7 @@ function ProjectCalculationMemoryEditor({
                 {/* PRECIO BASE POR M2 */}
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground block mb-1">
-                    Precio base m² (US$):
+                    Precio base m² ($):
                   </label>
                   <Input
                     type="number"
@@ -1117,7 +1117,7 @@ function ProjectCalculationMemoryEditor({
                 {/* COSTO DE SAQUE */}
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground block mb-1">
-                    Costo saque/corte (US$):
+                    Costo saque/corte ($):
                   </label>
                   <Input
                     type="number"
@@ -1131,7 +1131,7 @@ function ProjectCalculationMemoryEditor({
                 {/* COSTO DE PERFORACIÓN */}
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground block mb-1">
-                    Costo perforación (US$):
+                    Costo perforación ($):
                   </label>
                   <Input
                     type="number"

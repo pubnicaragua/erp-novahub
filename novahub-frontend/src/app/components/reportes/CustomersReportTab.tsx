@@ -19,7 +19,8 @@ import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, 
 import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfiguredReportSectionsPDF, getPdfDesignSettings, getPdfTemplateLogo, pdfDesignPaper, type ConfiguredReportSectionInput } from '../../utils/pdfGenerator';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
 import { ACQUISITION_GROUPS, acquisitionPeriodLabel, buildCustomerAcquisitionSeries, buildCustomerAcquisitionSection, buildCustomerComposition, type AcquisitionGrouping } from '../../utils/customer-acquisition-report';
 
@@ -81,7 +82,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   const [acquisitionGrouping, setAcquisitionGrouping] = useState<AcquisitionGrouping>('year');
   const acquisitionRangeInvalid = Boolean(acquisitionFrom && acquisitionTo && acquisitionFrom > acquisitionTo);
   const reportCurrency = displayMode === 'ORIGINAL' ? baseCurrency : displayCurrency;
-  const currencySymbol = reportCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(reportCurrency);
   const formatConvertedAmount = (amount: number, sourceCurrency?: string, sourceExchangeRate?: number) =>
     formatAmountBySource(amount, sourceCurrency === 'NIO' ? baseCurrency : sourceCurrency, sourceExchangeRate);
   
@@ -104,11 +105,9 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
   const fmtShort = (v: number) => {
     const num = Number(v);
-    if (!Number.isFinite(num)) return 'C$0';
+    if (!Number.isFinite(num)) return `${currencySymbol} ${formatCurrencyNumber(0)}`;
     const converted = toBaseAmount(v, baseCurrency);
-    if (Math.abs(converted) >= 1000000) return `${currencySymbol}${(converted/1000000).toFixed(1)}M`;
-    if (Math.abs(converted) >= 1000) return `${currencySymbol}${(converted/1000).toFixed(1)}k`;
-    return `${currencySymbol}${converted.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+    return `${currencySymbol} ${formatCurrencyNumber(converted)}`;
   };
 
   const { start: currentStart } = useMemo(() => getRangeDates(dateRange), [dateRange]);
@@ -219,7 +218,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   }, [fInv, exchangeRate]);
 
   useImperativeHandle(ref, () => ({
-    exportPDF: async (format) => {
+    exportPDF: async (format, contentMode: ReportPdfContentMode = 'tables') => {
       if (acquisitionRangeInvalid) { toast.error('Corrige el rango de altas de clientes: Desde debe ser anterior o igual a Hasta.'); return; }
       try {
         toast.info("Generando PDF (Clientes), por favor espere...");
@@ -251,7 +250,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         
         const now = new Date();
         doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(120, 120, 120);
-        const currencyLabel = displayMode === 'ORIGINAL' ? `Original por operación · totales en ${baseCurrency}` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `Original por operación · totales en ${getCurrencySymbol(baseCurrency)}` : currencySymbol;
         doc.text(`Generado: ${now.toLocaleDateString('es-NI')} ${now.toLocaleTimeString('es-NI')}  |  Moneda: ${currencyLabel}`, pageWidth / 2, currentY, { align: 'center' });
         currentY += 5;
         currentY = drawReportBrandMeta({ doc, settings: pdfSettings, pageWidth, contentWidth, currentY });
@@ -271,6 +270,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _colorRGB: number[], id?: string) => {
+          if (contentMode === 'charts') return;
           reportSections.push({ id, title, headers, rows, color: rgbPrimary });
           currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
@@ -295,10 +295,19 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         // Append at index 6: existing/custom template preferences for 0–5 retain their meaning.
         renderSection(acquisitionSection.title, acquisitionSection.headers, acquisitionSection.rows, rgbPrimary, acquisitionSection.id);
 
+        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'customers-chart-trend', title: 'Tendencia de clientes', type: 'area' },
+          { id: 'customers-chart-pie', title: 'Composición de clientes', type: 'donut' },
+          { id: 'customers-chart-acquisition', title: 'Adquisición de clientes', type: 'area' },
+        ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
+          contentMode,
           targetKey: 'reportes.customers', title: 'Reporte de Clientes', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections, kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })), fileName: buildReportDownloadFileName(['reporte_clientes'], 'pdf', dateRange), periodLabel: dateRange,
+          sections: reportSections,
+          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          charts: chartSnapshots,
+          fileName: buildReportDownloadFileName(['reporte_clientes'], 'pdf', dateRange), periodLabel: dateRange,
         });
         if (configured) { toast.success("PDF generado exitosamente"); return; }
 
@@ -321,7 +330,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         const companyName = themeConfig.tenantName || 'Mi Empresa';
         const logoUrl = getPdfTemplateLogo(pdfSettings, themeConfig.logo, 'reportes.customers');
         const primaryHex = (themeConfig.colors.primary || '#10b981').replace('#', '');
-        const currencyLabel = displayMode === 'ORIGINAL' ? `${baseCurrency} · totales agregados en moneda base` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `${getCurrencySymbol(baseCurrency)} · totales agregados en moneda base` : currencySymbol;
 
         const ws = wb.addWorksheet('Reporte de Clientes');
         ws.getColumn(1).width = 8; ws.getColumn(2).width = 35; ws.getColumn(3).width = 25; ws.getColumn(4).width = 15;
@@ -347,7 +356,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         ws.mergeCells(`A${currentRow}:D${currentRow}`);
         const cellCurrency = ws.getCell(`A${currentRow}`);
-        cellCurrency.value = `Moneda: ${currencyLabel} (${currencySymbol})  |  ${new Date().toLocaleDateString('es-NI')}`;
+        cellCurrency.value = `Moneda: ${currencyLabel}  |  ${new Date().toLocaleDateString('es-NI')}`;
         cellCurrency.font = { size: 10, italic: true, color: { argb: 'FF888888' } }; cellCurrency.alignment = { horizontal: 'center' }; currentRow += 2;
 
         const kpis = [
@@ -575,7 +584,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                     ]}
                     innerRadius={60}
                     outerRadius={80}
-                    paddingAngle={5}
+                    paddingAngle={0}
                     dataKey="value"
                   >
                     <Cell fill="#3b82f6" />

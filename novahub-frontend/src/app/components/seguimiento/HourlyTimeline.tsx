@@ -6,19 +6,20 @@ import type { DayTimeline, TimelineHour } from '../../services/performance.servi
 import { RatingStars } from '../organizacion/TaskRating';
 import { formatMinutes } from '../organizacion/organizacion.utils';
 import { CHECKIN_STATUS_LABEL, CHECKIN_STATUS_TONE, clockLabel } from './seguimiento.utils';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
 
 /** Horas que se muestran por omisión aunque no haya actividad: la jornada típica. */
 const DEFAULT_FROM = 7;
 const DEFAULT_TO = 18;
 
-const money = (value: number) => new Intl.NumberFormat('es-NI', { maximumFractionDigits: getCurrencyDecimalPlaces() }).format(value);
+const money = (value: number, currency: string) => formatCurrencyAmount(value, currency);
 
 function Chip({ icon, children, tone = 'bg-slate-100 text-slate-800' }: { icon: ReactNode; children: ReactNode; tone?: string }) {
   return <span className={cn('inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', tone)}>{icon}<span className="min-w-0 break-words">{children}</span></span>;
 }
 
-function HourRow({ hour, timeZone }: { hour: TimelineHour; timeZone: string }) {
+function HourRow({ hour, timeZone, currency }: { hour: TimelineHour; timeZone: string; currency: string }) {
   return (
     <li className={cn('grid gap-2 rounded-xl border p-3 sm:grid-cols-[72px_1fr]', hour.hasActivity ? 'border-border bg-card' : 'border-dashed border-border/70 bg-muted/20')}>
       <div className="text-[13px] font-bold tabular-nums text-primary dark:text-foreground">{hour.label}</div>
@@ -58,7 +59,7 @@ function HourRow({ hour, timeZone }: { hour: TimelineHour; timeZone: string }) {
           {hour.opportunities.map((item) => <Chip key={`o-${item.id}`} icon={<Sparkles className="size-3" aria-hidden="true" />} tone="bg-violet-100 text-violet-900">Oportunidad: {item.name}</Chip>)}
           {hour.visits.map((item) => <Chip key={`v-${item.id}`} icon={<MapPin className="size-3" aria-hidden="true" />} tone="bg-amber-100 text-amber-900">Visita: {item.name}</Chip>)}
           {hour.messages > 0 && <Chip icon={<MessageCircle className="size-3" aria-hidden="true" />}>{hour.messages} mensaje{hour.messages === 1 ? '' : 's'} a clientes</Chip>}
-          {hour.invoices.count > 0 && <Chip icon={<FileText className="size-3" aria-hidden="true" />}>{hour.invoices.count} factura{hour.invoices.count === 1 ? '' : 's'} · {money(hour.invoices.amount)}</Chip>}
+          {hour.invoices.count > 0 && <Chip icon={<FileText className="size-3" aria-hidden="true" />}>{hour.invoices.count} factura{hour.invoices.count === 1 ? '' : 's'} · {money(hour.invoices.amount, currency)}</Chip>}
         </div>
       </div>
     </li>
@@ -67,6 +68,7 @@ function HourRow({ hour, timeZone }: { hour: TimelineHour; timeZone: string }) {
 
 /** Lo que una persona trabajó en cada hora de un día, con las horas de la jornada visibles aunque estén vacías. */
 export function HourlyTimeline({ timeline }: { timeline: DayTimeline }) {
+  const { baseCurrency } = useCurrency();
   const [showAll, setShowAll] = useState(false);
   const { totals } = timeline;
   const visible = timeline.hours.filter((hour) => showAll || hour.hasActivity || (hour.hour >= DEFAULT_FROM && hour.hour <= DEFAULT_TO));
@@ -80,10 +82,10 @@ export function HourlyTimeline({ timeline }: { timeline: DayTimeline }) {
         <Chip icon={<Sparkles className="size-3" aria-hidden="true" />} tone="bg-violet-100 text-violet-900">{totals.opportunities} oportunidades</Chip>
         <Chip icon={<MapPin className="size-3" aria-hidden="true" />} tone="bg-amber-100 text-amber-900">{totals.visits} visitas</Chip>
         <Chip icon={<MessageCircle className="size-3" aria-hidden="true" />}>{totals.messages} mensajes</Chip>
-        <Chip icon={<Briefcase className="size-3" aria-hidden="true" />}>{totals.invoices} facturas · {money(totals.invoiceAmount)}</Chip>
+        <Chip icon={<Briefcase className="size-3" aria-hidden="true" />}>{totals.invoices} facturas · {money(totals.invoiceAmount, baseCurrency)}</Chip>
       </div>
       <ol className="space-y-2" aria-label={`Línea de tiempo del ${timeline.date}`}>
-        {visible.map((hour) => <HourRow key={hour.hour} hour={hour} timeZone={timeline.timeZone} />)}
+        {visible.map((hour) => <HourRow key={hour.hour} hour={hour} timeZone={timeline.timeZone} currency={baseCurrency} />)}
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] text-muted-foreground">Horas en la zona horaria de la persona ({timeline.timeZone}).</p>

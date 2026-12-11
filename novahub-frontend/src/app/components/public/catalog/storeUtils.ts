@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { StoreInfo, StoreProduct, StoreVariant } from '../../../services/catalog-store.service';
 
-export const formatPrice = (value: number, currency: string) =>
-  `${currency === 'USD' ? 'US$' : currency === 'NIO' ? 'C$' : currency} ${value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+import { formatCurrencyAmount } from '../../../utils/currency';
+
+export const formatPrice = (value: number, currency: string) => formatCurrencyAmount(value, currency);
 
 /** Enlace de WhatsApp; un número local de 8 dígitos se toma como de Nicaragua. */
 export const whatsappLink = (phone: string, message: string) => {

@@ -27,7 +27,7 @@ import {
 import { NewContainerModal } from './modals/NewContainerModal';
 import { AssignPackagesModal } from './modals/AssignPackagesModal';
 import { IntlContainerDetailSheet } from './modals/IntlContainerDetailSheet';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 
 interface ContainersTabProps {
   canCreate?: boolean;
@@ -289,12 +289,12 @@ export function ContainersTab({
                       <div className="flex justify-between gap-2 text-xs font-semibold">
                         <span className="text-muted-foreground">Ocupación Volumétrica:</span>
                         <span className={`font-mono text-right ${isCbmFull ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-foreground'}`}>
-                          {usedCbm.toFixed(2)} / {maxCbm} CBM ({cbmPercent}%)
+                          {formatQuantityNumber(usedCbm, true, 2)} / {formatQuantityNumber(maxCbm, true, 2)} CBM ({cbmPercent}%)
                         </span>
                       </div>
                       {isCbmBillable && (
                         <div className="text-[10px] text-muted-foreground">
-                          CBM facturables · volumen físico {c.totalVolumeCbm?.toFixed(2) ?? 0}
+                          CBM facturables · volumen físico {formatQuantityNumber(c.totalVolumeCbm ?? 0, true, 2)}
                         </div>
                       )}
                       <div className="w-full bg-border/60 rounded-full h-2 overflow-hidden">
@@ -312,7 +312,7 @@ export function ContainersTab({
                       <div className="flex justify-between gap-2 text-xs font-semibold">
                         <span className="text-muted-foreground">Ocupación por Peso:</span>
                         <span className={`font-mono text-right ${isWeightFull ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-foreground'}`}>
-                          {usedWeight.toFixed(2)} / {maxWeight} kg ({weightPercent}%)
+                          {formatQuantityNumber(usedWeight, true, 2)} / {formatQuantityNumber(maxWeight, true, 2)} kg ({weightPercent}%)
                         </span>
                       </div>
                       <div className="w-full bg-border/60 rounded-full h-2 overflow-hidden">
@@ -335,13 +335,13 @@ export function ContainersTab({
 
                     <div className="bg-background p-2 rounded border border-border/50 min-w-0">
                       <span className="text-muted-foreground text-[11px] block">Peso Real:</span>
-                      <span className="font-bold text-foreground font-mono truncate block">{usedWeight.toFixed(1)} / {maxWeight} kg</span>
+                      <span className="font-bold text-foreground font-mono truncate block">{formatQuantityNumber(usedWeight, true, 1)} / {formatQuantityNumber(maxWeight, true, 1)} kg</span>
                     </div>
 
                     <div className="bg-background p-2 rounded border border-border/50 col-span-2 flex justify-between items-center gap-2">
                       <span className="text-muted-foreground text-[11px]">Gastos Acumulados:</span>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                        ${totalExpenses.toFixed(getCurrencyDecimalPlaces())} USD
+                        {formatCurrencyAmount(totalExpenses, 'USD')}
                       </span>
                     </div>
                   </div>

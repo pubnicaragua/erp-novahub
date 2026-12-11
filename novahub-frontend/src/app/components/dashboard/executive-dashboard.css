@@ -209,7 +209,7 @@
 .executive-insights-heading .executive-section-kicker svg { width: 14px; height: 14px; }
 .executive-insights-logo { width: 20px !important; height: 20px !important; flex: 0 0 auto; }
 .executive-insights-brand-copy { font-size: 15px; font-weight: 700; line-height: 1.1; }
-.executive-insights-description { margin: 9px 0 0; color: var(--contrast-text); font-family: Montserrat, sans-serif; font-size: 12px; line-height: 1.45; }
+.executive-insights-description { margin: 9px 0 0; color: var(--contrast-text); font-family: Montserrat, sans-serif; font-size: 14px; line-height: 1.45; }
 .executive-insights-heading .executive-panel-caption { position: absolute; top: 9px; right: 24px; }
 .executive-insights-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .executive-insight-card { display: grid; min-width: 0; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 15px; border: 1px solid var(--executive-line); border-radius: 14px; background: color-mix(in srgb, var(--card) 86%, transparent); }
@@ -221,12 +221,12 @@
 .executive-insight-copy > span, .executive-insight-copy > strong, .executive-insight-copy > small { display: block; }
 .executive-insight-copy > span { color: var(--contrast-text); font-family: 'Playfair Display', Georgia, serif; font-size: 12px; font-style: italic; font-weight: 600; }
 .executive-insight-copy > strong { margin-top: 5px; color: var(--contrast-text); font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
-.executive-insight-copy > small { margin-top: 7px; color: var(--contrast-text); font-size: 10px; line-height: 1.45; }
-.executive-insight-card > button { display: inline-flex; align-items: center; grid-column: 2; gap: 5px; align-self: flex-start; color: var(--contrast-text); font-size: 10px; font-weight: 800; }
+.executive-insight-copy > small { margin-top: 7px; color: var(--contrast-text); font-size: 12px; line-height: 1.45; }
+.executive-insight-card > button { display: inline-flex; align-items: center; grid-column: 2; gap: 5px; align-self: flex-start; color: var(--contrast-text); font-size: 12px; font-weight: 800; }
 .executive-insight-card > button svg { width: 13px; height: 13px; }
-.executive-insights-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--executive-line); color: var(--contrast-text); font-size: 10px; line-height: 1.45; }
+.executive-insights-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--executive-line); color: var(--contrast-text); font-size: 12px; line-height: 1.45; }
 .executive-insights-footer strong { color: var(--contrast-text); }
-.executive-insights-footer button { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; border-radius: 10px; font-size: 10px; font-weight: 800; }
+.executive-insights-footer button { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; border-radius: 10px; font-size: 12px; font-weight: 800; }
 .executive-insights-loading { display: flex; align-items: center; gap: 8px; min-height: 90px; color: var(--contrast-text); font-size: 12px; }
 .executive-insights-loading-grid { grid-column: 2; }
 .executive-expiry-list { display: grid; gap: 3px; margin-top: 13px; padding-top: 10px; border-top: 1px solid var(--executive-line); }
@@ -235,8 +235,8 @@
 .executive-expiry-list button > span:first-child { min-width: 0; }
 .executive-expiry-list strong, .executive-expiry-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .executive-expiry-list strong { font-size: 11px; }
-.executive-expiry-list small { margin-top: 3px; color: var(--contrast-text); font-size: 10px; }
-.executive-expiry-list button > span:last-child { flex: 0 0 auto; color: var(--contrast-text); font-size: 10px; font-weight: 800; }
+.executive-expiry-list small { margin-top: 3px; color: var(--contrast-text); font-size: 12px; }
+.executive-expiry-list button > span:last-child { flex: 0 0 auto; color: var(--contrast-text); font-size: 12px; font-weight: 800; }
 .executive-expiry-list .is-expired { color: var(--contrast-text) !important; }
 .executive-expiry-list .is-critical { color: var(--contrast-text) !important; }
 
@@ -586,13 +586,13 @@
 .executive-outlook { margin-bottom: 16px; font-style: normal; }
 .executive-outlook b, .executive-outlook em { font-style: normal; }
 .executive-outlook-range { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--executive-line); border-radius: 10px; background: var(--muted); }
-.executive-outlook-range button { padding: 5px 10px; border-radius: 8px; color: var(--contrast-text); font-size: 11px; font-weight: 700; }
+.executive-outlook-range button { padding: 5px 10px; border-radius: 8px; color: var(--contrast-text); font-size: 12px; font-weight: 700; }
 .executive-outlook-range button[aria-pressed="true"] { color: var(--contrast-text); background: var(--card); box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 10%, transparent); }
 .executive-outlook-status { display: flex; align-items: flex-start; gap: 12px; margin: 0 20px 14px; padding: 12px 14px; border: 1px solid var(--executive-line); border-left-width: 4px; border-radius: 12px; background: var(--card); }
 .executive-outlook-status > svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
-.executive-outlook-status strong { display: block; font-family: Montserrat, sans-serif; font-size: .875rem; font-style: normal; font-weight: 800; }
-.executive-outlook-status p { margin: 3px 0 0; color: var(--contrast-text); font-size: .875rem; line-height: 1.5; }
-.executive-outlook-status p b { color: var(--contrast-text); }
+.executive-outlook-status strong { display: block; font-family: Montserrat, sans-serif; font-size: .9375rem; font-style: normal; font-weight: 800; }
+.executive-outlook-status p { margin: 3px 0 0; color: var(--contrast-text); font-size: .9375rem; line-height: 1.5; }
+.executive-outlook-status p b { color: var(--contrast-text); font-weight: 900; }
 .executive-outlook-status.is-covered { border-left-color: #129a68; } .executive-outlook-status.is-covered > svg { color: #129a68; }
 .executive-outlook-status.is-tight { border-left-color: #d97706; } .executive-outlook-status.is-tight > svg { color: #d97706; }
 .executive-outlook-status.is-short { border-left-color: #df5e61; } .executive-outlook-status.is-short > svg { color: #df5e61; }
@@ -609,8 +609,8 @@
 .executive-outlook-mix .executive-legend { padding: 8px 0 6px; margin: 0; list-style: none; }
 .legend-dot.outlook-payroll { background: var(--primary); } .legend-dot.outlook-recurring { background: var(--accent); } .legend-dot.outlook-suppliers { background: #94a3b8; }
 .executive-outlook-table { margin: 4px 20px 14px; overflow-x: auto; border: 1px solid var(--executive-line); border-radius: 12px; }
-.executive-outlook-table table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; }
-.executive-outlook-table th { padding: 8px 12px; color: var(--contrast-text); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-align: left; text-transform: uppercase; background: var(--muted); }
+.executive-outlook-table table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
+.executive-outlook-table th { padding: 8px 12px; color: var(--contrast-text); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-align: left; text-transform: uppercase; background: var(--muted); }
 .executive-outlook-table th:nth-child(n+3), .executive-outlook-table td:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .executive-outlook-table td { padding: 8px 12px; border-top: 1px solid var(--executive-line); }
 .executive-outlook-table td small { display: block; color: var(--contrast-text); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }

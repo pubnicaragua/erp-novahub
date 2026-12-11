@@ -28,9 +28,9 @@ const QUERY_UNITS = ['inventory', 'measure-units']
 const QUERY_CLASSES = ['inventory', 'product-classes']
 
 /** Unidades y clasificaciones de la empresa. Si el servidor no responde se usan las de siempre. */
-export function useProductCatalogOptions() {
-  const unitsQuery = useTenantQuery<MeasureUnitOption[]>(QUERY_UNITS, (signal) => api.get<MeasureUnitOption[]>('/inventory/measure-units', { signal }))
-  const classesQuery = useTenantQuery<ProductClassOption[]>(QUERY_CLASSES, (signal) => api.get<ProductClassOption[]>('/inventory/product-classes', { signal }))
+export function useProductCatalogOptions(enabled = true) {
+  const unitsQuery = useTenantQuery<MeasureUnitOption[]>(QUERY_UNITS, (signal) => api.get<MeasureUnitOption[]>('/inventory/measure-units', { signal }), { enabled })
+  const classesQuery = useTenantQuery<ProductClassOption[]>(QUERY_CLASSES, (signal) => api.get<ProductClassOption[]>('/inventory/product-classes', { signal }), { enabled })
   const units = unitsQuery.data && unitsQuery.data.length > 0 ? unitsQuery.data : FALLBACK_UNITS
   const classes = classesQuery.data || []
   return { units, classes, loading: unitsQuery.isLoading || classesQuery.isLoading }

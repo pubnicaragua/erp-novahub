@@ -11,7 +11,7 @@ import type { PdfDownloadFormat } from '../../../utils/pdfDownloadFormats';
 import { api } from '../../../services/api';
 import type { PurchaseOrder, Supplier } from '../../../types';
 import { getPurchaseOrderStatusOption, normalizePurchaseOrderStatus, PURCHASE_ORDER_ACTIONABLE_STATUSES } from '../../../utils/purchaseOrderStatus';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 import { translateAuditAction, translateAuditDetailKey, translateAuditDetailValue } from '../../ui/AuditHistoryModal';
 
 const ACTION_LABELS: Record<string, string> = {
@@ -47,11 +47,6 @@ const HISTORY_VALUE_LABELS: Record<string, string> = {
   PURCHASE_REQUEST: 'Desde solicitud de compra',
   PURCHASE_ORDER: 'Desde orden de compra',
 };
-
-const formatAmount = (value: unknown) => new Intl.NumberFormat('es-NI', {
-  minimumFractionDigits: getCurrencyDecimalPlaces(),
-  maximumFractionDigits: getCurrencyDecimalPlaces(),
-}).format(Number(value || 0));
 
 const formatDate = (value: unknown) => value
   ? new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium' }).format(new Date(String(value)))
@@ -92,7 +87,6 @@ export function PurchaseOrderPreviewDialog({
   const canApproveState = PURCHASE_ORDER_ACTIONABLE_STATUSES.includes(status);
   const isRejected = status === 'REJECTED';
   const currency = String(order?.currency || 'NIO').toUpperCase();
-  const currencyPrefix = currency === 'USD' ? '$' : currency === 'NIO' ? 'C$' : currency;
 
   const originLabel = useMemo(() => {
     if (order?.purchaseRequestId || order?.purchaseRequestNumber) {
@@ -191,13 +185,13 @@ export function PurchaseOrderPreviewDialog({
                               <p className="break-words font-mono text-[10px] text-muted-foreground">{item.code || 'Sin código'}</p>
                               <p className="mt-1 break-words text-sm font-semibold">{item.name || item.description || 'Artículo sin descripción'}</p>
                             </div>
-                            <p className="shrink-0 text-right text-sm font-black text-primary">{currencyPrefix} {formatAmount(lineTotal)}</p>
+                            <p className="shrink-0 text-right text-sm font-black text-primary">{formatCurrencyAmount(lineTotal, currency)}</p>
                           </div>
                           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border/30 pt-3 text-xs">
                             <div className="min-w-0"><dt className="text-[10px] uppercase text-muted-foreground">Cantidad</dt><dd className="mt-0.5 font-medium">{Number(item.quantity || 0)}</dd></div>
-                            <div className="min-w-0 text-right"><dt className="text-[10px] uppercase text-muted-foreground">P. unitario</dt><dd className="mt-0.5 break-words font-medium">{currencyPrefix} {formatAmount(item.unitPrice)}</dd></div>
-                            <div className="min-w-0"><dt className="text-[10px] uppercase text-muted-foreground">Subtotal</dt><dd className="mt-0.5 break-words font-medium">{currencyPrefix} {formatAmount(subtotal)}</dd></div>
-                            <div className="min-w-0 text-right"><dt className="text-[10px] uppercase text-muted-foreground">IVA</dt><dd className="mt-0.5 break-words font-medium">{currencyPrefix} {formatAmount(tax)}</dd></div>
+                            <div className="min-w-0 text-right"><dt className="text-[10px] uppercase text-muted-foreground">P. unitario</dt><dd className="mt-0.5 break-words font-medium">{formatCurrencyAmount(item.unitPrice, currency)}</dd></div>
+                            <div className="min-w-0"><dt className="text-[10px] uppercase text-muted-foreground">Subtotal</dt><dd className="mt-0.5 break-words font-medium">{formatCurrencyAmount(subtotal, currency)}</dd></div>
+                            <div className="min-w-0 text-right"><dt className="text-[10px] uppercase text-muted-foreground">IVA</dt><dd className="mt-0.5 break-words font-medium">{formatCurrencyAmount(tax, currency)}</dd></div>
                           </dl>
                         </article>
                       );
@@ -207,11 +201,11 @@ export function PurchaseOrderPreviewDialog({
               </section>
 
               <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-border/50 bg-card p-4 text-sm min-[480px]:grid-cols-2 sm:grid-cols-5" data-tour="purchase-order-detail-summary">
-                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">Subtotal</span><p className="mt-1 font-mono font-bold">{currencyPrefix} {formatAmount(order.subtotal)}</p></div>
-                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">IVA</span><p className="mt-1 font-mono font-bold">{currencyPrefix} {formatAmount(order.taxAmount)}</p></div>
-                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">Total bruto</span><p className="mt-1 font-mono font-bold">{currencyPrefix} {formatAmount(Number(order.subtotal || 0) + Number(order.taxAmount || 0))}</p></div>
-                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">IR retenido</span><p className="mt-1 font-mono font-bold text-amber-600">-{currencyPrefix} {formatAmount(order.withholdingTotal)}</p></div>
-                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">Neto a pagar</span><p className="mt-1 font-mono text-lg font-black text-primary">{currencyPrefix} {formatAmount(order.total)}</p></div>
+                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">Subtotal</span><p className="mt-1 font-mono font-bold">{formatCurrencyAmount(order.subtotal, currency)}</p></div>
+                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">IVA</span><p className="mt-1 font-mono font-bold">{formatCurrencyAmount(order.taxAmount, currency)}</p></div>
+                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">Total bruto</span><p className="mt-1 font-mono font-bold">{formatCurrencyAmount(Number(order.subtotal || 0) + Number(order.taxAmount || 0), currency)}</p></div>
+                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">IR retenido</span><p className="mt-1 font-mono font-bold text-amber-600">-{formatCurrencyAmount(order.withholdingTotal, currency)}</p></div>
+                <div><span className="text-[10px] font-bold uppercase text-muted-foreground">Neto a pagar</span><p className="mt-1 font-mono text-lg font-black text-primary">{formatCurrencyAmount(order.total, currency)}</p></div>
               </div>
 
               {order.notes && <p className="rounded-xl border border-border/50 bg-muted/20 p-3 text-sm text-muted-foreground">Notas: {order.notes}</p>}

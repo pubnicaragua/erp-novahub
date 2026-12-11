@@ -56,7 +56,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateTenantQueries, useTenantQuery } from '../../hooks/useTenantQuery';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface ProyectoCosteo6DPanelProps {
@@ -69,11 +69,7 @@ type PersistedCostLine = Cost6DRow & { id: string; name: string };
 type PersistedCostTemplate = { id: string; name: string; description?: string | null };
 
 function formatMoney(amount: number, currency = 'USD'): string {
-  const symbol = currency === 'NIO' ? 'C$' : '$';
-  return `${symbol}${amount.toLocaleString('en-US', {
-    minimumFractionDigits: getCurrencyDecimalPlaces(),
-    maximumFractionDigits: getCurrencyDecimalPlaces(),
-  })}`;
+  return formatCurrencyAmount(amount, currency);
 }
 
 export function ProyectoCosteo6DPanel({

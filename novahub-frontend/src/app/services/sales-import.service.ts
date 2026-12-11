@@ -124,6 +124,7 @@ export interface SalesImportDocument {
       description?: string;
       itemType?: string;
       quantity?: number;
+      unit?: string;
       unitPrice?: number;
       priceMissing?: boolean;
       priceListName?: string | null;

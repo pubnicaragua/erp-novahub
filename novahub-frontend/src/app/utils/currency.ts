@@ -130,6 +130,17 @@ export function formatCurrencyNumber(value: unknown, decimalPlaces = getCurrency
   }).format(safeAmount);
 }
 
+/** Agrupa cantidades con coma, conserva fracciones solo cuando la unidad de medida las admite. */
+export function formatQuantityNumber(value: unknown, allowsFractions = false, maximumFractionDigits = 6) {
+  const amount = Number(typeof value === 'string' ? value.replace(/,/g, '').trim() : value);
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const maxDigits = allowsFractions ? Math.min(6, Math.max(0, Math.trunc(maximumFractionDigits))) : 0;
+  return new Intl.NumberFormat('es-NI', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: maxDigits,
+  }).format(safeAmount);
+}
+
 export function normalizeCurrency(value: unknown, fallback: SupportedCurrency = 'NIO'): SupportedCurrency {
   const normalized = String(value || '').trim().toUpperCase();
   return normalized === 'USD' || normalized === 'NIO' ? normalized : fallback;
@@ -177,17 +188,80 @@ export function getCurrencyMetadata(value: unknown, fallback: SupportedCurrency 
   return CURRENCY_METADATA[normalizeCurrency(value, fallback)];
 }
 
+/** Resuelve el símbolo de presentación sin cambiar el código usado para guardar o convertir importes. */
+export function getCurrencySymbol(value: unknown): string {
+  const currency = String(value ?? '').trim().toUpperCase();
+  if (!currency || currency === 'NIO' || currency === 'COR' || currency === 'C$') return 'C$';
+  if (currency === 'USD') return '$';
+
+  const knownSymbols: Record<string, string> = {
+    EUR: '€',
+    GTQ: 'Q',
+    HNL: 'L',
+    CRC: '₡',
+    PAB: 'B/.',
+    CLP: '$',
+    PEN: 'S/',
+    BOB: 'Bs.',
+    CHF: 'Fr.',
+    AED: 'د.إ',
+    SAR: 'ر.س',
+    QAR: 'ر.ق',
+    JOD: 'د.ا',
+    KWD: 'د.ك',
+    BHD: 'د.ب',
+    XAF: 'FCFA',
+    XOF: 'FCFA',
+  };
+  if (knownSymbols[currency]) return knownSymbols[currency];
+
+  if (/^[A-Z]{3}$/.test(currency)) {
+    try {
+      for (const currencyDisplay of ['symbol', 'narrowSymbol'] as const) {
+        const symbol = new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency,
+          currencyDisplay,
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).formatToParts(0).find((part) => part.type === 'currency')?.value;
+        if (symbol && symbol.toUpperCase() !== currency) return symbol;
+      }
+    } catch {
+      // Los códigos personalizados sin símbolo conservan su código como fallback legible.
+    }
+  }
+
+  return '¤';
+}
+
+const explicitCurrencyCodes = new Set([
+  'NIO', 'COR', 'USD', 'EUR', 'GTQ', 'HNL', 'CRC', 'PAB', 'CLP', 'PEN', 'BOB', 'CHF',
+  'AED', 'SAR', 'QAR', 'JOD', 'KWD', 'BHD', 'XAF', 'XOF', 'CAD', 'GBP', 'JPY', 'CNY',
+  'MXN', 'BRL', 'ARS', 'COP', 'DOP', 'AUD', 'NZD', 'INR', 'KRW', 'RUB', 'ZAR', 'SEK',
+  'NOK', 'DKK', 'PLN', 'CZK', 'TRY', 'THB', 'SGD', 'HKD', 'MYR', 'IDR', 'PHP', 'TWD',
+  'VES', 'UYU',
+]);
+
+/** Sustituye códigos ISO por su símbolo dentro de títulos o encabezados de importes. */
+export function replaceCurrencyCodesWithSymbols(value: unknown): string {
+  return String(value ?? '').replace(/\b[A-Z]{3}\b/g, (code) => {
+    if (!explicitCurrencyCodes.has(code)) return code;
+    const symbol = getCurrencySymbol(code);
+    return symbol === '¤' || symbol.toUpperCase() === code ? code : symbol;
+  });
+}
+
 export function formatCurrencyAmount(
   value: unknown,
   currency: unknown = 'NIO',
   includeCode = false,
   decimalPlaces = getCurrencyDecimalPlaces(),
 ) {
-  const metadata = getCurrencyMetadata(currency);
+  void includeCode;
+  const symbol = getCurrencySymbol(currency);
   const formatted = formatCurrencyNumber(value, decimalPlaces);
-  return includeCode
-    ? `${metadata.symbol} ${formatted} ${metadata.code}`
-    : `${metadata.symbol} ${formatted}`;
+  return `${symbol} ${formatted}`;
 }
 
 /**

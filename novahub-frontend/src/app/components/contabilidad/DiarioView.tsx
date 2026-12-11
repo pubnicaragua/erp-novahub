@@ -43,6 +43,7 @@ import { VirtualizedImportList } from '../ui/VirtualizedImportList';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { formatDateOnly, formatInstant, todayIso } from '../../utils/dateFormat';
 import { firstReadable } from '../../utils/displayText';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 const STATUS_COLORS: Record<string, 'secondary' | 'default' | 'destructive' | 'outline'> = {
   draft: 'secondary',
@@ -208,8 +209,7 @@ export function DiarioView() {
   const viewJournal = journalDetailQuery.data || null;
   const customerLoanDisbursementAmounts = getCustomerLoanDisbursementAmounts(viewJournal);
   const formatCurrency = (value: number) => formatAmount(Number(value || 0), baseCurrency);
-  const formatSourceAmount = (value: number | string | null | undefined, currency: string) =>
-    `${Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${currency}`;
+  const formatSourceAmount = (value: number | string | null | undefined, currency: string) => formatCurrencyAmount(value, currency);
 
   const canExport = canPerform('ACCOUNTING_JOURNAL', 'export');
   const canPostJournal = canPerform('ACCOUNTING_JOURNAL', 'post');

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { priceListCustomersService, type PriceList, type PriceListItem, type PriceListMatrixProduct } from '../../services/price-lists.service';
-import { formatSalesAmount } from '../../utils/salesPriceList';
+import { formatCurrencyAmount } from '../../utils/currency';
 import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 
 const ALL = 'all';
@@ -56,7 +56,7 @@ export function PriceListCustomersDialog({ open, onOpenChange, lists, initialLis
   const columns = matching.slice(0, MAX_COLUMNS);
   const priceOf = (priceListId: string | undefined, productId: string) => {
     const item = priceListId ? priced.get(`${priceListId}:${productId}`) : undefined;
-    return item ? `${item.currency === 'USD' ? 'US$' : 'C$'} ${formatSalesAmount(item.price)}` : '—';
+    return item ? formatCurrencyAmount(item.price, item.currency || 'NIO') : '—';
   };
 
   return <Dialog open={open} onOpenChange={onOpenChange}>

@@ -13,11 +13,11 @@ import { toast } from '../../../services/toast';
 import {
   ACCOUNT_TYPE_LABEL, PAYMENT_KIND_LABEL, employeeProfileService, type EmployeePayment, type PaymentAccount, type PaymentKind,
 } from '../../../services/employee-profile.service';
-import { formatCurrencyNumber } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 import { employeePaymentMethodLabel, employeePaymentMethodOptions } from '../../../utils/employeePaymentMethod';
 
 const select = 'h-10 w-full rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary';
-const fmt = (value: number, currency: string) => `${currency} ${formatCurrencyNumber(value)}`;
+const fmt = (value: number, currency: string) => formatCurrencyAmount(value, currency);
 const failure = (error: unknown) => (error as any)?.response?.data?.message?.toString?.() || (error as Error)?.message || 'No se pudo guardar.';
 const today = () => new Date().toISOString().slice(0, 10);
 const paymentDate = (value: string) => {

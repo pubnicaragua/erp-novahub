@@ -14,6 +14,7 @@ import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { invalidateTenantQueries, useTenantQuery } from '../../hooks/useTenantQuery';
 import { suppliersService } from '../../services/compras.service';
 import { COSTING_STATUS_LABEL, FUEL_FAMILY_LABEL, FUEL_ORIGIN_LABEL, fuelCostingService, fuelWeeklyPricesService, type CostingStatus, type FuelFamily, type FuelOrigin } from '../../services/fuel-weekly-prices.service';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 
 const day = (value: string) => value.split('-').reverse().join('/');
 
@@ -87,7 +88,7 @@ function Panel() {
                   {prices.data.map((row) => (
                     <tr key={row.id} className={`border-t border-border/40 ${row.isActive ? '' : 'opacity-50'}`}>
                       <td className="px-3 py-2">{FUEL_FAMILY_LABEL[row.family]}</td><td className="px-3 py-2">{FUEL_ORIGIN_LABEL[row.origin]}</td><td className="px-3 py-2">{row.supplierName}</td>
-                      <td className="px-3 py-2">{day(row.validFrom)}</td><td className="px-3 py-2">{day(row.validTo)}</td><td className="px-3 py-2 font-bold tabular-nums">{row.unitCost.toLocaleString('es-NI', { minimumFractionDigits: 4 })}</td>
+                      <td className="px-3 py-2">{day(row.validFrom)}</td><td className="px-3 py-2">{day(row.validTo)}</td><td className="px-3 py-2 font-bold tabular-nums">{formatCurrencyAmount(row.unitCost, 'NIO')}</td>
                       <td className="px-3 py-2">{canEdit && <Button type="button" size="sm" variant="outline" onClick={() => void toggle(row.id, row.isActive)}>{row.isActive ? 'Desactivar' : 'Activar'}</Button>}</td>
                     </tr>
                   ))}
@@ -174,8 +175,8 @@ function CostingSection() {
                   <td className="px-3 py-2">{row.date.split('-').reverse().join('/')}</td><td className="px-3 py-2">{row.kind === 'PURCHASE' ? 'Compra' : 'Venta'}</td><td className="px-3 py-2 font-bold">{row.document}</td>
                   <td className="px-3 py-2">{row.product}</td><td className="px-3 py-2">{row.supplierName || '—'}</td><td className="px-3 py-2">{row.origin ? FUEL_ORIGIN_LABEL[row.origin] : '—'}</td>
                   <td className="px-3 py-2 font-mono">{row.bolt || '—'}</td><td className="px-3 py-2">{row.supplierInvoice || '—'}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.quantity.toLocaleString('es-NI')}</td><td className="px-3 py-2 tabular-nums">{row.unitCost.toFixed(4)}</td>
-                  <td className="px-3 py-2 tabular-nums font-bold">{row.weeklyCost === null ? '—' : row.weeklyCost.toFixed(4)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantityNumber(row.quantity, true)}</td><td className="px-3 py-2 tabular-nums">{formatCurrencyAmount(row.unitCost, 'NIO')}</td>
+                  <td className="px-3 py-2 tabular-nums font-bold">{row.weeklyCost === null ? '—' : formatCurrencyAmount(row.weeklyCost, 'NIO')}</td>
                   <td className="px-3 py-2"><Badge variant="outline" className={`text-[10px] ${STATUS_TONE[row.status]}`} title={row.note || undefined}>{COSTING_STATUS_LABEL[row.status]}</Badge></td>
                 </tr>
               ))}

@@ -39,7 +39,7 @@ import { VendedoresView } from '../ventas/VendedoresView';
 import { ExportMenu } from '../ui/ExportMenu';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 import { formatDateOnly } from '../../utils/dateFormat';
 
 type CommissionLayout = 'table' | 'cards';
@@ -68,8 +68,7 @@ const STATUS_TONES: Record<string, string> = {
   CANCELLED: 'border-destructive/20 bg-destructive/10 text-destructive dark:text-destructive',
 };
 
-const fmt = (value: number, currency: string) =>
-  new Intl.NumberFormat('es-NI', { style: 'currency', currency, minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() }).format(Number(value) || 0);
+const fmt = (value: number, currency: string) => formatCurrencyAmount(value, currency);
 
 const fmtQuantity = (value: unknown) =>
   new Intl.NumberFormat('es-NI', { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));

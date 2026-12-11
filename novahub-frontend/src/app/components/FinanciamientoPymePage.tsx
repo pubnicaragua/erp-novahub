@@ -104,7 +104,7 @@ interface FinanciamientoPymePageProps {
 
 export function FinanciamientoPymePage({ activeSubModule, onSubModuleChange, isSidebarCollapsed }: FinanciamientoPymePageProps) {
   const { user, canPerform } = useAuth();
-  const { baseCurrency, displayCurrency, displayMode, displayCurrencyLabel, convertDisplayAmount } = useCurrency();
+  const { baseCurrency, displayCurrency, displayMode, displayCurrencyLabel, convertDisplayAmount, formatExplicitAmount } = useCurrency();
   const visibleTabs = useMemo(() => FINANCING_TABS.filter((tab) => canPerform(tab.module, 'view')), [canPerform]);
   const [activeTab, setActiveTab] = useState<'solicitudes' | 'calculadora'>('solicitudes');
   const [applications, setApplications] = useState<FinancingApplication[]>([]);
@@ -260,7 +260,7 @@ export function FinanciamientoPymePage({ activeSubModule, onSubModuleChange, isS
                               </Badge>
                             </div>
                             <div className="flex items-baseline gap-4">
-                              <span className="text-lg font-black">${Number(app.requestedAmount).toLocaleString()}</span>
+                              <span className="text-lg font-black">{formatExplicitAmount(Number(app.requestedAmount), baseCurrency)}</span>
                               <span className="text-xs text-muted-foreground">{app.termMonths} meses · {financingService.getPurposeLabel(app.purpose)}</span>
                             </div>
                             <span className="text-xs text-muted-foreground">{new Date(app.createdAt).toLocaleDateString('es-NI')}</span>
@@ -366,6 +366,7 @@ function PaymentCalculator() {
 
 function ApplicationWizard({ tenantId, onBack, onComplete }: { tenantId: string; onBack: () => void; onComplete: (app: FinancingApplication) => void }) {
   const { user, canPerform } = useAuth();
+  const { baseCurrency, formatExplicitAmount } = useCurrency();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [prefill, setPrefill] = useState<PrefillData | null>(null);
@@ -625,7 +626,7 @@ function ApplicationWizard({ tenantId, onBack, onComplete }: { tenantId: string;
                 <div className="grid grid-cols-3 gap-4 text-center">
                   <div className="min-w-0"><div className="text-[10px] uppercase text-muted-foreground">Cuota</div><div className="text-lg font-black text-primary">${Math.round(calc.monthly).toLocaleString()}</div></div>
                   <div className="min-w-0"><div className="text-[10px] uppercase text-muted-foreground">Total</div><div className="text-lg font-black">${Math.round(calc.total).toLocaleString()}</div></div>
-                  <div className="min-w-0"><div className="text-[10px] uppercase text-muted-foreground">Intereses</div><div className="text-lg font-black text-amber-600">${Math.round(calc.total - form.requestedAmount).toLocaleString()}</div></div>
+                  <div className="min-w-0"><div className="text-[10px] uppercase text-muted-foreground">Intereses</div><div className="text-lg font-black text-amber-600">{formatExplicitAmount(Math.round(calc.total - form.requestedAmount), baseCurrency)}</div></div>
                 </div>
                 <p className="text-[10px] text-primary mt-2">Tasa referencial BCN: 18% anual</p>
               </div>
@@ -677,13 +678,13 @@ function ApplicationWizard({ tenantId, onBack, onComplete }: { tenantId: string;
               <h3 className="text-lg font-black tracking-tighter">Revisión y Envío</h3>
               <div className="rounded-2xl border border-border/50 divide-y divide-border/30 text-sm">
                 <SummaryRow label="Empresa" value={company.companyName} />
-                <SummaryRow label="Monto" value={`C$ ${form.requestedAmount.toLocaleString()}`} />
+                <SummaryRow label="Monto" value={formatExplicitAmount(form.requestedAmount, baseCurrency)} />
                 <SummaryRow label="Plazo" value={`${form.termMonths} meses`} />
                 <SummaryRow label="Destino" value={PURPOSES.find((p) => p.value === form.purpose)?.label || form.purpose} />
                 <SummaryRow label="Garantías" value={form.guarantees.length > 0 ? form.guarantees.map((g) => GUARANTEES.find((x) => x.value === g)?.label || g).join(', ') : 'Ninguna'} />
-                <SummaryRow label="Cuota estimada" value={`$${Math.round(calc.monthly).toLocaleString()}/mes`} highlight />
-                <SummaryRow label="Ingresos mensuales" value={`C$ ${form.monthlyRevenue.toLocaleString()}`} />
-                <SummaryRow label="Gastos mensuales" value={`C$ ${form.monthlyExpenses.toLocaleString()}`} />
+                <SummaryRow label="Cuota estimada" value={`${formatExplicitAmount(Math.round(calc.monthly), baseCurrency)}/mes`} highlight />
+                <SummaryRow label="Ingresos mensuales" value={formatExplicitAmount(form.monthlyRevenue, baseCurrency)} />
+                <SummaryRow label="Gastos mensuales" value={formatExplicitAmount(form.monthlyExpenses, baseCurrency)} />
                 <SummaryRow label="Créditos activos" value={form.hasActiveCredits ? `Sí — ${form.activeCreditDetail}` : 'No'} />
                 <SummaryRow label="Morosidades" value={form.hasPastDue ? `Sí — ${form.pastDueDetail}` : 'No'} />
                 <SummaryRow label="Declaración fondos lícitos" value={form.fundsDeclaration ? 'Sí' : 'No'} />
@@ -729,6 +730,7 @@ function ApplicationDetail({ app, onBack, onRefresh, onUpdated, onHelp }: {
   onHelp: () => void;
 }) {
   const { canPerform } = useAuth();
+  const { baseCurrency, formatExplicitAmount } = useCurrency();
   const [note, setNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
@@ -783,7 +785,7 @@ function ApplicationDetail({ app, onBack, onRefresh, onUpdated, onHelp }: {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard icon={DollarSign} label="Monto" value={`C$ ${Number(app.requestedAmount).toLocaleString()}`} />
+          <StatCard icon={DollarSign} label="Monto" value={formatExplicitAmount(Number(app.requestedAmount), baseCurrency)} />
           <StatCard icon={Calendar} label="Plazo" value={`${app.termMonths} meses`} />
           <StatCard icon={CreditCard} label="Destino" value={financingService.getPurposeLabel(app.purpose)} />
           <StatCard icon={Shield} label="Garantías" value={app.guarantees.length > 0 ? app.guarantees.map((g) => financingService.getGuaranteeLabel(g)).join(', ') : 'Sin garantía'} />

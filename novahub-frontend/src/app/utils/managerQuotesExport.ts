@@ -3,7 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getBase64Image } from './reportExportUtils';
 import { generateConfiguredReportTemplate, getPdfDesignSettings, getPdfTemplateLogo, pdfDesignColor, pdfDesignPaper } from './pdfGenerator';
-import { formatCurrencyAmount, formatCurrencyDescriptor } from './currency';
+import { formatCurrencyAmount, getCurrencySymbol } from './currency';
 import { normalizeSalesExtraCharges } from './salesCharges';
 import { buildDateFilteredDownloadFileName, buildDateFilteredPdfFileName } from './exportFileNames';
 import type { CurrencyDisplayMode } from '../contexts/CurrencyContext';
@@ -84,7 +84,7 @@ function reportContext(options: ManagerQuotesExportOptions) {
   const amountCurrency = options.metrics?.amountCurrency || 'NIO';
   const valuation = options.metrics?.valuationLabel || 'Valor histórico';
   const fallback = options.metrics?.historicalRateFallbackCount ? ` · ${options.metrics.historicalRateFallbackCount} con tasa vigente` : '';
-  return `Moneda de referencia: ${formatCurrencyDescriptor(amountCurrency)} · Valoración: ${valuation}${fallback}`;
+  return `Moneda de referencia: ${getCurrencySymbol(amountCurrency)} · Valoración: ${valuation}${fallback}`;
 }
 
 function additionalChargesLabel(row: ManagerQuoteExportRow) {
@@ -122,7 +122,7 @@ export async function exportManagerQuotesExcel(options: ManagerQuotesExportOptio
   const originalOnly = displayMode === 'ORIGINAL';
   const headers = originalOnly
     ? ['Número', 'Sucursal', 'Cliente', 'Fecha de emisión', 'Total original', 'Cargos adicionales', 'Tasa utilizada', 'Fuente / fecha', 'Estado', 'Validez']
-    : ['Número', 'Sucursal', 'Cliente', 'Fecha de emisión', `Total ${formatCurrencyDescriptor(options.metrics?.amountCurrency || 'NIO')}`, 'Cargos adicionales', 'Tasa utilizada', 'Fuente / fecha', 'Estado', 'Validez'];
+    : ['Número', 'Sucursal', 'Cliente', 'Fecha de emisión', `Total ${getCurrencySymbol(options.metrics?.amountCurrency || 'NIO')}`, 'Cargos adicionales', 'Tasa utilizada', 'Fuente / fecha', 'Estado', 'Validez'];
   const endColumn = excelColumnName(headers.length);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'NovaHub';
@@ -177,7 +177,7 @@ export async function exportManagerQuotesExcel(options: ManagerQuotesExportOptio
 export async function exportManagerQuotesPdf(options: ManagerQuotesExportOptions) {
   const displayMode = options.displayMode || 'DEFAULT';
   const originalOnly = displayMode === 'ORIGINAL';
-  const amountHeader = originalOnly ? 'Total original' : `Total ${formatCurrencyDescriptor(options.metrics?.amountCurrency || 'NIO')}`;
+  const amountHeader = originalOnly ? 'Total original' : `Total ${getCurrencySymbol(options.metrics?.amountCurrency || 'NIO')}`;
   const configured = await generateConfiguredReportTemplate({ targetKey: 'reportes.sales', title: 'Cotizaciones consolidadas', tenantName: options.tenantName, tenantLogo: options.tenantLogo, rows: options.rows, columns: [{ header: 'Documento', value: row => row.number || '—' }, { header: 'Sucursal', value: row => row.branchName || '—' }, { header: 'Cliente', value: row => row.customerName || 'Cliente ocasional' }, { header: 'Fecha', value: row => formatDate(row.date) }, { header: 'Estado', value: row => pdfStatusLabel(row.status) }, { header: 'Validez', value: row => formatDate(row.expiryDate) }, { header: amountHeader, value: row => displayedTotal(row, displayMode), align: 'right' }, { header: 'Cargos adicionales', value: row => additionalChargesLabel(row) }], fileName: buildDateFilteredPdfFileName(['reporte_cotizaciones_consolidadas'], 'configured', options.dateFrom, options.dateTo) });
   if (configured) return configured;
   const settings = await getPdfDesignSettings('reportes.sales');

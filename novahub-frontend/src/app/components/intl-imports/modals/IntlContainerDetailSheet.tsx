@@ -47,7 +47,7 @@ import {
 } from '../../../services/intl-imports.service';
 import { IntlPackageDetailSheet } from './IntlPackageDetailSheet';
 import { MovePackagesModal } from './MovePackagesModal';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../../utils/currency';
 
 interface IntlContainerDetailSheetProps {
   container: IntlImportContainer | null;
@@ -261,7 +261,7 @@ export function IntlContainerDetailSheet({
                 <div className="flex justify-between text-xs font-semibold">
                   <span className="text-muted-foreground">Ocupación por Peso:</span>
                   <span className={`font-mono ${isWeightFull ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-foreground'}`}>
-                    {usedWeight.toFixed(1)} / {maxWeight} kg ({weightPercent}%)
+                    {formatQuantityNumber(usedWeight, true, 1)} / {formatQuantityNumber(maxWeight, true, 1)} kg ({weightPercent}%)
                   </span>
                 </div>
                 <div className="w-full bg-border/60 rounded-full h-2 overflow-hidden">
@@ -279,12 +279,12 @@ export function IntlContainerDetailSheet({
                 </div>
                 <div className="text-center">
                   <p className="text-[10px] text-muted-foreground font-bold uppercase">Peso Real</p>
-                  <p className="font-mono font-black text-sm text-foreground mt-0.5">{usedWeight.toFixed(1)} kg</p>
+                  <p className="font-mono font-black text-sm text-foreground mt-0.5">{formatQuantityNumber(usedWeight, true, 1)} kg</p>
                 </div>
                 <div className="text-center">
                   <p className="text-[10px] text-muted-foreground font-bold uppercase">Gastos</p>
                   <p className="font-mono font-black text-sm text-emerald-600 dark:text-emerald-400 mt-0.5">
-                    ${totalExpenses.toFixed(getCurrencyDecimalPlaces())}
+                    {formatCurrencyAmount(totalExpenses, 'USD')}
                   </p>
                 </div>
               </div>
@@ -416,13 +416,13 @@ export function IntlContainerDetailSheet({
                                     {Number(pkg.actualWeightKg).toFixed(1)} kg
                                   </span>
                                   <span className="text-[10px] text-muted-foreground font-mono">
-                                    {Number(pkg.billableCbm ?? pkg.volumeCbm).toFixed(4)} CBM fact.
+                                    {formatQuantityNumber(pkg.billableCbm ?? pkg.volumeCbm, true, 4)} CBM fact.
                                   </span>
                                 </div>
                               </TableCell>
                               <TableCell className="py-2.5 text-right font-mono text-xs font-semibold">
                                 {declaredValue > 0 ? (
-                                  <span className="text-emerald-600 dark:text-emerald-400">${declaredValue.toFixed(getCurrencyDecimalPlaces())}</span>
+                                  <span className="text-emerald-600 dark:text-emerald-400">{formatCurrencyAmount(declaredValue, 'USD')}</span>
                                 ) : (
                                   <span className="text-muted-foreground">—</span>
                                 )}

@@ -5,6 +5,7 @@ import { buildDateFilteredDownloadFileName, buildDateFilteredPdfFileName } from 
 import { buildManagerReportModel, formatManagerReportValue } from './managerReportModel';
 import type { ManagerReportModel, ManagerReportOptions } from './managerReportModel';
 import { resolveManagerPdfRender } from './managerPdfRender';
+import { getCurrencySymbol } from './currency';
 
 export { buildManagerCsv, buildManagerReportModel } from './managerReportModel';
 export type { ManagerReportColumn, ManagerReportOptions } from './managerReportModel';
@@ -47,7 +48,7 @@ function addExcelSummary(sheet: ExcelJS.Worksheet, model: ManagerReportModel, co
     ['Alcance', model.scopeSummary],
     ['Filtros', model.filterSummary],
     ['Período', model.dateRange],
-    ...(model.currency ? [['Moneda', model.currency] as [string, string]] : []),
+    ...(model.currency ? [['Moneda', getCurrencySymbol(model.currency)] as [string, string]] : []),
     ['Generado', model.createdAt.toLocaleString('es-NI')],
   ];
   metadata.forEach(([label, value], index) => {
@@ -65,13 +66,14 @@ function addExcelSummary(sheet: ExcelJS.Worksheet, model: ManagerReportModel, co
   sheet.columns = [{ width: 34 }, { width: 72 }];
 }
 
-function addExcelDetailSheet(workbook: ExcelJS.Workbook, name: string, columns: ManagerReportModel['columns'], rows: ManagerReportModel['rows'], color: string) {
+function addExcelDetailSheet(workbook: ExcelJS.Workbook, name: string, columns: ManagerReportModel['columns'], rows: ManagerReportModel['rows'], color: string, currency?: string) {
   if (!rows.length) return;
   const sheet = workbook.addWorksheet(name.slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] });
   sheet.addRow(columns.map((column) => column.label));
   styleExcelHeader(sheet.getRow(1), color);
   rows.forEach((row, index) => {
-    const excelRow = sheet.addRow(columns.map((column) => formatManagerReportValue(row[column.key]) || '—'));
+    const rowCurrency = String(row.currency || row.Currency || currency || '');
+    const excelRow = sheet.addRow(columns.map((column) => formatManagerReportValue(row[column.key], rowCurrency, column.key) || '—'));
     excelRow.eachCell((cell) => {
       cell.alignment = { vertical: 'top', wrapText: true };
       if (index % 2) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
@@ -89,8 +91,8 @@ export async function exportManagerReportExcel(options: ManagerReportOptions) {
   workbook.created = model.createdAt;
   const summary = workbook.addWorksheet('Resumen', { views: [{ state: 'frozen', ySplit: 1 }] });
   addExcelSummary(summary, model, color);
-  addExcelDetailSheet(workbook, 'Detalle', model.columns, model.rows, color);
-  model.extraSheets.forEach((sheet) => addExcelDetailSheet(workbook, sheet.name, sheet.columns, sheet.rows, color));
+  addExcelDetailSheet(workbook, 'Detalle', model.columns, model.rows, color, model.currency);
+  model.extraSheets.forEach((sheet) => addExcelDetailSheet(workbook, sheet.name, sheet.columns, sheet.rows, color, model.currency));
   const buffer = await workbook.xlsx.writeBuffer();
   downloadBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), buildDateFilteredDownloadFileName([model.fileBase], 'xlsx', options.dateFrom, options.dateTo));
 }
@@ -129,7 +131,7 @@ export async function exportManagerReportPdf(options: ManagerReportOptions) {
       rows: [
         ['Alcance', model.scopeSummary],
         ['Filtros', model.filterSummary],
-        ...(model.currency ? [['Moneda de referencia', model.currency] as Array<string>] : []),
+        ...(model.currency ? [['Moneda de referencia', getCurrencySymbol(model.currency)] as Array<string>] : []),
       ],
       widths: [24, 76],
     },
@@ -144,13 +146,19 @@ export async function exportManagerReportPdf(options: ManagerReportOptions) {
       id: 'manager-detail',
       title: 'Detalle',
       headers: model.columns.map((column) => column.label),
-      rows: model.rows.map((row) => model.columns.map((column) => formatManagerReportValue(row[column.key]) || '—')),
+      rows: model.rows.map((row) => {
+        const rowCurrency = String(row.currency || row.Currency || model.currency || '');
+        return model.columns.map((column) => formatManagerReportValue(row[column.key], rowCurrency, column.key) || '—');
+      }),
     }] : []),
     ...model.extraSheets.map((sheet, index) => ({
       id: `manager-extra-${index + 1}`,
       title: sheet.name,
       headers: sheet.columns.map((column) => column.label),
-      rows: sheet.rows.map((row) => sheet.columns.map((column) => formatManagerReportValue(row[column.key]) || '—')),
+      rows: sheet.rows.map((row) => {
+        const rowCurrency = String(row.currency || row.Currency || model.currency || '');
+        return sheet.columns.map((column) => formatManagerReportValue(row[column.key], rowCurrency, column.key) || '—');
+      }),
     })),
     ...(!model.metrics.length && !model.rows.length && !model.extraSheets.length ? [{
       id: 'manager-empty',

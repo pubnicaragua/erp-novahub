@@ -1,5 +1,5 @@
 import type { Priority, ProjectCostSource, ProjectCostStatus, ProjectStatus, TaskStatus } from '../../services/projects.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; badge: string }> = {
   DRAFT: { label: 'Borrador', badge: 'bg-slate-500/10 text-slate-600 border-slate-200' },
@@ -80,9 +80,7 @@ export const COST_STATUS_OPTIONS: { value: ProjectCostStatus; label: string }[] 
 ];
 
 export const money = (value?: number | string | null, currency = 'NIO'): string => {
-  const n = Number(value || 0);
-  const symbol = currency === 'USD' ? '$' : 'C$';
-  return `${symbol}${n.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+  return formatCurrencyAmount(value, currency);
 };
 
 export const formatDate = (value?: string | null): string => {

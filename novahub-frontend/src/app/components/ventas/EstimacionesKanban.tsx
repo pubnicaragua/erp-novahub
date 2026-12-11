@@ -311,8 +311,8 @@ export function EstimacionesKanban({ data, onViewDetail, canEdit }: Estimaciones
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2.5">
                   <span className="size-2.5 rounded-full" style={{ backgroundColor: col.color }} />
-                  <h4 className="text-xs font-black uppercase tracking-widest" style={{ color: col.color }}>{col.label}</h4>
-                  <span className="rounded-full px-1.5 py-0.5 text-[9px] font-black" style={{ backgroundColor: hexToRgba(col.color, 0.1), color: col.color }}>
+                  <h4 className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--contrast-text)' }}>{col.label}</h4>
+                  <span className="rounded-full px-1.5 py-0.5 text-[9px] font-black" style={{ backgroundColor: hexToRgba(col.color, 0.1), color: 'var(--contrast-text)' }}>
                     {estimates.length}
                   </span>
                 </div>
@@ -339,7 +339,7 @@ export function EstimacionesKanban({ data, onViewDetail, canEdit }: Estimaciones
                 {estimates.length === 0 && (
                   <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-8 text-center" style={{ borderColor: hexToRgba(col.color, 0.2) }}>
                     <FileText className="mb-2 size-6" style={{ color: hexToRgba(col.color, 0.3) }} />
-                    <p className="text-[10px] font-medium" style={{ color: hexToRgba(col.color, 0.5) }}>Sin cotizaciones</p>
+                    <p className="text-[10px] font-semibold" style={{ color: 'var(--contrast-text)' }}>Sin cotizaciones</p>
                   </div>
                 )}
               </div>
@@ -399,7 +399,7 @@ function KanbanCard({ estimate, column, formatConvertedAmount, onViewDetail, onD
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5">
           <GripVertical className="size-3.5 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors" />
-          <span className="text-[11px] font-black font-mono tracking-tight" style={{ color: column.color }}>
+          <span className="text-[11px] font-black font-mono tracking-tight" style={{ color: 'var(--contrast-text)' }}>
             {estimate.number}
           </span>
         </div>
@@ -451,14 +451,14 @@ function KanbanCard({ estimate, column, formatConvertedAmount, onViewDetail, onD
       <div className="flex items-end justify-between border-t border-border/60 pt-2.5">
         <div>
           <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/40">Total</p>
-          <p className="text-sm font-black tabular-nums" style={{ color: column.color }}>
+          <p className="text-sm font-black tabular-nums" style={{ color: 'var(--contrast-text)' }}>
             {formatConvertedAmount(Number(estimate.total || 0), estimate.currency, estimate.exchangeRate)}
           </p>
         </div>
         <Badge
           variant="outline"
           className="text-[8px] font-black uppercase tracking-wider border-none px-1.5 py-0.5"
-          style={{ backgroundColor: hexToRgba(column.color, 0.08), color: column.color }}
+          style={{ backgroundColor: hexToRgba(column.color, 0.08), color: 'var(--contrast-text)' }}
         >
           {estimate.currency || 'NIO'}
         </Badge>

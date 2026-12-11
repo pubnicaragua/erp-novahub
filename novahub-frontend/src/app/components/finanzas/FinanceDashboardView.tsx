@@ -47,7 +47,6 @@ export function FinanceDashboardView({ incomes, expenses, undatedExpenses = [], 
     || canPerform('FINANCIAL', 'view');
   const canReadFinancial = canPerform('FINANCIAL', 'view');
   const tenantKey = user?.clientTenantId || user?.tenantId || 'current';
-  const sym = displayCurrency === 'USD' ? '$' : 'C$';
 
   const salesInvoicesQuery = useQuery({
     queryKey: financeSourceDocumentQueryKeys.summary('SALES', tenantKey),
@@ -241,12 +240,7 @@ export function FinanceDashboardView({ incomes, expenses, undatedExpenses = [], 
   }, [expenses, includedUndatedExpenses, historicalFilterActive, valuationMode, convertAmount, convertCurrentAmount]);
 
   const fmt = (n: number) => formatCurrentAmount(n, displayCurrency);
-  const fmtShort = (n: number) => {
-    const displayed = n;
-    if (Math.abs(displayed) >= 1_000_000) return sym + (displayed / 1_000_000).toFixed(1) + 'M';
-    if (Math.abs(displayed) >= 1_000) return sym + (displayed / 1_000).toFixed(1) + 'K';
-    return sym + displayed.toLocaleString(undefined, { minimumFractionDigits: 0 });
-  };
+  const fmtShort = fmt;
   const renderKpi = (
     label: string,
     icon: any,

@@ -16,6 +16,7 @@ import { salesSellersService, type SalesSellerCommissionRule, type SalesSellerSa
 import { hrService } from '../../services/hr.service';
 import { areCommissionScaleRulesConsecutive } from '../../utils/commission-scale';
 import { formatCivilDateTime, formatDateEs } from '../../utils/dateFormat';
+import { formatCurrencyAmount } from '../../utils/currency';
 import { DateField } from '../ui/DateField';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
@@ -30,9 +31,7 @@ type CommissionPlan = { sellerEmployeeId?: string | null; sellerId?: string | nu
 type PayableCommission = { id: string; amount: number | string; currency: string; seller?: { id: string; name?: string }; invoice?: { number?: string }; creditNote?: { number?: string } };
 type PayableAward = { id: string; amount: number | string; payableAmount?: number | string; currency: string; level: string; goal: { title: string; seller?: { id: string; name?: string } } };
 
-const money = (amount: number, currency: string) => new Intl.NumberFormat('es-NI', {
-  style: 'currency', currency: currency === 'USD' ? 'USD' : 'NIO', maximumFractionDigits: 2,
-}).format(Number(amount || 0));
+const money = (amount: number, currency: string) => formatCurrencyAmount(amount, currency);
 const localDateInputValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const commissionStatusLabels: Record<string, string> = {

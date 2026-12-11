@@ -19,9 +19,10 @@ import { payrollComposition } from './payroll-composition';
 import { useTenantQuery, asList, fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, finalizeExcelKpiRows, fitExcelImageDimensions, getBase64Image, prepareExcelCanvasClone, prepareExcelKpiColumns, sanitizeHtml2CanvasOklch, shouldIgnoreExcelCanvasElement } from '../../utils/reportExportUtils';
 import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfiguredReportSectionsPDF, getPdfDesignSettings, getPdfTemplateLogo, pdfDesignPaper, type ConfiguredReportSectionInput } from '../../utils/pdfGenerator';
+import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { formatCurrencyNumber, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -227,7 +228,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
   const { canPerform } = useAuth();
   const canViewHr = canPerform('REPORTS_HR', 'view');
   const reportCurrency = displayMode === 'ORIGINAL' ? baseCurrency : displayCurrency;
-  const currencySymbol = reportCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(reportCurrency);
   const formatConvertedAmount = (amount: number, sourceCurrency?: string, sourceExchangeRate?: number) =>
     formatAmountBySource(amount, sourceCurrency === 'NIO' ? baseCurrency : sourceCurrency, sourceExchangeRate);
 
@@ -286,11 +287,9 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
 
   const fmtShort = (v: number) => {
     const num = Number(v);
-    if (!Number.isFinite(num)) return 'C$0';
+    if (!Number.isFinite(num)) return `${currencySymbol} ${formatCurrencyNumber(0)}`;
     const converted = toBaseAmount(num, baseCurrency, 1);
-    if (Math.abs(converted) >= 1000000) return `${currencySymbol}${(converted / 1000000).toFixed(1)}M`;
-    if (Math.abs(converted) >= 1000) return `${currencySymbol}${(converted / 1000).toFixed(1)}k`;
-    return `${currencySymbol}${converted.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+    return `${currencySymbol} ${formatCurrencyNumber(converted)}`;
   };
 
   const fmtMoney = (v: number) => {
@@ -995,7 +994,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
   };
   // ── Export PDF ──
   useImperativeHandle(ref, () => ({
-    exportPDF: async (format) => {
+    exportPDF: async (format, contentMode: ReportPdfContentMode = 'tables') => {
       toast.info("Generando PDF (RRHH)...");
       try {
         const pdfSettings = await getPdfDesignSettings('reportes.hr');
@@ -1044,7 +1043,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
         doc.setFontSize(9);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(120, 120, 120);
-        doc.text(`Generado: ${new Date().toLocaleDateString('es-NI')}  |  Moneda: ${displayMode === 'ORIGINAL' ? `totales agregados en ${baseCurrency}` : reportCurrency}  |  Período: ${dateRange}`, pageWidth / 2, currentY, { align: 'center' });
+        doc.text(`Generado: ${new Date().toLocaleDateString('es-NI')}  |  Moneda: ${displayMode === 'ORIGINAL' ? `totales agregados en ${getCurrencySymbol(baseCurrency)}` : currencySymbol}  |  Período: ${dateRange}`, pageWidth / 2, currentY, { align: 'center' });
         currentY += 5;
         currentY = drawReportBrandMeta({ doc, settings: pdfSettings, pageWidth, contentWidth, currentY });
 
@@ -1067,6 +1066,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
         currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 6, gap: 3, boxHeight: boxH, labelFontSize: 6.5, valueFontSize: 9, detailFontSize: 5.8, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderTable = (title: string, headers: string[], rows: (string | number)[][], widths: number[]) => {
+          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
           currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY, columnWidths: widths });
         };
@@ -1200,10 +1200,19 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
           ],
           [72, 42, 68]);
 
+        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'hr-evolution-chart', title: 'Evolución de recursos humanos', type: 'bar' },
+          { id: 'hr-movements-chart', title: 'Movimientos de personal', type: 'area' },
+          { id: 'hr-distribution-chart', title: 'Distribución de personal', type: 'donut' },
+        ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
+          contentMode,
           targetKey: 'reportes.hr', title: 'Reporte de Recursos Humanos', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections, kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })), fileName: buildReportDownloadFileName(['reporte_recursos_humanos'], 'pdf', dateRange), periodLabel: dateRange,
+          sections: reportSections,
+          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          charts: chartSnapshots,
+          fileName: buildReportDownloadFileName(['reporte_recursos_humanos'], 'pdf', dateRange), periodLabel: dateRange,
         });
         if (configured) { toast.success("PDF generado exitosamente"); return; }
 
@@ -1257,7 +1266,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
 
         ws.mergeCells(`A${currentRow}:F${currentRow}`);
         const cMeta = ws.getCell(`A${currentRow}`);
-        cMeta.value = `Moneda: ${displayMode === 'ORIGINAL' ? `${baseCurrency} · totales agregados en moneda base` : `${reportCurrency} (${currencySymbol})`}  |  Período: ${dateRange}  |  ${new Date().toLocaleDateString('es-NI')}`;
+        cMeta.value = `Moneda: ${displayMode === 'ORIGINAL' ? `${getCurrencySymbol(baseCurrency)} · totales agregados en moneda base` : currencySymbol}  |  Período: ${dateRange}  |  ${new Date().toLocaleDateString('es-NI')}`;
         cMeta.font = { size: 10, italic: true, color: { argb: 'FF888888' } };
         cMeta.alignment = { horizontal: 'center' };
         currentRow += 2;
@@ -1397,11 +1406,11 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
   const ChartTip = ({ active, payload, label, money }: any) => {
     if (!active || !payload?.length) return null;
     return (
-      <div className="rounded-xl border border-white/10 bg-[#18181b] px-3.5 py-2.5 shadow-2xl">
-        <p className="mb-1.5 text-xs font-black uppercase tracking-wider text-white">{label}</p>
+      <div className="rounded-xl border border-border bg-popover px-3.5 py-2.5 shadow-2xl">
+        <p className="mb-1.5 text-xs font-black uppercase tracking-wider text-foreground">{label}</p>
         <div className="space-y-1">
           {payload.map((p: any, i: number) => (
-            <p key={i} className="text-xs font-bold" style={{ color: p.color || p.stroke || '#fff' }}>
+            <p key={i} className="text-xs font-bold text-foreground">
               {p.name}: {money ? fmtMoney(Number(p.value)) : Number(p.value).toLocaleString('en-US', { maximumFractionDigits: 0 })}
             </p>
           ))}
@@ -1410,7 +1419,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
     );
   };
 
-  const axisTick = { fill: '#9ca3af', fontSize: 12, fontWeight: 600 };
+  const axisTick = { fill: 'var(--contrast-text)', fontSize: 12, fontWeight: 600 };
   const legendStyle = { fontSize: 12 };
   const noCursor = { fill: 'transparent' } as any;
   return (
@@ -1609,7 +1618,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
                   <div className="h-[220px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={payrollSegments} innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value" nameKey="name">
+                        <Pie data={payrollSegments} innerRadius={50} outerRadius={80} paddingAngle={0} dataKey="value" nameKey="name">
                           {payrollSegments.map(segment => <Cell key={segment.key} fill={segment.color} />)}
                         </Pie>
                         <Tooltip content={({ active, payload }: any) => {
@@ -1831,7 +1840,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
                 <div className="h-[230px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={distribution.items} innerRadius={55} outerRadius={80} paddingAngle={distribution.items.length > 1 ? 3 : 0} dataKey="count" nameKey="name" isAnimationActive>
+                      <Pie data={distribution.items} innerRadius={55} outerRadius={80} paddingAngle={0} dataKey="count" nameKey="name" isAnimationActive>
                         {distribution.items.map((_, i) => <Cell key={i} fill={[PALETTE.azul, PALETTE.verde, PALETTE.naranja, PALETTE.rojo][i % 4]} />)}
                       </Pie>
                       <Tooltip content={({ active, payload }: any) => {

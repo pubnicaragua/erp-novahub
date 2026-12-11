@@ -1,16 +1,11 @@
-import { getCurrencyDecimalPlaces } from './currency';
+import { formatCurrencyAmount } from './currency';
 import { formatDateEs } from './dateFormat';
 import { buildDownloadFileName } from './exportFileNames';
 import { generateConfiguredReportTemplate } from './pdfGenerator';
 import { resolveCustomerDebtStatementInstallments } from './customerDebtStatementRows';
 import { pdfStatusLabel } from './pdfStatus';
 
-const money = (amount: number, currency: string) => new Intl.NumberFormat('es-NI', {
-  style: 'currency',
-  currency: ['NIO', 'USD'].includes(currency.toUpperCase()) ? currency.toUpperCase() : 'NIO',
-  minimumFractionDigits: getCurrencyDecimalPlaces(),
-  maximumFractionDigits: getCurrencyDecimalPlaces(),
-}).format(Number(amount || 0));
+const money = (amount: number, currency: string) => formatCurrencyAmount(amount, currency);
 
 export async function generateCustomerDebtStatementReport(input: {
   tenantName: string;

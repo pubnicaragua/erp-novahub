@@ -13,10 +13,10 @@ import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { toast } from '../../../services/toast';
 import { BILLING_LABEL, CONTRACT_HEALTH_LABEL, CONTRACT_STATUS_LABEL, clientContractsService, type BillingFrequency, type ContractStatus } from '../../../services/client-contracts.service';
 import { ClientContractDialog } from './ClientContractDialog';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 const failure = (error: unknown) => (error as any)?.response?.data?.message?.toString?.() || (error as Error)?.message || 'No se pudo completar la acción.';
-const money = (amount: number, currency: string) => `${currency} ${new Intl.NumberFormat('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() }).format(amount)}`;
+const money = (amount: number, currency: string) => formatCurrencyAmount(amount, currency);
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-NI', { dateStyle: 'medium', timeZone: 'UTC' }) : '—');
 const field = 'h-10 w-full rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary';
 

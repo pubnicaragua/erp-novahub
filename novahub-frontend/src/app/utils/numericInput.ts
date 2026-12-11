@@ -32,6 +32,7 @@ export function parseGroupedNumericInput(
 
   const fractionLimit = Math.max(0, Math.trunc(maxFractionDigits));
   if (fractionLimit === 0 && hasDecimal) return null;
+  if (fractionPart.length > fractionLimit) return null;
   const normalizedFraction = fractionPart.slice(0, fractionLimit);
   return `${sign}${integerPart}${hasDecimal ? `.${normalizedFraction}` : ''}`;
 }

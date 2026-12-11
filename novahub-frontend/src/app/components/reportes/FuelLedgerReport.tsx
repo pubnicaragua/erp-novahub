@@ -13,13 +13,14 @@ import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { api } from '../../services/api';
 import { formatDateOnly } from '../../utils/dateFormat';
 import { normalizeSearchText } from '../../utils/searchText';
+import { formatCurrencyAmount, formatQuantityNumber, getCurrencySymbol } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
 
 export const FUEL_LEDGER_FEATURE = 'INVENTORY_FUEL_LEDGER';
 const KIND_LABELS: Record<string, string> = { SALDO_INICIAL: 'Saldo inicial', COMPRA: 'Compra', COSTO_DE_VENTA: 'Venta', AUTOCONSUMO: 'Autoconsumo' };
 const PAGE_SIZE = 100;
 
-const gallons = (value: number) => Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const money = (value: number) => `C$ ${gallons(value)}`;
+const gallons = (value: number) => formatQuantityNumber(value, true);
 
 interface LedgerRow {
   id: string; date: string; documentNumber: string | null; kind: string; counterparty: string | null;
@@ -34,6 +35,8 @@ interface LedgerResponse {
 
 /** Inventario de combustible por galones («galonaje»). Solo consulta: no cambia existencias ni contabilidad. */
 export function FuelLedgerReport() {
+  const { baseCurrency } = useCurrency();
+  const money = (value: number) => formatCurrencyAmount(value, baseCurrency);
   const enabled = useEnabledTenantFeatures().has(FUEL_LEDGER_FEATURE);
   const [product, setProduct] = useState('');
   const [from, setFrom] = useState('');
@@ -62,7 +65,7 @@ export function FuelLedgerReport() {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(data.showMoney ? [
       [`Inventario por galones · ${data.product}`], [],
-      ['Concepto', 'Galones', 'Córdobas'],
+      ['Concepto', 'Galones', getCurrencySymbol(baseCurrency)],
       ['Saldo inicial', s.openingQuantity, s.openingCost], ['Compras', s.purchasedQuantity, s.purchasedCost],
       ['Costo de lo vendido', s.soldQuantity, s.salesCost], ['Autoconsumo', s.selfConsumptionQuantity, s.selfConsumptionCost],
       ['Saldo final', s.closingQuantity, s.closingCost], ['Venta a precio', s.soldQuantity, s.salesAmount], ['Margen bruto', '', s.grossMargin],
@@ -74,7 +77,7 @@ export function FuelLedgerReport() {
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(filtered.map((row) => ({
       Fecha: row.date, Documento: row.documentNumber || '', Movimiento: KIND_LABELS[row.kind] || row.kind, 'Proveedor / cliente': row.counterparty || '',
       'Entrada (gal)': row.quantityIn, ...(data.showMoney ? { 'Costo entrada': row.costIn } : {}), 'Salida (gal)': row.quantityOut, ...(data.showMoney ? { 'Costo salida': row.costOut, 'Venta a precio': row.saleAmount } : {}),
-      'Saldo (gal)': row.balanceQuantity, ...(data.showMoney ? { 'Costo promedio': row.averageCost, 'Saldo C$': row.balanceCost } : {}),
+      'Saldo (gal)': row.balanceQuantity, ...(data.showMoney ? { 'Costo promedio': row.averageCost, [`Saldo ${getCurrencySymbol(baseCurrency)}`]: row.balanceCost } : {}),
     }))), 'Movimientos');
     XLSX.writeFile(book, `galonaje_${String(data.product || 'combustible').toLowerCase()}_${from || data.rows[0]?.date || ''}_${to || data.rows[data.rows.length - 1]?.date || ''}.xlsx`);
   };
@@ -120,7 +123,7 @@ export function FuelLedgerReport() {
           </div>
           <div className="overflow-x-auto rounded-lg border">
             <Table className={data.showMoney ? 'min-w-[1280px]' : 'min-w-[900px]'} responsiveCards={false}>
-              <TableHeader><TableRow>{(data.showMoney ? ['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', 'Costo entrada', 'Salida gal', 'Costo salida', 'Venta', 'Saldo gal', 'Costo prom.', 'Saldo C$'] : ['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', 'Salida gal', 'Saldo gal']).map((head, index) => <TableHead key={head} className={index >= 4 ? 'text-right' : ''}>{head}</TableHead>)}</TableRow></TableHeader>
+              <TableHeader><TableRow>{(data.showMoney ? ['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', `Costo entrada (${getCurrencySymbol(baseCurrency)})`, 'Salida gal', `Costo salida (${getCurrencySymbol(baseCurrency)})`, `Venta (${getCurrencySymbol(baseCurrency)})`, 'Saldo gal', `Costo prom. (${getCurrencySymbol(baseCurrency)})`, `Saldo ${getCurrencySymbol(baseCurrency)}`] : ['Fecha', 'Documento', 'Movimiento', 'Proveedor / cliente', 'Entrada gal', 'Salida gal', 'Saldo gal']).map((head, index) => <TableHead key={head} className={index >= 4 ? 'text-right' : ''}>{head}</TableHead>)}</TableRow></TableHeader>
               <TableBody>
                 {visible.map((row) => (
                   <TableRow key={row.id}>
@@ -129,9 +132,9 @@ export function FuelLedgerReport() {
                     <TableCell>{KIND_LABELS[row.kind] || row.kind}</TableCell>
                     <TableCell>{row.counterparty || '—'}</TableCell>
                     {(data.showMoney
-                      ? [[row.quantityIn, false], [row.costIn, false], [row.quantityOut, false], [row.costOut, false], [row.saleAmount, false], [row.balanceQuantity, true], [row.averageCost, true], [row.balanceCost, true]]
-                      : [[row.quantityIn, false], [row.quantityOut, false], [row.balanceQuantity, true]]
-                    ).map(([value, always], index) => <TableCell key={index} className="text-right tabular-nums">{value || always ? gallons(Number(value)) : '—'}</TableCell>)}
+                      ? [[row.quantityIn, false, false], [row.costIn, false, true], [row.quantityOut, false, false], [row.costOut, false, true], [row.saleAmount, false, true], [row.balanceQuantity, true, false], [row.averageCost, true, true], [row.balanceCost, true, true]]
+                      : [[row.quantityIn, false, false], [row.quantityOut, false, false], [row.balanceQuantity, true, false]]
+                    ).map(([value, always, isMoney], index) => <TableCell key={index} className="text-right tabular-nums">{value || always ? isMoney ? money(Number(value)) : gallons(Number(value)) : '—'}</TableCell>)}
                   </TableRow>
                 ))}
               </TableBody>

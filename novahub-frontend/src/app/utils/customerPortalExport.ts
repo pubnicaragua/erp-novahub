@@ -7,6 +7,7 @@ import type {
 import { generateConfiguredReportSectionsPDF } from './pdfGenerator';
 import { buildDatedDownloadFileName } from './exportFileNames';
 import { pdfStatusLabel } from './pdfStatus';
+import { formatQuantityNumber, getCurrencyDecimalPlaces, getCurrencySymbol } from './currency';
 
 type PortalSalesRow = Record<string, any>;
 
@@ -38,11 +39,11 @@ interface PortalWarehouseRow {
 }
 
 const numberValue = (value: unknown) => {
-  const numericValue = Number(value ?? 0);
+  const numericValue = Number(typeof value === 'string' ? value.replace(/,/g, '').trim() : value ?? 0);
   return Number.isFinite(numericValue) ? numericValue : 0;
 };
 
-const quantityLabel = (value: unknown) => numberValue(value).toLocaleString('es-NI', { maximumFractionDigits: 2 });
+const quantityLabel = (value: unknown, allowsFractions = false) => formatQuantityNumber(value, allowsFractions);
 
 const dateLabel = (value: unknown) => {
   if (!value) return '—';
@@ -133,7 +134,7 @@ const inventoryExportRows = (inventory: CustomerPortalInventoryRow[]) => invento
       variant.sku,
       attributesLabel(variant.attributes),
       warehouses.length
-        ? warehouses.map((warehouse) => `${warehouse.warehouseName}: ${quantityLabel(warehouse.quantity)} u. · ${quantityLabel(warehouse.available)} disp.`).join('\n')
+        ? warehouses.map((warehouse) => `${warehouse.warehouseName}: ${quantityLabel(warehouse.quantity, product.allowsFractions)} ${product.unit || 'u.'} · ${quantityLabel(warehouse.available, product.allowsFractions)} disp.`).join('\n')
         : 'Sin existencias registradas',
       numberValue(product.costPrice),
       numberValue(variant.configuredCost),
@@ -181,7 +182,7 @@ const downloadBlob = (blob: Blob, fileName: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-function styleExcelWorksheet({ worksheet, title, subtitle, headers, rows, numericColumns, moneyColumns, moneyRows }: {
+function styleExcelWorksheet({ worksheet, title, subtitle, headers, rows, numericColumns, moneyColumns, moneyRows, moneyDecimalPlaces = getCurrencyDecimalPlaces() }: {
   worksheet: ExcelJS.Worksheet;
   title: string;
   subtitle: string;
@@ -190,6 +191,7 @@ function styleExcelWorksheet({ worksheet, title, subtitle, headers, rows, numeri
   numericColumns?: number[];
   moneyColumns?: number[];
   moneyRows?: number[];
+  moneyDecimalPlaces?: number;
 }) {
   const endColumn = excelColumnName(headers.length - 1);
   worksheet.mergeCells(`A1:${endColumn}1`);
@@ -216,7 +218,8 @@ function styleExcelWorksheet({ worksheet, title, subtitle, headers, rows, numeri
       if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       if (numericColumns?.includes(columnIndex - 1) && typeof cell.value === 'number') {
         const isMoney = moneyColumns?.includes(columnIndex - 1) && (!moneyRows || moneyRows.includes(index));
-        cell.numFmt = isMoney ? '#,##0.00' : '#,##0.##';
+        const digits = Math.max(0, Math.min(6, Math.trunc(moneyDecimalPlaces)));
+        cell.numFmt = isMoney ? `#,##0.${'0'.repeat(digits)}` : '#,##0.######';
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
       }
     });
@@ -261,7 +264,7 @@ export async function exportCustomerPortalExcel(options: CustomerPortalExportOpt
   styleExcelWorksheet({
     worksheet: workbook.addWorksheet('Resumen'),
     title: 'Resumen del portal',
-    subtitle: `${options.customerName} · ${options.tenantName || 'NovaHub'} · ${options.currency}`,
+    subtitle: `${options.customerName} · ${options.tenantName || 'NovaHub'} · ${getCurrencySymbol(options.currency)}`,
     headers: ['Indicador', 'Valor'],
     rows: summaryRows,
     numericColumns: [1],
@@ -272,8 +275,8 @@ export async function exportCustomerPortalExcel(options: CustomerPortalExportOpt
   styleExcelWorksheet({
     worksheet: workbook.addWorksheet('Inventario'),
     title: 'Inventario detallado',
-    subtitle: `${options.customerName} · Una fila por variante; las bodegas se muestran agrupadas en la misma fila · ${options.currency}`,
-    headers: ['Producto', 'Código', 'Marca', 'Variante', 'SKU', 'Atributos', 'Bodegas', 'Costo base', 'Costo configurado', 'Unidades', 'Reservado', 'Disponible', 'Valor inventario', 'Valor disponible'],
+    subtitle: `${options.customerName} · Una fila por variante; las bodegas se muestran agrupadas en la misma fila · ${getCurrencySymbol(options.currency)}`,
+    headers: ['Producto', 'Código', 'Marca', 'Variante', 'SKU', 'Atributos', 'Bodegas', `Costo base (${getCurrencySymbol(options.currency)})`, `Costo configurado (${getCurrencySymbol(options.currency)})`, 'Unidades', 'Reservado', 'Disponible', `Valor inventario (${getCurrencySymbol(options.currency)})`, `Valor disponible (${getCurrencySymbol(options.currency)})`],
     rows: inventoryExportRows(options.inventory),
     numericColumns: [7, 8, 9, 10, 11, 12, 13],
     moneyColumns: [7, 8, 12, 13],
@@ -282,9 +285,9 @@ export async function exportCustomerPortalExcel(options: CustomerPortalExportOpt
   styleExcelWorksheet({
     worksheet: workbook.addWorksheet('Ventas y facturas'),
     title: 'Ventas y facturas',
-    subtitle: `${options.customerName} · Líneas atribuidas a tus productos · Valores base en ${options.currency}`,
-    headers: ['Fecha', 'Factura', 'Estado', 'Productos', 'Líneas', 'Total atribuido', 'Moneda', 'Pagado atribuido', 'Saldo atribuido', `Total base (${options.currency})`, `Pagado base (${options.currency})`, `Saldo base (${options.currency})`],
-    rows: salesExportRows(options.sales),
+    subtitle: `${options.customerName} · Líneas atribuidas a tus productos · Valores base en ${getCurrencySymbol(options.currency)}`,
+    headers: ['Fecha', 'Factura', 'Estado', 'Productos', 'Líneas', 'Total atribuido', 'Símbolo', 'Pagado atribuido', 'Saldo atribuido', `Total base (${getCurrencySymbol(options.currency)})`, `Pagado base (${getCurrencySymbol(options.currency)})`, `Saldo base (${getCurrencySymbol(options.currency)})`],
+    rows: salesExportRows(options.sales).map((row) => [...row.slice(0, 6), getCurrencySymbol(row[6]), ...row.slice(7)]),
     numericColumns: [4, 5, 7, 8, 9, 10, 11],
     moneyColumns: [5, 7, 8, 9, 10, 11],
   });
@@ -295,6 +298,7 @@ export async function exportCustomerPortalExcel(options: CustomerPortalExportOpt
 
 export async function exportCustomerPortalPdf(options: CustomerPortalExportOptions) {
   const totals = inventoryTotals(options.inventory);
+  const allowsFractionalInventory = options.inventory.some((product) => product.allowsFractions);
   const variantCount = options.inventory.reduce((total, product) => total + (product.variants?.length || 0), 0);
   const summaryRows = [
     ['Ventas de hoy', options.money(numberValue(options.summary.today.sales), options.summary.currency), `${numberValue(options.summary.today.invoices).toLocaleString('es-NI')} facturas`],
@@ -305,19 +309,19 @@ export async function exportCustomerPortalPdf(options: CustomerPortalExportOptio
     ['Devoluciones', options.money(numberValue(options.summary.returnsTotal), options.summary.currency), 'Monto atribuido'],
     ['Notas de crédito', options.money(numberValue(options.summary.creditNotesTotal), options.summary.currency), 'Monto atribuido'],
     ['Productos / variantes', `${options.inventory.length} / ${variantCount}`, 'Inventario visible'],
-    ['Unidades físicas / disponibles', `${quantityLabel(totals.quantity)} / ${quantityLabel(totals.available)}`, `${quantityLabel(totals.reserved)} reservadas`],
+    ['Unidades físicas / disponibles', `${quantityLabel(totals.quantity, allowsFractionalInventory)} / ${quantityLabel(totals.available, allowsFractionalInventory)}`, `${quantityLabel(totals.reserved, allowsFractionalInventory)} reservadas`],
     ['Valor del inventario', options.money(totals.inventoryValue, options.currency), 'Costo configurado'],
     ['Valor disponible', options.money(totals.availableInventoryValue, options.currency), 'Costo de unidades disponibles'],
   ];
-  const inventoryRows = inventoryExportRows(options.inventory).map(row => [
+  const inventoryRows = options.inventory.flatMap((product) => inventoryExportRows([product]).map((row) => [
     `${row[0]} / ${row[1]}`,
     `${row[3]} / ${row[4]}`,
     row[5],
     row[6],
-    quantityLabel(row[9]),
-    quantityLabel(row[11]),
+    quantityLabel(row[9], product.allowsFractions),
+    quantityLabel(row[11], product.allowsFractions),
     options.money(numberValue(row[13]), options.currency),
-  ]);
+  ]));
   const salesRows = salesExportRows(options.sales).map(row => [
     row[0], row[1], row[2], row[3],
     options.money(numberValue(row[5]), String(row[6])),
@@ -330,12 +334,12 @@ export async function exportCustomerPortalPdf(options: CustomerPortalExportOptio
     title: 'Resumen del portal de clientes',
     tenantName: options.tenantName || 'NovaHub',
     tenantLogo: options.tenantLogo,
-    periodLabel: `${options.customerName} · ${options.currency} · Generado ${generatedAt}`,
+    periodLabel: `${options.customerName} · ${getCurrencySymbol(options.currency)} · Generado ${generatedAt}`,
     fileName: buildDatedDownloadFileName(['portal_cliente', options.customerName, 'completo'], 'pdf'),
     kpis: [
       { label: 'VENTAS DE HOY', value: options.money(numberValue(options.summary.today.sales), options.summary.currency), detail: `${numberValue(options.summary.today.invoices).toLocaleString('es-NI')} facturas` },
       { label: 'VENTAS DEL MES', value: options.money(numberValue(options.summary.month.sales), options.summary.currency), detail: `${numberValue(options.summary.month.invoices).toLocaleString('es-NI')} facturas` },
-      { label: 'UNIDADES DISPONIBLES', value: quantityLabel(totals.available), detail: `${options.inventory.length} productos · ${variantCount} variantes` },
+      { label: 'UNIDADES DISPONIBLES', value: quantityLabel(totals.available, allowsFractionalInventory), detail: `${options.inventory.length} productos · ${variantCount} variantes` },
       { label: 'SALDO PENDIENTE', value: options.money(numberValue(options.summary.pendingBalance), options.summary.currency), detail: 'Facturas con saldo pendiente' },
     ],
     sections: [

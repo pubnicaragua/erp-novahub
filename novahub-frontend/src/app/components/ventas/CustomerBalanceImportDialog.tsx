@@ -9,6 +9,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { getCurrencySymbol } from '../../utils/currency';
 
 type ImportRow = { code: string; name: string; amount: string | number | null; status: string; row: number };
 
@@ -257,7 +258,7 @@ export function CustomerBalanceImportDialog({ open, onOpenChange, customerIds, c
               <p className="text-xs leading-relaxed text-muted-foreground">El código vincula al cliente registrado; el nombre ayuda a revisar la fila. Cada saldo positivo requiere un estado completo: Pendiente activo, Pendiente atrasado o Pendiente vencido. Las filas sin saldo se omiten y las no elegibles mostrarán el motivo del rechazo.</p>
               <div className="max-h-64 overflow-auto rounded-xl border border-border/60">
                 <table className="w-full min-w-[820px] text-left text-xs">
-                  <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="p-2.5">Fila</th><th className="p-2.5">Código del cliente</th><th className="p-2.5">Nombre</th><th className="p-2.5">Saldo ({batch?.currency || 'moneda base'})</th><th className="p-2.5">Estado del saldo</th><th className="p-2.5">Revisión local</th></tr></thead>
+                  <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase tracking-wide text-muted-foreground"><tr><th className="p-2.5">Fila</th><th className="p-2.5">Código del cliente</th><th className="p-2.5">Nombre</th><th className="p-2.5">Saldo ({batch?.currency ? getCurrencySymbol(batch.currency) : 'moneda base'})</th><th className="p-2.5">Estado del saldo</th><th className="p-2.5">Revisión local</th></tr></thead>
                   <tbody className="divide-y divide-border/50">
                     {rows.map((row, index) => {
                       const blank = row.amount === null || String(row.amount).trim() === '';

@@ -14,7 +14,7 @@ import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy
 import { creditNotesService, customerLoansService } from '../../services/ventas.service';
 import { createIdempotencyKey } from '../../services/api';
 import { isBankPaymentMethod, requiresPaymentReference } from '../../utils/paymentMethods';
-import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, normalizeCurrency } from '../../utils/currency';
 import { suggestCustomerLoanPayment } from '../../utils/customerLoanPayment';
 import { printSalesPaymentTicket } from '../../utils/pdfGenerator';
 import { toast } from '@/app/services/toast';
@@ -131,7 +131,7 @@ function CustomerCreditPaymentDialogForm({ target, open, onOpenChange, onPayment
         <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4"><div className="min-w-0"><p className="break-words text-xs font-bold text-muted-foreground">{target.number || target.invoice?.number || 'Contrato'} · {target.customer?.name || 'Cliente'}</p><p className="mt-1 text-xl font-black text-primary">Saldo total {formatCurrencyAmount(balance, currency)}</p>{target.nextInstallment && <p className="mt-1 text-xs text-muted-foreground">Próxima cuota #{target.nextInstallment.installmentNumber || '—'} · {formatCurrencyAmount(installmentBalance, currency)}{target.nextInstallment.dueDate ? ` · vence ${target.nextInstallment.dueDate}` : ''}</p>}</div><Badge variant="outline">{target.kind === 'CUSTOMER_LOAN' ? 'Préstamo' : 'Crédito'}</Badge></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5"><Label htmlFor="visit-payment-method">Método de pago</Label><Select value={method} onValueChange={(value) => { setMethod(value as typeof method); setBankAccountId(undefined); }}><SelectTrigger id="visit-payment-method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CASH">Efectivo</SelectItem><SelectItem value="TRANSFER">Transferencia</SelectItem><SelectItem value="CARD">Tarjeta</SelectItem><SelectItem value="CHECK">Cheque</SelectItem></SelectContent></Select></div>
-          <div className="space-y-1.5"><Label htmlFor="visit-payment-amount">Monto ({currency})</Label><Input id="visit-payment-amount" type="number" min="0.01" max={balance} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)}  currencyPrecision/></div>
+          <div className="space-y-1.5"><Label htmlFor="visit-payment-amount">Monto ({getCurrencySymbol(currency)})</Label><Input id="visit-payment-amount" type="number" min="0.01" max={balance} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)}  currencyPrecision/></div>
         </div>
         {(accountingRequired || financeEnabled) && isBankMethod && <BankAccountSelect currency={currency} allowUnlinked={!accountingRequired && financeEnabled} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco de destino (opcional)'} />}
         {hasReference && <div className="space-y-1.5"><Label htmlFor="visit-payment-reference" required>Referencia</Label><Input id="visit-payment-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Transferencia, voucher o cheque" /></div>}

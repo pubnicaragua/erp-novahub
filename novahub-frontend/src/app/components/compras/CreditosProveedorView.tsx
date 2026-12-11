@@ -33,7 +33,7 @@ import { generatePurchaseListPDF, generatePurchaseRecordPDF } from '../../utils/
 import { SalesDocumentDetailSheet } from '../ventas/SalesDocumentDetailSheet';
 import { parseSpreadsheetInWorker } from '../../utils/import-spreadsheet';
 import { CurrencySelector } from '../ui/CurrencySelector';
-import { summarizeAmountsByCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, summarizeAmountsByCurrency } from '../../utils/currency';
 import { contabilidadService } from '../../services/contabilidad.service';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
@@ -1353,7 +1353,7 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
                 <label className="block text-xs font-semibold">Aplicar a la factura del proveedor (opcional)
                   <NativeSelect value={applyInvoiceId} onChange={(event) => setApplyInvoiceId(event.target.value)} className="mt-1 h-9" data-testid="credit-apply-invoice">
                     <option value="">Solo dejar el saldo a favor con el proveedor</option>
-                    {openInvoices.map((invoice: any) => <option key={invoice.id} value={invoice.id}>{invoice.number} · saldo {Number(invoice.balance).toLocaleString('es-NI', { minimumFractionDigits: 2 })}</option>)}
+                    {openInvoices.map((invoice: any) => <option key={invoice.id} value={invoice.id}>{invoice.number} · saldo {formatCurrencyAmount(invoice.balance, invoice.currency || baseCurrency)}</option>)}
                   </NativeSelect>
                 </label>
               )}

@@ -11,6 +11,7 @@ import { Layers, CheckCircle2, TrendingUp, DollarSign, Activity, ShoppingCart, A
 import type { ReportExportRef, ReportProps } from './types';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
+import { formatCurrencyNumber, getCurrencySymbol } from '../../utils/currency';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -63,17 +64,12 @@ function getRangeDates(range: string) {
 export const SubscriptionsReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange }, ref) => {
   const { displayCurrency, formatConvertedAmount, convertAmount, exchangeRate } = useCurrency();
   const { themeConfig } = useTheme();
-  const currencySymbol = displayCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(displayCurrency);
   
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fmtShort = (v: number) => {
-    const converted = convertAmount(v, 'NIO');
-    if (Math.abs(converted) >= 1000000) return `${currencySymbol}${(converted/1000000).toFixed(1)}M`;
-    if (Math.abs(converted) >= 1000) return `${currencySymbol}${(converted/1000).toFixed(1)}k`;
-    return `${currencySymbol}${converted.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-  };
+  const fmtShort = (v: number) => `${currencySymbol} ${formatCurrencyNumber(convertAmount(v, 'NIO'))}`;
 
   useEffect(() => {
     const fetch = async () => {

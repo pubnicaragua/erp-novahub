@@ -19,9 +19,10 @@ import type { ReportExportRef, ReportProps } from './types';
 import { useTenantQuery, fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, finalizeExcelKpiRows, fitExcelImageDimensions, getBase64Image, prepareExcelCanvasClone, prepareExcelKpiColumns, sanitizeHtml2CanvasOklch, shouldIgnoreExcelCanvasElement } from '../../utils/reportExportUtils';
 import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfiguredReportSectionsPDF, getPdfDesignSettings, getPdfTemplateLogo, pdfDesignPaper, type ConfiguredReportSectionInput } from '../../utils/pdfGenerator';
+import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { buildInventoryReportDateFilters } from '../../utils/report-date-filters';
 import { pdfStatusLabel } from '../../utils/pdfStatus';
 
@@ -180,7 +181,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   const { canPerform } = useAuth();
   const canViewInventory = canPerform('REPORTS_INVENTORY', 'view');
   const reportCurrency = displayMode === 'ORIGINAL' ? baseCurrency : displayCurrency;
-  const currencySymbol = reportCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(reportCurrency);
   const formatConvertedAmount = (amount: number, sourceCurrency?: string, sourceExchangeRate?: number) =>
     formatAmountBySource(amount, sourceCurrency === 'NIO' ? baseCurrency : sourceCurrency, sourceExchangeRate);
 
@@ -666,7 +667,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
   // ── Exports ──
   useImperativeHandle(ref, () => ({
-    exportPDF: async (format) => {
+    exportPDF: async (format, contentMode: ReportPdfContentMode = 'tables') => {
       toast.info("Generando PDF (Inventario)...");
       try {
         const pdfSettings = await getPdfDesignSettings('reportes.inventory');
@@ -715,7 +716,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         doc.setFontSize(9);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(120, 120, 120);
-        doc.text(`${cutoffText(cutoffDate ?? new Date())}  |  Período: ${rangeLabel}  |  Moneda: ${displayMode === 'ORIGINAL' ? `totales agregados en ${baseCurrency}` : reportCurrency}`, pageWidth / 2, currentY, { align: 'center' });
+        doc.text(`${cutoffText(cutoffDate ?? new Date())}  |  Período: ${rangeLabel}  |  Moneda: ${displayMode === 'ORIGINAL' ? `totales agregados en ${getCurrencySymbol(baseCurrency)}` : currencySymbol}`, pageWidth / 2, currentY, { align: 'center' });
         currentY += 5;
         currentY = drawReportBrandMeta({ doc, settings: pdfSettings, pageWidth, contentWidth, currentY });
 
@@ -737,6 +738,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderTable = (title: string, headers: string[], rows: any[][], _accent: [number, number, number]) => {
+          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
           currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
@@ -826,10 +828,18 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
           return [product.name.substring(0, 32), fmtQty(product.qty), product.coverage !== null ? `${Math.round(product.coverage)} días` : 'N/D', `${fmtQty(metrics.outs / durationDays)} ud/día`, product.rotation !== null ? `${product.rotation.toFixed(1)}x` : 'N/D'];
         }), [244, 63, 94]);
 
+        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'inventory-dynamics-chart', title: 'Dinámica del inventario', type: 'area' },
+          { id: 'inventory-distribution-chart', title: 'Distribución del inventario', type: 'donut' },
+        ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
+          contentMode,
           targetKey: 'reportes.inventory', title: 'Reporte de Inventario', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections, kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })), fileName: buildReportDownloadFileName(['reporte_inventario'], 'pdf', dateRange), periodLabel: rangeLabel,
+          sections: reportSections,
+          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          charts: chartSnapshots,
+          fileName: buildReportDownloadFileName(['reporte_inventario'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
         if (configured) { toast.success("PDF generado exitosamente"); return; }
 
@@ -882,7 +892,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         ws.mergeCells(`A${currentRow}:G${currentRow}`);
         const cMeta = ws.getCell(`A${currentRow}`);
-        cMeta.value = `${cutoffText(cutoffDate ?? new Date())}  |  Período: ${rangeLabel}  |  Moneda: ${displayMode === 'ORIGINAL' ? `${baseCurrency} · totales agregados en moneda base` : `${reportCurrency} (${currencySymbol})`}`;
+        cMeta.value = `${cutoffText(cutoffDate ?? new Date())}  |  Período: ${rangeLabel}  |  Moneda: ${displayMode === 'ORIGINAL' ? `${getCurrencySymbol(baseCurrency)} · totales agregados en moneda base` : currencySymbol}`;
         cMeta.font = { size: 10, italic: true, color: { argb: 'FF888888' } };
         cMeta.alignment = { horizontal: 'center' };
         currentRow += 2;
@@ -957,7 +967,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
           appendDashboardExcelTable(ws, title, headers, rows);
         };
 
-        writeTable('Productos con mayor valor inmovilizado', ['Producto', 'Unidades', `Costo prom. (${reportCurrency})`, `Valor total (${reportCurrency})`, 'Participación', 'Días sin mov.', 'Bodega'], topValued.map((p) => [p.name, fmtQty(p.qty), convertDisplayAmount(p.costPrice, baseCurrency), convertDisplayAmount(p.value, baseCurrency), `${valuation.totalValue > 0 ? ((p.value / valuation.totalValue) * 100).toFixed(1) : '0'}%`, p.daysSince === null ? 'N/D' : fmtQty(p.daysSince), p.mainWarehouse]));
+        writeTable('Productos con mayor valor inmovilizado', ['Producto', 'Unidades', `Costo prom. (${currencySymbol})`, `Valor total (${currencySymbol})`, 'Participación', 'Días sin mov.', 'Bodega'], topValued.map((p) => [p.name, fmtQty(p.qty), convertDisplayAmount(p.costPrice, baseCurrency), convertDisplayAmount(p.value, baseCurrency), `${valuation.totalValue > 0 ? ((p.value / valuation.totalValue) * 100).toFixed(1) : '0'}%`, p.daysSince === null ? 'N/D' : fmtQty(p.daysSince), p.mainWarehouse]));
         writeTable('Productos con mayor rotación', ['Producto', 'Salidas', 'Stock prom.', 'Rotación', 'Stock actual', 'Cobertura'], topRotated.map((p) => [p.name, fmtQty(p.outs), fmtQty(p.avgQty), p.rotation !== null ? `${p.rotation.toFixed(1)}x` : 'N/D', fmtQty(p.qty), p.coverage !== null ? `${Math.round(p.coverage)} días` : 'N/D']));
         writeTable('Reposición sugerida', ['Producto', 'Bodega', 'Actual', 'Mínimo', 'Sugerido', 'Estado'], replenishItems.map((i: any) => [i.productName, i.warehouseName, fmtQty(i.currentStock), fmtQty(i.minStock), fmtQty(i.suggestedQuantity), pdfStatusLabel(i.status, '-')]));
 
@@ -1122,7 +1132,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                         <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 10, fontWeight: 600 }} interval={chartData.length > 14 ? Math.floor(chartData.length / 14) : 0} />
                         <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={(v) => fmtQty(v)} />
                         <Tooltip cursor={{ stroke: '#3b82f6', strokeWidth: 1, strokeDasharray: '4 4' }} contentStyle={{ borderRadius: 10, border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }} formatter={(v: any) => `${fmtQty(v)} ud`} />
-                        <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'hsl(var(--foreground))' }} />
+                        <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
                         <Bar dataKey="entradas" name="Entradas" fill="#10b981" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="salidas" name="Salidas" fill="#ef4444" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="ajustesPos" name="Ajustes +" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
@@ -1240,7 +1250,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                 <div className="h-[190px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={distribution} innerRadius={48} outerRadius={70} paddingAngle={4} dataKey="value" nameKey="name">
+                      <Pie data={distribution} innerRadius={48} outerRadius={70} paddingAngle={0} dataKey="value" nameKey="name">
                         {distribution.map((_, idx) => (
                           <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
                         ))}

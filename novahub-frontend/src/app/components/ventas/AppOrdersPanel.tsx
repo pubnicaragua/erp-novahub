@@ -8,6 +8,7 @@ import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { AppOrderRouteMap } from './AppOrderRouteMap';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
 
 interface Stage { id: string; name: string; position: number; color: string; kind: string; driverCanSet: boolean; active: boolean }
 interface AppOrder {
@@ -237,14 +238,14 @@ function AppOrdersBoard() {
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelected(selected === order.id ? null : order.id)}>
                   <span className="block truncate text-sm font-bold">{order.number} · {order.customer?.name ?? 'Sin cliente'}</span>
-                  <span className="block text-xs text-muted-foreground">{order.externalReference} · {order.currency} {order.total.toLocaleString('es-NI', { minimumFractionDigits: 2 })} · {duration(order.totalMinutes)}</span>
+                  <span className="block text-xs text-muted-foreground">{order.externalReference} · {formatCurrencyAmount(order.total, order.currency || 'NIO')} · {duration(order.totalMinutes)}</span>
                 </button>
                 <span className="size-3 rounded-full" style={{ backgroundColor: order.stage?.color }} />
                 <select aria-label="Estado del pedido" className={field} value={order.stage?.id ?? ''} onChange={(event) => void run(() => api.patch(`/app-orders/${order.id}/stage`, { stageId: event.target.value }))}>
                   {board.stages.filter((stage) => stage.active || stage.id === order.stage?.id).map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
                 </select>
                 {order.paymentSource === 'INVOICE' && order.paymentStatus !== 'PENDING' && order.paymentStatus !== 'CREDIT'
-                  ? <span className="text-xs font-bold">{PAYMENTS[order.paymentStatus]}{order.advanceAmount ? ` ${order.advanceAmount.toLocaleString('es-NI')}` : ''} (según factura)</span>
+                  ? <span className="text-xs font-bold">{PAYMENTS[order.paymentStatus]}{order.advanceAmount ? ` ${formatCurrencyAmount(order.advanceAmount, order.currency || 'NIO')}` : ''} (según factura)</span>
                   : <PaymentControl order={order} onSave={(body) => run(() => api.patch(`/app-orders/${order.id}/payment`, body))} />}
               </div>
               {selected === order.id && (
@@ -295,7 +296,7 @@ function PaymentControl({ order, onSave }: { order: AppOrder; onSave: (body: { p
       </select>
       {status === 'ADVANCE' && (
         <>
-          <Input aria-label="Monto del anticipo" type="number" min="0" className="h-9 w-28" placeholder="Monto" value={amount} onChange={(event) => setAmount(event.target.value)}  currencyPrecision/>
+          <Input aria-label={`Monto del anticipo (${getCurrencySymbol(order.currency || 'NIO')})`} type="number" min="0" className="h-9 w-28" placeholder={getCurrencySymbol(order.currency || 'NIO')} value={amount} onChange={(event) => setAmount(event.target.value)} currencyPrecision />
           <Button size="sm" disabled={!(Number(amount) > 0)} onClick={() => void onSave({ paymentStatus: 'ADVANCE', advanceAmount: Number(amount) })}>Guardar</Button>
         </>
       )}

@@ -227,7 +227,7 @@ main[class*="module-"] .nh-menu-catalog > div[class*="xl:grid-cols-[250px"] > di
 }
 
 .nh-menu-catalog > div[class*="xl:grid-cols-[250px"] > aside > div[class*="max-h"] button > span:last-child {
-  color: var(--accent) !important;
+  color: var(--contrast-text) !important;
   font-size: 0.64rem;
 }
 
@@ -466,19 +466,19 @@ main[class*="module-"] .nh-menu-catalog button[aria-label^="Publicar "]::after {
 .nh-menu-tag-chip-green {
   border-color: color-mix(in srgb, var(--accent) 28%, transparent);
   background: color-mix(in srgb, var(--accent) 15%, white) !important;
-  color: var(--primary) !important;
+  color: var(--contrast-text) !important;
 }
 
 .nh-menu-tag-chip-blue {
   border-color: rgb(147 197 253 / 0.55);
   background: rgb(239 246 255) !important;
-  color: rgb(30 64 175) !important;
+  color: var(--contrast-text) !important;
 }
 
 .nh-menu-tag-chip-pink {
   border-color: rgb(244 114 182 / 0.45);
   background: rgb(253 242 248) !important;
-  color: rgb(157 23 77) !important;
+  color: var(--contrast-text) !important;
 }
 
 .nh-editor-switch {

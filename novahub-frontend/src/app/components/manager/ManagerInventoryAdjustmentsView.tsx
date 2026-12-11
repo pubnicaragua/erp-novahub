@@ -16,6 +16,7 @@ import { managerStatusLabel } from '../../utils/managerLabels';
 import { ExportMenu } from '../ui/ExportMenu';
 import { exportManagerReportExcel, exportManagerReportPdf } from '../../utils/managerReportExport';
 import { buildManagerReportFilterSummary, buildManagerReportScopeSummary } from '../../utils/managerReportModel';
+import { formatCurrencyAmount } from '../../utils/currency';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 
 type BranchOption = { id: string; name: string; businessUnitId?: string | null };
@@ -45,7 +46,7 @@ const reasonLabels: Record<string, string> = {
 
 const numberFormat = new Intl.NumberFormat('es-NI', { maximumFractionDigits: 2 });
 const formatNumber = (value: unknown) => numberFormat.format(Number(value || 0));
-const formatCurrency = (value: unknown, currency = 'NIO') => `${currency} ${numberFormat.format(Number(value || 0))}`;
+const formatCurrency = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
 const formatDate = (value: unknown) => value ? new Intl.DateTimeFormat('es-NI', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(String(value))) : '—';
 const statusLabel = (value: unknown) => statusLabels[String(value || '').toUpperCase()] || managerStatusLabel(value);
 const reasonLabel = (value: unknown) => reasonLabels[String(value || '').toUpperCase()] || String(value || 'Sin motivo');

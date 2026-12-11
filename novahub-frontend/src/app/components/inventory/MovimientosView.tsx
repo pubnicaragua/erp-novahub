@@ -20,7 +20,8 @@ import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { useAuth } from '../../contexts/AuthContext';
 import { MovementCostEditor } from './MovementCostEditor';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
-import { roundDecimal } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
+import { unitAllowsFractions, useProductCatalogOptions, type MeasureUnitOption } from './ProductCatalogOptions';
 
 export type MovementExportOptions = {
   amount: number | 'all';
@@ -109,7 +110,15 @@ function formatMovementReferenceForExport(reference: string | null | undefined) 
 function formatMovementNumberForExport(value: unknown) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '';
-  return roundDecimal(number, 4);
+  return number;
+}
+
+function movementUnit(movement: any) {
+  return movement.product?.unit || movement.product?.details?.unit || movement.unit || 'unidad';
+}
+
+function formatMovementQuantity(value: unknown, movement: any, units: MeasureUnitOption[]) {
+  return formatQuantityNumber(value, unitAllowsFractions(movementUnit(movement), units));
 }
 
 const MOVEMENTS_TOUR_STEPS: GuidedTourStep[] = [
@@ -119,7 +128,7 @@ const MOVEMENTS_TOUR_STEPS: GuidedTourStep[] = [
   { target: '[data-tour="movements-pagination"]', title: 'Paginación', description: 'Selecciona la cantidad de registros por página y utiliza los controles para revisar todo el historial.', placement: 'top' },
 ];
 
-function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostSaved }: { movement: any; onClose: () => void; canViewInventoryCost: boolean; onCostSaved: () => void }) {
+function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostSaved, measureUnits }: { movement: any; onClose: () => void; canViewInventoryCost: boolean; onCostSaved: () => void; measureUnits: MeasureUnitOption[] }) {
   const transferDetails = movement.transferDetails;
   const quantity = Number(movement.quantity || 0);
   const unitCost = Number(movement.baseCost ?? movement.unitCost ?? 0);
@@ -153,8 +162,8 @@ function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostS
         <div className="grid min-w-0 grid-cols-2 gap-3 text-xs">
           <div className="min-w-0"><p className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground"><CalendarDays className="size-3" /> Fecha</p><p className="mt-1 font-semibold">{formatDateEs(movement.date, true)}</p></div>
           <div className="min-w-0"><p className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground"><Warehouse className="size-3" /> Bodega afectada</p><p className="mt-1 truncate font-semibold" title={movement.warehouse?.name || undefined}>{movement.warehouse?.name || '—'}</p></div>
-          <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Cantidad</p><p className={`mt-1 font-mono font-bold ${isEntry ? 'text-success' : movement.type === 'OUT' ? 'text-destructive' : 'text-primary'}`}>{movement.type === 'OUT' ? '-' : '+'}{quantity}</p></div>
-          <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Stock</p><p className="mt-1 font-mono font-semibold">{movement.previousQty != null ? Number(movement.previousQty) : '—'} → {movement.resultingQty != null ? Number(movement.resultingQty) : '—'}</p></div>
+          <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Cantidad</p><p className={`mt-1 font-mono font-bold ${isEntry ? 'text-success' : movement.type === 'OUT' ? 'text-destructive' : 'text-primary'}`}>{movement.type === 'OUT' ? '-' : '+'}{formatMovementQuantity(quantity, movement, measureUnits)} {movementUnit(movement)}</p></div>
+          <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Stock</p><p className="mt-1 font-mono font-semibold">{movement.previousQty != null ? formatMovementQuantity(movement.previousQty, movement, measureUnits) : '—'} → {movement.resultingQty != null ? formatMovementQuantity(movement.resultingQty, movement, measureUnits) : '—'}</p></div>
           {canViewInventoryCost && <>
             <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Costo unitario</p><p className="mt-1 font-mono font-semibold">{unitCost > 0 ? <CurrencyValuationAmount amount={unitCost} sourceCurrency={currency} sourceExchangeRate={movement.exchangeRate} showRate /> : '—'}</p></div>
             <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Costo total</p><p className="mt-1 font-mono font-semibold">{unitCost > 0 ? <CurrencyValuationAmount amount={unitCost * quantity} sourceCurrency={currency} sourceExchangeRate={movement.exchangeRate} showRate /> : '—'}</p></div>
@@ -197,6 +206,7 @@ function MovementDetailsPanel({ movement, onClose, canViewInventoryCost, onCostS
 
 export function MovimientosView({ movements, warehouses, pagination, onExportData, onSearchChange, onTypeChange, onWarehouseChange, onDateChange, onRefresh, kpis, activeKpi = 'all', onKpiChange }: MovimientosViewProps) {
   const { canPerform } = useAuth();
+  const { units: measureUnits } = useProductCatalogOptions();
   const canExportMovements = canPerform('INVENTORY_MOVEMENTS', 'export');
   const canViewInventoryCost = canPerform('INVENTORY_MOVEMENTS', 'viewCost');
   const { openingId, startOpening } = useDetailOpeningFeedback();
@@ -297,6 +307,14 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
     const worksheet = XLSX.utils.json_to_sheet(excelRows, {
       header: ['Fecha', 'Tipo de movimiento', 'Código', 'Producto', 'Almacén', 'Cantidad', 'Stock anterior', 'Stock resultante', 'Usuario', 'Referencia'],
     });
+    orderedRows.forEach((movement, rowIndex) => {
+      const numberFormat = unitAllowsFractions(movementUnit(movement), measureUnits) ? '#,##0.######' : '#,##0';
+      [5, 6, 7].forEach((columnIndex) => {
+        const address = XLSX.utils.encode_cell({ r: rowIndex + 1, c: columnIndex });
+        const cell = worksheet[address];
+        if (cell && typeof cell.v === 'number') cell.z = numberFormat;
+      });
+    });
     worksheet['!cols'] = [
       { wch: 13 }, { wch: 26 }, { wch: 16 }, { wch: 34 }, { wch: 26 },
       { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 30 },
@@ -312,8 +330,10 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
     const orderedRows = sortMovements(rows, sortOrder);
     const exportRows = orderedRows.map(m => [
       formatDateEs(m.date), getTypeLabel(m.type), m.product?.code || '—', m.product?.name || 'Producto sin nombre',
-      m.warehouse?.name || '—', formatMovementNumberForExport(m.quantity), formatMovementNumberForExport(m.previousQty),
-      formatMovementNumberForExport(m.resultingQty), m.user?.name || m.userName || 'Movimiento automático', formatMovementReferenceForExport(m.reference),
+      m.warehouse?.name || '—', formatMovementQuantity(m.quantity, m, measureUnits),
+      m.previousQty == null ? '' : formatMovementQuantity(m.previousQty, m, measureUnits),
+      m.resultingQty == null ? '' : formatMovementQuantity(m.resultingQty, m, measureUnits),
+      m.user?.name || m.userName || 'Movimiento automático', formatMovementReferenceForExport(m.reference),
     ]);
     await generateConfiguredReportSectionsPDF({
       targetKey: 'inventario.movements', title: 'Movimientos de inventario', tenantName: 'Mi Empresa',
@@ -459,9 +479,9 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
       </div>
 
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/40 bg-muted/20 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        <span className="flex items-center gap-1.5"><ArrowDownLeft className="size-3.5 text-success" /> Entradas: <b className="text-success">{movementSummary.entradas}</b></span>
-        <span className="flex items-center gap-1.5"><ArrowUpRight className="size-3.5 text-destructive" /> Salidas: <b className="text-destructive">{movementSummary.salidas}</b></span>
-        <span className="flex items-center gap-1.5"><Package className="size-3.5 text-primary" /> Stock actual total: <b className="text-foreground">{movementSummary.stockTotal}</b></span>
+        <span className="flex items-center gap-1.5"><ArrowDownLeft className="size-3.5 text-success" /> Entradas: <b className="text-success">{formatQuantityNumber(movementSummary.entradas, true)}</b></span>
+        <span className="flex items-center gap-1.5"><ArrowUpRight className="size-3.5 text-destructive" /> Salidas: <b className="text-destructive">{formatQuantityNumber(movementSummary.salidas, true)}</b></span>
+        <span className="flex items-center gap-1.5"><Package className="size-3.5 text-primary" /> Stock actual total: <b className="text-foreground">{formatQuantityNumber(movementSummary.stockTotal, true)}</b></span>
       </div>
 
       <div className="hidden overflow-x-auto rounded-lg border lg:block" data-tour="movements-table">
@@ -505,15 +525,15 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
                   <TableCell className="text-xs text-muted-foreground">{move.warehouse?.name || '-'}</TableCell>
                   <TableCell className="text-right">
                     <span className={`font-medium ${move.type === 'IN' ? 'text-success' : move.type === 'OUT' ? 'text-destructive' : 'text-info'}`}>
-                      {move.type === 'OUT' ? '-' : '+'}{move.quantity}
+                      {move.type === 'OUT' ? '-' : '+'}{formatMovementQuantity(move.quantity, move, measureUnits)} {movementUnit(move)}
                     </span>
                   </TableCell>
-                  {canViewInventoryCost && <TableCell className="text-right text-xs tabular-nums">{Number(move.unitCost || 0) > 0 ? Number(move.unitCost).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : <span className="font-bold text-destructive">Sin costo</span>}</TableCell>}
+                  {canViewInventoryCost && <TableCell className="text-right text-xs tabular-nums">{Number(move.unitCost || 0) > 0 ? formatCurrencyAmount(move.unitCost, move.currency || 'NIO') : <span className="font-bold text-destructive">Sin costo</span>}</TableCell>}
                   <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
-                    {move.previousQty != null ? Number(move.previousQty) : '—'}
+                    {move.previousQty != null ? formatMovementQuantity(move.previousQty, move, measureUnits) : '—'}
                   </TableCell>
                   <TableCell className="text-right text-xs tabular-nums font-medium">
-                    {move.resultingQty != null ? Number(move.resultingQty) : '—'}
+                    {move.resultingQty != null ? formatMovementQuantity(move.resultingQty, move, measureUnits) : '—'}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {move.user?.name || move.userName || '—'}
@@ -542,7 +562,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
         </span>}
       </div>
         </div>
-        {selectedMovement && <MovementDetailsPanel movement={selectedMovement} canViewInventoryCost={canViewInventoryCost} onClose={() => setSelectedMovement(null)} onCostSaved={() => { setSelectedMovement(null); onRefresh?.(); }} />}
+        {selectedMovement && <MovementDetailsPanel movement={selectedMovement} measureUnits={measureUnits} canViewInventoryCost={canViewInventoryCost} onClose={() => setSelectedMovement(null)} onCostSaved={() => { setSelectedMovement(null); onRefresh?.(); }} />}
       </div>
       <Dialog open={exportDialogOpen} onOpenChange={(open) => { if (!isExporting) setExportDialogOpen(open); }}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-lg">

@@ -18,6 +18,7 @@ import { toast } from '../../services/toast';
 import { Field, NativeSelect } from '../organizacion/OrgBits';
 import { errorMessage } from '../organizacion/organizacion.utils';
 import { formatNumber, useFleetRefresh } from './flota.helpers';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 interface Props {
   sourceType: TripSourceType;
@@ -248,7 +249,7 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
   if (!canView) return null;
 
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
-  const money = (value: number) => `${currency === 'USD' ? '$' : 'C$'} ${formatNumber(value, 2)}`;
+  const money = (value: number) => formatCurrencyAmount(value, currency || 'NIO');
 
   /** Al elegir el camión se completa todo lo que se pueda: placa y, con el último viaje de ese camión, conductor, rendimiento, viático, pago y depreciación. */
   const pickVehicle = async (vehicleId: string) => {

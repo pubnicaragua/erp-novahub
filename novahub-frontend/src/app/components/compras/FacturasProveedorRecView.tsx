@@ -30,7 +30,7 @@ import { generatePurchaseListPDF, generatePurchaseRecordPDF } from '../../utils/
 import { SalesDocumentDetailSheet } from '../ventas/SalesDocumentDetailSheet';
 import { TaxDetail } from '../ui/TaxSelector';
 import { isTaxExempt } from '../../utils/taxUtils';
-import { summarizeAmountsByCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, summarizeAmountsByCurrency } from '../../utils/currency';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
 import { PurchaseVariantPickerModal } from './PurchaseVariantPickerModal';
@@ -565,10 +565,10 @@ export function FacturasProveedorRecView({ data, summaryData, summaryLoading, su
     const canEditRecurrence = isNew
       ? canPerform('PURCHASES_INVOICES_REC', 'create')
       : canPerform('PURCHASES_INVOICES_REC', 'edit') && ['ACTIVE', 'PAUSED'].includes(String(localDoc.status || '').toUpperCase());
-    const currencySymbol = String(localDoc.currency || displayCurrency).toUpperCase() === 'USD' ? '$' : 'C$';
+    const currencySymbol = getCurrencySymbol(localDoc.currency || displayCurrency);
     const items = ((localDoc as any).items || []) as any[];
     const totals = calculateRecurringInvoiceTotals(items);
-    const formatMoney = (value: number) => `${currencySymbol} ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+    const formatMoney = (value: number) => formatCurrencyAmount(value, localDoc.currency || displayCurrency);
     const productSnapshot = (item: any) => {
       const product = productCatalog.find((candidate: any) => String(candidate?.id) === String(item?.productId));
       const variant = product?.variants?.find((candidate: any) => String(candidate?.id) === String(item?.variantId));

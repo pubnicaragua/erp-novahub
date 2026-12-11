@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { paymentMethodLabel } from '../../utils/paymentMethods';
 import { formatCivilDateTime } from '../../utils/dateFormat';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 type Props = {
   customerId: string | null;
@@ -17,7 +18,7 @@ type Props = {
 };
 
 const dateText = (value?: string | null) => value ? formatCivilDateTime(value, value) || new Date(value).toLocaleString('es-NI') : 'Fecha no disponible';
-const moneyText = (value: number | string, currency: string) => `${currency} ${new Intl.NumberFormat('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)}`;
+const moneyText = (value: number | string, currency: string) => formatCurrencyAmount(value, currency);
 const readableLabel = (value?: string | null) => value ? value.replace(/[_-]+/g, ' ').toLocaleLowerCase('es-NI').replace(/^./, (letter) => letter.toLocaleUpperCase('es-NI')) : '';
 
 export function ForceSalesPortfolioCustomerHistoryDialog({ customerId, customerName, open, onOpenChange }: Props) {

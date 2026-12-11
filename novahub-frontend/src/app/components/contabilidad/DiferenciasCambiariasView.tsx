@@ -218,7 +218,7 @@ export function DiferenciasCambiariasView() {
           <div className="min-w-0 space-y-2">
             <Label htmlFor="exchange-differences-rate">Tasa de corte opcional</Label>
             <Input id="exchange-differences-rate" type="number" min="0.00000001" step="0.00000001" placeholder="Usar configuración actual" value={rateInput} onChange={event => setRateInput(event.target.value)} className="max-w-full" />
-            <p className="text-[11px] text-muted-foreground">1 USD = tasa en moneda base cuando la base es NIO.</p>
+            <p className="text-[11px] text-muted-foreground">1 $ = tasa en moneda base cuando la base es C$.</p>
           </div>
           <Button type="button" onClick={applyFilters} disabled={!asOfDate || loading} className="gap-2 rounded-xl font-bold">
             {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}

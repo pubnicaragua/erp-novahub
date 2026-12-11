@@ -2057,7 +2057,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     commitLocalDoc(nextDoc);
     if (!isCreating) void handleUpdate(localDoc.id, { customerId: nextCustomerId, priceListId, items: nextItems, notes: nextDoc.notes, ...calc } as any);
     if (metadata.total !== null && Math.abs(Number(calc.total || 0) - metadata.total) > 0.01) {
-      toast.warning(`El total dictado (${metadata.total.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() })}) no coincide con el cálculo (${Number(calc.total || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() })}). Revisá impuestos, descuentos o cargos.`);
+      toast.warning(`El total dictado (${formatInvoiceAmount(metadata.total, localDoc.currency, localDoc.exchangeRate)}) no coincide con el cálculo (${formatInvoiceAmount(Number(calc.total || 0), localDoc.currency, localDoc.exchangeRate)}). Revisá impuestos, descuentos o cargos.`);
     }
   };
 
@@ -3132,7 +3132,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                       void handleUpdate(localDoc!.id, { currency, exchangeRate } as any);
                     }}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar moneda" /></SelectTrigger>
-                      <SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares (US$)</SelectItem></SelectContent>
+                      <SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares ($)</SelectItem></SelectContent>
                     </Select>
                     <p className="mt-1 text-[10px] text-muted-foreground/70">Tasa configurada: <span className="font-bold">{localDoc?.currency === 'NIO' ? '1.00' : Number(localDoc?.exchangeRate || globalRate || 1).toFixed(2)}</span></p>
                   </div>
@@ -3561,7 +3561,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cargos adicionales</p>
                     <p className="text-[9px] text-muted-foreground/70">Se suman al total en la moneda de la factura.</p>
                   </div>
-                  <span className="text-[10px] font-black text-muted-foreground">{localDoc.currency === 'USD' ? 'Dólares (US$)' : 'Córdobas (C$)'}</span>
+                  <span className="text-[10px] font-black text-muted-foreground">{localDoc.currency === 'USD' ? 'Dólares ($)' : 'Córdobas (C$)'}</span>
                 </div>
                 {normalizeExtraCharges(localDoc).map((charge, index) => (
                   <div key={charge.id} data-item-layout="extra-charge" className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border/40 bg-background/60 p-2">

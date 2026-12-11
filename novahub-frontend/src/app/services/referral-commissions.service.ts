@@ -1,7 +1,7 @@
 import { api } from './api';
 
 export interface ReferralRule { id: string; referrerName: string; customerId: string; customerName: string; productKey: string; ratePerUnit: number; retentionRate: number; isActive: boolean }
-export interface ReferralRow { date: string; invoiceNumber: string; customerId: string; customerName: string; referrer: string; product: string; quantity: number; rate: number; commission: number; retentionRate: number; retention: number; net: number; ruleId: string }
+export interface ReferralRow { date: string; invoiceNumber: string; customerId: string; customerName: string; referrer: string; product: string; quantity: number; unit?: string; rate: number; commission: number; retentionRate: number; retention: number; net: number; ruleId: string }
 export interface ReferralSummary { referrer: string; quantity: number; commission: number; retention: number; net: number }
 export interface ReferralReport { from?: string; to?: string; rows: ReferralRow[]; summary: ReferralSummary[]; totals: { quantity: number; commission: number; retention: number; net: number }; rulesCount: number }
 export type ReferralRuleInput = Pick<ReferralRule, 'referrerName' | 'customerId' | 'productKey' | 'ratePerUnit' | 'retentionRate'>;

@@ -51,7 +51,7 @@ import { PurchaseAlertsButton, type PurchaseAlertDetail } from '../compras/Purch
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../ui/sheet';
 import { clearSalesEditorDraft, getSalesEditorDraftKey, readSalesEditorDraft, writeSalesEditorDraft } from '../../services/sales-draft-storage';
 import { getCustomerDebtAmount, getCustomerFavorAmount, getMaximumCustomerFavorToApply } from '../../utils/customerBalance';
-import { summarizeAmountsByCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, summarizeAmountsByCurrency } from '../../utils/currency';
 import { cajaService, type CashRegister, type CashRegisterSession } from '../../services/caja.service';
 import { allocatePaymentLinesToBalance, cashCoversPaymentChange, getPaymentCashBase, getPaymentTotalBase, getPaymentTotalBaseForSettlement } from '../../utils/paymentSettlement';
 import { SalesPaymentReceiptDialog } from './SalesPaymentReceiptDialog';
@@ -949,7 +949,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-xs font-bold text-primary">{(row as any).receiptInvoices ? 'Varias facturas' : documentNumber || (row.balanceApplicationType === 'GENERAL_BALANCE' ? 'Abono al saldo general' : 'Anticipo')}</span>
           {(documentNumber || (row as any).receiptInvoices || row.balanceApplicationType !== 'GENERAL_BALANCE') && paymentReference && <span className="text-[10px] text-muted-foreground">Ref. {paymentReference} · {methodText}</span>}
-          {(row as any).receiptInvoices && <span className="text-[10px] font-black text-emerald-700">Recibo único · {Number(row.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {row.currency}</span>}
+          {(row as any).receiptInvoices && <span className="text-[10px] font-black text-emerald-700">Recibo único · {formatCurrencyAmount(row.amount, row.currency || baseCurrency)}</span>}
           {remissions.length > 0 && <span className="max-w-[220px] whitespace-normal break-words text-[10px] text-muted-foreground">Remisión: {remissions.join(', ')}</span>}
         </div>
       );
@@ -959,12 +959,11 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         const receiptInvoices = (row as any).receiptInvoices as Array<{ number: string; amount: number; remissions: string[] }> | undefined;
         if (receiptInvoices) {
           const advance = Number((row as any).receiptAdvance || 0);
-          const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           return (
             <div className="flex min-w-0 flex-col gap-1">
               <Badge className="w-fit border-none bg-primary/10 px-2 py-0.5 text-[9px] font-black text-primary">Varias facturas</Badge>
-              {receiptInvoices.map((item) => <span key={item.number} className="text-[10px] text-muted-foreground">{item.number} · {money(item.amount)}{item.remissions.length ? ` · Rem. ${item.remissions.join(', ')}` : ''}</span>)}
-              {advance > 0 && <span className="text-[10px] font-bold text-amber-700">Anticipo · {money(advance)}</span>}
+              {receiptInvoices.map((item) => <span key={item.number} className="text-[10px] text-muted-foreground">{item.number} · {formatCurrencyAmount(item.amount, row.currency || baseCurrency)}{item.remissions.length ? ` · Rem. ${item.remissions.join(', ')}` : ''}</span>)}
+              {advance > 0 && <span className="text-[10px] font-bold text-amber-700">Anticipo · {formatCurrencyAmount(advance, row.currency || baseCurrency)}</span>}
             </div>
           );
         }
@@ -1199,7 +1198,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
                           const nextRate = paymentLineRate(nextCurrency);
                           return { ...item, amount: Number(convertBetweenCurrencies(Number(item.amount || 0), item.currency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces())), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: undefined, cardCommissionPercent: 0, cardCommissionAmount: 0, cardCommissionAccountId: undefined };
                         }))} />
-                        <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p><Input type="number" min="0" step="0.01" value={line.amount || ''} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value) || 0, Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} className="h-9 text-xs tabular-nums"  currencyPrecision/></div>
+                        <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({getCurrencySymbol(line.currency)})</p><Input type="number" min="0" step="0.01" value={line.amount || ''} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) || 0, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value) || 0, Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} className="h-9 text-xs tabular-nums"  currencyPrecision/></div>
                         <Button type="button" variant="ghost" size="icon" disabled={paymentLines.length === 1} onClick={() => setPaymentLines((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Eliminar medio de pago" className="size-9 shrink-0 text-muted-foreground hover:text-rose-500 sm:mt-[19px]"><Trash2 className="size-4" /></Button>
                       </div>
                       {linkedPaymentDocument && line.currency !== linkedDocumentCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente pendiente: {formatExplicitAmount(convertBetweenCurrencies(paymentRemainingBase, baseCurrency, line.currency, 1, Number(line.exchangeRate || globalRate || 1)), line.currency)}</p>}
@@ -1446,7 +1445,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
         onOpenChange={(open) => { if (!open && !cancellingReceipt) setReceiptToCancel(null); }}
         title="Anular recibo completo"
         description={receiptToCancel
-          ? `Se anularán ${receiptToCancelChildren.length} cobros por ${Number(receiptToCancel.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${receiptToCancel.currency} (${receiptToCancelChildren.map((child) => child.number).join(', ')}). Las facturas vuelven a quedar pendientes y se revierten los asientos, el banco y el ingreso en Finanzas.`
+          ? `Se anularán ${receiptToCancelChildren.length} cobros por ${formatCurrencyAmount(receiptToCancel.amount || 0, receiptToCancel.currency || baseCurrency)} (${receiptToCancelChildren.map((child) => child.number).join(', ')}). Las facturas vuelven a quedar pendientes y se revierten los asientos, el banco y el ingreso en Finanzas.`
           : ''}
         confirmLabel="Anular recibo"
         cancelLabel="Cancelar"

@@ -3072,7 +3072,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cargos adicionales</p>
                         <p className="text-[9px] text-muted-foreground/70">Se agregan como líneas al detalle y al asiento contable.</p>
                       </div>
-                      <span className="text-[10px] font-black text-muted-foreground">{paymentCurrency === 'USD' ? 'Dólares (US$)' : 'Córdobas (C$)'}</span>
+                      <span className="text-[10px] font-black text-muted-foreground">{paymentCurrency === 'USD' ? 'Dólares ($)' : 'Córdobas (C$)'}</span>
                     </div>
                     {extraCharges.map((charge, index) => (
                       <div key={charge.id} className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border/40 bg-background/60 p-2">

@@ -11,16 +11,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { cn } from '../ui/utils';
 import { SalesKpiCard } from '../ventas/SalesKpiCard';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 const PAGE_SIZE = 25;
-const money = (amount: unknown, currency = 'NIO') => {
-  const code = String(currency || 'NIO').toUpperCase();
-  try {
-    return new Intl.NumberFormat('es-NI', { style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(amount || 0));
-  } catch {
-    return `${code} ${Number(amount || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-};
+const money = (amount: unknown, currency = 'NIO') => formatCurrencyAmount(amount, currency);
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString('es-NI', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const docLabel: Record<string, string> = {
   INVOICE: 'Factura', CUSTOMER_LOAN: 'Préstamo', CUSTOMER_CREDIT: 'Crédito de cliente',

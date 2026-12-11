@@ -3,9 +3,9 @@ import { Calculator } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { priceFromCost, type MarginMode } from '../../utils/marginPricing';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyNumber } from '../../utils/currency';
 
-const money = (value: number) => value.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() });
+const money = (value: number) => formatCurrencyNumber(value);
 
 /**
  * Recomendación de precio para UN producto: el usuario escribe la ganancia deseada,

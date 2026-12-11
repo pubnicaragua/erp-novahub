@@ -27,6 +27,7 @@ import { useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { useAuth } from '../../contexts/AuthContext';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { dateTimeLocalToIso, formatInstant, formatInstantDate, todayIso, toDateTimeLocal } from '../../utils/dateFormat';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 const statusStyles: Record<string, string> = {
   DRAFT: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
@@ -575,7 +576,7 @@ export function ReportesFiscalesView() {
                           totalAmount: 'Monto Total', taxAmount: 'Impuesto'
                         }[key] || key}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums font-mono">
-                          {typeof val === 'number' ? (key === 'year' ? String(val) : key.includes('Rate') ? `${(val * 100).toFixed(1)}%` : `C$ ${val.toLocaleString()}`) : String(val)}
+                          {typeof val === 'number' ? (key === 'year' ? String(val) : key.includes('Rate') ? `${(val * 100).toFixed(1)}%` : formatCurrencyAmount(val, 'NIO')) : String(val)}
                         </td>
                       </tr>
                     ))}

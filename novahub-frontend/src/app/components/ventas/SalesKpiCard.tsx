@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Activity, type LucideIcon } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { cn } from '../ui/utils';
+import { replaceCurrencyCodesWithSymbols } from '../../utils/currency';
 
 export interface SalesKpiCardProps {
   title: string;
@@ -58,7 +59,7 @@ export function SalesKpiCard({ title, value, icon: Icon = Activity, onClick, act
             <Icon className="size-[18px]" strokeWidth={2.4} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="break-words text-[13px] font-semibold italic leading-tight text-muted-foreground" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</p>
+            <p className="break-words text-[13px] font-semibold italic leading-tight text-muted-foreground" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{replaceCurrencyCodesWithSymbols(title)}</p>
             <div data-kpi-value="" className={cn('min-w-0 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums', tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-warning' : 'text-accent')}>{value}</div>
             {sub && <p className="text-[11px] font-medium text-muted-foreground">{sub}</p>}
           </div>

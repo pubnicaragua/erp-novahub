@@ -9,11 +9,14 @@ import { toast } from '@/app/services/toast';
 import { contabilidadService } from '../../services/contabilidad.service';
 import { summarizeCorrection, toNumber } from './journalCorrection';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 export interface CorrectableJournal {
   id: string;
   number?: string;
   description?: string;
+  currency?: string;
   lines?: Array<{ id?: string; accountId: string; debit: number | string; credit: number | string; description?: string | null; costCenterId?: string | null }>;
 }
 
@@ -26,8 +29,9 @@ interface Props {
   onDone: () => void;
 }
 
-const money = (value: number) => value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function JournalCorrectionDialog({ journal, accountOptions, onClose, onDone }: Props) {
+  const { baseCurrency } = useCurrency();
+  const journalCurrency = journal.currency || baseCurrency;
   const [rows, setRows] = useState<Row[]>(() => (journal.lines || []).map((line, index) => ({
     key: `l-${index}`,
     accountId: line.accountId,
@@ -105,7 +109,7 @@ export function JournalCorrectionDialog({ journal, accountOptions, onClose, onDo
               </Button>
               {summary.difference !== 0 && !row.debit && !row.credit && row.accountId && (
                 <Button type="button" variant="link" size="sm" className="justify-self-start px-1 sm:col-span-4" onClick={() => fillDifference(row.key)}>
-                  Poner aquí lo que falta ({money(Math.abs(summary.difference))})
+                  Poner aquí lo que falta ({formatCurrencyAmount(Math.abs(summary.difference), journalCurrency)})
                 </Button>
               )}
             </div>
@@ -115,12 +119,12 @@ export function JournalCorrectionDialog({ journal, accountOptions, onClose, onDo
 
         <div className="grid grid-cols-[minmax(0,1fr)_120px_120px_36px] items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm" data-testid="correction-totals">
           <span className="font-semibold">Totales</span>
-          <span className="text-right font-mono font-bold text-emerald-600">{money(summary.debit)}</span>
-          <span className="text-right font-mono font-bold text-rose-500">{money(summary.credit)}</span>
+          <span className="text-right font-mono font-bold text-emerald-600">{formatCurrencyAmount(summary.debit, journalCurrency)}</span>
+          <span className="text-right font-mono font-bold text-rose-500">{formatCurrencyAmount(summary.credit, journalCurrency)}</span>
           <span />
         </div>
         <p className={summary.balanced ? 'text-xs font-semibold text-emerald-600' : 'text-xs font-semibold text-amber-600'} role="status">
-          {summary.balanced ? 'El asiento está balanceado.' : `Falta cuadrar: diferencia de ${money(Math.abs(summary.difference))} ${summary.difference > 0 ? 'a favor del Debe' : summary.difference < 0 ? 'a favor del Haber' : ''}.`}
+          {summary.balanced ? 'El asiento está balanceado.' : `Falta cuadrar: diferencia de ${formatCurrencyAmount(Math.abs(summary.difference), journalCurrency)} ${summary.difference > 0 ? 'a favor del Debe' : summary.difference < 0 ? 'a favor del Haber' : ''}.`}
         </p>
         {!summary.everyLineValid && <p className="text-xs text-muted-foreground">Cada línea necesita una cuenta y un monto en Debe o en Haber (no en los dos). Un asiento lleva al menos dos líneas.</p>}
 

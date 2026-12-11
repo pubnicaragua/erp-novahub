@@ -47,7 +47,7 @@ import {
   type IntlImportPackageStatus,
   type PackageMovement,
 } from '../../../services/intl-imports.service';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../../utils/currency';
 
 interface IntlPackageDetailSheetProps {
   packageData: IntlImportPackage | null;
@@ -291,7 +291,7 @@ export function IntlPackageDetailSheet({
                   </p>
                   <p className="mt-1 text-2xl sm:text-3xl font-black tabular-nums text-primary font-mono">
                     {packageData.proratedCost && packageData.proratedCost > 0
-                      ? `$${packageData.proratedCost.toFixed(getCurrencyDecimalPlaces())} USD`
+                      ? formatCurrencyAmount(packageData.proratedCost, 'USD')
                       : `${packageData.chargeableWeightKg || packageData.chargeableWeight || packageData.actualWeightKg} kg`}
                   </p>
 
@@ -304,7 +304,7 @@ export function IntlPackageDetailSheet({
                     </span>
                     {packageData.declaredValueUsd && Number(packageData.declaredValueUsd) > 0 ? (
                       <span>
-                        Val. Declarado: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">${Number(packageData.declaredValueUsd).toFixed(getCurrencyDecimalPlaces())} USD</strong>
+                        Val. Declarado: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{formatCurrencyAmount(packageData.declaredValueUsd, 'USD')}</strong>
                       </span>
                     ) : null}
                     {packageData.originalTrackingNumber && (
@@ -435,7 +435,7 @@ export function IntlPackageDetailSheet({
                     <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5">
                       <span className="text-[10px] text-muted-foreground block font-bold uppercase">CBM Facturable</span>
                       <span className="mt-1 font-mono font-black text-sm text-emerald-600 dark:text-emerald-400">
-                        {packageData.billableCbm != null ? `${Number(packageData.billableCbm).toFixed(4)} CBM` : '—'}
+                        {packageData.billableCbm != null ? `${formatQuantityNumber(packageData.billableCbm, true, 4)} CBM` : '—'}
                       </span>
                       {packageData.volumetricFactorKgPerCbm != null && (
                         <span className="text-[10px] text-muted-foreground block font-mono">
@@ -455,7 +455,7 @@ export function IntlPackageDetailSheet({
                       <span className="text-[10px] text-muted-foreground block font-bold uppercase">Val. Declarado</span>
                       <span className="mt-1 font-mono font-black text-sm text-emerald-600 dark:text-emerald-400">
                         {packageData.declaredValueUsd && Number(packageData.declaredValueUsd) > 0
-                          ? `$${Number(packageData.declaredValueUsd).toFixed(getCurrencyDecimalPlaces())}`
+                          ? formatCurrencyAmount(packageData.declaredValueUsd, 'USD')
                           : '—'}
                       </span>
                     </div>
@@ -648,8 +648,8 @@ export function IntlPackageDetailSheet({
                         </div>
                         {(m.billableCbmBefore != null || m.billableCbmAfter != null) && (
                           <div className="font-mono text-[11px] text-muted-foreground">
-                            CBM facturable {Number(m.billableCbmBefore ?? 0).toFixed(4)} →{' '}
-                            {Number(m.billableCbmAfter ?? 0).toFixed(4)}
+                            CBM facturable {formatQuantityNumber(m.billableCbmBefore ?? 0, true, 4)} →{' '}
+                            {formatQuantityNumber(m.billableCbmAfter ?? 0, true, 4)}
                           </div>
                         )}
                         {m.reason && <p className="text-[11px] text-muted-foreground">{m.reason}</p>}

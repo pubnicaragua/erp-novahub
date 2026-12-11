@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { useAuth } from '../../contexts/AuthContext';
 import { journalEntriesService, transactionsService } from '../../services/finanzas.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
 
 interface FinancialJournalViewProps {
   kind: 'journal' | 'ledger';
@@ -15,6 +16,7 @@ const toList = (value: any) => Array.isArray(value) ? value : Array.isArray(valu
 
 export function FinancialJournalView({ kind }: FinancialJournalViewProps) {
   const { canPerform } = useAuth();
+  const { baseCurrency } = useCurrency();
   const isJournal = kind === 'journal';
   const permission = isJournal ? 'FINANCIAL_JOURNAL' : 'FINANCIAL_LEDGER';
   const query = useQuery({
@@ -52,7 +54,7 @@ export function FinancialJournalView({ kind }: FinancialJournalViewProps) {
                   <td className="px-5 py-3 text-muted-foreground">{row.date ? formatDateOnly(row.date) : row.createdAt ? new Date(row.createdAt).toLocaleDateString('es-NI') : '—'}</td>
                   <td className="px-5 py-3 font-mono font-semibold">{row.number || row.reference || row.id || '—'}</td>
                   <td className="px-5 py-3">{row.description || row.memo || row.source || 'Sin descripción'}</td>
-                  <td className="px-5 py-3 text-right font-black">{Number(row.amount || row.total || row.debit || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() })}</td>
+                  <td className="px-5 py-3 text-right font-black">{formatCurrencyAmount(Number(row.amount || row.total || row.debit || 0), row.currency || baseCurrency)}</td>
                 </tr>
               ))}</tbody>
             </table>

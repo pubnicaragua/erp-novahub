@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from '@/app/services/toast';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { firstReadable } from '../utils/displayText';
+import { useCurrency } from '../contexts/CurrencyContext';
 
 interface RHPageProps {
   activeSubModule?: string;
@@ -34,6 +35,7 @@ const statusColors: Record<string, string> = {
 
 export function RHPage({ activeSubModule }: RHPageProps) {
   const { user } = useAuth();
+  const { baseCurrency, formatExplicitAmount } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
   const tabMap: Record<string, string> = { 'empleados': 'empleados', 'planillas': 'planillas', 'vacaciones': 'vacaciones' };
   const [activeTab, setActiveTab] = useState(() => activeSubModule ? (tabMap[activeSubModule] || 'empleados') : 'empleados');
@@ -356,7 +358,7 @@ export function RHPage({ activeSubModule }: RHPageProps) {
         </Card>
         <Card className="border-green-500/20 bg-gradient-to-br from-green-500/5 to-transparent">
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2"><DollarSign className="size-4" />Planilla Mensual</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-green-400">${kpis.planillaMensual.toLocaleString()}</div><p className="text-xs text-muted-foreground mt-1">Costo total nomina</p></CardContent>
+          <CardContent><div className="text-2xl font-bold text-green-400">{formatExplicitAmount(kpis.planillaMensual, baseCurrency)}</div><p className="text-xs text-muted-foreground mt-1">Costo total nomina</p></CardContent>
         </Card>
         <Card className="border-orange-500/20 bg-gradient-to-br from-orange-500/5 to-transparent">
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2"><CalendarClock className="size-4" />Vacaciones Pendientes</CardTitle></CardHeader>
@@ -402,7 +404,7 @@ export function RHPage({ activeSubModule }: RHPageProps) {
                   <TableCell className="font-medium">{e.firstName} {e.lastName}</TableCell>
                   <TableCell>{e.position}</TableCell>
                   <TableCell className="text-muted-foreground">{e.department}</TableCell>
-                  <TableCell className="text-right font-semibold text-green-500">${e.salary.toLocaleString()}</TableCell>
+                  <TableCell className="text-right font-semibold text-green-500">{formatExplicitAmount(e.salary, baseCurrency)}</TableCell>
                   <TableCell className="text-muted-foreground">{new Date(e.hireDate).toLocaleDateString()}</TableCell>
                   <TableCell><Badge variant="secondary" className={statusColors[e.status]}>{e.status}</Badge></TableCell>
                   <TableCell className="text-right">
@@ -424,9 +426,9 @@ export function RHPage({ activeSubModule }: RHPageProps) {
                   <TableCell className="font-medium">{p.number}</TableCell>
                   <TableCell>{new Date(p.periodStart).toLocaleDateString()} - {new Date(p.periodEnd).toLocaleDateString()}</TableCell>
                   <TableCell className="text-center">{p.employeeCount}</TableCell>
-                  <TableCell className="text-right">${p.totalGross.toLocaleString()}</TableCell>
-                  <TableCell className="text-right text-red-400">${p.totalDeductions.toLocaleString()}</TableCell>
-                  <TableCell className="text-right font-semibold text-green-400">${p.totalNet.toLocaleString()}</TableCell>
+                  <TableCell className="text-right">{formatExplicitAmount(p.totalGross, baseCurrency)}</TableCell>
+                  <TableCell className="text-right text-red-400">{formatExplicitAmount(p.totalDeductions, baseCurrency)}</TableCell>
+                  <TableCell className="text-right font-semibold text-green-400">{formatExplicitAmount(p.totalNet, baseCurrency)}</TableCell>
                   <TableCell><Badge variant="secondary" className={statusColors[p.status]}>{p.status}</Badge></TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">

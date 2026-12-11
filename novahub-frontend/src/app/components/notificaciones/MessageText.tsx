@@ -18,7 +18,7 @@ export function MessageText({ content, mine }: MessageTextProps) {
       aria-label={`Abrir enlace ${part.text} en una pestaña nueva`}
       className={cn(
         'break-all font-medium underline underline-offset-2 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        mine ? 'text-primary-foreground' : 'text-primary hover:text-primary/80',
+        mine ? 'text-primary-foreground' : 'text-foreground hover:text-foreground',
       )}
     >
       {part.text}

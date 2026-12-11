@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { toast } from '@/app/services/toast';
 import { contabilidadService, type CostCenter, type CostCenterReport } from '../../services/contabilidad.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { todayIso } from '../../utils/dateFormat';
 import { HorizontalTableScroller } from '../ui/HorizontalTableScroller';
@@ -23,7 +24,6 @@ const COST_CENTER_TYPES: Record<string, string> = {
   OTHER: 'Otro',
 };
 
-const money = (value: number) => Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() });
 const errorMessage = (error: unknown, fallback: string) => {
   const e = error as { response?: { data?: { message?: string } }; message?: string } | undefined;
   return e?.response?.data?.message || e?.message || fallback;
@@ -101,6 +101,7 @@ export function CostCenterFormDialog({
 
 /** Modal para ver, crear, editar y activar/desactivar centros de costo, y ver ingresos por área. */
 export function CostCentersDialog({ open, onOpenChange, canEdit }: { open: boolean; onOpenChange: (open: boolean) => void; canEdit: boolean }) {
+  const { baseCurrency } = useCurrency();
   const { user } = useAuth();
   const today = todayIso(user?.clientTenant?.timeZone);
   const [centers, setCenters] = useState<CostCenter[]>([]);
@@ -191,9 +192,9 @@ export function CostCentersDialog({ open, onOpenChange, canEdit }: { open: boole
                   <table className="w-full min-w-[640px] text-sm">
                     <thead className="bg-muted/50 text-left text-xs"><tr><th className="p-2">Área</th><th className="p-2 text-right">Ingresos</th><th className="p-2 text-right">Gastos</th><th className="p-2 text-right">Resultado</th></tr></thead>
                     <tbody>
-                      {report.centros.map((c) => <tr key={c.centroId} className="border-t"><td className="p-2">{c.codigo} · {c.nombre}</td><td className="p-2 text-right tabular-nums">{money(c.ingresos)}</td><td className="p-2 text-right tabular-nums">{money(c.gastos)}</td><td className="p-2 text-right tabular-nums">{money(c.resultado)}</td></tr>)}
-                      <tr className="border-t text-muted-foreground"><td className="p-2">Sin centro de costo</td><td className="p-2 text-right tabular-nums">{money(report.sinCentro.ingresos)}</td><td className="p-2 text-right tabular-nums">{money(report.sinCentro.gastos)}</td><td className="p-2 text-right tabular-nums">{money(report.sinCentro.resultado)}</td></tr>
-                      <tr className="border-t font-semibold"><td className="p-2">Total (igual al Estado de Resultados)</td><td className="p-2 text-right tabular-nums">{money(report.totalIngresos)}</td><td className="p-2 text-right tabular-nums">{money(report.totalGastos)}</td><td className="p-2 text-right tabular-nums">{money(report.resultado)}</td></tr>
+                      {report.centros.map((c) => <tr key={c.centroId} className="border-t"><td className="p-2">{c.codigo} · {c.nombre}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(c.ingresos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(c.gastos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(c.resultado, baseCurrency)}</td></tr>)}
+                      <tr className="border-t text-muted-foreground"><td className="p-2">Sin centro de costo</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.sinCentro.ingresos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.sinCentro.gastos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.sinCentro.resultado, baseCurrency)}</td></tr>
+                      <tr className="border-t font-semibold"><td className="p-2">Total (igual al Estado de Resultados)</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.totalIngresos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.totalGastos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.resultado, baseCurrency)}</td></tr>
                     </tbody>
                   </table>
                   </HorizontalTableScroller>

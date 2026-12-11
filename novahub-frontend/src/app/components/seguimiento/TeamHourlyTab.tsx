@@ -9,12 +9,14 @@ import { performanceService } from '../../services/performance.service';
 import { EmptyState, ErrorState, Panel, controlClass } from '../organizacion/OrgBits';
 import { errorMessage, formatMinutes } from '../organizacion/organizacion.utils';
 import { longCivilDate, shiftCivilDate } from './seguimiento.utils';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
 
-const money = (value: number) => new Intl.NumberFormat('es-NI', { maximumFractionDigits: getCurrencyDecimalPlaces() }).format(value);
+const money = (value: number, currency: string) => formatCurrencyAmount(value, currency);
 
 /** Cuánto genera el equipo en cada hora del día: oportunidades, visitas, mensajes, facturas y respuestas. */
 export function TeamHourlyTab() {
+  const { baseCurrency } = useCurrency();
   const [date, setDate] = useState<string | null>(null);
   const team = useTenantQuery(['performance', 'team-hourly', date ?? 'today'], (signal) => performanceService.getTeamHourly({ date: date ?? undefined }, signal), { staleTime: 30_000 });
   const current = team.data?.date;
@@ -46,7 +48,7 @@ export function TeamHourlyTab() {
             <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {[
                 ['Oportunidades', team.data.totals.opportunities], ['Visitas', team.data.totals.visits], ['Mensajes', team.data.totals.messages],
-                ['Facturas', team.data.totals.invoices], ['Facturado', money(team.data.totals.invoiceAmount)], ['En tareas', formatMinutes(team.data.totals.workedMinutes)],
+                ['Facturas', team.data.totals.invoices], ['Facturado', money(team.data.totals.invoiceAmount, baseCurrency)], ['En tareas', formatMinutes(team.data.totals.workedMinutes)],
               ].map(([label, value]) => (
                 <div key={String(label)} className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm">
                   <p className="text-[12px] text-muted-foreground">{label}</p>
@@ -102,7 +104,7 @@ export function TeamHourlyTab() {
                           <tr key={hour.hour} className="border-t border-border">
                             <th scope="row" className="px-2 py-1.5 font-semibold tabular-nums">{hour.label}</th>
                             <td className="px-2 py-1.5">{hour.opportunities}</td><td className="px-2 py-1.5">{hour.visits}</td><td className="px-2 py-1.5">{hour.messages}</td>
-                            <td className="px-2 py-1.5">{hour.invoices ? `${hour.invoices} · ${money(hour.invoiceAmount)}` : 0}</td>
+                            <td className="px-2 py-1.5">{hour.invoices ? `${hour.invoices} · ${money(hour.invoiceAmount, baseCurrency)}` : 0}</td>
                             <td className="px-2 py-1.5">{hour.checkinsAnswered}{hour.checkinsMissed ? <span className="text-red-700"> (+{hour.checkinsMissed} sin respuesta)</span> : null}</td>
                           </tr>
                         ))}

@@ -39,7 +39,7 @@ import type { PdfDownloadFormat, PdfExportScope } from '../../utils/pdfDownloadF
 import { generatePurchaseListPDF, generatePurchaseRecordPDF } from '../../utils/purchaseExports';
 import { formatPdfItemDescription } from '../../utils/pdf-line-details';
 import { SalesDocumentDetailSheet } from '../ventas/SalesDocumentDetailSheet';
-import { summarizeAmountsByCurrency } from '../../utils/currency';
+import { getCurrencySymbol, summarizeAmountsByCurrency } from '../../utils/currency';
 import { cn } from '../ui/utils';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { fetchAllPaginatedRows } from '../../utils/export-utils';
@@ -961,7 +961,7 @@ export function PagosRealizadosView({ data, summaryData, summaryLoading, summary
                               }))}
                             />
                             <div>
-                              <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p>
+                              <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({getCurrencySymbol(line.currency)})</p>
                               <Input
                                 disabled={isNew ? !canCreatePayment : !canEditPayment}
                                 type="text"

@@ -1051,7 +1051,7 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
               </div>}
               {canViewInventoryCost && form.currency === 'NIO' && (
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>Tasa de cambio (C$ por US$)</Label>
+                  <Label>Tasa de cambio (C$ por $)</Label>
                   <Input type="number" step="0.01" min="0" value={form.exchangeRate} onChange={e => set('exchangeRate', e.target.value)} placeholder="Ej: 36.5 (se sugiere automáticamente)" />
                   {displayMode !== 'ORIGINAL' && <p className="text-[10px] text-muted-foreground">Se mostrará el costo también en dólares equivalentes.</p>}
                 </div>

@@ -67,7 +67,7 @@ import {
   type RestaurantSummary,
   type RestaurantTable,
 } from '../services/restaurant.service';
-import { getCurrencyDecimalPlaces } from '../utils/currency';
+import { formatCurrencyAmount } from '../utils/currency';
 
 type RestaurantTab = 'pos' | 'salon' | 'comandas' | 'cocina' | 'delivery' | 'carta' | 'reportes' | 'configuracion';
 type RestaurantSelectedOptions = Record<string, string | string[]>;
@@ -194,7 +194,7 @@ const kitchenStatus: Record<string, { label: string; className: string }> = {
   CANCELLED: { label: 'Cancelado', className: 'bg-rose-50 text-rose-700' },
 };
 
-const money = (value: unknown, currency = 'NIO') => `${currency === 'USD' ? '$' : 'C$'} ${Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+const money = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
 
 function restaurantOrderPreparationIsOpen(order: RestaurantOrder) {
   const preparationStatus = String(order.preparationStatus || '').toUpperCase();

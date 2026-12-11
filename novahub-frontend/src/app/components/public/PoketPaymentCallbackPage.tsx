@@ -11,10 +11,10 @@ import {
   type PoketPayLinkStatus,
   type PoketPublicReceipt,
 } from '../../services/poket-paylink.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 function money(value: unknown, currency = 'NIO') {
-  return `${currency} ${new Intl.NumberFormat('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() }).format(Number(value || 0))}`;
+  return formatCurrencyAmount(value, currency);
 }
 
 function formatDate(value: unknown) {

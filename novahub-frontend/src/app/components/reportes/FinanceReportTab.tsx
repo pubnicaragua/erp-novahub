@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ComposedChart, BarChart, Line, Bar, Area, Cell, LabelList } from 'recharts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Input } from '../ui/input';
 import { invoicesService, paymentsService } from '../../services/ventas.service';
 import { billsService, paymentsMadeService } from '../../services/compras.service';
 import { incomeService, expensesService, recurringIncomesService, recurringExpensesService } from '../../services/finanzas.service';
@@ -30,9 +31,10 @@ import {
 import type { FinancialData, BreakEvenConfig, BreakEvenResult, CostBehavior } from './financialAnalytics';
 import { useTenantQuery, asList, fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfiguredReportSectionsPDF, getPdfDesignSettings, getPdfTemplateLogo, pdfDesignPaper, type ConfiguredReportSectionInput } from '../../utils/pdfGenerator';
+import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
 import { roundDecimal } from '../../utils/currency';
 
@@ -75,11 +77,11 @@ type ModalState =
 
 const DARK_TOOLTIP = {
   borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(12,14,20,0.97)',
+  border: '1px solid var(--border)',
+  background: 'var(--popover)',
   fontSize: 12,
-  color: '#f4f4f5',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+  color: 'var(--contrast-text)',
+  boxShadow: '0 10px 30px color-mix(in srgb, var(--contrast-text) 16%, transparent)',
   padding: '10px 12px',
 } as const;
 
@@ -120,7 +122,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
   const canViewAccounting = canPerform('ACCOUNTING', 'view');
   const canViewPos = canPerform('RETAIL_POS', 'view');
   const reportCurrency = displayMode === 'ORIGINAL' ? baseCurrency : displayCurrency;
-  const currencySymbol = reportCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(reportCurrency);
   const formatConvertedAmount = (amount: number, sourceCurrency?: string, sourceExchangeRate?: number) =>
     formatAmountBySource(amount, sourceCurrency === 'NIO' ? baseCurrency : sourceCurrency, sourceExchangeRate);
 
@@ -231,11 +233,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
     const num = Number(v);
     if (!Number.isFinite(num)) return `${currencySymbol}0`;
     const converted = toBaseAmount(num, baseCurrency);
-    if (!Number.isFinite(converted)) return `${currencySymbol}0`;
-    const abs = Math.abs(converted);
-    if (abs >= 1_000_000) return `${currencySymbol}${(converted / 1_000_000).toLocaleString('es-NI', { maximumFractionDigits: 1 })} millones`;
-    if (abs >= 1_000) return `${currencySymbol}${(converted / 1_000).toLocaleString('es-NI', { maximumFractionDigits: 1 })} mil`;
-    return `${currencySymbol}${converted.toLocaleString('es-NI', { maximumFractionDigits: 0 })}`;
+    return `${currencySymbol} ${formatCurrencyNumber(converted)}`;
   };
 
   const arr2 = (res: any) => Array.isArray(res) ? res : (res?.items || res?.rows || []);
@@ -510,7 +508,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
   }, [raw, exchangeRate]);
 
   useImperativeHandle(ref, () => ({
-    exportPDF: async (format) => {
+    exportPDF: async (format, contentMode: ReportPdfContentMode = 'tables') => {
       try {
         toast.info("Generando PDF financiero, por favor espere...");
         const pdfSettings = await getPdfDesignSettings('reportes.finance');
@@ -557,7 +555,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
         doc.setFontSize(9);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(120, 120, 120);
-        const currencyLabel = displayMode === 'ORIGINAL' ? `Moneda base de saldos agregados (${baseCurrency})` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `Moneda base de saldos agregados (${getCurrencySymbol(baseCurrency)})` : currencySymbol;
         doc.text(`Generado: ${now.toLocaleDateString('es-NI')} ${now.toLocaleTimeString('es-NI')}  |  Moneda: ${currencyLabel}  |  Período: ${rangeLabel}`, pageWidth / 2, currentY, { align: 'center' });
         currentY += 5;
         currentY = drawReportBrandMeta({ doc, settings: pdfSettings, pageWidth, contentWidth, currentY });
@@ -582,6 +580,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
         currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: kpiColumns, boxHeight: boxH, labelFontSize: 7, valueFontSize: 10, detailFontSize: 6, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderTable = (title: string, header: string[], rows: (string | number)[][], _color: number[]) => {
+          if (contentMode === 'charts') return;
           reportSections.push({ title, headers: header, rows, color: rgbPrimary });
           currentY = drawReportTable({ doc, title, headers: header, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
@@ -649,10 +648,20 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
           return [normalized.code, normalized.name, normalized.type, fmt(normalized.debit), fmt(normalized.credit), fmt(normalized.balance)];
         }), [59, 130, 246]);
 
+        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'finance-monthly-chart', title: 'Ingresos y gastos mensuales', type: 'bar' },
+          { id: 'finance-trend-chart', title: 'Evolución financiera', type: 'area' },
+          { id: 'finance-income-composition', title: 'Composición de ingresos', type: 'donut' },
+          { id: 'finance-payment-composition', title: 'Composición de pagos', type: 'donut' },
+        ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
+          contentMode,
           targetKey: 'reportes.finance', title: 'Reporte Financiero de Negocio', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections, kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })), fileName: buildReportDownloadFileName(['reporte_finanzas'], 'pdf', dateRange), periodLabel: rangeLabel,
+          sections: reportSections,
+          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          charts: chartSnapshots,
+          fileName: buildReportDownloadFileName(['reporte_finanzas'], 'pdf', dateRange), periodLabel: rangeLabel,
         });
         if (configured) { toast.success("PDF generado exitosamente"); return; }
 
@@ -681,7 +690,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
         const primaryColor = themeConfig.colors.primary || '#3b82f6';
         const hexColor = primaryColor.startsWith('#') ? primaryColor.replace('#', '') : '3b82f6';
         const primaryHex = primaryColor.startsWith('#') ? primaryColor : '#3b82f6';
-        const currencyLabel = displayMode === 'ORIGINAL' ? `${baseCurrency} · totales agregados en moneda base` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `${getCurrencySymbol(baseCurrency)} · totales agregados en moneda base` : currencySymbol;
         const fmt = (v: number) => formatConvertedAmount(Number(v || 0), 'NIO');
 
         const ws = wb.addWorksheet('Reporte Financiero');
@@ -717,7 +726,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
 
         ws.mergeCells(`A${currentRow}:E${currentRow}`);
         const cellMeta = ws.getCell(`A${currentRow}`);
-        cellMeta.value = `Moneda: ${currencyLabel} (${currencySymbol})  |  Período: ${rangeLabel}  |  ${new Date().toLocaleDateString('es-NI')}`;
+        cellMeta.value = `Moneda: ${currencyLabel}  |  Período: ${rangeLabel}  |  ${new Date().toLocaleDateString('es-NI')}`;
         cellMeta.font = { size: 10, italic: true, color: { argb: 'FF888888' } };
         cellMeta.alignment = { horizontal: 'center' };
         currentRow += 2;
@@ -942,7 +951,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
                       }}
                       labelFormatter={() => `Período: ${rangeLabel}`}
                     />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'hsl(var(--foreground))' }} />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
                     {flujoMode === 'cobros' && <Bar dataKey="ingresos" name="Ingresos cobrados" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={24} />}
                     {flujoMode === 'cobros' && <Bar dataKey="pagos" name="Pagos realizados" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={24} />}
                     <Line type="monotone" dataKey="flujo" name="Flujo neto" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff' }} />
@@ -1424,7 +1433,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
                           </SelectContent>
                         </Select>
                         {cfg?.behavior === 'MIXED' && (
-                          <input
+                          <Input
                             type="number"
                             min={0}
                             max={100}

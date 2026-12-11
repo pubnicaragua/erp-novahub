@@ -22,7 +22,8 @@ import { DateField } from '../ui/DateField';
 import { useAuth } from '../../contexts/AuthContext';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { formatDateOnly, formatInstant, formatInstantDate } from '../../utils/dateFormat';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
 
 type AuditKind = 'SALE' | 'PURCHASE';
 type AuditStatus = 'ALL' | 'PENDING' | 'APPROVED' | 'ISSUES';
@@ -34,8 +35,6 @@ interface AuditResult {
   result: 'APPROVED' | 'ISSUES';
   checks: { key: string; label: string; ok: boolean; detail: string }[];
 }
-
-const fmtMoney = (n: number) => Number(n || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() });
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pendiente', PAID: 'Pagada', PARTIAL: 'Parcial', OVERDUE: 'Vencida', DRAFT: 'Borrador', CANCELLED: 'Anulada',
@@ -56,6 +55,7 @@ const HISTORY_ACTIONS = [
 ];
 
 export function InvoiceAuditView() {
+  const { baseCurrency } = useCurrency();
   const { canPerform, user } = useAuth();
   const canViewInvoiceAudit = canPerform('ACCOUNTING_INVOICE_AUDIT', 'view');
   const canAuditInvoices = canPerform('ACCOUNTING_INVOICE_AUDIT', 'audit');
@@ -499,7 +499,7 @@ export function InvoiceAuditView() {
                         {formatDateOnly(item.date) || 'N/A'}
                       </TableCell>
                       <TableCell className="text-xs">{item.partyName}</TableCell>
-                      <TableCell className="text-right text-xs tabular-nums font-bold">{fmtMoney(item.total)} {item.currency || ''}</TableCell>
+                      <TableCell className="text-right text-xs tabular-nums font-bold">{formatCurrencyAmount(item.total, item.currency || baseCurrency)}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="rounded-lg text-[9px] font-black uppercase tracking-widest text-muted-foreground">
                           {STATUS_LABELS[String(item.status || '').toUpperCase()] || item.status || '—'}

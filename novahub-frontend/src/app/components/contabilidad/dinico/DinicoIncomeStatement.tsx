@@ -4,8 +4,9 @@ import { api } from '../../../services/api';
 import { toast } from '@/app/services/toast';
 import { useAccountingQuery } from '../../../hooks/useAccountingQuery';
 import { STATEMENT_ROWS, fillStatementSheet, periodTitle, statementTotals, valuesFromAccounts, type StatementAccount, type StatementValues } from './incomeStatement';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
-const amount = (value: number) => (value ? value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-');
+const amount = (value: number) => (value ? formatCurrencyAmount(value, 'NIO') : '-');
 
 /** Estado de resultado en el formato de DINICO: cifras cargadas del período si las hay; si no, lo registrado en el ERP. */
 export function DinicoIncomeStatement({ dateFrom, dateTo, income, expenses, canExport }: {
@@ -45,7 +46,7 @@ export function DinicoIncomeStatement({ dateFrom, dateTo, income, expenses, canE
       {canExport && <Button type="button" size="sm" disabled={query.isLoading || query.isError} onClick={() => void download()}><Download className="mr-2 size-4" />Descargar Excel DINICO</Button>}
     </div>
     {query.isError ? <p className="mt-2 text-destructive">No se pudieron consultar las cifras del período.</p> : <details className="mt-2">
-      <summary className="cursor-pointer font-medium">Ver en pantalla · Utilidad antes de impuestos: C$ {amount(totals[70])}</summary>
+      <summary className="cursor-pointer font-medium">Ver en pantalla · Utilidad antes de impuestos: {amount(totals[70])}</summary>
       <table className="mt-2 w-full">
         <tbody>{STATEMENT_ROWS.map((row) => <tr key={row.row} className={row.kind === 'detail' ? '' : 'font-bold'}>
           <td className={row.kind === 'detail' ? 'py-0.5 pl-4' : 'py-0.5'}>{row.label}</td>

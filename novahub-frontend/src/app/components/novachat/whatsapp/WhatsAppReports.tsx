@@ -53,10 +53,11 @@ function Card({ title, subtitle, children, className = '' }: { title: string; su
 }
 
 function Bar({ label, value, max, suffix = '', color = 'bg-emerald-500' }: { label: string; value: number; max: number; suffix?: string; color?: string }) {
+  const scale = max ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
-    <div className="flex items-center gap-3 text-xs">
+    <div className="group flex items-center gap-3 text-xs" title={`${label}: ${nf(value)}${suffix} · ${scale.toFixed(1)}% de la escala`}>
       <span className="w-36 shrink-0 truncate font-bold">{label}</span>
-      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${color}`} style={{ width: `${max ? Math.max(2, (value / max) * 100) : 0}%` }} /></div>
+      <div role="img" aria-label={`${label}: ${nf(value)}${suffix}, ${scale.toFixed(1)}% de la escala`} className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-[width,filter] duration-300 group-hover:brightness-110 motion-reduce:transition-none ${color}`} style={{ width: `${scale}%` }} /></div>
       <span className="w-16 shrink-0 text-right font-black tabular-nums">{nf(value)}{suffix}</span>
     </div>
   );

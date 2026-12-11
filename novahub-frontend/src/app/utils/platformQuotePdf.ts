@@ -3,7 +3,7 @@ import autoTable, { type RowInput } from 'jspdf-autotable';
 import type { PlatformQuote } from '../services/enterprise-groups.service';
 import { getNovaHubLogotipoPng } from './novahubBrand';
 import { buildLabeledPdfFileName } from './exportFileNames';
-import { getCurrencyDecimalPlaces } from './currency';
+import { formatCurrencyAmount } from './currency';
 import { ensurePdfBrowserPreview, showPdfInBrowserPreview } from './pdfBrowserPreview';
 
 type Rgb = [number, number, number];
@@ -18,11 +18,7 @@ const line: Rgb = [226, 232, 240];
 const mint: Rgb = [239, 250, 244];
 
 function money(value: number, currency: string) {
-  return new Intl.NumberFormat('es-NI', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: getCurrencyDecimalPlaces(),
-  }).format(Number(value || 0));
+  return formatCurrencyAmount(value, currency);
 }
 
 function quantity(value: number) {

@@ -69,7 +69,7 @@ export function DevIdentitySwitcher() {
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
           "flex size-12 items-center justify-center rounded-full shadow-2xl transition-all hover:scale-110 active:scale-90",
-          isOpen ? "bg-white text-black" : "bg-[#048833] text-white"
+          isOpen ? "bg-white text-black dark:bg-slate-900 dark:text-white" : "bg-[#048833] text-white"
         )}
       >
         {isOpen ? <X className="size-6" /> : <Shield className="size-6" />}

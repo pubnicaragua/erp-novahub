@@ -234,6 +234,7 @@ export interface PdfTemplateData {
   reportKpis?: PdfTemplateKpi[];
   dashboardCharts?: PdfTemplateChart[];
   dashboardPreferences?: { indicators?: string[]; blocks?: string[] };
+  reportContentMode?: 'charts' | 'tables' | 'both';
 }
 
 export const TEMPLATE_TOKENS = [
@@ -717,14 +718,14 @@ export function createPdfTemplateSampleData(targetKey: string): PdfTemplateData 
   }
   if (target.key === 'ventas.cash-historical-report') {
     const reportSections: PdfTemplateReportSection[] = [
-      reportSection('cash-summary', 'Resumen general', ['Sesiones', 'Cerradas', 'Ventas NIO', 'Ventas USD', 'Diferencia NIO', 'Depósitos NIO'], [
+      reportSection('cash-summary', 'Resumen general', ['Sesiones', 'Cerradas', 'Ventas C$', 'Ventas $', 'Diferencia C$', 'Depósitos C$'], [
         ['15', '12', 'C$ 21,636.68', '$ 0.00', 'C$ -9,654.93', 'C$ 5,000.00'],
       ]),
-      reportSection('cash-payment-methods', 'Formas de pago', ['Forma de pago', 'Operaciones', 'Monto NIO', 'Monto USD'], [
+      reportSection('cash-payment-methods', 'Formas de pago', ['Forma de pago', 'Operaciones', 'Monto C$', 'Monto $'], [
         ['Efectivo', '12', 'C$ 12,000.00', '$ 0.00'],
         ['Tarjeta', '4', 'C$ 9,636.68', '$ 0.00'],
       ]),
-      reportSection('cash-sessions', 'Detalle de sesiones', ['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas NIO / USD', 'Dif. NIO / depósito NIO'], [
+      reportSection('cash-sessions', 'Detalle de sesiones', ['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas C$ / $', 'Dif. C$ / depósito C$'], [
         ['08/09/2026', 'Caja 1', 'Gabriel Tinoco', '17', 'C$ 21,636.68\n$ 0.00', 'C$ -9,654.93\nC$ 5,000.00'],
         ['07/09/2026', 'Caja 2', 'Ana Martínez', '12', 'C$ 8,500.00\n$ 0.00', 'C$ 250.00\nC$ 2,000.00'],
       ], [15, 14, 14, 8, 24.5, 24.5]),
@@ -758,7 +759,7 @@ export function createPdfTemplateSampleData(targetKey: string): PdfTemplateData 
         ['SERV-002', 'Mantenimiento preventivo', 'Mantenimiento', 'Servicio', 'C$ 950.00', 'Activo'],
       ], [16, 25, 17, 14, 15, 13], ['left', 'left', 'left', 'left', 'right', 'center']),
       'inventario.assets': reportSection('inventory-assets', 'Mobiliario y equipos', ['Código', 'Nombre', 'Categoría', 'Ubicación', 'Responsable', 'Adquisición', 'Costo', 'Moneda', 'Estado'], [
-        ['ACT-0001', 'Computadora de caja 1', 'Equipo informático', 'Tienda principal', 'Gabriel Tinoco', '15/03/2026', 'USD 750.00', 'USD', 'Activo'],
+        ['ACT-0001', 'Computadora de caja 1', 'Equipo informático', 'Tienda principal', 'Gabriel Tinoco', '15/03/2026', '$ 750.00', 'USD', 'Activo'],
         ['ACT-0002', 'Estantería metálica', 'Mobiliario', 'Bodega central', 'Ana Martínez', '10/02/2026', 'C$ 12,500.00', 'NIO', 'Activo'],
       ], [12, 18, 11, 12, 14, 10, 10, 6, 7], ['left', 'left', 'left', 'left', 'left', 'center', 'right', 'center', 'center']),
       'inventario.movements': reportSection('inventory-movements', 'Movimientos de inventario', ['Fecha', 'Tipo', 'Código', 'Producto', 'Almacén', 'Cantidad', 'Stock anterior', 'Stock resultante', 'Usuario', 'Referencia'], [
@@ -833,7 +834,7 @@ export function createPdfTemplateSampleData(targetKey: string): PdfTemplateData 
         ['1101', 'Caja general', 'Activo', 'Deudora', 'Activa'], ['2101', 'Proveedores', 'Pasivo', 'Acreedora', 'Activa'], ['4101', 'Ventas', 'Ingreso', 'Acreedora', 'Activa'],
       ], [16, 35, 18, 18, 13], ['left', 'left', 'left', 'left', 'center']),
       'contabilidad.fixed-assets': reportSection('accounting-fixed-assets', 'Activos fijos', ['Código', 'Activo', 'Categoría', 'Adquisición', 'Costo', 'Depreciación acumulada', 'Valor en libros', 'Estado'], [
-        ['AF-0001', 'Computadora de caja 1', 'Equipo informático', '15/03/2026', 'USD 750.00', 'USD 75.00', 'USD 675.00', 'Activo'], ['AF-0002', 'Estantería metálica', 'Mobiliario', '10/02/2026', 'C$ 12,500.00', 'C$ 625.00', 'C$ 11,875.00', 'Activo'],
+        ['AF-0001', 'Computadora de caja 1', 'Equipo informático', '15/03/2026', '$ 750.00', '$ 75.00', '$ 675.00', 'Activo'], ['AF-0002', 'Estantería metálica', 'Mobiliario', '10/02/2026', 'C$ 12,500.00', 'C$ 625.00', 'C$ 11,875.00', 'Activo'],
       ], [12, 20, 14, 11, 12, 13, 12, 6], ['left', 'left', 'left', 'center', 'right', 'right', 'right', 'center']),
     };
     const section = sectionsByTarget[target.key] || reportSection('accounting-summary', target.label, ['Indicador', 'Valor', 'Detalle']);
@@ -1122,12 +1123,12 @@ export function createPdfTemplateSampleData(targetKey: string): PdfTemplateData 
           ['Fecha de emisión', '17/10/2026'],
         ], [24, 76]),
         reportSection('project-quote-items', 'Partidas ofertadas', ['Ítem', 'Descripción de la partida', 'Unidad', 'Cantidad', 'Precio unitario', 'Subtotal sin IVA'], [
-          ['01', 'Suministro e instalación de perfilería\nMaterial y mano de obra especializada', 'm²', '24', 'USD 85.00', 'USD 2,040.00'],
-          ['02', 'Instalación de acabado arquitectónico', 'Global', '1', 'USD 1,450.00', 'USD 1,450.00'],
+          ['01', 'Suministro e instalación de perfilería\nMaterial y mano de obra especializada', 'm²', '24', '$ 85.00', '$ 2,040.00'],
+          ['02', 'Instalación de acabado arquitectónico', 'Global', '1', '$ 1,450.00', '$ 1,450.00'],
         ], [7, 43, 12, 10, 14, 14]),
         reportSection('project-quote-payment', 'Condiciones de pago', ['Etapa', 'Porcentaje', 'Monto con IVA', 'Base sin IVA'], [
-          ['Anticipo contractual', '70%', 'USD 2,823.70', 'USD 2,455.00'],
-          ['Saldo contra entrega', '30%', 'USD 1,210.16', 'USD 1,052.14'],
+          ['Anticipo contractual', '70%', '$ 2,823.70', '$ 2,455.00'],
+          ['Saldo contra entrega', '30%', '$ 1,210.16', '$ 1,052.14'],
         ], [34, 16, 25, 25]),
         reportSection('project-quote-terms', 'Términos y garantías', ['Término', 'Detalle'], [
           ['Garantía', 'Garantía comercial según alcance del servicio.'],
@@ -1276,7 +1277,7 @@ function defaultTableColumns(targetKey: string): PdfTemplateColumn[] {
     'inventario.assets': ['Código', 'Nombre', 'Categoría', 'Ubicación', 'Responsable', 'Costo', 'Estado'],
     'ventas.customer-history': ['Documento', 'Fecha', 'Estado', 'Monto', 'Método(s) de pago', 'Referencia / nota / sucursal'],
     'ventas.customers': ['Código', 'Cliente', 'Tipo', 'Contacto', 'Correo', 'Teléfono', 'Estado'],
-    'ventas.cash-historical-report': ['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas NIO / USD', 'Dif. NIO / depósito NIO'],
+    'ventas.cash-historical-report': ['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas C$ / $', 'Dif. C$ / depósito C$'],
     'ventas.cash-session': ['Referencia', 'Tipo', 'Descripción', 'Hora', 'Monto'],
     'compras.supplier-history': ['Movimiento', 'Estado', 'Fecha', 'Monto'],
     'compras.list': ['Documento', 'Proveedor', 'Fecha', 'Total'],
@@ -1365,8 +1366,8 @@ function defaultTableColumns(targetKey: string): PdfTemplateColumn[] {
       { id: 'register', label: 'Caja', token: 'register', width: 14, align: 'left' },
       { id: 'cashier', label: 'Cajero', token: 'cashier', width: 14, align: 'left' },
       { id: 'sales-count', label: 'N.º ventas', token: 'salesCount', width: 8, align: 'right' },
-      { id: 'sales-amounts', label: 'Ventas NIO / USD', token: 'salesAmounts', width: 24.5, align: 'right' },
-      { id: 'difference-deposit', label: 'Dif. NIO / depósito NIO', token: 'differenceDeposit', width: 24.5, align: 'right' },
+      { id: 'sales-amounts', label: 'Ventas C$ / $', token: 'salesAmounts', width: 24.5, align: 'right' },
+      { id: 'difference-deposit', label: 'Dif. C$ / depósito C$', token: 'differenceDeposit', width: 24.5, align: 'right' },
     ];
   }
   if (targetKey === 'compras.supplier-history') {

@@ -13,7 +13,7 @@ import { getApiErrorMessage } from '../../../services/api';
 import { generateHistoricalCashReportPDF } from '../../../utils/pdfGenerator';
 import { PdfDownloadButton } from '../../ui/PdfDownloadButton';
 import type { PdfDownloadFormat } from '../../../utils/pdfDownloadFormats';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 const today = new Date();
 const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -29,8 +29,8 @@ const emptyReport: HistoricalCashReportData = {
   options: { registers: [], cashiers: [], branches: [] },
 };
 
-const amount = (value: unknown) => Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() });
-const signedAmount = (value: unknown) => `${Number(value || 0) >= 0 ? '+' : ''}${amount(value)}`;
+const amount = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
+const signedAmount = (value: unknown, currency = 'NIO') => `${Number(value || 0) >= 0 ? '+' : ''}${amount(value, currency)}`;
 
 export function HistoricalCashReport({ initialRegisterId, canExport = true }: { initialRegisterId?: string; canExport?: boolean }) {
   const { user } = useAuth();
@@ -128,7 +128,7 @@ export function HistoricalCashReport({ initialRegisterId, canExport = true }: { 
     }
   };
 
-  const detailAmount = (value: unknown, currency = 'NIO') => `${currency === 'USD' ? '$' : 'C$'} ${amount(value)}`;
+  const detailAmount = (value: unknown, currency = 'NIO') => amount(value, currency);
 
   return (
     <div className="space-y-5 min-w-0">
@@ -201,23 +201,23 @@ export function HistoricalCashReport({ initialRegisterId, canExport = true }: { 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           ['Sesiones', summary.sessions || 0, 'text-foreground'],
-          ['Ventas NIO', `C$ ${amount(summary.salesNIO)}`, 'text-emerald-600 dark:text-emerald-400'],
-          ['Ventas USD', `$ ${amount(summary.salesUSD)}`, 'text-sky-600 dark:text-sky-400'],
-          ['Diferencia NIO', `C$ ${signedAmount(summary.differenceNIO)}`, Number(summary.differenceNIO || 0) < 0 ? 'text-destructive' : 'text-amber-600 dark:text-amber-400'],
+          ['Ventas C$', amount(summary.salesNIO, 'NIO'), 'text-emerald-600 dark:text-emerald-400'],
+          ['Ventas $', amount(summary.salesUSD, 'USD'), 'text-sky-600 dark:text-sky-400'],
+          ['Diferencia C$', signedAmount(summary.differenceNIO, 'NIO'), Number(summary.differenceNIO || 0) < 0 ? 'text-destructive' : 'text-amber-600 dark:text-amber-400'],
         ].map(([label, value, color]) => <Card key={String(label)} className="border-border/50 shadow-sm"><CardContent className="p-4"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}</p><p className={`mt-2 text-2xl font-black ${color}`}>{value}</p></CardContent></Card>)}
       </div>
 
       <Card className="border-border/50 shadow-sm">
         <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base font-black"><WalletCards className="size-4 text-primary" /> Desglose por forma de pago</CardTitle></CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {paymentRows.map(([method, value]: [string, any]) => <div key={method} className="rounded-xl border border-border/50 bg-muted/20 p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">{PAYMENT_LABELS[method] || method}</p><Badge variant="outline">{value.count || 0}</Badge></div><p className="mt-2 font-mono text-sm">C$ {amount(value.amountNIO)}</p><p className="font-mono text-xs text-muted-foreground">$ {amount(value.amountUSD)}</p></div>)}
+          {paymentRows.map(([method, value]: [string, any]) => <div key={method} className="rounded-xl border border-border/50 bg-muted/20 p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">{PAYMENT_LABELS[method] || method}</p><Badge variant="outline">{value.count || 0}</Badge></div><p className="mt-2 font-mono text-sm">{amount(value.amountNIO, 'NIO')}</p><p className="font-mono text-xs text-muted-foreground">{amount(value.amountUSD, 'USD')}</p></div>)}
         </CardContent>
       </Card>
 
       <Card className="border-border/50 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3"><CardTitle className="text-base font-black">Sesiones consolidadas</CardTitle><Badge variant="secondary">{report.total} registros</Badge></CardHeader>
         <CardContent className="p-0">
-          {loading ? <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" /> Cargando reporte…</div> : report.items.length === 0 ? <div className="py-16 text-center text-sm text-muted-foreground">No hay sesiones para los filtros seleccionados.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left text-sm"><thead className="border-y border-border/50 bg-muted/30 text-[10px] uppercase tracking-widest text-muted-foreground"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Sucursal / caja</th><th className="px-4 py-3">Cajero</th><th className="px-4 py-3">Estado</th><th className="px-4 py-3 text-right">Ventas NIO</th><th className="px-4 py-3 text-right">Ventas USD</th><th className="px-4 py-3 text-right">Diferencia</th><th className="px-4 py-3 text-right">Depósito</th><th className="px-4 py-3 text-right">Detalle</th></tr></thead><tbody className="divide-y divide-border/40">{report.items.map((item: any) => <tr key={item.id} className="hover:bg-muted/20"><td className="whitespace-nowrap px-4 py-3 align-top"><p className="font-bold">{formatDateOnly(item.date)}</p><p className="text-xs text-muted-foreground">{item.closedAt ? `Cierre ${new Date(item.closedAt).toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' })}` : 'Sin cierre'}</p></td><td className="px-4 py-3 align-top"><p className="font-bold">{item.branch?.name || 'Sin sucursal'}</p><p className="text-xs text-muted-foreground">{item.register ? `${item.register.code} · ${item.register.name}` : 'Sin caja'}</p></td><td className="px-4 py-3 align-top">{item.openedBy?.name || '—'}</td><td className="px-4 py-3 align-top"><Badge variant={item.status === 'CLOSED' ? 'outline' : item.status === 'COUNTING' ? 'secondary' : 'default'}>{item.status === 'CLOSED' ? 'CERRADA' : item.status === 'COUNTING' ? 'EN ARQUEO' : 'ABIERTA'}</Badge><p className="mt-1 text-xs text-muted-foreground">{item.saleCount || 0} ventas</p></td><td className="px-4 py-3 text-right font-mono">C$ {amount(item.salesNIO)}</td><td className="px-4 py-3 text-right font-mono">$ {amount(item.salesUSD)}</td><td className={`px-4 py-3 text-right font-mono font-bold ${Number(item.differenceNIO || 0) < 0 ? 'text-destructive' : ''}`}>C$ {signedAmount(item.differenceNIO)}<p className="text-xs font-normal text-muted-foreground">$ {signedAmount(item.differenceUSD)}</p></td><td className="px-4 py-3 text-right font-mono">C$ {amount(item.depositNIO)}<p className="text-xs text-muted-foreground">$ {amount(item.depositUSD)}</p></td><td className="px-4 py-3 text-right"><Button variant="outline" size="sm" className="gap-1.5" onClick={() => void loadSessionDetail(item.id)} disabled={detailLoading && selectedSessionId === item.id}><FileText className="size-3.5" /> Ver cierre</Button></td></tr>)}</tbody></table></div>}
+          {loading ? <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" /> Cargando reporte…</div> : report.items.length === 0 ? <div className="py-16 text-center text-sm text-muted-foreground">No hay sesiones para los filtros seleccionados.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left text-sm"><thead className="border-y border-border/50 bg-muted/30 text-[10px] uppercase tracking-widest text-muted-foreground"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Sucursal / caja</th><th className="px-4 py-3">Cajero</th><th className="px-4 py-3">Estado</th><th className="px-4 py-3 text-right">Ventas C$</th><th className="px-4 py-3 text-right">Ventas $</th><th className="px-4 py-3 text-right">Diferencia</th><th className="px-4 py-3 text-right">Depósito</th><th className="px-4 py-3 text-right">Detalle</th></tr></thead><tbody className="divide-y divide-border/40">{report.items.map((item: any) => <tr key={item.id} className="hover:bg-muted/20"><td className="whitespace-nowrap px-4 py-3 align-top"><p className="font-bold">{formatDateOnly(item.date)}</p><p className="text-xs text-muted-foreground">{item.closedAt ? `Cierre ${new Date(item.closedAt).toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' })}` : 'Sin cierre'}</p></td><td className="px-4 py-3 align-top"><p className="font-bold">{item.branch?.name || 'Sin sucursal'}</p><p className="text-xs text-muted-foreground">{item.register ? `${item.register.code} · ${item.register.name}` : 'Sin caja'}</p></td><td className="px-4 py-3 align-top">{item.openedBy?.name || '—'}</td><td className="px-4 py-3 align-top"><Badge variant={item.status === 'CLOSED' ? 'outline' : item.status === 'COUNTING' ? 'secondary' : 'default'}>{item.status === 'CLOSED' ? 'CERRADA' : item.status === 'COUNTING' ? 'EN ARQUEO' : 'ABIERTA'}</Badge><p className="mt-1 text-xs text-muted-foreground">{item.saleCount || 0} ventas</p></td><td className="px-4 py-3 text-right font-mono">{amount(item.salesNIO, 'NIO')}</td><td className="px-4 py-3 text-right font-mono">{amount(item.salesUSD, 'USD')}</td><td className={`px-4 py-3 text-right font-mono font-bold ${Number(item.differenceNIO || 0) < 0 ? 'text-destructive' : ''}`}>{signedAmount(item.differenceNIO, 'NIO')}<p className="text-xs font-normal text-muted-foreground">{signedAmount(item.differenceUSD, 'USD')}</p></td><td className="px-4 py-3 text-right font-mono">{amount(item.depositNIO, 'NIO')}<p className="text-xs text-muted-foreground">{amount(item.depositUSD, 'USD')}</p></td><td className="px-4 py-3 text-right"><Button variant="outline" size="sm" className="gap-1.5" onClick={() => void loadSessionDetail(item.id)} disabled={detailLoading && selectedSessionId === item.id}><FileText className="size-3.5" /> Ver cierre</Button></td></tr>)}</tbody></table></div>}
           {report.pages > 1 && <div className="flex items-center justify-between gap-3 border-t border-border/50 p-4"><p className="text-xs text-muted-foreground">Página {report.page} de {report.pages}</p><div className="flex gap-2"><Button variant="outline" size="sm" disabled={report.page <= 1 || loading} onClick={() => setPage(report.page - 1)}>Anterior</Button><Button variant="outline" size="sm" disabled={report.page >= report.pages || loading} onClick={() => setPage(report.page + 1)}>Siguiente</Button></div></div>}
         </CardContent>
       </Card>

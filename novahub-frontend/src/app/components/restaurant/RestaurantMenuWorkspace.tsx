@@ -30,7 +30,7 @@ import {
   type RestaurantMenuOptionGroup,
   type RestaurantMenuSettings,
 } from '../../services/restaurant.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 import { firstReadable } from '../../utils/displayText';
 
 type MenuView = 'catalog' | 'editor' | 'templates' | 'design';
@@ -44,7 +44,7 @@ type Draft = {
 const dayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const emptySchedule = () => Array.from({ length: 7 }, (_, day) => ({ day, enabled: day < 6, from: '06:00', to: '22:00' }));
 const emptyDraft: Draft = { categoryId: '', productId: '', variantId: '', name: '', nameEn: '', description: '', descriptionEn: '', dishType: 'DRINK', prepMinutes: '5', price: '', taxRate: '15', prepStation: 'KITCHEN', imageUrl: '', gallery: [], tags: [], allergens: [], dietary: [], inventoryMode: 'NONE', deductWhen: 'SENT_TO_KITCHEN', shortageBehavior: 'WARN', allowSubstitutions: false, state: 'AVAILABLE', channels: { QR: true, TAKEAWAY: true, DINE_IN: true, DELIVERY: false }, temporaryPause: false, featured: false, options: [], recipeLines: [], schedule: emptySchedule() };
-const money = (value: unknown, currency = 'NIO') => `${currency === 'USD' ? '$' : 'C$'} ${Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+const money = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
 const arrayFrom = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
 const categoryIcon = (name = '') => {
   const normalized = name.toLocaleLowerCase('es');

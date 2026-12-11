@@ -10,7 +10,7 @@ import { DateField } from '../ui/DateField';
 import { toast } from '@/app/services/toast';
 import { cajaService, type DashboardData } from '../../services/caja.service';
 import { useCurrency } from '../../contexts/CurrencyContext';
-import { normalizeCurrency, type SupportedCurrency } from '../../utils/currency';
+import { getCurrencySymbol, normalizeCurrency, type SupportedCurrency } from '../../utils/currency';
 import { useNotificationDomainRefresh } from '../../hooks/useNotificationDomainRefresh';
 
 export function DashboardCajaView({ onNavigateToFacturacion, registerId }: { onNavigateToFacturacion?: () => void, registerId?: string }) {
@@ -329,7 +329,7 @@ export function DashboardCajaView({ onNavigateToFacturacion, registerId }: { onN
                     <th className="px-4 py-3 text-left font-black uppercase tracking-widest text-[10px] text-muted-foreground">Factura</th>
                     <th className="px-4 py-3 text-left font-black uppercase tracking-widest text-[10px] text-muted-foreground">Caja</th>
                     <th className="px-4 py-3 text-left font-black uppercase tracking-widest text-[10px] text-muted-foreground">Cliente</th>
-                    <th className="px-4 py-3 text-right font-black uppercase tracking-widest text-[10px] text-muted-foreground">{displayMode === 'ORIGINAL' ? 'Monto original' : `Monto (${displayCurrency})`}</th>
+                    <th className="px-4 py-3 text-right font-black uppercase tracking-widest text-[10px] text-muted-foreground">{displayMode === 'ORIGINAL' ? 'Monto original' : `Monto (${getCurrencySymbol(displayCurrency)})`}</th>
                     <th className="px-4 py-3 text-center font-black uppercase tracking-widest text-[10px] text-muted-foreground">Estado IVA</th>
                   </tr>
                 </thead>

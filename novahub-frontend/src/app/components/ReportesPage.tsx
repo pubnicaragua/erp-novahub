@@ -21,6 +21,7 @@ import { CurrencyValuationBanner } from './ui/CurrencyValuation';
 import { ModuleSubnavigation } from './ui/ModuleSubnavigation';
 import { ExportMenu } from './ui/ExportMenu';
 import type { PdfPaperFormat } from '../utils/pdfDownloadFormats';
+import type { ReportPdfContentMode } from '../utils/reportPdfTypes';
 
 interface ReportesPageProps {
   activeSubModule?: string;
@@ -39,6 +40,22 @@ const REPORT_TAB_CONFIG = [
   // Reutiliza el permiso de Marketing › Analítica (no existe un permiso REPORTS_MARKETING aparte).
   { id: 'reportes-marketing', label: 'Marketing', module: 'MARKETING_ANALYTICS', exportAction: 'view', icon: BarChart3 },
 ] as const;
+
+const GRAPH_PDF_TABS = new Set([
+  'reportes-ventas',
+  'reportes-compras',
+  'reportes-financieros',
+  'reportes-inventario',
+  'reportes-clientes',
+  'reportes-proveedores',
+  'reportes-rrhh',
+]);
+
+const PDF_CONTENT_MODES: Array<{ value: ReportPdfContentMode; label: string }> = [
+  { value: 'charts', label: 'Solo gráficos' },
+  { value: 'tables', label: 'Solo tablas' },
+  { value: 'both', label: 'Gráficos y tablas' },
+];
 
 export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarCollapsed}: ReportesPageProps) {
   const { user, canPerform } = useAuth();
@@ -94,16 +111,16 @@ export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarColl
     if (onSubModuleChange) onSubModuleChange(value);
   };
 
-  const handleExportPDF = (paperFormat: PdfPaperFormat) => {
+  const handleExportPDF = (paperFormat: PdfPaperFormat, contentMode: ReportPdfContentMode = 'tables') => {
     if (!canExportActiveReport) return;
     switch (activeTab) {
-      case 'reportes-financieros': financeRef.current?.exportPDF(paperFormat); break;
-      case 'reportes-ventas': salesRef.current?.exportPDF(paperFormat); break;
-      case 'reportes-compras': purchasesRef.current?.exportPDF(paperFormat); break;
-      case 'reportes-proveedores': providersRef.current?.exportPDF(paperFormat); break;
-      case 'reportes-clientes': customersRef.current?.exportPDF(paperFormat); break;
-      case 'reportes-inventario': inventoryRef.current?.exportPDF(paperFormat); break;
-      case 'reportes-rrhh': hrRef.current?.exportPDF(paperFormat); break;
+      case 'reportes-financieros': financeRef.current?.exportPDF(paperFormat, contentMode); break;
+      case 'reportes-ventas': salesRef.current?.exportPDF(paperFormat, contentMode); break;
+      case 'reportes-compras': purchasesRef.current?.exportPDF(paperFormat, contentMode); break;
+      case 'reportes-proveedores': providersRef.current?.exportPDF(paperFormat, contentMode); break;
+      case 'reportes-clientes': customersRef.current?.exportPDF(paperFormat, contentMode); break;
+      case 'reportes-inventario': inventoryRef.current?.exportPDF(paperFormat, contentMode); break;
+      case 'reportes-rrhh': hrRef.current?.exportPDF(paperFormat, contentMode); break;
       case 'reportes-marketing': marketingRef.current?.exportPDF(paperFormat); break;
     }
   };
@@ -143,7 +160,7 @@ export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarColl
               <SelectItem value="todo">Histórico completo</SelectItem>
             </SelectContent>
           </Select>
-          <ExportMenu disabled={!canExportActiveReport} onPdf={handleExportPDF} onExcel={handleExportExcel} />
+          <ExportMenu disabled={!canExportActiveReport} onPdf={handleExportPDF} onExcel={handleExportExcel} pdfContentModes={GRAPH_PDF_TABS.has(activeTab) ? PDF_CONTENT_MODES : undefined} />
       </div>
 
       <CurrencyValuationBanner />

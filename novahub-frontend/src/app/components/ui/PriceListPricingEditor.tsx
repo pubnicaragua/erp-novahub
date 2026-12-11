@@ -1,6 +1,7 @@
 import { Input } from './input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 import { priceFromCost } from '../../utils/marginPricing';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 export type PriceListPricingMode = 'FIXED' | 'MARGIN';
 
@@ -51,7 +52,7 @@ interface PriceListPricingEditorProps {
   onMarginPercentChange: (value: string) => void;
 }
 
-const formatMoney = (value: number, currency: string) => `${currency === 'USD' ? '$' : 'C$'} ${value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatMoney = (value: number, currency: string) => formatCurrencyAmount(value, currency);
 
 export function PriceListPricingEditor({
   listName,

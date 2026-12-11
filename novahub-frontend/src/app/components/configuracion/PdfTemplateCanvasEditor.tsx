@@ -705,7 +705,7 @@ export function PdfTemplateCanvasEditor({ definition, settings, targetKey, data,
       <div className={cn('grid min-h-[580px] min-w-0 max-w-full grid-cols-1 gap-0 overflow-hidden', !previewOnly && 'xl:grid-cols-[minmax(0,1fr)_245px]')}>
         <div className="relative min-w-0 max-w-full overflow-x-auto overflow-y-hidden overscroll-contain bg-[radial-gradient(#243247_1px,transparent_1px)] [background-size:16px_16px] p-7 sm:p-10" onKeyDown={handleKeyDown} tabIndex={0}>
           <div className="mx-auto transition-transform duration-200" style={{ width: `${zoom}%`, maxWidth: 850, minWidth: 'min(340px, 100%)' }}>
-            <div ref={canvasRef} className="relative w-full overflow-hidden rounded-sm bg-white shadow-[0_22px_70px_rgba(0,0,0,0.45)]" style={{ aspectRatio: pageAspect(settings), backgroundColor: settings.backgroundColor || definition.page.background || '#fff' }} onPointerDown={() => setSelectedId(null)}>
+            <div ref={canvasRef} data-pdf-document-preview="true" className="relative w-full overflow-hidden rounded-sm bg-white shadow-[0_22px_70px_rgba(0,0,0,0.45)]" style={{ aspectRatio: pageAspect(settings), backgroundColor: settings.backgroundColor || definition.page.background || '#fff' }} onPointerDown={() => setSelectedId(null)}>
               {styleConfig?.htmlTemplate && <>
                 <style>{sanitizePdfTemplateCss(styleConfig.htmlTemplate.css, styleConfig.fontFamily)}</style>
                 {(['header', 'footer'] as const).map(zone => {

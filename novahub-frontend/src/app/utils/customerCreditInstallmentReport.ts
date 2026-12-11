@@ -1,4 +1,4 @@
-import { getCurrencyDecimalPlaces } from './currency';
+import { formatCurrencyAmount } from './currency';
 import { formatDateEs } from './dateFormat';
 import { buildDownloadFileName } from './exportFileNames';
 import { downloadPdfBlob } from './pdfBrowserPreview';
@@ -20,13 +20,7 @@ export interface CustomerCreditInstallmentReportInput {
 }
 
 function reportMoney(amount: number, currency: string) {
-  const safeCurrency = ['NIO', 'USD'].includes(currency.toUpperCase()) ? currency.toUpperCase() : 'NIO';
-  return new Intl.NumberFormat('es-NI', {
-    style: 'currency',
-    currency: safeCurrency,
-    minimumFractionDigits: getCurrencyDecimalPlaces(),
-    maximumFractionDigits: getCurrencyDecimalPlaces(),
-  }).format(Number(amount || 0));
+  return formatCurrencyAmount(amount, currency);
 }
 
 export async function generateCustomerCreditInstallmentReport(input: CustomerCreditInstallmentReportInput) {

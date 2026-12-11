@@ -642,7 +642,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
     }
 
     const customerName = estimate?.customer?.name || customers.find((c) => c.id === estimate?.customerId)?.name || '';
-    const totalFormatted = `${estimate?.currency === 'USD' ? 'US$' : 'C$'}${formatSalesAmount(estimate?.total)}`;
+    const totalFormatted = `${estimate?.currency === 'USD' ? '$' : 'C$'}${formatSalesAmount(estimate?.total)}`;
 
     let message = `Hola ${customerName}, te compartimos la cotización ${estimate?.number || ''} por un total de ${totalFormatted}.`;
     if (secureDocumentUrl) {
@@ -1070,7 +1070,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                       void handleUpdate(localDoc!.id, { currency, exchangeRate, ...recalculated } as any);
                     }}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar moneda" /></SelectTrigger>
-                      <SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares (US$)</SelectItem></SelectContent>
+                      <SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares ($)</SelectItem></SelectContent>
                     </Select>
                     <p className="mt-1 text-[10px] text-muted-foreground/70">Tasa configurada: <span className="font-bold">{localDoc?.currency === 'NIO' ? '1.00' : Number(localDoc?.exchangeRate || globalRate || 1).toFixed(2)}</span></p>
                   </div>
@@ -1449,7 +1449,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cargos adicionales</p>
                     <p className="text-[9px] text-muted-foreground/70">Se suman al total en la moneda de la cotización.</p>
                   </div>
-                  <span className="text-[10px] font-black text-muted-foreground">{localDoc.currency === 'USD' ? 'Dólares (US$)' : 'Córdobas (C$)'}</span>
+                  <span className="text-[10px] font-black text-muted-foreground">{localDoc.currency === 'USD' ? 'Dólares ($)' : 'Córdobas (C$)'}</span>
                 </div>
                 {normalizeSalesExtraCharges(localDoc).map((charge, index) => (
                   <div key={charge.id} data-item-layout="extra-charge" className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border/40 bg-background/60 p-2">

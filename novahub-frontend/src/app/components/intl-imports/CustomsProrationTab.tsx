@@ -34,6 +34,7 @@ import { AddExpenseModal } from './modals/AddExpenseModal';
 import { CloseContainerModal } from './modals/CloseContainerModal';
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 
 interface CustomsProrationTabProps {
   canAddExpense?: boolean;
@@ -329,17 +330,17 @@ export function CustomsProrationTab({
             <Card className="p-3 sm:p-3.5 border-border/70 min-w-0">
               <span className="text-[11px] sm:text-xs font-medium text-muted-foreground block truncate">CBM Facturable</span>
               <span className="text-base sm:text-lg font-bold font-mono text-primary truncate block">
-                {totalBillable.toFixed(3)} CBM
+                {formatQuantityNumber(totalBillable, true, 3)} CBM
               </span>
               <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">
-                Físico: {totalVolume.toFixed(3)} · {containerDetail.packagesCount || containerDetail.packages?.length || 0}{' '}
+                Físico: {formatQuantityNumber(totalVolume, true, 3)} · {containerDetail.packagesCount || containerDetail.packages?.length || 0}{' '}
                 paquetes
               </span>
             </Card>
 
             <Card className="p-3 sm:p-3.5 border-border/70 min-w-0">
               <span className="text-[11px] sm:text-xs font-medium text-muted-foreground block truncate">Total Gastos Nacionalización</span>
-              <span className="text-base sm:text-lg font-bold font-mono text-foreground truncate block">${totalExpenses.toFixed(getCurrencyDecimalPlaces())} USD</span>
+              <span className="text-base sm:text-lg font-bold font-mono text-foreground truncate block">{formatCurrencyAmount(totalExpenses, 'USD')}</span>
               <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">Fletes, DAI, Manejo, Almacenaje</span>
             </Card>
 
@@ -348,10 +349,10 @@ export function CustomsProrationTab({
                 Costo Prorrateado Líquido
               </span>
               <span className="text-base sm:text-lg font-bold font-mono text-primary truncate block">
-                ${(totalBillable > 0 ? totalExpenses / totalBillable : 0).toFixed(getCurrencyDecimalPlaces())} / CBM
+                {formatCurrencyAmount(totalBillable > 0 ? totalExpenses / totalBillable : 0, 'USD')} / CBM
               </span>
               <span className="text-[10px] text-muted-foreground block mt-0.5 truncate">
-                USD por cada CBM facturable
+                $ por cada CBM facturable
               </span>
             </Card>
           </div>
@@ -376,7 +377,7 @@ export function CustomsProrationTab({
                 <TableRow>
                   <TableHead>Rubro / Tipo de Gasto</TableHead>
                   <TableHead>Descripción / Referencia</TableHead>
-                  <TableHead className="text-right">Monto USD</TableHead>
+                  <TableHead className="text-right">Monto $</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -392,7 +393,7 @@ export function CustomsProrationTab({
                       <TableCell className="font-semibold text-foreground">{exp.expenseType}</TableCell>
                       <TableCell className="text-muted-foreground">{exp.description || 'Sin observaciones'}</TableCell>
                       <TableCell className="text-right font-mono font-bold text-foreground">
-                        ${(exp.amount || 0).toFixed(getCurrencyDecimalPlaces())} USD
+                        {formatCurrencyAmount(exp.amount || 0, 'USD')}
                       </TableCell>
                     </TableRow>
                   ))
@@ -410,7 +411,7 @@ export function CustomsProrationTab({
                   <span>Prorrateo Proporcional por CBM (Vista Previa)</span>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Cálculo: (CBM facturable / Total CBM facturable) × Total Gastos USD
+                  Cálculo: (CBM facturable / Total CBM facturable) × Total Gastos $
                 </p>
               </div>
 
@@ -438,7 +439,7 @@ export function CustomsProrationTab({
                   <TableHead className="text-right">CBM facturable</TableHead>
                   <TableHead className="text-right">Físico</TableHead>
                   <TableHead className="text-right">Participación (%)</TableHead>
-                  <TableHead className="text-right">Costo Prorrateado (USD)</TableHead>
+                  <TableHead className="text-right">Costo prorrateado ($)</TableHead>
                 </TableRow>
               </TableHeader>              <TableBody>
                 {prorationItems.length > 0 ? (
@@ -457,12 +458,12 @@ export function CustomsProrationTab({
                           {item.trackingCode}
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-foreground">
-                          {billable.toFixed(4)}
+                          {formatQuantityNumber(billable, true, 4)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-muted-foreground">{vol.toFixed(3)}</TableCell>
+                        <TableCell className="text-right font-mono text-muted-foreground">{formatQuantityNumber(vol, true, 3)}</TableCell>
                         <TableCell className="text-right font-mono">{pct.toFixed(2)}%</TableCell>
                         <TableCell className="text-right font-mono font-bold text-foreground">
-                          ${cost.toFixed(getCurrencyDecimalPlaces())} USD
+                          {formatCurrencyAmount(cost, 'USD')}
                         </TableCell>
                       </TableRow>
                     );

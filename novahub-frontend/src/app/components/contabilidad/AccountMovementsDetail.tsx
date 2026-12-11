@@ -8,7 +8,9 @@ import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQue
 import { journalPartyLabel, referenceTypeLabel } from '../../utils/accountingLabels';
 import { formatDateOnly, formatInstant } from '../../utils/dateFormat';
 import { useAuth } from '../../contexts/AuthContext';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
+import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface AccountMovementsDetailProps {
   accountId: string;
@@ -41,6 +43,7 @@ interface SourceDocumentItem {
   id: string;
   description?: string | null;
   quantity: number;
+  unit?: string;
   unitPrice: number;
   taxRate?: number;
   discount?: number;
@@ -57,15 +60,6 @@ interface SourceDocument {
   counterpartyName?: string | null;
   items: SourceDocumentItem[];
 }
-
-const formatCurrency = (value: number) => new Intl.NumberFormat('es-NI', {
-  minimumFractionDigits: getCurrencyDecimalPlaces(),
-  maximumFractionDigits: getCurrencyDecimalPlaces(),
-}).format(Number(value || 0));
-
-const formatQuantity = (value: number) => new Intl.NumberFormat('es-NI', {
-  maximumFractionDigits: 4,
-}).format(Number(value || 0));
 
 const formatDate = (value?: string) => {
   return formatDateOnly(value) || '—';
@@ -86,6 +80,10 @@ const normalizeTransferDescription = (description: unknown, referenceType?: stri
 
 export function AccountMovementsDetail({ accountId, codigo, cuenta, tipo, dateFrom, dateTo }: AccountMovementsDetailProps) {
   const { user } = useAuth();
+  const { baseCurrency } = useCurrency();
+  const { units } = useProductCatalogOptions();
+  const formatCurrency = (value: number, currency = baseCurrency) => formatCurrencyAmount(value, currency);
+  const formatQuantity = (value: number, unit?: string) => formatQuantityNumber(value, unitAllowsFractions(unit, units));
   const query = useAccountingQuery<MovementRow[]>(
     ['account-movements-detail', accountId, dateFrom, dateTo],
     async (signal) => {
@@ -256,15 +254,15 @@ export function AccountMovementsDetail({ accountId, codigo, cuenta, tipo, dateFr
                   </p>
                 </div>
                 <p className="shrink-0 font-mono text-sm font-black text-primary">
-                  {source.currency || 'NIO'} {formatCurrency(source.total)}
+                  {formatCurrency(source.total, source.currency || baseCurrency)}
                 </p>
               </div>
               <div className="divide-y divide-border/50">
                 {source.items.length > 0 ? source.items.map((item) => (
                   <div key={item.id} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
                     <p className="min-w-0 break-words text-xs font-semibold text-foreground">{item.description || 'Detalle sin descripción'}</p>
-                    <p className="whitespace-nowrap text-[11px] text-muted-foreground">{formatQuantity(item.quantity)} × {formatCurrency(item.unitPrice)}</p>
-                    <p className="whitespace-nowrap text-right font-mono text-xs font-bold text-foreground">{formatCurrency(item.total)}</p>
+                    <p className="whitespace-nowrap text-[11px] text-muted-foreground">{formatQuantity(item.quantity, item.unit)} × {formatCurrency(item.unitPrice, source.currency || baseCurrency)}</p>
+                    <p className="whitespace-nowrap text-right font-mono text-xs font-bold text-foreground">{formatCurrency(item.total, source.currency || baseCurrency)}</p>
                   </div>
                 )) : (
                   <p className="px-3 py-3 text-xs text-muted-foreground">La factura no tiene líneas de detalle registradas.</p>

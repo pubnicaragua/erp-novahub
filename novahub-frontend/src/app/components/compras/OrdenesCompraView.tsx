@@ -50,6 +50,7 @@ import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { PurchaseAlertsButton, type PurchaseAlertDetail } from './PurchaseAlertsButton';
 import { ColumnFilterMenu, useColumnFilters } from '../ui/ColumnFilterMenu';
 import { formatDateEs } from '../../utils/dateFormat';
+import { formatCurrencyAmount, getCurrencySymbol as resolveCurrencySymbol } from '../../utils/currency';
 import { getPurchaseOrderStatusOption, normalizePurchaseOrderStatus, PURCHASE_ORDER_ACTIONABLE_STATUSES, PURCHASE_ORDER_STATUS_OPTIONS } from '../../utils/purchaseOrderStatus';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { PdfDownloadButton } from '../ui/PdfDownloadButton';
@@ -179,7 +180,7 @@ const getCurrencyLabel = (currency?: string) => {
   return normalized === 'USD' ? 'USD · Dólares' : 'NIO · Córdobas';
 };
 
-const getCurrencySymbol = (currency?: string) => String(currency || 'NIO').toUpperCase() === 'USD' ? '$' : 'C$';
+const getCurrencySymbol = (currency?: string) => resolveCurrencySymbol(currency || 'NIO');
 
 const normalizePurchaseCurrency = (currency?: string): 'NIO' | 'USD' => String(currency || 'NIO').toUpperCase() === 'USD' ? 'USD' : 'NIO';
 
@@ -454,11 +455,11 @@ function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollaps
           <ImportPreviewField label="Tipo IVA"><select value={taxValue} onChange={(event) => onRowUpdate(index, 'taxType', event.target.value)} className={importPreviewFieldClass} disabled={importing}><option value="">Seleccionar IVA</option>{taxOptions.filter((option) => option.isActive !== false).map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></ImportPreviewField>
           <ImportPreviewField label={`Base IVA (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(isTaxExempt(taxValue) ? 0 : tax.taxBase)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} currencyPrecision /></ImportPreviewField>
           <ImportPreviewField label="IVA %"><Input type="text" inputMode="decimal" value={formatDecimalInput(tax.taxRate, 2)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} /></ImportPreviewField>
-          <ImportPreviewField label={`Monto IVA (${currencySymbol})`}><div className="flex h-9 items-center justify-end rounded-lg border border-border/60 bg-muted/20 px-3 text-xs font-bold text-rose-500">{currencySymbol} {tax.taxAmount.toFixed(getCurrencyDecimalPlaces())}</div></ImportPreviewField>
+          <ImportPreviewField label={`Monto IVA (${currencySymbol})`}><div className="flex h-9 items-center justify-end rounded-lg border border-border/60 bg-muted/20 px-3 text-xs font-bold text-rose-500">{formatCurrencyAmount(tax.taxAmount, currencyCode)}</div></ImportPreviewField>
           <ImportPreviewField label="Retención" className="sm:col-span-2"><select value={withholdingValue} onChange={(event) => onRowUpdate(index, 'withholdingType', event.target.value)} className={importPreviewFieldClass} disabled={importing}><option value="NONE">0 · Sin retención</option>{withholdingOptions.filter((option) => option.isActive !== false && option.code !== 'NONE').map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></ImportPreviewField>
           <ImportPreviewField label={`Base ret. (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(withholdingValue === 'NONE' ? 0 : withholding.withholdingBase)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`}  currencyPrecision/></ImportPreviewField>
           <ImportPreviewField label="Ret. %"><Input type="text" inputMode="decimal" value={formatDecimalInput(withholding.withholdingRate, 2)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} /></ImportPreviewField>
-          <ImportPreviewField label={`Monto ret. (${currencySymbol})`}><div className="flex h-9 items-center justify-end rounded-lg border border-border/60 bg-muted/20 px-3 text-xs font-bold text-amber-600">{currencySymbol} {withholding.withholdingTotal.toFixed(getCurrencyDecimalPlaces())}</div></ImportPreviewField>
+          <ImportPreviewField label={`Monto ret. (${currencySymbol})`}><div className="flex h-9 items-center justify-end rounded-lg border border-border/60 bg-muted/20 px-3 text-xs font-bold text-amber-600">{formatCurrencyAmount(withholding.withholdingTotal, currencyCode)}</div></ImportPreviewField>
         </div>
       </ImportPreviewMobileCard>
     );
@@ -479,7 +480,7 @@ function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollaps
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-primary/20 bg-primary/5 px-2.5 py-1.5 text-[11px] shadow-sm">
             <span className="font-black uppercase tracking-wider text-primary">Moneda de la orden</span>
             <Badge variant="outline" className="border-primary/30 bg-background font-black text-primary">{getCurrencyLabel(currencyCode)}</Badge>
-            <span className="text-muted-foreground">Tasa: <b className="text-foreground">{currencyCode === 'NIO' ? '1.00' : Number(exchangeRate || 1).toFixed(2)} NIO/USD</b></span>
+            <span className="text-muted-foreground">Tasa: <b className="text-foreground">{currencyCode === 'NIO' ? '1.00' : Number(exchangeRate || 1).toFixed(2)} C$/$</b></span>
             <span className="h-4 w-px bg-primary/20" />
             <label className="font-black uppercase tracking-wider text-primary" htmlFor="purchase-import-currency">Moneda del archivo</label>
             <select
@@ -492,7 +493,7 @@ function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollaps
               <option value="NIO">NIO · Córdobas</option>
               <option value="USD">USD · Dólares</option>
             </select>
-            {importCurrencyCode !== currencyCode && <span className="text-muted-foreground">Se convirtió a {currencyCode} · tasa {Number(conversionRate || exchangeRate || 1).toFixed(2)} NIO/USD</span>}
+            {importCurrencyCode !== currencyCode && <span className="text-muted-foreground">Se convirtió a {currencyCode === 'NIO' ? 'C$' : '$'} · tasa {Number(conversionRate || exchangeRate || 1).toFixed(2)} C$/$</span>}
             <span className="h-4 w-px bg-primary/20" />
             <span className="font-black uppercase tracking-wider text-primary">Bodega destino</span>
             <Badge variant="outline" className="max-w-full truncate border-primary/30 bg-background font-black text-primary" title={warehouseName || undefined}>{warehouseName || 'La seleccionada en la orden'}</Badge>
@@ -643,11 +644,11 @@ function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollaps
                   <TableCell className="p-1"><select value={taxValue} onChange={(event) => onRowUpdate(index, 'taxType', event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Seleccionar IVA</option>{taxValue && !taxOptionExists && <option value={taxValue}>{taxValue}</option>}{taxOptions.filter((option) => option.isActive !== false).map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(isTaxExempt(taxValue) ? 0 : tax.taxBase)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" currencyPrecision /></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatDecimalInput(tax.taxRate, 2)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" /></TableCell>
-                  <TableCell className="p-1 text-right text-xs font-bold text-rose-500">{currencySymbol} {tax.taxAmount.toFixed(getCurrencyDecimalPlaces())}</TableCell>
+                  <TableCell className="p-1 text-right text-xs font-bold text-rose-500">{formatCurrencyAmount(tax.taxAmount, currencyCode)}</TableCell>
                   <TableCell className="p-1"><select value={withholdingValue} onChange={(event) => onRowUpdate(index, 'withholdingType', event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="NONE">0 · Sin retención</option>{withholdingValue !== 'NONE' && !withholdingOptionExists && <option value={withholdingValue}>{withholdingValue}</option>}{withholdingOptions.filter((option) => option.isActive !== false && option.code !== 'NONE').map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(withholdingValue === 'NONE' ? 0 : withholding.withholdingBase)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm"  currencyPrecision/></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatDecimalInput(withholding.withholdingRate, 2)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" /></TableCell>
-                  <TableCell className="p-1 text-right text-xs font-bold text-amber-600">{currencySymbol} {withholding.withholdingTotal.toFixed(getCurrencyDecimalPlaces())}</TableCell>
+                  <TableCell className="p-1 text-right text-xs font-bold text-amber-600">{formatCurrencyAmount(withholding.withholdingTotal, currencyCode)}</TableCell>
                 </TableRow>
                 );
               })}
@@ -2921,10 +2922,10 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     const convertToEquivalent = (amount: number) => orderCurrency === 'USD'
       ? Number(amount || 0) * conversionRate
       : Number(amount || 0) / conversionRate;
-    const formatFinancialAmount = (amount: number) => `${orderCurrencySymbol} ${Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+    const formatFinancialAmount = (amount: number) => formatCurrencyAmount(amount, localDoc.currency || 'NIO');
     const renderEquivalent = (amount: number, negative = false) => (
       <span className="block text-[9px] font-medium tabular-nums text-muted-foreground">
-        ≈ {negative ? '-' : ''}{equivalentCurrencySymbol} {Math.abs(convertToEquivalent(amount)).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })} {equivalentCurrency}
+        ≈ {negative ? '-' : ''}{formatCurrencyAmount(Math.abs(convertToEquivalent(amount)), equivalentCurrency)}
       </span>
     );
     const canEditOrderItems = isNew
@@ -3379,19 +3380,19 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                   <div className={`flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border/50 pt-2 ${pricesLocked(editingId) ? 'hidden' : ''}`}>
                     <span className="text-[9px] font-black uppercase tracking-widest text-foreground">Subtotal costo</span>
                     <span className="text-sm font-black tabular-nums">
-                      {localDoc.currency === 'USD' ? '$' : 'C$'} {Number(item.quantity * item.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                      {formatCurrencyAmount(item.quantity * item.unitPrice || 0, localDoc.currency || 'NIO')}
                     </span>
                     <span className="text-[9px] font-black uppercase tracking-widest text-rose-500/70">IVA</span>
                     <span className="text-xs font-black tabular-nums text-rose-500">
-                      {localDoc.currency === 'USD' ? '$' : 'C$'} {Number(calcItemTax(item).taxAmount || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                      {formatCurrencyAmount(calcItemTax(item).taxAmount || 0, localDoc.currency || 'NIO')}
                     </span>
                     <span className="text-[9px] font-black uppercase tracking-widest text-amber-500/70">Retención</span>
                     <span className="text-xs font-black tabular-nums text-amber-500">
-                      -{localDoc.currency === 'USD' ? '$' : 'C$'} {Number(calcItemWithholding(item).withholdingTotal || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                      -{formatCurrencyAmount(calcItemWithholding(item).withholdingTotal || 0, localDoc.currency || 'NIO')}
                     </span>
                     <span className="border-l border-border/70 pl-4 text-[9px] font-black uppercase tracking-widest text-primary">Total</span>
                     <span className="text-sm font-black tabular-nums text-primary">
-                      {localDoc.currency === 'USD' ? '$' : 'C$'} {Number((Number(item.quantity || 0) * Number(item.unitPrice || 0) + calcItemTax(item).taxAmount - calcItemWithholding(item).withholdingTotal) || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                      {formatCurrencyAmount(Number(item.quantity || 0) * Number(item.unitPrice || 0) + calcItemTax(item).taxAmount - calcItemWithholding(item).withholdingTotal || 0, localDoc.currency || 'NIO')}
                     </span>
                   </div>
                 </div>
@@ -3463,7 +3464,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                     <option value="NIO">NIO · Córdobas</option>
                     <option value="USD">USD · Dólares</option>
                   </select>
-                  <p className="mt-1 text-[10px] text-muted-foreground">Si es diferente, se convertirá automáticamente usando {Number(globalRate || 36.5).toFixed(2)} NIO/USD.</p>
+                  <p className="mt-1 text-[10px] text-muted-foreground">Si es diferente, se convertirá automáticamente usando {Number(globalRate || 36.5).toFixed(2)} C$/$.</p>
                 </div>
               </div>
               <div className="rounded-xl border bg-muted/20 p-4 text-xs text-muted-foreground">

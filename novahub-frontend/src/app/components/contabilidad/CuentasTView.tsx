@@ -5,14 +5,15 @@ import { DateField } from '../ui/DateField';
 import { contabilidadService } from '../../services/contabilidad.service';
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { formatDateOnly } from '../../utils/dateFormat';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 interface Line { id: string; date: string; description: string; reference?: string; journalNumber?: string | null; debit: number; credit: number; partyName?: string }
 interface Account { id: string; code: string; name: string; children?: Account[] }
 
-const money = (value: number) => value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
 /** Cuenta en forma de T: el Debe a la izquierda, el Haber a la derecha y el saldo al pie. Sale del mismo Libro Mayor. */
 export function CuentasTView() {
+  const { baseCurrency } = useCurrency();
   const [accountId, setAccountId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -39,7 +40,7 @@ export function CuentasTView() {
         {rows.map((line) => (
           <li key={`${line.id}-${pick}`} className="flex items-start justify-between gap-2 py-1.5">
             <span className="min-w-0"><span className="block truncate font-semibold" title={line.description}>{line.description || line.reference}</span><span className="block text-[10px] text-muted-foreground">{formatDateOnly(line.date)}{line.journalNumber ? ` · ${line.journalNumber}` : ''}{line.partyName ? ` · ${line.partyName}` : ''}</span></span>
-            <span className="shrink-0 tabular-nums font-bold">{money(Number(line[pick]))}</span>
+            <span className="shrink-0 tabular-nums font-bold">{formatCurrencyAmount(Number(line[pick]), baseCurrency)}</span>
           </li>
         ))}
         {!rows.length && <li className="py-6 text-center text-muted-foreground">Sin movimientos</li>}
@@ -66,9 +67,9 @@ export function CuentasTView() {
               {column('Haber', credits, 'credit')}
             </div>
             <div className="grid grid-cols-3 gap-2 text-center text-xs font-black">
-              <div className="rounded-xl bg-muted/40 p-2">Total Debe<br /><span className="tabular-nums text-base">{money(totalDebit)}</span></div>
-              <div className="rounded-xl bg-muted/40 p-2">Total Haber<br /><span className="tabular-nums text-base">{money(totalCredit)}</span></div>
-              <div className="rounded-xl bg-primary/10 p-2 text-primary">Saldo {balance >= 0 ? 'deudor' : 'acreedor'}<br /><span className="tabular-nums text-base">{money(Math.abs(balance))}</span></div>
+              <div className="rounded-xl bg-muted/40 p-2">Total Debe<br /><span className="tabular-nums text-base">{formatCurrencyAmount(totalDebit, baseCurrency)}</span></div>
+              <div className="rounded-xl bg-muted/40 p-2">Total Haber<br /><span className="tabular-nums text-base">{formatCurrencyAmount(totalCredit, baseCurrency)}</span></div>
+              <div className="rounded-xl bg-primary/10 p-2 text-primary">Saldo {balance >= 0 ? 'deudor' : 'acreedor'}<br /><span className="tabular-nums text-base">{formatCurrencyAmount(Math.abs(balance), baseCurrency)}</span></div>
             </div>
           </>
         )}

@@ -54,7 +54,7 @@ import { CurrencySelector } from '../ui/CurrencySelector';
 import { Switch } from '../ui/switch';
 import { SalesWarehouseSelect, getDefaultSalesWarehouseId } from './SalesWarehouseSelect';
 import { clearSalesEditorDraft, getSalesEditorDraftKey, readSalesEditorDraft, writeSalesEditorDraft } from '../../services/sales-draft-storage';
-import { formatCurrencyAmount, normalizeCurrency, roundCurrencyNumber, summarizeAmountsByCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, normalizeCurrency, roundCurrencyNumber, summarizeAmountsByCurrency } from '../../utils/currency';
 import { calculateCustomerCreditPlanEstimate, type CustomerCreditManualInstallmentDraft } from '../../utils/customerCreditInstallmentPlan';
 import { CustomerCreditInstallmentSchedule, type CustomerCreditScheduleRow } from './CustomerCreditInstallmentSchedule';
 import { generateCustomerCreditInstallmentReport } from '../../utils/customerCreditInstallmentReport';
@@ -1278,7 +1278,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
                 </div>
                 <div className="min-w-0">
                   <p className="mb-1 text-[10px] text-muted-foreground">Moneda de la transacción</p>
-                  <Select value={localDoc.currency || 'NIO'} onValueChange={(value) => handleCurrencyChange(value as 'NIO' | 'USD')}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar moneda" /></SelectTrigger><SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares (US$)</SelectItem></SelectContent></Select>
+                  <Select value={localDoc.currency || 'NIO'} onValueChange={(value) => handleCurrencyChange(value as 'NIO' | 'USD')}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar moneda" /></SelectTrigger><SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares ($)</SelectItem></SelectContent></Select>
                   <p className="mt-1 text-[10px] text-muted-foreground/70">Tasa configurada: <span className="font-bold">{localDoc.currency === 'NIO' ? '1.00' : Number(localDoc.exchangeRate || globalRate || 1).toFixed(2)}</span></p>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:col-span-2">
@@ -1801,7 +1801,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
                           const nextRate = paymentLineRate(nextCurrency);
                           return { ...item, amount: convertBetweenCurrencies(Number(String(item.amount || '').replace(/,/g, '') || 0), item.currency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces()), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: undefined, cardCommissionPercent: 0, cardCommissionAmount: 0, cardCommissionAccountId: undefined };
                         }))} />
-                        <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</p><Input type="number" min="0" step="0.01" value={line.amount} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: event.target.value, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value || 0), Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} disabled={paymentLoading} className="h-9 text-xs tabular-nums"  currencyPrecision/></div>
+                        <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({getCurrencySymbol(line.currency)})</p><Input type="number" min="0" step="0.01" value={line.amount} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: event.target.value, cardCommissionAmount: isCardPaymentMethod(item.method) ? calculateCardCommission(Number(event.target.value || 0), Number(item.cardCommissionPercent || 0)) : item.cardCommissionAmount } : item))} disabled={paymentLoading} className="h-9 text-xs tabular-nums"  currencyPrecision/></div>
                         <Button type="button" variant="ghost" size="icon" disabled={paymentLines.length === 1 || paymentLoading} onClick={() => setPaymentLines((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Eliminar medio de pago" className="size-9 shrink-0 text-muted-foreground hover:text-rose-500 sm:mt-[19px]"><Trash2 className="size-4" /></Button>
                       </div>
                       {paymentCredit && line.currency !== paymentCreditCurrency && <p className="mt-1 text-[10px] font-bold text-muted-foreground">Equivalente crédito: {formatExplicitAmount(getPaymentLineDocumentAmount(line, paymentCreditCurrency, paymentCredit.exchangeRate, baseCurrency, convertBetweenCurrencies), paymentCreditCurrency)}</p>}

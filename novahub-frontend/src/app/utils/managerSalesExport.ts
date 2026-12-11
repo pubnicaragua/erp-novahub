@@ -3,7 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getBase64Image } from './reportExportUtils';
 import { generateConfiguredReportTemplate, getPdfTemplateLogo, pdfDesignColor, pdfDesignPaper } from './pdfGenerator';
-import { formatCurrencyDescriptor } from './currency';
+import { formatCurrencyAmount, getCurrencySymbol } from './currency';
 import type { PdfDownloadFormat } from './pdfDownloadFormats';
 import { buildDateFilteredDownloadFileName, buildDateFilteredPdfFileName } from './exportFileNames';
 import { pdfStatusLabel } from './pdfStatus';
@@ -66,9 +66,9 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 function reportContext(options: ManagerSalesExportOptions) {
-  const amount = options.metrics?.amount == null ? '' : ` · Monto: ${options.metrics.amount} ${options.metrics.amountCurrency || options.reportCurrency}`;
+  const amount = options.metrics?.amount == null ? '' : ` · Monto: ${formatCurrencyAmount(options.metrics.amount, options.metrics.amountCurrency || options.reportCurrency)}`;
   const valuation = options.metrics?.valuationLabel ? ` · ${options.metrics.valuationLabel}` : '';
-  return `Moneda de referencia: ${formatCurrencyDescriptor(options.reportCurrency)}${amount}${valuation}`;
+  return `Moneda de referencia: ${getCurrencySymbol(options.reportCurrency)}${amount}${valuation}`;
 }
 
 export async function exportManagerSalesExcel(options: ManagerSalesExportOptions) {

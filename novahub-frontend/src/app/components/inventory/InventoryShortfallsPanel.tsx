@@ -16,6 +16,9 @@ import { inventoryService } from '../../services/inventario.service';
 import { invoicesService } from '../../services/ventas.service';
 import { hrService } from '../../services/hr.service';
 import { useAuth } from '../../contexts/AuthContext';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
+import { unitAllowsFractions, useProductCatalogOptions } from './ProductCatalogOptions';
 
 const TREATMENTS: Record<string, { label: string; hint: string }> = {
   DRIVER_CHARGE: { label: 'Cobrar al conductor', hint: 'Cuentas por cobrar empleados · crédito al cliente' },
@@ -23,10 +26,13 @@ const TREATMENTS: Record<string, { label: string; hint: string }> = {
   CONSUMPTION: { label: 'Consumo / pérdida de inventario', hint: 'Pérdidas de inventario · sin cliente' },
 };
 
-const money = (n: unknown) => Number(n || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar la operación.');
 
 export function InventoryShortfallsPanel({ active = true }: { active?: boolean }) {
+  const { baseCurrency } = useCurrency();
+  const { units: measureUnits } = useProductCatalogOptions();
+  const money = (value: unknown) => formatCurrencyAmount(value, baseCurrency);
+  const quantity = (value: unknown, unit: unknown) => formatQuantityNumber(value, unitAllowsFractions(unit, measureUnits));
   const { user, canPerform } = useAuth();
   const queryClient = useQueryClient();
   const tenantKey = user?.tenantId || user?.clientTenantId || 'current';
@@ -150,7 +156,7 @@ export function InventoryShortfallsPanel({ active = true }: { active?: boolean }
                 {block.data.slice(0, 8).map((row: any) => (
                   <div key={row.key} className="flex items-center justify-between gap-3 text-xs">
                     <span className="min-w-0 truncate font-semibold">{row.label}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{row.count} · {money(row.quantity)} u</span>
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{row.count} · {Object.entries(row.quantityByUnit || {}).map(([unit, value]) => `${quantity(value, unit)} ${unit}`).join(' · ') || `${quantity(row.quantity, 'unidad')} unidad(es)`}</span>
                     <span className="shrink-0 font-mono font-bold text-destructive">{money(row.amount)}</span>
                   </div>
                 ))}
@@ -184,7 +190,7 @@ export function InventoryShortfallsPanel({ active = true }: { active?: boolean }
                   <TableCell>
                     <Badge variant="outline" className="text-[9px] font-bold">{row.status === 'CANCELLED' ? 'Cancelado' : TREATMENTS[row.treatment]?.label || row.treatment}</Badge>
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs">{money(row.quantity)}</TableCell>
+                  <TableCell className="text-right font-mono text-xs">{quantity(row.quantity, row.productUnit)}</TableCell>
                   <TableCell className="text-right font-mono text-xs font-bold text-destructive">{money(row.amount)}</TableCell>
                   <TableCell>
                     {canEdit && row.status !== 'CANCELLED' && (

@@ -11,6 +11,7 @@ import { resolvePdfLogo, safeHtml2CanvasColor } from './export-utils';
 import { inlinePdfFontFaceRules } from './pdf-font-embedding';
 import { pdfStatusLabel } from './pdfStatus';
 import { ensurePdfBrowserPreview, showPdfInBrowserPreview } from './pdfBrowserPreview';
+import { formatCurrencyNumber, getCurrencyDecimalPlaces, getCurrencySymbol } from './currency';
 
 export interface PdfTemplateRenderSettings {
   paperSize: 'LETTER' | 'A4' | 'OFICIO' | 'LEGAL' | string;
@@ -324,6 +325,18 @@ export async function capturePdfChartSnapshot(element: HTMLElement, scale = 2.5)
           if (fill && !fill.startsWith('url(')) cloneNode.setAttribute('fill', normalizeColor(unsupportedColorSyntax.test(fill) ? svgStyle.fill : fill, '#334155'));
           if (stroke && !stroke.startsWith('url(')) cloneNode.setAttribute('stroke', normalizeColor(unsupportedColorSyntax.test(stroke) ? svgStyle.stroke : stroke, '#94a3b8'));
           if (stopColor) cloneNode.setAttribute('stop-color', normalizeColor(unsupportedColorSyntax.test(stopColor) ? svgStyle.getPropertyValue('stop-color') : stopColor, '#10b981'));
+        });
+        clonedRoot.style.setProperty('background-color', '#fff', 'important');
+        clonedRoot.style.setProperty('color', '#000', 'important');
+        clonedRoot.querySelectorAll<SVGElement>('.recharts-cartesian-axis-tick-value, .recharts-polar-angle-axis-tick-value').forEach(node => {
+          node.style.setProperty('fill', '#000', 'important');
+          node.style.setProperty('color', '#000', 'important');
+        });
+        clonedRoot.querySelectorAll<HTMLElement>('.recharts-legend-item-text').forEach(node => {
+          node.style.setProperty('color', '#000', 'important');
+        });
+        clonedRoot.querySelectorAll<SVGElement>('.recharts-cartesian-grid line, .recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line').forEach(node => {
+          node.style.setProperty('stroke', '#d7dee7', 'important');
         });
       },
     });
@@ -1650,11 +1663,20 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
   const chart = data.dashboardCharts?.find(item => item.id === node.token);
   if (!chart) return element;
   if (chart.imageDataUrl) {
-    Object.assign(element.style, { display: 'block', padding: '0', gap: '0', border: '0', backgroundColor: 'transparent' });
+    Object.assign(element.style, { display: 'flex', flexDirection: 'column', alignItems: 'stretch', padding: '0', gap: '3px', border: '0', backgroundColor: 'transparent' });
+    const imageTitle = document.createElement('div');
+    imageTitle.textContent = chart.title || node.label;
+    Object.assign(imageTitle.style, {
+      flex: '0 0 auto', minHeight: pdfRelativePointsToCss(8, settings), maxHeight: pdfRelativePointsToCss(18, settings),
+      overflow: 'hidden', fontFamily: browserFontFamily(settings.fontFamily), fontSize: pdfRelativePointsToCss(8, settings),
+      fontWeight: '700', color: safeHtml2CanvasColor(node.color || settings.textColor, '#334155'),
+      lineHeight: '1.15', whiteSpace: 'normal', overflowWrap: 'anywhere',
+    });
     const image = document.createElement('img');
     image.src = chart.imageDataUrl;
     image.alt = chart.title;
-    Object.assign(image.style, { display: 'block', width: '100%', height: '100%', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', objectPosition: 'center' });
+    Object.assign(image.style, { display: 'block', flex: '1 1 auto', minHeight: '0', width: '100%', height: '0', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', objectPosition: 'center' });
+    element.appendChild(imageTitle);
     element.appendChild(image);
     return element;
   }
@@ -1678,12 +1700,14 @@ function createChartNode(node: PdfTemplateNode, data: PdfTemplateData, settings:
   const lineColor = safeHtml2CanvasColor(settings.lineColor, '#e2e8f0');
   const safeValues = values.map(value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
   const formatChartValue = (value: number, compact = false) => {
-    const maximumFractionDigits = chart.valueFormat === 'currency' ? 2 : chart.valueFormat === 'percent' ? 1 : 0;
+    const isCurrency = chart.valueFormat === 'currency';
+    const maximumFractionDigits = isCurrency ? getCurrencyDecimalPlaces() : chart.valueFormat === 'percent' ? 1 : 0;
     const formatted = new Intl.NumberFormat('es-NI', {
       maximumFractionDigits: compact ? 1 : maximumFractionDigits,
-      minimumFractionDigits: compact ? 0 : chart.valueFormat === 'currency' ? 2 : 0,
+      minimumFractionDigits: compact ? 0 : isCurrency ? getCurrencyDecimalPlaces() : 0,
       ...(compact ? { notation: 'compact' as const } : {}),
     }).format(value);
+    if (isCurrency) return `${getCurrencySymbol(chart.unitLabel || 'NIO')} ${compact ? formatted : formatCurrencyNumber(value)}`;
     return chart.unitLabel && !compact ? `${formatted} ${chart.unitLabel}` : formatted;
   };
   const allChartValues = [...safeValues, ...(chart.series || []).flatMap(series => series.values.map(value => Math.max(0, Number(value) || 0)))];
@@ -2021,7 +2045,7 @@ function renderPage(definition: PdfTemplateDefinition, settings: PdfTemplateRend
     .filter(node => !(isStandardLayout && pageNumber > 1 && (isPdfFirstPageOnlyInfoNode(node.id) || node.id === 'party-section' || node.id.startsWith('party-') || node.id.startsWith('cashier-'))))
     .filter(node => !(isStandardLayout && ['notes', 'document-notes'].includes(node.id)))
     .filter(node => node.type !== 'chart' || Boolean(data.dashboardCharts?.some(chart => chart.id === node.token)))
-    .filter(node => node.type !== 'chart' || !dashboardPageMode || (dashboardPageMode === 'overview' ? isDashboardTrendNode(node) : dashboardPageMode === 'detail' ? !isDashboardTrendNode(node) : false))
+    .filter(node => node.type !== 'chart' || !dashboardPageMode || dashboardPageMode === 'report' || (dashboardPageMode === 'overview' ? isDashboardTrendNode(node) : dashboardPageMode === 'detail' ? !isDashboardTrendNode(node) : false))
     .filter(node => node.type === 'chart' && dashboardPageMode === 'detail' ? true : shouldRenderPdfNodeOnPage(node.id, node.firstPageOnly, pageNumber))
     .filter(node => settings.showPageNumber !== false || node.token !== 'page.number')
     // En un reporte individual los totales y las notas pertenecen a la última
@@ -2039,7 +2063,7 @@ function renderPage(definition: PdfTemplateDefinition, settings: PdfTemplateRend
       const scaledLogoHeight = node.height * logoScale;
       const logoY = canCenterLogoInSlot ? node.y + (node.height - scaledLogoHeight) / 2 : node.y;
       const sizedNode = logoScale === 1 ? node : { ...node, x: logoX, y: logoY, width: scaledLogoWidth, height: scaledLogoHeight };
-      const positionedNode = sizedNode.type === 'chart' && dashboardPageMode
+      const positionedNode = sizedNode.type === 'chart' && ['overview', 'detail'].includes(dashboardPageMode)
         ? dashboardChartNodeForPage(sizedNode, dashboardPageMode, detailChartNodes, defaultDashboardLayout, width, height, chartAspectRatios, Number(definition.metadata?.standardLayoutVersion) === 1)
         : sizedNode;
       const continuationNode = isStandardLayout && pageNumber > 1 && (positionedNode.type === 'table' || positionedNode.type === 'report-sections')
@@ -2879,7 +2903,10 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
   const firstPageCapacity = (base: number) => Math.max(3, Math.floor(base * firstPageSpaceRatio / fontSpaceRatio));
   const continuationPageCapacity = (base: number) => Math.max(3, Math.floor(base / fontSpaceRatio));
   const reportPagination = getPdfReportPagination(targetKey, height);
-  const sectionGroups: Array<PdfTemplateReportSection[] | null> = reportNode
+  const reportChartPage = String(renderData.dashboardChartsPage || '') === 'report';
+  const sectionGroups: Array<PdfTemplateReportSection[] | null> = reportChartPage || renderData.reportContentMode === 'charts'
+    ? []
+    : reportNode
     ? (visibleReportSections.length ? paginatePdfReportSections(visibleReportSections, {
       ...reportPagination,
       firstPageCapacity: firstPageCapacity(reportPagination?.firstPageCapacity ?? 11),
@@ -2893,6 +2920,36 @@ export async function renderPdfTemplateToPdf({ definition, settings: requestedSe
     && !String(settings.paperSize).startsWith('ROLL-');
 
   const dashboardTarget = getPdfTemplateTarget(targetKey).structure === 'dashboard';
+  if (!dashboardTarget && renderData.reportContentMode !== 'tables' && renderData.dashboardCharts?.length) {
+    const frameNodes = baseDefinition.nodes.filter(node => isPdfFrameHeaderNode(node) || isPdfFrameFooterNode(node));
+    renderData.dashboardCharts.forEach((chart, chartIndex) => {
+      const chartNode: PdfTemplateNode = {
+        id: `report-export-chart-${chartIndex + 1}`,
+        type: 'chart',
+        label: chart.title,
+        token: chart.id,
+        chartType: chart.type,
+        x: 5,
+        y: 20,
+        width: 90,
+        height: 66,
+        enabled: true,
+        borderStyle: 'none',
+      };
+      renderJobs.push({
+        definition: { ...baseDefinition, nodes: [...frameNodes, chartNode] },
+        data: {
+          ...renderData,
+          dashboardCover: true,
+          dashboardChartsPage: 'report',
+          reportSections: [],
+          reportKpis: [],
+          page: { index: chartIndex + 1, number: chartIndex + 1, pages: renderData.dashboardCharts?.length || 1 },
+          renderScale: 2.5,
+        },
+      });
+    });
+  }
   if (dashboardTarget) {
     const dashboardHasCover = Boolean(renderData.dashboardCharts?.length || renderData.reportKpis?.length);
     const chartNodes = baseDefinition.nodes.filter(node => node.enabled !== false && node.type === 'chart' && renderData.dashboardCharts?.some(chart => chart.id === node.token));

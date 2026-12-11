@@ -13,7 +13,7 @@ import { getApiErrorMessage } from '../../services/api';
 import { accountsService, incomeService } from '../../services/finanzas.service';
 import { storageService } from '../../services/storage.service';
 import { INCOME_KIND_OPTIONS, isLoanKind, previewLoanSchedule, type IncomeKind } from './incomeKinds';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
 
 const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
 const today = () => {
@@ -173,14 +173,14 @@ function FundingForm({ onClose, onSaved, exchangeRate, accountingEnabled = true,
             </Select>
           </div>}
           <div>
-            <p className={fieldLabel}>Monto *</p>
+            <p className={fieldLabel}>Monto ({getCurrencySymbol(currency)}) *</p>
             <Input type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Monto" className="h-8 text-xs" currencyPrecision />
           </div>
           <div>
             <p className={fieldLabel}>Moneda</p>
             <Select value={currency} onValueChange={(value) => setCurrency(value as 'NIO' | 'USD')}>
               <SelectTrigger aria-label="Moneda" className="h-8 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="NIO">Córdobas (NIO)</SelectItem><SelectItem value="USD">Dólares (USD)</SelectItem></SelectContent>
+              <SelectContent><SelectItem value="NIO">Córdobas (C$)</SelectItem><SelectItem value="USD">Dólares ($)</SelectItem></SelectContent>
             </Select>
           </div>
           <div>
@@ -253,15 +253,15 @@ function FundingForm({ onClose, onSaved, exchangeRate, accountingEnabled = true,
                     {preview.map((row) => (
                       <tr key={row.sequence} className="border-t border-border/40">
                         <td className="p-2">{row.sequence}</td><td className="p-2">{row.dueDate}</td>
-                        <td className="p-2 text-right">{row.principal.toFixed(getCurrencyDecimalPlaces())}</td><td className="p-2 text-right">{row.interest.toFixed(getCurrencyDecimalPlaces())}</td>
-                        <td className="p-2 text-right font-bold">{(row.principal + row.interest).toFixed(getCurrencyDecimalPlaces())}</td>
+                        <td className="p-2 text-right">{formatCurrencyAmount(row.principal, currency)}</td><td className="p-2 text-right">{formatCurrencyAmount(row.interest, currency)}</td>
+                        <td className="p-2 text-right font-bold">{formatCurrencyAmount(row.principal + row.interest, currency)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            {preview.length > 0 && <p className="text-[11px] text-muted-foreground">Intereses totales estimados: {totalInterest.toFixed(getCurrencyDecimalPlaces())} {currency}. El interés se registra como gasto financiero al pagar cada cuota.</p>}
+            {preview.length > 0 && <p className="text-[11px] text-muted-foreground">Intereses totales estimados: {formatCurrencyAmount(totalInterest, currency)}. El interés se registra como gasto financiero al pagar cada cuota.</p>}
           </div>
         )}
 

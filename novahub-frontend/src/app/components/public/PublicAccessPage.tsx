@@ -7,7 +7,7 @@ import { getSalesAdditionalCharges } from '../../utils/salesCharges';
 import { formatPdfVariantAttributes } from '../../utils/pdf-line-details';
 import { safeGetItem, safeSetItem, safeRemoveItem } from '../../services/safe-storage';
 import { formatCustomerPhoneForDisplay } from '../../utils/customer-data';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 async function publicRequest(path: string, init: RequestInit = {}) { const response = await fetch(`${API}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } }); const body = await response.json().catch(() => ({})); if (!response.ok) { const raw = body?.message; const message = typeof raw === 'string' ? raw : raw?.message || raw?.error || body?.error || 'No se pudo abrir el enlace.'; throw new Error(message); } return body; }
@@ -24,7 +24,7 @@ const labelFor = (value: unknown, labels: Record<string, string>, fallback = '�
   return labels[raw] || labels[normalized] || labels[raw.toUpperCase()] || fallback;
 };
 const formatDate = (value: unknown) => value ? new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium' }).format(new Date(String(value))) : '—';
-const formatAmount = (value: unknown, currency = 'NIO') => `${new Intl.NumberFormat('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() }).format(Number(value || 0))} ${currency}`;
+const formatAmount = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
 const readableCustomer = (customer: any) => customer?.phone
   ? { ...customer, phone: formatCustomerPhoneForDisplay(String(customer.phone), customer.countryCode || 'NI') }
   : customer;
@@ -36,13 +36,6 @@ const portalRelativeLuminance = (hex: string) => {
   const channels = [0, 2, 4].map((offset) => Number.parseInt(hex.slice(1 + offset, 3 + offset), 16) / 255).map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 };
-const portalHexToRgb = (hex: string) => [0, 2, 4].map((offset) => Number.parseInt(hex.slice(1 + offset, 3 + offset), 16));
-const portalRgbToHex = (channels: number[]) => `#${channels.map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0')).join('')}`;
-const portalBlendColors = (foreground: string, background: string, foregroundWeight = 0.7) => {
-  const foregroundRgb = portalHexToRgb(foreground);
-  const backgroundRgb = portalHexToRgb(background);
-  return portalRgbToHex(foregroundRgb.map((channel, index) => channel * foregroundWeight + backgroundRgb[index] * (1 - foregroundWeight)));
-};
 const portalContrastRatio = (foreground: string, background: string) => {
   const foregroundLuminance = portalRelativeLuminance(foreground);
   const backgroundLuminance = portalRelativeLuminance(background);
@@ -50,42 +43,9 @@ const portalContrastRatio = (foreground: string, background: string) => {
   const darker = Math.min(foregroundLuminance, backgroundLuminance);
   return (lighter + 0.05) / (darker + 0.05);
 };
-const portalSurfaceColors = (hex: string, preferredText?: string) => {
-  const luminance = portalRelativeLuminance(hex);
-  const whiteContrast = 1.05 / (luminance + 0.05);
-  const darkContrast = (luminance + 0.05) / 0.05;
-  const automaticText = whiteContrast >= darkContrast ? '#f8fafc' : '#0f172a';
-  const selectedText = portalColor(preferredText, automaticText);
-  // El color elegido sigue siendo la fuente visual. Si no contrasta con la
-  // superficie, se deriva un tono de la misma familia acercándolo a negro o
-  // blanco hasta alcanzar AA, en lugar de sustituirlo por un color arbitrario.
-  const contrastSafeText = (color: string, minimumRatio: number) => {
-    if (portalContrastRatio(color, hex) >= minimumRatio) return color;
-    const target = portalContrastRatio('#ffffff', hex) >= portalContrastRatio('#000000', hex)
-      ? '#ffffff'
-      : '#000000';
-    let low = 0;
-    let high = 1;
-    for (let index = 0; index < 16; index += 1) {
-      const amount = (low + high) / 2;
-      const candidate = portalBlendColors(color, target, 1 - amount);
-      if (portalContrastRatio(candidate, hex) >= minimumRatio) high = amount;
-      else low = amount;
-    }
-    return portalBlendColors(color, target, 1 - high);
-  };
-  const text = contrastSafeText(selectedText, 4.5);
-  // Las variantes de menor peso también nacen del texto elegido, conservando
-  // su tonalidad y garantizando contraste legible para etiquetas secundarias.
-  let mutedLow = 0;
-  let mutedHigh = 1;
-  for (let index = 0; index < 16; index += 1) {
-    const weight = (mutedLow + mutedHigh) / 2;
-    const candidate = portalBlendColors(text, hex, weight);
-    if (portalContrastRatio(candidate, hex) >= 3) mutedHigh = weight;
-    else mutedLow = weight;
-  }
-  return { text, muted: portalBlendColors(text, hex, mutedHigh) };
+const portalSurfaceColors = (hex: string) => {
+  const text = portalContrastRatio('#ffffff', hex) >= portalContrastRatio('#000000', hex) ? '#fff' : '#000';
+  return { text, muted: text };
 };
 const getPublicAdditionalCharges = (document: any) => getSalesAdditionalCharges(document)
   .filter((charge) => charge.amount > 0)
@@ -117,14 +77,11 @@ function AccessShell({ children, company }: { children: React.ReactNode; company
   const isLight = company?.portalDefaultTheme === 'light';
   const primary = portalColor(company?.portalPrimaryColor || company?.primaryColor, isLight ? '#059669' : '#10b981');
   const card = isLight ? '#ffffff' : portalColor(company?.portalAccentColor || company?.accentColor, '#0f172a');
-  const configuredTextColor = company?.portalTextColor
-    || company?.primaryForeground
-    || company?.userTheme?.colors?.primaryForeground;
-  const cardColors = portalSurfaceColors(card, configuredTextColor);
-  const primaryColors = portalSurfaceColors(primary, configuredTextColor);
+  const cardColors = portalSurfaceColors(card);
+  const primaryColors = portalSurfaceColors(primary);
   const border = isLight ? '#e2e8f0' : '#1e293b';
   const bg = isLight ? '#f8fafc' : '#020617';
-  const pageColors = portalSurfaceColors(bg, configuredTextColor);
+  const pageColors = portalSurfaceColors(bg);
   const text = pageColors.text;
   const muted = pageColors.muted;
   const subtle = isLight ? '#f1f5f9' : '#0b1220';
@@ -150,14 +107,14 @@ function AccessShell({ children, company }: { children: React.ReactNode; company
       .novahub-public-portal .text-slate-100, .novahub-public-portal .text-slate-300, .novahub-public-portal .text-white { color: var(--portal-text) !important; }
       .novahub-public-portal .text-slate-900, .novahub-public-portal .text-slate-950 { color: var(--portal-text) !important; }
       .novahub-public-portal .text-slate-400, .novahub-public-portal .text-slate-500, .novahub-public-portal .text-slate-600 { color: var(--portal-muted) !important; }
-      .novahub-public-portal .text-emerald-300, .novahub-public-portal .text-emerald-400, .novahub-public-portal .text-emerald-600 { color: var(--portal-primary) !important; }
+      .novahub-public-portal .text-emerald-300, .novahub-public-portal .text-emerald-400, .novahub-public-portal .text-emerald-600 { color: var(--portal-text) !important; }
       .novahub-public-portal .bg-emerald-500 .text-white, .novahub-public-portal .bg-emerald-600 .text-white { color: var(--portal-primary-text) !important; }
       .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card) { color: var(--portal-card-text) !important; }
       .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card) :is(.text-slate-100, .text-slate-200, .text-slate-300, .text-white) { color: var(--portal-card-text) !important; }
       .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card) :is(.text-slate-400, .text-slate-500) { color: var(--portal-card-muted) !important; }
       .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card, .bg-white) :is(.text-slate-900, .text-slate-950) { color: var(--portal-card-text) !important; }
       .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card, .bg-white) :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: var(--portal-card-muted) !important; }
-      .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card, .bg-white) :is(.text-emerald-300, .text-emerald-400, .text-emerald-600) { color: var(--portal-primary) !important; }
+      .novahub-public-portal :is(.bg-slate-900, .bg-slate-900\\/90, .portal-card, .bg-white) :is(.text-emerald-300, .text-emerald-400, .text-emerald-600) { color: var(--portal-card-text) !important; }
       .novahub-public-portal .bg-white :is(.text-slate-900, .text-slate-950) { color: var(--portal-card-text) !important; }
       .novahub-public-portal .bg-white :is(.text-slate-100, .text-slate-200, .text-slate-300, .text-white) { color: var(--portal-card-text) !important; }
       .novahub-public-portal .bg-white :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: var(--portal-card-muted) !important; }

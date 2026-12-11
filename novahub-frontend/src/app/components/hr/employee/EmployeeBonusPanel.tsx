@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { toast } from '../../../services/toast';
 import { BONUS_FREQUENCY_LABEL, BONUS_TYPE_LABEL, WEEKDAY_LABEL, employeeProfileService, type BonusFrequency, type BonusPlan } from '../../../services/employee-profile.service';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 const select = 'h-10 w-full rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary';
 const failure = (error: unknown) => (error as any)?.response?.data?.message?.toString?.() || (error as Error)?.message || 'No se pudo guardar.';
@@ -95,7 +95,7 @@ export function EmployeeBonusPanel({ employeeId, currency, canEdit }: { employee
                   <p className="break-words font-bold">{plan.name} <Badge variant="outline" className="ml-1 text-[10px]">{BONUS_TYPE_LABEL[plan.bonusType] ?? plan.bonusType}</Badge></p>
                   <p className="text-xs text-muted-foreground">{describe(plan)} · desde el {new Date(plan.startDate).toLocaleDateString('es-NI', { dateStyle: 'medium', timeZone: 'UTC' })}{plan.endDate ? ` hasta el ${new Date(plan.endDate).toLocaleDateString('es-NI', { dateStyle: 'medium', timeZone: 'UTC' })}` : ''}{plan.minScore !== null && plan.minScore !== undefined ? ` · solo si su puntuación llega a ${plan.minScore}` : ''}{plan.notes ? ` · ${plan.notes}` : ''}</p>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-3"><span className="break-words font-black tabular-nums">{plan.currency} {new Intl.NumberFormat('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces() }).format(plan.amount)}</span>{canEdit && <button type="button" className="text-xs font-semibold text-primary underline dark:text-accent" onClick={() => void employeeProfileService.updateBonusPlan(employeeId, plan.id, { isActive: !plan.isActive }).then(refresh).catch((error) => toast.error(failure(error)))}>{plan.isActive ? 'Pausar' : 'Reactivar'}</button>}</div>
+                <div className="flex min-w-0 flex-wrap items-center gap-3"><span className="break-words font-black tabular-nums">{formatCurrencyAmount(plan.amount, plan.currency)}</span>{canEdit && <button type="button" className="text-xs font-semibold text-primary underline dark:text-accent" onClick={() => void employeeProfileService.updateBonusPlan(employeeId, plan.id, { isActive: !plan.isActive }).then(refresh).catch((error) => toast.error(failure(error)))}>{plan.isActive ? 'Pausar' : 'Reactivar'}</button>}</div>
               </li>
             ))}
           </ul>

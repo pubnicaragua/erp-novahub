@@ -1,5 +1,6 @@
 import type { Invoice, PaymentReceived } from '../../../types';
 import { methodGroup, type InvoiceFormData, type NoteFormData, type ReceiptFormData } from './officialForms';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 const dateOnly = (value: unknown) => String(value || '').slice(0, 10);
 
@@ -118,7 +119,7 @@ export function groupedReceiptData(payment: PaymentReceived, all: PaymentReceive
   const parts = [
     settledNumbers.length ? `CANCELA FACTURA${settledNumbers.length > 1 ? 'S' : ''} ${settledNumbers.join(', ')}` : '',
     partialNumbers.length ? `ABONA A FACTURA${partialNumbers.length > 1 ? 'S' : ''} ${partialNumbers.join(', ')}` : '',
-    advanceTotal > 0 ? `ANTICIPA ${new Intl.NumberFormat('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(advanceTotal)} ${single.currency} A FAVOR DEL CLIENTE` : '',
+    advanceTotal > 0 ? `ANTICIPA ${formatCurrencyAmount(advanceTotal, single.currency || 'NIO')} A FAVOR DEL CLIENTE` : '',
   ].filter(Boolean);
   const concept = parts.join(' · ') || single.concept;
   return { ...single, number: rows.map((row) => row.number).sort()[0] || single.number, amount: Math.round(rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * 100) / 100, concept };

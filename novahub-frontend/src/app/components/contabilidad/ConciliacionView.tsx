@@ -29,7 +29,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { formatDateOnly, formatInstant, todayIso } from '../../utils/dateFormat';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 const statusStyles: Record<string, string> = {
   PENDING: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
@@ -146,10 +146,7 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
     );
   });
 
-  const formatAmount = (value: any) => {
-    const symbol = detail?.bank?.currency === 'USD' ? 'US$' : 'C$';
-    return `${symbol} ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces() })}`;
-  };
+  const formatAmount = (value: any) => formatCurrencyAmount(value, detail?.bank?.currency || 'NIO');
 
   const handleCreate = async () => {
     if (!canPerform('ACCOUNTING_RECONCILIATION', 'create')) return;
@@ -386,7 +383,7 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
                 </div>
                 <div className="rounded-xl border border-border/40 bg-muted/10 p-3">
                   <p className="text-[10px] text-muted-foreground">Conciliados ({detail.matchedCount || 0}/{detail.totalCount || 0})</p>
-                  <p className="text-lg font-black tabular-nums">{matchedNet >= 0 ? '+' : ''}{matchedNet.toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}</p>
+                  <p className="text-lg font-black tabular-nums">{matchedNet >= 0 ? '+' : ''}{formatCurrencyAmount(matchedNet, detail?.bank?.currency || 'NIO')}</p>
                   <p className="text-[9px] text-muted-foreground">Neto marcado ✓</p>
                 </div>
                 <div className="rounded-xl border border-border/40 bg-emerald-500/5 p-3">
@@ -416,7 +413,7 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
                 <div className={cn('rounded-xl border p-3', detail.isBalanced ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5')}>
                   <p className={cn('text-[10px] font-black uppercase tracking-widest', detail.isBalanced ? 'text-emerald-600' : 'text-rose-600')}>Diferencia</p>
                   <p className={cn('mt-0.5 text-lg font-black tabular-nums', detail.isBalanced ? 'text-emerald-600' : 'text-rose-600')}>
-                    {detail.isBalanced ? `${detail.bank?.currency === 'USD' ? 'US$' : 'C$'} 0.00 ✓` : formatAmount(detail.difference)}
+                    {detail.isBalanced ? `${formatCurrencyAmount(0, detail.bank?.currency || 'NIO')} ✓` : formatAmount(detail.difference)}
                   </p>
                   <p className="mt-1 text-[10px] text-muted-foreground">
                     {detail.isBalanced
@@ -468,8 +465,8 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
                       <TableCell className="text-xs font-mono">{item.date ? formatDateOnly(item.date) : 'N/A'}</TableCell>
                       <TableCell className="text-xs font-medium">{item.description || 'N/A'}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">{item.reference || 'N/A'}</TableCell>
-                      <TableCell className="text-xs tabular-nums text-right">{Number(item.debit || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces() })}</TableCell>
-                      <TableCell className="text-xs tabular-nums text-right">{Number(item.credit || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces() })}</TableCell>
+                      <TableCell className="text-xs tabular-nums text-right">{formatCurrencyAmount(item.debit, detail?.bank?.currency || 'NIO')}</TableCell>
+                      <TableCell className="text-xs tabular-nums text-right">{formatCurrencyAmount(item.credit, detail?.bank?.currency || 'NIO')}</TableCell>
                       <TableCell className="text-right">
                         <Input
                           type="number"
@@ -607,8 +604,8 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
                     {r.bank && <p className="text-[9px] text-muted-foreground/60">{r.bank.bankName} · {r.bank.accountNumber}</p>}
                   </TableCell>
                   <TableCell className="text-xs font-medium">{r.period}</TableCell>
-                  <TableCell className="text-xs tabular-nums text-right">{r.bank?.currency === 'USD' ? 'US$' : 'C$'} {Number(r.startBalance || 0).toLocaleString()}</TableCell>
-                  <TableCell className="text-xs tabular-nums text-right">{r.bank?.currency === 'USD' ? 'US$' : 'C$'} {Number(r.endBalance || 0).toLocaleString()}</TableCell>
+                  <TableCell className="text-xs tabular-nums text-right">{formatCurrencyAmount(r.startBalance, r.bank?.currency || 'NIO')}</TableCell>
+                  <TableCell className="text-xs tabular-nums text-right">{formatCurrencyAmount(r.endBalance, r.bank?.currency || 'NIO')}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className={cn('text-[9px] font-black uppercase tracking-widest px-2 py-0.5', statusStyles[r.status || 'PENDING'])}>
                       {statusLabels[r.status || 'PENDING']}
@@ -630,7 +627,7 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
             {loading ? <p className="py-8 text-center text-xs text-muted-foreground">Cargando...</p> : filtered.length === 0 ? <p className="py-8 text-center text-xs text-muted-foreground">No hay conciliaciones registradas</p> : filtered.map((r) => (
               <button key={r.id} type="button" className="block w-full min-w-0 rounded-xl border border-border/30 bg-muted/20 p-3 text-left hover:bg-muted/40" onClick={() => fetchDetail(r.id)}>
                 <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black">{r.account?.code}</p><p className="break-words text-[10px] text-muted-foreground">{r.account?.name}</p>{r.bank && <p className="text-[9px] text-muted-foreground/60">{r.bank.bankName} · {r.bank.accountNumber}</p>}</div><Badge variant="outline" className={cn('shrink-0 text-[9px] font-black uppercase tracking-widest', statusStyles[r.status || 'PENDING'])}>{statusLabels[r.status || 'PENDING']}</Badge></div>
-                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/20 pt-2 text-[10px]"><div><span className="block text-muted-foreground">Período</span><span>{r.period}</span></div><div><span className="block text-muted-foreground">Fecha</span><span>{r.createdAt ? formatInstant(r.createdAt, user?.clientTenant?.timeZone) : 'N/A'}</span></div><div><span className="block text-muted-foreground">Saldo inicial (libros)</span><span>{r.bank?.currency === 'USD' ? 'US$' : 'C$'} {Number(r.startBalance || 0).toLocaleString()}</span></div><div><span className="block text-muted-foreground">Saldo banco</span><span className="font-bold">{r.bank?.currency === 'USD' ? 'US$' : 'C$'} {Number(r.endBalance || 0).toLocaleString()}</span></div></div>
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/20 pt-2 text-[10px]"><div><span className="block text-muted-foreground">Período</span><span>{r.period}</span></div><div><span className="block text-muted-foreground">Fecha</span><span>{r.createdAt ? formatInstant(r.createdAt, user?.clientTenant?.timeZone) : 'N/A'}</span></div><div><span className="block text-muted-foreground">Saldo inicial (libros)</span><span>{formatCurrencyAmount(r.startBalance, r.bank?.currency || 'NIO')}</span></div><div><span className="block text-muted-foreground">Saldo banco</span><span className="font-bold">{formatCurrencyAmount(r.endBalance, r.bank?.currency || 'NIO')}</span></div></div>
               </button>
             ))}
           </div>
@@ -703,7 +700,7 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="rounded-xl border border-border/40 bg-muted/10 p-3">
                       <p className="text-[9px] text-muted-foreground">Saldo inicial (libros)</p>
-                      <p className="text-sm font-black tabular-nums">{preview.currency === 'USD' ? 'US$' : 'C$'} {Number(preview.startBalance || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces() })}</p>
+                      <p className="text-sm font-black tabular-nums">{formatCurrencyAmount(preview.startBalance, preview.currency || 'NIO')}</p>
                       <p className="text-[9px] text-muted-foreground">Calculado por el sistema</p>
                     </div>
                     <div className="rounded-xl border border-border/40 bg-muted/10 p-3">
@@ -713,7 +710,7 @@ export function ConciliacionView({ onGoToConfig }: { onGoToConfig?: () => void }
                     </div>
                     <div className="rounded-xl border border-border/40 bg-muted/10 p-3">
                       <p className="text-[9px] text-muted-foreground">Saldo en libros al cierre</p>
-                      <p className="text-sm font-black tabular-nums">{preview.currency === 'USD' ? 'US$' : 'C$'} {Number(preview.closingBookBalance || 0).toLocaleString(undefined, { minimumFractionDigits: getCurrencyDecimalPlaces() })}</p>
+                      <p className="text-sm font-black tabular-nums">{formatCurrencyAmount(preview.closingBookBalance, preview.currency || 'NIO')}</p>
                       <p className="text-[9px] text-muted-foreground">Inicial + movimientos</p>
                     </div>
                   </div>

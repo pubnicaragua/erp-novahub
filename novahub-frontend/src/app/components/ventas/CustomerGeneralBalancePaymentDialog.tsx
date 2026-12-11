@@ -7,7 +7,7 @@ import { useSalesIntegrationPolicy } from '../../hooks/useSalesIntegrationPolicy
 import { paymentsService } from '../../services/ventas.service';
 import { createIdempotencyKey } from '../../services/api';
 import { isBankPaymentMethod, requiresPaymentReference } from '../../utils/paymentMethods';
-import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, normalizeCurrency } from '../../utils/currency';
 import { printSalesPaymentTicket } from '../../utils/pdfGenerator';
 import { toast } from '@/app/services/toast';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
@@ -128,7 +128,7 @@ function CustomerGeneralBalancePaymentForm({ target, open, onOpenChange, onPaid 
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="force-sales-general-payment-amount">Monto ({baseCurrency})</Label>
+              <Label htmlFor="force-sales-general-payment-amount">Monto ({getCurrencySymbol(baseCurrency)})</Label>
               <Input id="force-sales-general-payment-amount" type="number" min="0.01" max={balanceInBaseCurrency} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal"  currencyPrecision/>
             </div>
           </div>

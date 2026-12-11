@@ -12,6 +12,7 @@ import { useAccountingQuery } from '../../hooks/useAccountingQuery';
 import { todayIso } from '../../utils/dateFormat';
 import { useAuth } from '../../contexts/AuthContext';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
 
 interface Props {
   open: boolean;
@@ -21,7 +22,7 @@ interface Props {
   onDone: () => void;
 }
 
-const money = (value: number) => value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value: number, currency = 'NIO') => formatCurrencyAmount(value, currency);
 
 /**
  * Depositar el efectivo que entró a Caja a un banco, en cualquier momento (no solo al cerrar una caja).
@@ -90,7 +91,7 @@ export function CashDepositDialog({ open, suggestedBankId, onClose, onDone }: Pr
         <form className="space-y-4 py-2" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
             {context.isLoading && <span className="text-muted-foreground">Cargando la caja…</span>}
-            {!context.isLoading && source && <span>Sale de <strong>{source.code} · {source.name}</strong> — saldo actual {money(source.balance)}</span>}
+            {!context.isLoading && source && <span>Sale de <strong>{source.code} · {source.name}</strong> — saldo actual {money(source.balance, source.currency || context.data?.baseCurrency || 'NIO')}</span>}
             {!context.isLoading && !source && <span className="text-muted-foreground">No encontré la cuenta de caja configurada; se usará la cuenta de efectivo de Configuración contable.</span>}
           </div>
           <div className="space-y-2">
@@ -105,7 +106,7 @@ export function CashDepositDialog({ open, suggestedBankId, onClose, onDone }: Pr
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="deposit-amount">Monto ({context.data?.baseCurrency || 'NIO'})</Label>
+              <Label htmlFor="deposit-amount">Monto ({getCurrencySymbol(context.data?.baseCurrency || 'NIO')})</Label>
               <Input id="deposit-amount" data-testid="accounting-deposit-amount" type="number" inputMode="decimal" min="0" step="0.01" autoFocus
                 className="h-11 text-base" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00"  currencyPrecision/>
             </div>
@@ -118,7 +119,7 @@ export function CashDepositDialog({ open, suggestedBankId, onClose, onDone }: Pr
             <Label htmlFor="deposit-reference">Referencia (opcional)</Label>
             <Input id="deposit-reference" maxLength={200} value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Número de boleta o nota" />
           </div>
-          {exceeds && <p className="text-xs font-medium text-amber-600" role="status">El monto es mayor que el saldo de la caja ({money(source!.balance)}). Revisa que todo el efectivo ya esté registrado.</p>}
+          {exceeds && <p className="text-xs font-medium text-amber-600" role="status">El monto es mayor que el saldo de la caja ({money(source!.balance, source!.currency || context.data?.baseCurrency || 'NIO')}). Revisa que todo el efectivo ya esté registrado.</p>}
           <DialogFooter className="gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
             <Button type="submit" data-testid="accounting-deposit-save" disabled={!valid || saving}>

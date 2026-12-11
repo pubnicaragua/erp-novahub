@@ -33,7 +33,7 @@ import { SalesListToolbar } from '../ventas/SalesListToolbar';
 import { PurchaseAlertsButton, type PurchaseAlertDetail } from './PurchaseAlertsButton';
 import { ColumnFilterMenu, useColumnFilters } from '../ui/ColumnFilterMenu';
 import { formatDateEs } from '../../utils/dateFormat';
-import { formatExchangeRate } from '../../utils/currency';
+import { formatExchangeRate, getCurrencySymbol } from '../../utils/currency';
 import { getPaymentLineDocumentAmount } from '../../utils/paymentSettlement';
 import { usePurchasesIntegrationPolicy } from '../../hooks/usePurchasesIntegrationPolicy';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -517,7 +517,7 @@ function ReceiptPaymentDialog({ draft, onClose, onSaved, onRegisterInvoice, acco
                   </div>
                   <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest">Fecha factura</p><Input type="date" value={invoiceDate} onChange={(event) => setInvoiceDate(event.target.value)} disabled={invoiceSaving} className="h-10" /></div>
                   <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest">Vencimiento</p><Input type="date" value={invoiceDueDate} onChange={(event) => setInvoiceDueDate(event.target.value)} disabled={invoiceSaving} className="h-10" /></div>
-                  <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest">Total factura · calculado ({getReceiptCurrencyMeta(draft.currency).code})</p><Input value={formatReceiptAmount(draft.amount, draft.currency)} readOnly aria-readonly="true" disabled={invoiceSaving} className="h-10 border-primary/30 bg-primary/5 font-black text-primary" /></div>
+                  <div><p className="mb-1 text-[10px] font-black uppercase tracking-widest">Total factura · calculado ({getReceiptCurrencyMeta(draft.currency).symbol})</p><Input value={formatReceiptAmount(draft.amount, draft.currency)} readOnly aria-readonly="true" disabled={invoiceSaving} className="h-10 border-primary/30 bg-primary/5 font-black text-primary" /></div>
                 </div>
                 <div>
                   <Label htmlFor="receipt-invoice-evidence" required className="mb-1 text-[10px] font-black uppercase tracking-widest">Evidencia de factura</Label>
@@ -562,7 +562,7 @@ function ReceiptPaymentDialog({ draft, onClose, onSaved, onRegisterInvoice, acco
                             return { ...item, amount: Number(convertBetweenCurrencies(Number(item.amount || 0), item.currency, nextCurrency, previousRate, nextRate).toFixed(getCurrencyDecimalPlaces())), currency: nextCurrency, exchangeRate: nextRate, bankAccountId: undefined };
                           }))} />
                           <div>
-                            <Label htmlFor={`receipt-payment-amount-${index}`} required className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({line.currency})</Label>
+                            <Label htmlFor={`receipt-payment-amount-${index}`} required className="mb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto ({getCurrencySymbol(line.currency)})</Label>
                             <Input id={`receipt-payment-amount-${index}`} type="text" inputMode="decimal" min="0" required aria-invalid={paymentValidationAttempted && !(Number(line.amount) > 0)} aria-describedby={paymentValidationAttempted && !(Number(line.amount) > 0) ? `receipt-payment-amount-${index}-error` : undefined} value={formatDecimalInput(line.amount) || ''} onChange={(event) => setPaymentLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: normalizeDecimalInput(event.target.value) } : item))} disabled={saving} className="h-10 font-black tabular-nums" currencyPrecision />
                             {paymentValidationAttempted && !(Number(line.amount) > 0) && <p id={`receipt-payment-amount-${index}-error`} role="alert" className="mt-1 text-[10px] text-destructive">Ingresa un monto mayor que cero para esta forma de pago.</p>}
                           </div>
@@ -1642,7 +1642,7 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                 <Badge variant="outline" className="border-primary/25 bg-primary/5 px-2 py-0.5 text-[9px] font-black tracking-wide text-primary">
                   {receiptCurrencyMeta.symbol} · {receiptCurrencyMeta.code} · {receiptCurrencyMeta.label}
                 </Badge>
-                {receiptCurrency === 'USD' && <span className="font-bold normal-case tracking-normal text-muted-foreground">Tasa: {formatExchangeRate(receiptExchangeRate)} NIO/USD</span>}
+                {receiptCurrency === 'USD' && <span className="font-bold normal-case tracking-normal text-muted-foreground">Tasa: {formatExchangeRate(receiptExchangeRate)} C$/$</span>}
               </div>
             </div>
           </div>
@@ -1704,7 +1704,7 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                     options={orderOptions.map(c => {
                       const orderCurrencyMeta = getReceiptCurrencyMeta(c.currency);
                       return {
-                        label: `${c.number} · ${orderCurrencyMeta.symbol} ${orderCurrencyMeta.code} (Total: ${formatReceiptAmount(Number(c.total || 0), c.currency)})`,
+                        label: `${c.number} · ${orderCurrencyMeta.symbol} (Total: ${formatReceiptAmount(Number(c.total || 0), c.currency)})`,
                         value: c.id,
                       };
                     })}
@@ -1790,7 +1790,7 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                     <span className="text-xs font-black text-primary">{receiptCurrencyMeta.symbol} · {receiptCurrencyMeta.code}</span>
                     <span className="text-[10px] font-bold text-muted-foreground">{receiptCurrencyMeta.label}</span>
                   </div>
-                  {receiptCurrency === 'USD' && <p className="mt-1 text-[10px] text-muted-foreground">Tasa: {formatExchangeRate(receiptExchangeRate)} NIO/USD</p>}
+                  {receiptCurrency === 'USD' && <p className="mt-1 text-[10px] text-muted-foreground">Tasa: {formatExchangeRate(receiptExchangeRate)} C$/$</p>}
                 </div>
               </div>
             </CardContent>

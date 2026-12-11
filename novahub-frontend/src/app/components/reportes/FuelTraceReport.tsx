@@ -15,6 +15,7 @@ import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { flotaService, type FuelTraceRow } from '../../services/flota.service';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 const LINK_LABEL: Record<FuelTraceRow['linkStatus'], string> = {
   LINKED: 'Vinculada',
@@ -26,9 +27,7 @@ const LINK_LABEL: Record<FuelTraceRow['linkStatus'], string> = {
 
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const day = (value: string | null) => (value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—');
-const money = (value: number | null | undefined, currency: string | null, digits = 2) => (value == null
-  ? '—'
-  : `${currency || ''} ${value.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: digits })}`.trim());
+const money = (value: number | null | undefined, currency: string | null) => (value == null ? '—' : formatCurrencyAmount(value, currency || 'NIO'));
 
 /**
  * Ventas con su compra para contabilidad. Solo existe si el superadmin habilitó la función para la empresa y el rol puede ver

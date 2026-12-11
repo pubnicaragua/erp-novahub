@@ -16,7 +16,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Skeleton } from '../ui/skeleton';
 import { projectsService } from '../../services/projects.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
 
 interface MaterialOfferRow {
   materialId: string;
@@ -263,7 +263,7 @@ export function PublicSupplierQuotationPage() {
             </div>
           </div>
           <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5 text-xs font-semibold px-2.5 py-1">
-            {subQuotation.currency || 'NIO'}
+            {getCurrencySymbol(subQuotation.currency || 'NIO')}
           </Badge>
         </div>
       </header>
@@ -371,7 +371,7 @@ export function PublicSupplierQuotationPage() {
                       <th className="p-3">Descripción</th>
                       <th className="p-3 text-center">Unidad</th>
                       <th className="p-3 text-right">Cantidad</th>
-                      <th className="p-3 text-right w-36">Precio Unitario ({subQuotation.currency})</th>
+                      <th className="p-3 text-right w-36">Precio Unitario ({getCurrencySymbol(subQuotation.currency)})</th>
                       <th className="p-3 text-right w-24">Plazo (Días)</th>
                       <th className="p-3 text-right pr-5">Subtotal</th>
                     </tr>
@@ -426,7 +426,7 @@ export function PublicSupplierQuotationPage() {
                             />
                           </td>
                           <td className="p-3 text-right pr-5 font-mono font-bold">
-                            {subQuotation.currency} {itemSubtotal.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                            {formatCurrencyAmount(itemSubtotal, subQuotation.currency || 'NIO')}
                           </td>
                         </tr>
                       );
@@ -462,11 +462,11 @@ export function PublicSupplierQuotationPage() {
                 <div className="flex justify-between items-center text-muted-foreground">
                   <span>Subtotal Ítems:</span>
                   <span className="font-mono font-bold text-foreground">
-                    {subQuotation.currency} {calculatedSubtotal.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                    {formatCurrencyAmount(calculatedSubtotal, subQuotation.currency || 'NIO')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-4">
-                  <span className="text-muted-foreground">Impuesto / IVA ({subQuotation.currency}):</span>
+                  <span className="text-muted-foreground">Impuesto / IVA ({getCurrencySymbol(subQuotation.currency)}):</span>
                   <Input
                     type="number"
                     step="0.01"
@@ -480,7 +480,7 @@ export function PublicSupplierQuotationPage() {
                 <div className="border-t border-border/50 pt-2 flex justify-between items-center text-sm font-bold">
                   <span>Total Ofertado:</span>
                   <span className="font-mono text-lg text-primary">
-                    {subQuotation.currency} {calculatedTotal.toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}
+                    {formatCurrencyAmount(calculatedTotal, subQuotation.currency || 'NIO')}
                   </span>
                 </div>
 

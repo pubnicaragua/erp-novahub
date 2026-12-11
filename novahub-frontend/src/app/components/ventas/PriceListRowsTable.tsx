@@ -17,7 +17,7 @@ interface Props {
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const symbol = (currency: string) => (currency === 'USD' ? 'US$' : 'C$');
+const symbol = (currency: string) => (currency === 'USD' ? '$' : 'C$');
 
 /** Una fila por lista (cliente) y una columna por producto. El precio se edita tocando la celda. */
 export function PriceListRowsTable({ lists, products, items, canEdit, baseCurrency, onSaved, onHistory }: Props) {

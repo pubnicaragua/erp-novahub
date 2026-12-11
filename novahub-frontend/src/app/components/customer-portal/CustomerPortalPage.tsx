@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { customerPortalService, type CustomerPortalInventoryRow, type CustomerPortalInventoryVariant, type CustomerPortalSummary } from '../../services/customer-portal.service';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
+import { formatQuantityNumber, getCurrencySymbol } from '../../utils/currency';
 import { toast } from '@/app/services/toast';
 import { beginPdfBrowserPreview } from '../../utils/pdfBrowserPreview';
 
@@ -218,7 +219,8 @@ const portalProductTotals = (product: CustomerPortalInventoryRow): PortalInvento
 function PortalInventory({ inventory, currency, money }: { inventory: CustomerPortalInventoryRow[]; currency: string; money: (value: number, sourceCurrency?: string, sourceExchangeRate?: number) => string }) {
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set());
 
-  const quantityLabel = (value: number) => value.toLocaleString('es-NI', { maximumFractionDigits: 2 });
+  const quantityLabel = (value: number, allowsFractions = false) => formatQuantityNumber(value, allowsFractions);
+  const allowsFractionalInventory = inventory.some((product) => product.allowsFractions);
   const totals = useMemo(() => inventory.reduce((result, product) => {
     const current = portalProductTotals(product);
     return {
@@ -263,10 +265,10 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
         {inventory.length ? (
           <>
             <div className="grid gap-3 border-b border-border/50 p-5 sm:grid-cols-2 xl:grid-cols-4">
-              <SummaryCard icon={Package} label="Unidades físicas" value={quantityLabel(totals.quantity)} detail="Existencia total" />
-              <SummaryCard icon={Boxes} label="Unidades disponibles" value={quantityLabel(totals.available)} detail={`${quantityLabel(totals.reserved)} reservadas`} />
-              <SummaryCard icon={DollarSign} label="Valor del inventario" value={formatCost(totals.inventoryValue)} detail={`Costo físico · ${currency}`} />
-              <SummaryCard icon={WalletCards} label="Valor disponible" value={formatCost(totals.availableInventoryValue)} detail={`Después de reservas · ${currency}`} accent />
+              <SummaryCard icon={Package} label="Unidades físicas" value={quantityLabel(totals.quantity, allowsFractionalInventory)} detail="Existencia total" />
+              <SummaryCard icon={Boxes} label="Unidades disponibles" value={quantityLabel(totals.available, allowsFractionalInventory)} detail={`${quantityLabel(totals.reserved, allowsFractionalInventory)} reservadas`} />
+              <SummaryCard icon={DollarSign} label="Valor del inventario" value={formatCost(totals.inventoryValue)} detail={`Costo físico · ${getCurrencySymbol(currency)}`} />
+              <SummaryCard icon={WalletCards} label="Valor disponible" value={formatCost(totals.availableInventoryValue)} detail={`Después de reservas · ${getCurrencySymbol(currency)}`} accent />
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1080px] text-left text-sm">
@@ -317,9 +319,9 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
                           <td className="px-4 py-4 text-right">
                             {product.configuredCost === null ? <span className="text-xs text-muted-foreground">Varía por variante</span> : <p className="font-semibold tabular-nums">{formatCost(product.configuredCost)}</p>}
                           </td>
-                          <td className="px-4 py-4 text-right font-mono tabular-nums">{quantityLabel(current.quantity)}</td>
-                          <td className="px-4 py-4 text-right font-mono tabular-nums text-amber-600">{quantityLabel(current.reserved)}</td>
-                          <td className="px-4 py-4 text-right font-black tabular-nums text-primary">{quantityLabel(current.available)}</td>
+                          <td className="px-4 py-4 text-right font-mono tabular-nums">{quantityLabel(current.quantity, product.allowsFractions)}</td>
+                          <td className="px-4 py-4 text-right font-mono tabular-nums text-amber-600">{quantityLabel(current.reserved, product.allowsFractions)}</td>
+                          <td className="px-4 py-4 text-right font-black tabular-nums text-primary">{quantityLabel(current.available, product.allowsFractions)}</td>
                           <td className="px-4 py-4 text-right font-black tabular-nums">{formatCost(current.inventoryValue)}</td>
                         </tr>
                         {isExpanded && (
@@ -362,16 +364,16 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
                                             </td>
                                             <td className="max-w-[240px] px-3 py-3 break-words text-muted-foreground [overflow-wrap:anywhere]">{attributesLabel(variant.attributes)}</td>
                                             <td className="min-w-[230px] px-3 py-3 text-muted-foreground">
-                                              {warehouses.length ? <div className="space-y-1.5">{warehouses.map((warehouse) => <div key={`${variant.id}-${warehouse.warehouseId || warehouse.warehouseName}`} className="rounded-lg border border-border/40 bg-muted/20 px-2 py-1"><span className="font-semibold text-foreground">{warehouse.warehouseName}</span><span className="ml-1">· {quantityLabel(warehouse.quantity)} u. · {quantityLabel(warehouse.available)} disp.</span></div>)}</div> : 'Sin existencias registradas'}
+                                              {warehouses.length ? <div className="space-y-1.5">{warehouses.map((warehouse) => <div key={`${variant.id}-${warehouse.warehouseId || warehouse.warehouseName}`} className="rounded-lg border border-border/40 bg-muted/20 px-2 py-1"><span className="font-semibold text-foreground">{warehouse.warehouseName}</span><span className="ml-1">· {quantityLabel(warehouse.quantity, variant.allowsFractions)} {variant.unit || 'u.'} · {quantityLabel(warehouse.available, variant.allowsFractions)} disp.</span></div>)}</div> : 'Sin existencias registradas'}
                                             </td>
                                             <td className="px-3 py-3 text-right">
                                               <p className="font-semibold tabular-nums">{formatCost(variant.configuredCost)}</p>
                                               <p className="text-[10px] text-muted-foreground">Base: {formatCost(variant.baseCost)}</p>
                                               <Badge variant="outline" className="mt-1 rounded-full text-[9px]">{costSourceLabel(variant.costSource)}</Badge>
                                             </td>
-                                            <td className="px-3 py-3 text-right font-mono tabular-nums">{quantityLabel(quantity)}</td>
-                                            <td className="px-3 py-3 text-right font-mono tabular-nums text-amber-600">{quantityLabel(reserved)}</td>
-                                            <td className="px-3 py-3 text-right font-black font-mono tabular-nums text-primary">{quantityLabel(available)}</td>
+                                            <td className="px-3 py-3 text-right font-mono tabular-nums">{quantityLabel(quantity, variant.allowsFractions)}</td>
+                                            <td className="px-3 py-3 text-right font-mono tabular-nums text-amber-600">{quantityLabel(reserved, variant.allowsFractions)}</td>
+                                            <td className="px-3 py-3 text-right font-black font-mono tabular-nums text-primary">{quantityLabel(available, variant.allowsFractions)}</td>
                                             <td className="px-3 py-3 text-right font-black tabular-nums">{formatCost(Number(variant.inventoryValue || quantity * variant.configuredCost))}</td>
                                           </tr>
                                         );
@@ -390,9 +392,9 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
                 <tfoot className="border-t-2 border-border bg-muted/30 text-sm">
                   <tr>
                     <td colSpan={5} className="px-4 py-4 font-black uppercase tracking-widest">Recuento total de unidades</td>
-                    <td className="px-4 py-4 text-right font-black tabular-nums">{quantityLabel(totals.quantity)}</td>
-                    <td className="px-4 py-4 text-right font-black tabular-nums text-amber-600">{quantityLabel(totals.reserved)}</td>
-                    <td className="px-4 py-4 text-right font-black tabular-nums text-primary">{quantityLabel(totals.available)}</td>
+                    <td className="px-4 py-4 text-right font-black tabular-nums">{quantityLabel(totals.quantity, allowsFractionalInventory)}</td>
+                    <td className="px-4 py-4 text-right font-black tabular-nums text-amber-600">{quantityLabel(totals.reserved, allowsFractionalInventory)}</td>
+                    <td className="px-4 py-4 text-right font-black tabular-nums text-primary">{quantityLabel(totals.available, allowsFractionalInventory)}</td>
                     <td className="px-4 py-4 text-right font-black tabular-nums">{formatCost(totals.inventoryValue)}</td>
                   </tr>
                   <tr className="border-t border-border/50 text-xs">

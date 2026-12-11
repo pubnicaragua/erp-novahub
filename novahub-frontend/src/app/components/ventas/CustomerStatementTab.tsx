@@ -52,7 +52,7 @@ export function CustomerStatementTab({ customerId, customerName, customerDoc }: 
               {list.map((row) => (
                 <tr key={row.id} className="border-b border-border/40 tabular-nums">
                   <td className="px-2 py-1.5">{shortDate(row.date)}</td><td className="px-2 py-1.5 font-semibold">{row.number}</td><td className="px-2 py-1.5">{row.order}</td><td className="px-2 py-1.5">{row.terms}</td><td className="px-2 py-1.5">{shortDate(row.due)}</td>
-                  <td className="px-2 py-1.5 text-right">{money(row.total)}</td><td className="px-2 py-1.5 text-right">{money(row.paid)}</td><td className="px-2 py-1.5 text-right font-bold">{money(row.balance)}</td>
+                  <td className="px-2 py-1.5 text-right">{money(row.total, currency)}</td><td className="px-2 py-1.5 text-right">{money(row.paid, currency)}</td><td className="px-2 py-1.5 text-right font-bold">{money(row.balance, currency)}</td>
                   <td className={`px-2 py-1.5 text-right ${row.late > 0 ? 'font-black text-rose-600' : ''}`}>{row.late}</td>
                 </tr>
               ))}
@@ -60,7 +60,7 @@ export function CustomerStatementTab({ customerId, customerName, customerDoc }: 
             <tfoot>
               <tr className="border-t border-foreground/70 font-black tabular-nums">
                 <td colSpan={5} className="px-2 py-1.5 text-right">Totales</td>
-                <td className="px-2 py-1.5 text-right">{money(sum(list, 'total'))}</td><td className="px-2 py-1.5 text-right">{money(sum(list, 'paid'))}</td><td className="px-2 py-1.5 text-right">{money(sum(list, 'balance'))}</td><td />
+                <td className="px-2 py-1.5 text-right">{money(sum(list, 'total'), currency)}</td><td className="px-2 py-1.5 text-right">{money(sum(list, 'paid'), currency)}</td><td className="px-2 py-1.5 text-right">{money(sum(list, 'balance'), currency)}</td><td />
               </tr>
             </tfoot>
           </table>

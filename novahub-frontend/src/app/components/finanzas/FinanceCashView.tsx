@@ -23,16 +23,10 @@ export function FinanceCashView() {
   const canReadSales = canPerform('SALES', 'view')
   const canReadPurchases = canPerform('PURCHASES', 'view')
   const tenantKey = user?.clientTenantId || user?.tenantId || 'current'
-  const sym = displayCurrency === 'USD' ? '$' : 'C$'
   // Los saldos contables y de las cuentas están en moneda funcional. Solo se
   // convierten para la visualización; nunca se mezclan importes fuente.
   const fmt = (n: number) => formatCurrentAmount(n, displayCurrency)
-  const fmtShort = (n: number) => {
-    const displayed = n
-    if (Math.abs(displayed) >= 1_000_000) return sym + (displayed / 1_000_000).toFixed(1) + 'M'
-    if (Math.abs(displayed) >= 1_000) return sym + (displayed / 1_000).toFixed(1) + 'K'
-    return sym + displayed.toLocaleString(undefined, { minimumFractionDigits: 0 })
-  }
+  const fmtShort = fmt
 
   const toList = (response: any) => Array.isArray(response) ? response : (Array.isArray(response?.data) ? response.data : [])
   const accountsQuery = useQuery({ queryKey: ['finance', 'accounts', tenantKey], queryFn: ({ signal }) => accountsService.getAll({ page: 1, pageSize: 500 }, signal), enabled: canReadFinancial, staleTime: 60_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, retry: 1 })

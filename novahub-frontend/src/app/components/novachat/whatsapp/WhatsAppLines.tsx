@@ -318,7 +318,7 @@ const formatBytes = (bytes: number) => {
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 };
-const formatUsd = (value: number) => (value > 0 && value < 0.01 ? `< US$ 0.01` : `US$ ${value.toFixed(value < 1 ? 3 : 2)}`);
+const formatUsd = (value: number) => (value > 0 && value < 0.01 ? `< $ 0.01` : `$ ${value.toFixed(value < 1 ? 3 : 2)}`);
 const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-NI', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 
 /** Cuánto guarda el ERP de este número: mensajes, conversaciones y espacio. El costo solo se muestra al personal de NovaHub. */
@@ -342,7 +342,7 @@ function LineUsagePanel({ lineId }: { lineId: string }) {
       {u.cost && (
         <div className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-black">Costo de almacenar este número (solo NovaHub)</p>
-          <p className="mt-0.5">≈ {formatUsd(u.cost.usdPerMonth)} al mes · {formatUsd(u.cost.usdPerYear)} al año, a US$ {u.cost.usdPerGbMonth} por GB al mes.</p>
+          <p className="mt-0.5">≈ {formatUsd(u.cost.usdPerMonth)} al mes · {formatUsd(u.cost.usdPerYear)} al año, a $ {u.cost.usdPerGbMonth} por GB al mes.</p>
         </div>
       )}
       <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Estimación con el tamaño real promedio de cada registro, índices incluidos. Es solo el almacenamiento de la base de datos del ERP: no incluye el servidor de conexión de WhatsApp (que se limpia solo a los 45 días) ni el tráfico.</p>

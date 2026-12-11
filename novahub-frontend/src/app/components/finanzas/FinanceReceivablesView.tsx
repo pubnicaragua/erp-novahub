@@ -23,13 +23,8 @@ export function FinanceReceivablesView() {
   const { user, canPerform } = useAuth()
   const canReadSales = canPerform('SALES', 'view')
   const tenantKey = user?.clientTenantId || user?.tenantId || 'current'
-  const sym = displayCurrency === 'USD' ? '$' : 'C$'
   const fmt = (n: number) => formatCurrentAmount(n, displayCurrency)
-  const fmtShort = (n: number) => {
-    if (Math.abs(n) >= 1_000_000) return sym + (n / 1_000_000).toFixed(1) + 'M'
-    if (Math.abs(n) >= 1_000) return sym + (n / 1_000).toFixed(1) + 'K'
-    return sym + n.toLocaleString(undefined, { minimumFractionDigits: 0 })
-  }
+  const fmtShort = fmt
 
   const invoicesQuery = useQuery({
     queryKey: financeSourceDocumentQueryKeys.lookup('SALES', tenantKey),

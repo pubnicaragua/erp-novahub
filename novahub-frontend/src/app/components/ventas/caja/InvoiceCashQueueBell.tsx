@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '../../ui/dropdown-menu';
 import { cajaService, type CashQueueDocument, type InvoiceCashQueue } from '../../../services/caja.service';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 const MAX_VISIBLE_QUEUE_ITEMS = 50;
 
@@ -30,8 +30,7 @@ const getQueueAge = (queue: InvoiceCashQueue) => {
 const formatQueueAmount = (queue: InvoiceCashQueue) => {
   const document = queue.invoice || queue.creditNote;
   if (!document) return '—';
-  const symbol = document.currency === 'USD' ? '$' : 'C$';
-  return `${symbol} ${Number(document.balance || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+  return formatCurrencyAmount(document.balance, document.currency || 'NIO');
 };
 
 interface InvoiceCashQueueBellProps {

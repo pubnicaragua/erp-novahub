@@ -13,7 +13,7 @@ import {
   DialogFooter,
 } from '../../ui/dialog';
 import { intlImportsService, type IntlImportExpense } from '../../../services/intl-imports.service';
-import { getCurrencyDecimalPlaces } from '../../../utils/currency';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 interface AddExpenseModalProps {
   containerId: string | null;
@@ -64,7 +64,7 @@ export function AddExpenseModal({
         description: form.description.trim() || undefined,
       });
 
-      toast.success(`Gasto registrado por $${form.amount.toFixed(getCurrencyDecimalPlaces())} USD`);
+      toast.success(`Gasto registrado por ${formatCurrencyAmount(form.amount, 'USD')}`);
       onSuccess(created);
       onOpenChange(false);
       setForm({

@@ -65,7 +65,7 @@ import type { PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { ExportMenu } from '../ui/ExportMenu';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import { ServicePriceListsDialog } from './ServicePriceListsDialog';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencyDecimalPlaces } from '../../utils/currency';
 
 const WAREHOUSE_TYPES = [
   { value: 'MAIN', label: 'Principal' },
@@ -4294,7 +4294,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
             {expiryRows.length > 0 ? <div className="divide-y divide-amber-500/10">
               {expiryRows.slice(0, 8).map((row: any) => <button key={`${row.id}-${row.lotId}`} type="button" onClick={() => setHighlightedProductId(row.productId)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-amber-500/10">
                 <span className="min-w-0"><strong className="block truncate text-xs">{row.productName}</strong><small className="mt-0.5 block text-[10px] text-muted-foreground">Lote {row.lotNumber} · {row.warehouseName}</small></span>
-                <span className={`shrink-0 text-[10px] font-black ${row.status === 'EXPIRED' ? 'text-red-600' : 'text-amber-700'}`}>{row.status === 'EXPIRED' ? 'Vencido' : `${Math.max(0, Number(row.daysToExpire || 0))} días`} · {Number(row.atRiskCost || 0).toLocaleString('es-NI', { style: 'currency', currency: row.currency || 'NIO' })}</span>
+                <span className={`shrink-0 text-[10px] font-black ${row.status === 'EXPIRED' ? 'text-red-600' : 'text-amber-700'}`}>{row.status === 'EXPIRED' ? 'Vencido' : `${Math.max(0, Number(row.daysToExpire || 0))} días`} · {formatCurrencyAmount(row.atRiskCost, row.currency || 'NIO')}</span>
               </button>)}
             </div> : <div className="px-4 py-4 text-xs text-muted-foreground">No hay lotes con existencias dentro del horizonte de 30 días.</div>}
           </div>

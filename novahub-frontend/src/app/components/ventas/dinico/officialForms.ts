@@ -1,3 +1,4 @@
+import { formatCurrencyNumber, getCurrencySymbol } from '../../../utils/currency';
 // Factura y recibo oficial de caja de DINICO, sobre papel de formulario continuo (no es tamaño Carta).
 // Todo se posiciona en milímetros. En modo «solo datos» se imprime únicamente lo variable sobre el formulario ya impreso.
 import { amountInWords } from './amountInWords';
@@ -46,7 +47,7 @@ export const INVOICE_PARTS = [
 ] as const;
 export type InvoicePart = (typeof INVOICE_PARTS)[number]['key'];
 
-export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o US$ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
+export const DEFAULT_PROMISSORY_NOTE = 'PAGARÉ pagaré a DINICO, S.A. la cantidad de C$ {NIO} o $ {USD} que adeudamos por igual valor recibido a nuestra entera satisfacción. En caso de falta de pago en la fecha indicada incurriré en mora sin necesidad de requerimiento o intimación judicial o extrajudicial y desde esa fecha hasta el pago total reconoceré y pagaré al acreedor intereses de LEY. Me obligo a pagar todo gasto, honorario de cobranza judicial o extrajudicial ofrecidos a las promesas estimatorias de acreedor. Me obligo al mantenimiento al valor en córdobas asumiendo el riesgo cambiario con respecto al dólar americano al momento del pago. En caso de devoluciones al monto pactado en esta factura será pagado al valor equivalente del dólar americano.';
 
 /** Calibración probada por DINICO sobre la factura preimpresa (mm): vale en cualquier computadora sin ajustar nada. */
 export const DINICO_INVOICE_ADJUST: NonNullable<FormSettings['adjust']> = {
@@ -107,8 +108,8 @@ const MAX_INVOICE_LINES = 7;
 const CANVAS = { width: 241, height: 140 };
 
 export const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-export const formatNumber = (value: number) => (Number(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const symbol = (currency: string) => (String(currency).toUpperCase() === 'USD' ? 'US$' : 'C$');
+export const formatNumber = (value: number) => formatCurrencyNumber(value);
+export const symbol = (currency: string) => getCurrencySymbol(currency);
 
 export function splitDate(value: string) {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);

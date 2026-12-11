@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Currency } from '../../contexts/CurrencyContext';
-import { formatExchangeRate } from '../../utils/currency';
+import { formatExchangeRate, getCurrencySymbol } from '../../utils/currency';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 import { DEFAULT_EXCHANGE_RATE } from '../../utils/currency';
 
@@ -38,8 +38,8 @@ export function CurrencySelector({
   const rateText = selected === base
     ? `${formatExchangeRate(1, 1, rateDecimals)} · moneda base`
     : base === 'NIO'
-      ? `1 USD = ${formatExchangeRate(safeRate, DEFAULT_EXCHANGE_RATE, rateDecimals)} NIO`
-      : `1 NIO = ${formatExchangeRate(1 / safeRate, 1, rateDecimals)} USD`;
+      ? `1 $ = ${formatExchangeRate(safeRate, DEFAULT_EXCHANGE_RATE, rateDecimals)} C$`
+      : `1 C$ = ${formatExchangeRate(1 / safeRate, 1, rateDecimals)} $`;
 
   return (
     <div className={className}>
@@ -52,8 +52,8 @@ export function CurrencySelector({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="NIO">Córdoba (NIO)</SelectItem>
-          <SelectItem value="USD">Dólar (USD)</SelectItem>
+          <SelectItem value="NIO">Córdoba ({getCurrencySymbol('NIO')})</SelectItem>
+          <SelectItem value="USD">Dólar ({getCurrencySymbol('USD')})</SelectItem>
         </SelectContent>
       </Select>
       {!hideLabel && !hideExchangeRate && <p className="mt-1 text-[10px] text-muted-foreground">Tasa global aplicada: <span className="font-bold text-foreground">{rateText}</span></p>}

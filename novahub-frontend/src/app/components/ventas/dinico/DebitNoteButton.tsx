@@ -16,6 +16,7 @@ import { errorMessage } from '../../organizacion/organizacion.utils';
 import { customerDebitNotesService, type CustomerDebitNote } from '../../../services/customer-debit-notes.service';
 import { DINICO_FORMS_FEATURE, DinicoFormButton } from './DinicoFormButton';
 import { noteFormData } from './formData';
+import { formatCurrencyAmount } from '../../../utils/currency';
 
 interface Props {
   invoice: { id?: string; number?: string; date?: string; currency?: string; customerId?: string };
@@ -105,7 +106,7 @@ export function DebitNoteButton({ invoice, customer }: Props) {
             <p className="text-xs font-bold">Notas registradas en esta factura</p>
             {(notes.data || []).map((note) => (
               <div key={note.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 p-3 text-xs ${note.status === 'CANCELLED' ? 'opacity-50' : ''}`}>
-                <div><p className="font-bold">{note.number} · {note.amount.toLocaleString('es-NI', { minimumFractionDigits: 2 })}</p><p className="text-muted-foreground">{note.concept}{note.status === 'CANCELLED' ? ` · ANULADA (${note.cancelReason})` : ''}{note.pendingCollection ? ' · PENDIENTE DE COBRO (en la cartera del cliente)' : note.collectedAt ? ` · Cobrada ${String(note.collectedAt).slice(0, 10)}` : ''}</p></div>
+                <div><p className="font-bold">{note.number} · {formatCurrencyAmount(note.amount, note.currency || invoice.currency || 'NIO')}</p><p className="text-muted-foreground">{note.concept}{note.status === 'CANCELLED' ? ` · ANULADA (${note.cancelReason})` : ''}{note.pendingCollection ? ' · PENDIENTE DE COBRO (en la cartera del cliente)' : note.collectedAt ? ` · Cobrada ${String(note.collectedAt).slice(0, 10)}` : ''}</p></div>
                 {note.status === 'ACTIVE' && (
                   <div className="flex items-center gap-2">
                     {note.pendingCollection && canPerform('SALES_CREDIT_NOTES', 'create') && (

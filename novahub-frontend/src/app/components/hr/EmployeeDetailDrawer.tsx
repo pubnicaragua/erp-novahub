@@ -20,7 +20,7 @@ import { EmployeeContractPanel } from './employee/EmployeeContractPanel';
 import { EmployeeAccessAssetsPanel } from './employee/EmployeeAccessAssetsPanel';
 import { EmployeeDocumentsPanel } from './employee/EmployeeDocumentsPanel';
 import { EmployeeCardDialog } from './employee/EmployeeCardDialog';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 import { translateAuditDetailKey, translateAuditDetailValue } from '../ui/AuditHistoryModal';
 
 type EmployeeDetailDrawerProps = {
@@ -51,14 +51,7 @@ const formatDate = (value: any) => {
   return new Intl.DateTimeFormat('es-NI', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
 };
 
-const formatAmount = (value: any, currency = 'NIO') => {
-  const amount = Number(value || 0);
-  try {
-    return new Intl.NumberFormat('es-NI', { style: 'currency', currency: currency || 'NIO', maximumFractionDigits: getCurrencyDecimalPlaces() }).format(amount);
-  } catch {
-    return `${currency || 'NIO'} ${amount.toFixed(getCurrencyDecimalPlaces())}`;
-  }
-};
+const formatAmount = (value: any, currency = 'NIO') => formatCurrencyAmount(value, currency);
 
 const statusLabel = (status?: string) => ({
   ACTIVE: 'Activo', INACTIVE: 'Inactivo', ON_LEAVE: 'En ausencia', TERMINATED: 'Baja',
@@ -99,7 +92,7 @@ const changeValueLabel = (field?: string, value?: string) => {
   if (field === 'contractType') return contractLabel(value);
   if (field === 'salary') {
     const amount = Number(value);
-    if (!Number.isNaN(amount)) return `C$ ${amount.toLocaleString('es-NI', { maximumFractionDigits: getCurrencyDecimalPlaces() })}`;
+    if (!Number.isNaN(amount)) return formatCurrencyAmount(amount, 'NIO');
   }
   if (field === 'isSeller') return value === 'true' ? 'Sí' : value === 'false' ? 'No' : value;
   return translateAuditDetailValue(value, field);

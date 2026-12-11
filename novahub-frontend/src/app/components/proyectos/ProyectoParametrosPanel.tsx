@@ -28,7 +28,7 @@ import { cn } from '../ui/utils';
 import { useTenantQuery, invalidateTenantQueries } from '../../hooks/useTenantQuery';
 import { projectsService, type ProjectDetail } from '../../services/projects.service';
 import { useQueryClient } from '@tanstack/react-query';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
 import { DEFAULT_EXCHANGE_RATE } from '../../utils/currency';
 
 interface ProyectoParametrosPanelProps {
@@ -391,7 +391,7 @@ function ProyectoParametrosForm({ projectId, project, initialData, canEditPricin
             </div>
             <div className="flex items-center gap-3 self-end sm:self-center">
               <span className="font-mono text-xs font-bold text-muted-foreground">
-                1 USD = {Number(formData.exchangeRate).toFixed(4)} NIO
+                1 {getCurrencySymbol('USD')} = {Number(formData.exchangeRate).toFixed(4)} {getCurrencySymbol('NIO')}
               </span>
               <Switch
                 checked={formData.lockExchangeRate}
@@ -453,7 +453,7 @@ function ProyectoParametrosForm({ projectId, project, initialData, canEditPricin
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {/* Tipo de cambio */}
                 <div className="space-y-1.5 rounded-xl border border-border/50 bg-muted/15 p-3">
-                  <Label htmlFor="tc" className="text-xs font-bold">Tipo de Cambio (NIO / USD)</Label>
+                  <Label htmlFor="tc" className="text-xs font-bold">Tipo de Cambio (C$ / $)</Label>
                   <div className="relative">
                     <Input
                       id="tc"
@@ -752,7 +752,7 @@ function ProyectoParametrosForm({ projectId, project, initialData, canEditPricin
                 <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5">
                   <span className="text-xs font-bold text-muted-foreground">Precio Aplicado Actual:</span>
                   <span className="font-mono text-sm font-black text-primary">
-                    ${Number(formData.glassAppliedPrice).toFixed(getCurrencyDecimalPlaces())} USD/m²
+                    {formatCurrencyAmount(Number(formData.glassAppliedPrice), 'USD')} / m²
                   </span>
                 </div>
               </div>
@@ -784,7 +784,7 @@ function ProyectoParametrosForm({ projectId, project, initialData, canEditPricin
                       </div>
                       <div className="mt-3">
                         <span className="font-mono text-base font-black text-foreground group-hover:text-primary transition-colors">
-                          ${Number(price).toFixed(getCurrencyDecimalPlaces())}
+                          {formatCurrencyAmount(Number(price), 'USD')}
                         </span>
                         <span className="text-[10px] text-muted-foreground ml-1">/m²</span>
                       </div>

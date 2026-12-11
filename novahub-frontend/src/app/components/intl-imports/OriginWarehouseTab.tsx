@@ -38,7 +38,7 @@ import {
 } from '../../services/intl-imports.service';
 import { NewIntlPackageModal } from './modals/NewIntlPackageModal';
 import { IntlPackageDetailSheet } from './modals/IntlPackageDetailSheet';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 
 interface OriginWarehouseTabProps {
   canCreate?: boolean;
@@ -181,7 +181,7 @@ export function OriginWarehouseTab({
     const unassigned = packages.filter((p) => !p.containerId).length;
     const totalCbm = packages.reduce((sum, p) => sum + (p.volumeCbm || 0), 0);
     const available = packages.filter((p) => p.status === 'AVAILABLE').length;
-    return { inWarehouse, unassigned, totalCbm: totalCbm.toFixed(3), available };
+    return { inWarehouse, unassigned, totalCbm: formatQuantityNumber(totalCbm, true, 3), available };
   }, [packages]);
 
   return (
@@ -374,14 +374,14 @@ export function OriginWarehouseTab({
                     <div>
                       <div>{pkg.volumeCbm} CBM</div>
                       <div className="text-[10px] text-muted-foreground">
-                        {pkg.billableCbm != null ? `${Number(pkg.billableCbm).toFixed(4)} fact.` : '— fact.'}
+                        {pkg.billableCbm != null ? `${formatQuantityNumber(pkg.billableCbm, true, 4)} fact.` : '— fact.'}
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-mono">{pkg.chargeableWeight || pkg.chargeableWeightKg} kg</TableCell>
                   <TableCell className="text-right font-mono text-xs font-semibold">
                     {pkg.declaredValueUsd && Number(pkg.declaredValueUsd) > 0 ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">${Number(pkg.declaredValueUsd).toFixed(getCurrencyDecimalPlaces())}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">{formatCurrencyAmount(pkg.declaredValueUsd, 'USD')}</span>
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}

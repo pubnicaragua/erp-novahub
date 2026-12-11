@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { generateConfiguredHistoryPDF } from './pdfGenerator';
 import type { PdfDownloadFormat } from './pdfDownloadFormats';
-import { formatCurrencyAmount } from './currency';
+import { formatCurrencyAmount, getCurrencySymbol } from './currency';
 import { buildDownloadFileName, sanitizeDownloadPart } from './exportFileNames';
 import type { CurrencyDisplayMode } from '../contexts/CurrencyContext';
 import { pdfStatusLabel } from './pdfStatus';
@@ -96,7 +96,7 @@ function fileStem(customerName: string) {
 export async function exportCustomerTransactionsExcel(options: CustomerTransactionsExportOptions) {
   const primary = safeHex(options.primaryColor);
   const originalOnly = options.displayMode === 'ORIGINAL';
-  const amountHeader = originalOnly ? 'Monto original' : options.outputCurrency ? `Monto (${String(options.outputCurrency).toUpperCase()})` : 'Monto';
+  const amountHeader = originalOnly ? 'Monto original' : options.outputCurrency ? `Monto (${getCurrencySymbol(options.outputCurrency)})` : 'Monto';
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'NovaHub';
   workbook.created = new Date();
@@ -152,7 +152,7 @@ export async function exportCustomerTransactionsPdf(options: CustomerTransaction
   const rows = Array.isArray(options.rows) ? options.rows : [];
   const outputCurrency = options.outputCurrency ? String(options.outputCurrency).toUpperCase() : null;
   const originalOnly = options.displayMode === 'ORIGINAL';
-  const amountHeader = originalOnly ? 'Monto original' : outputCurrency ? `Monto (${outputCurrency})` : 'Monto';
+  const amountHeader = originalOnly ? 'Monto original' : outputCurrency ? `Monto (${getCurrencySymbol(outputCurrency)})` : 'Monto';
   await generateConfiguredHistoryPDF({
     targetKey: options.targetKey || 'ventas.customer-history',
     title: 'HISTORIAL DEL CLIENTE',

@@ -224,23 +224,23 @@ const ErrorBoundaryFallback = ({
   }, [isStaleVersion, reloadFreshDocument]);
 
   return (
-    <div style={{ padding: 32, fontFamily: 'monospace', background: '#0f0f0f', color: '#ff6b6b', minHeight: '100vh' }}>
-      <h2 style={{ color: '#ff6b6b', marginBottom: 16 }}>
+    <div style={{ padding: 32, fontFamily: 'monospace', background: 'var(--background)', color: 'var(--contrast-text)', minHeight: '100vh' }}>
+      <h2 style={{ marginBottom: 16 }}>
         {isStaleVersion ? 'NovaHub se actualizó' : 'No pudimos cargar esta pantalla'}
       </h2>
-      <p style={{ color: '#d1d5db', maxWidth: 560, lineHeight: 1.6 }}>
+      <p style={{ maxWidth: 560, lineHeight: 1.6 }}>
         {isStaleVersion
           ? 'Esta pestaña tenía una versión anterior. Estamos buscando la versión nueva y se cargará sola; si tarda, pulsa el botón. No pierdes tu sesión.'
           : 'El incidente fue registrado automáticamente. Puedes limpiar la caché del dispositivo y cargar la versión actual una sola vez.'}
       </p>
       <button
-        style={{ marginTop: 16, padding: '8px 20px', background: '#333', color: '#fff', border: 'none', borderRadius: 6, cursor: recovering ? 'wait' : 'pointer' }}
+        style={{ marginTop: 16, padding: '8px 20px', background: 'var(--primary)', color: 'var(--primary-foreground)', border: 'none', borderRadius: 6, cursor: recovering ? 'wait' : 'pointer' }}
         onClick={handleRecovery}
         disabled={recovering}
       >
         {recovering ? 'Actualizando…' : 'Limpiar caché y recargar'}
       </button>
-      <details style={{ marginTop: 20, color: '#9ca3af', maxWidth: 720 }}>
+      <details style={{ marginTop: 20, maxWidth: 720 }}>
         <summary style={{ cursor: 'pointer' }}>Detalles para soporte</summary>
         <pre style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>{`Evento: ${eventId || 'no disponible'}\n${message}`}</pre>
       </details>

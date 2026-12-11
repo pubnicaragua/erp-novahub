@@ -1,4 +1,5 @@
 import type { PdfDownloadFormat } from './pdfDownloadFormats';
+import { formatCurrencyAmount, getCurrencySymbol } from './currency';
 
 export type ManagerReportColumn = string | { key: string; label: string };
 
@@ -80,27 +81,37 @@ export function buildManagerReportFilterSummary(filters: Record<string, unknown>
   return parts.join(' · ') || 'Sin filtros adicionales';
 }
 
-export function formatManagerReportValue(value: unknown): string {
+const isManagerMoneyField = (key: string) => /amount|monto|balance|saldo|total|subtotal|debit|debe|credit|haber|income|ingreso|expense|gasto|revenue|venta|cost|costo|price|precio|profit|utilidad|net|neto|paid|pagado|pending|pendiente|value|valor/i.test(key);
+
+export function formatManagerReportValue(value: unknown, currency?: string, fieldKey = ''): string {
   if (value == null || value === '') return '';
   if (value instanceof Date) return value.toLocaleString('es-NI');
   if (typeof value === 'boolean') return value ? 'Sí' : 'No';
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    return currency && isManagerMoneyField(fieldKey)
+      ? formatCurrencyAmount(value, currency)
+      : new Intl.NumberFormat('es-NI', { maximumFractionDigits: 10 }).format(value);
+  }
+  if (typeof value === 'string' && /currency|moneda/i.test(fieldKey) && /^[A-Z]{3}$/.test(value.trim())) return getCurrencySymbol(value);
   if (Array.isArray(value)) {
     return value.map((item) => {
       if (item && typeof item === 'object') {
         return Object.entries(item as Record<string, unknown>)
           .filter(([, nested]) => nested == null || typeof nested !== 'object')
-          .map(([key, nested]) => `${key}: ${formatManagerReportValue(nested)}`)
+          .map(([key, nested]) => `${key}: ${formatManagerReportValue(nested, String((item as Record<string, unknown>).currency || currency || ''), key)}`)
           .filter((part) => !part.endsWith(': '))
           .join(' · ');
       }
-      return formatManagerReportValue(item);
+      return formatManagerReportValue(item, currency, fieldKey);
     }).filter(Boolean).join(' | ');
   }
   if (typeof value === 'object') {
-    return Object.entries(value as Record<string, unknown>)
+    const record = value as Record<string, unknown>;
+    const rowCurrency = String(record.currency || record.Currency || currency || '');
+    return Object.entries(record)
       .filter(([, nested]) => nested == null || typeof nested !== 'object')
-      .map(([key, nested]) => `${key}: ${formatManagerReportValue(nested)}`)
+      .map(([key, nested]) => `${key}: ${formatManagerReportValue(nested, rowCurrency, key)}`)
       .filter((part) => !part.endsWith(': '))
       .join(' · ');
   }
@@ -170,7 +181,7 @@ export function buildManagerReportModel(options: ManagerReportOptions): ManagerR
   const rows = Array.isArray(options.rows) ? options.rows : [];
   const metrics = Object.entries(options.metrics || {})
     .filter(([, value]) => value == null || ['string', 'number', 'boolean'].includes(typeof value))
-    .map(([key, value]) => ({ label: metricLabel(key, options.metricLabels || {}), value: formatManagerReportValue(value) }))
+    .map(([key, value]) => ({ label: metricLabel(key, options.metricLabels || {}), value: formatManagerReportValue(value, options.currency, key) }))
     .filter((entry) => entry.value !== '');
   const extraSheets = (options.extraSheets || []).filter((sheet) => sheet.rows.length).map((sheet) => ({
     name: sheet.name,

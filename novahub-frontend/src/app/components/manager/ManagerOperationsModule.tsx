@@ -18,6 +18,7 @@ import { ManagerBranchCell } from './ManagerBranchCell';
 import { ExportMenu } from '../ui/ExportMenu';
 import { exportManagerReportExcel, exportManagerReportPdf } from '../../utils/managerReportExport';
 import { buildManagerReportFilterSummary, buildManagerReportScopeSummary } from '../../utils/managerReportModel';
+import { formatCurrencyAmount } from '../../utils/currency';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 
 type BranchOption = { id: string; name: string; businessUnitId?: string | null };
@@ -157,7 +158,7 @@ function operationDetail(module: OperationsModule, view: string, row: ManagerOpe
       const currency = String(expense.currency || 'Moneda no indicada').toUpperCase();
       expenseTotals.set(currency, (expenseTotals.get(currency) || 0) + Number(expense.amount || 0));
     }
-    const expenseSummary = [...expenseTotals].map(([currency, amount]) => `${currency} ${formatNumber(amount)}`).join(', ');
+    const expenseSummary = [...expenseTotals].map(([currency, amount]) => formatCurrencyAmount(amount, currency)).join(', ');
     return [row.origin && row.destination ? `${row.origin} → ${row.destination}` : row.origin || row.destination, `${(row.packages || []).length} paquete(s)`, expenseSummary ? `Gastos: ${expenseSummary}` : 'Sin gastos registrados'].filter(Boolean).join(' · ');
   }
   if (module === 'asana' && view === 'boards') {

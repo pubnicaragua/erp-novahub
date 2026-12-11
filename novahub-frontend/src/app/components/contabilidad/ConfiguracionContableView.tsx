@@ -36,6 +36,7 @@ import { CHART_ACCOUNT_CSV_HEADERS, csvRowsToText, downloadXlsx, templateRows } 
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery'
 import { useAuth } from '../../contexts/AuthContext'
 import { todayIso } from '../../utils/dateFormat'
+import { formatCurrencyAmount } from '../../utils/currency'
 import { isEnterpriseModuleInFamily } from '../../constants/enterpriseModules'
 
 const INDUSTRIES = [
@@ -1814,9 +1815,10 @@ const [mappingsSearch, setMappingsSearch] = useState('')
   const openingEquityMissing = pendingOpeningCount > 0 && openingAccountingPreview?.openingEquityConfigured === false
   const openingCutoffDateMissing = Boolean(openingAccountingPreview?.cutoffDateRequired && !openingCutoffDate)
   const hasOpeningAccountingWork = pendingOpeningCount + pendingOpeningPayments > 0
-  const formatOpeningAmount = (amount: number) => new Intl.NumberFormat('es-NI', {
-    style: 'currency', currency: openingAccountingPreview?.baseCurrency || 'NIO',
-  }).format(Number(amount || 0))
+  const formatOpeningAmount = (amount: number) => formatCurrencyAmount(
+    amount,
+    openingAccountingPreview?.baseCurrency || 'NIO',
+  )
 
   if (loading) {
     return (

@@ -11,7 +11,7 @@ import { contabilidadService } from '../../services/contabilidad.service';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
 import { todayIso } from '../../utils/dateFormat';
 import type { Currency } from '../../contexts/CurrencyContext';
-import { convertBetweenSupportedCurrencies, formatCurrencyNumber } from '../../utils/currency';
+import { convertBetweenSupportedCurrencies, formatCurrencyAmount } from '../../utils/currency';
 
 interface AccountOption {
   id: string;
@@ -47,7 +47,7 @@ const numberValue = (value: string) => {
   return Number.isFinite(number) ? number : 0;
 };
 
-const money = (amount: number, currency: string) => `${formatCurrencyNumber(amount)} ${currency}`;
+const money = (amount: number, currency: string) => formatCurrencyAmount(amount, currency);
 
 function newRequestId() {
   return crypto.randomUUID();

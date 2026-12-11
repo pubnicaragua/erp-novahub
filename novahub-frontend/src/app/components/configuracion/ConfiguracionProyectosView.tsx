@@ -342,7 +342,7 @@ export function ConfiguracionProyectosView({ canEdit = true }: { canEdit?: boole
                     <CardContent className="pt-4 space-y-4">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <Label htmlFor="tc-proyectos" className="text-xs font-bold">Tipo de Cambio Oficial (C$/US$)</Label>
+                          <Label htmlFor="tc-proyectos" className="text-xs font-bold">Tipo de Cambio Oficial (C$/$)</Label>
                           <span className="text-[11px] text-muted-foreground">BCN / Referencia</span>
                         </div>
                         <Input

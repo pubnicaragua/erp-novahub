@@ -11,7 +11,8 @@ import { generateNovaHubFormatReport } from './novaHubFormatPdf';
 import { buildDateFilteredLabeledPdfFileName, buildDateFilteredPdfFileName, buildHumanPdfFileName, buildLabeledPdfFileName, buildPdfFileName, buildSalesPdfFileName } from './exportFileNames';
 import { getSalesAdditionalCharges } from './salesCharges';
 import { paymentMethodLabel } from './paymentMethods';
-import { formatCurrencyNumber } from './currency';
+import type { ReportPdfContentMode } from './reportPdfTypes';
+import { formatCurrencyAmount, formatCurrencyNumber, getCurrencySymbol } from './currency';
 import { getPurchasePriorityOption } from './purchasePriority';
 import { ensureReportColumnWidths, preparePdfDocumentFonts, renderPdfTemplateToPdf, type PdfTemplateRenderProgress } from './pdf-template-renderer';
 import { applyStandardPdfLayoutSettings, createDefaultTemplateDefinition, createSystemDefaultPdfDesign, createSystemDefaultPdfSettings, formatPdfPageNumber, hasCurrentStandardPdfLayout, isPurchasePdfLayoutTarget, isStandardPdfLayoutTarget, normalizePdfPaperSettings, sanitizeTemplateDefinition, type PdfTemplateChart, type PdfTemplateColumn, type PdfTemplateData, type PdfTemplateReportSection } from '../services/pdf-template-definition';
@@ -1222,7 +1223,7 @@ export const generateEstimatePDF = async ({ estimate, tenantName, formatAmount, 
       : estimate.notes || design.defaultNotes || '';
     const configuredExtra = documentType === 'payment' ? '' : [
         estimate.expiryDate || estimate.validUntil ? `Validez: ${new Date(estimate.expiryDate || estimate.validUntil).toLocaleDateString('es-NI')}` : '',
-        estimate.currency ? `Moneda: ${String(estimate.currency).toUpperCase()}` : '',
+        estimate.currency ? `Moneda: ${getCurrencySymbol(estimate.currency)}` : '',
         extraCharges.length ? `Cargos adicionales: ${extraCharges.join(' · ')}` : '',
       ].filter(Boolean).join(' · ');
     const customerSource = (estimate.customer || estimate.client || {}) as Record<string, unknown>;
@@ -2143,8 +2144,8 @@ async function generateSalesPaymentVoucherPDF({
       y += 3.5;
       doc.setFont(fontName, 'normal');
       doc.setFontSize(6.2);
-      doc.text(`Moneda: ${row.currency} · ${row.reference}${row.bank ? ` · ${row.bank}` : ''}`, margin, y);
-      y += countLines(`Moneda: ${row.currency} · ${row.reference}${row.bank ? ` · ${row.bank}` : ''}`, 6.2) * 3.1 + 3;
+      doc.text(`Símbolo: ${getCurrencySymbol(row.currency)} · ${row.reference}${row.bank ? ` · ${row.bank}` : ''}`, margin, y);
+      y += countLines(`Símbolo: ${getCurrencySymbol(row.currency)} · ${row.reference}${row.bank ? ` · ${row.bank}` : ''}`, 6.2) * 3.1 + 3;
       drawRule();
       y += 3;
     });
@@ -2286,8 +2287,8 @@ async function generateSalesPaymentVoucherPDF({
   currentY = ((doc as any).lastAutoTable?.finalY || currentY + 30) + 7;
   autoTable(doc, {
     startY: currentY,
-    head: [['Método', 'Moneda', 'Referencia / banco', 'Monto']],
-    body: methodRows.map((row: any) => [row.method, row.currency, `${row.reference}${row.bank ? ` · ${row.bank}` : ''}`, money(row.amount, row.currency, row.rate)]),
+    head: [['Método', 'Símbolo', 'Referencia / banco', 'Monto']],
+    body: methodRows.map((row: any) => [row.method, getCurrencySymbol(row.currency), `${row.reference}${row.bank ? ` · ${row.bank}` : ''}`, money(row.amount, row.currency, row.rate)]),
     theme: String(settings.tableLayout || 'standard') === 'minimal' ? 'plain' : ['striped', 'ledger'].includes(String(settings.tableLayout || 'standard')) ? 'striped' : 'grid',
     headStyles: { fillColor: String(settings.tableLayout || 'standard') === 'minimal' ? [248, 250, 252] : primaryColor, textColor: String(settings.tableLayout || 'standard') === 'minimal' ? textColor : 255, fontStyle: 'bold', fontSize: 8, halign: 'center' },
     bodyStyles: { textColor, fontSize: 8 },
@@ -2708,7 +2709,7 @@ export async function generateSalesTransactionPDF({
       const paymentContext = getPaymentVoucherContext(transaction);
       const paymentRows = getPaymentVoucherRows(transaction).map((row: any) => ({
         description: paymentMethodLabel(String(row.method || transaction?.method || '').toUpperCase()),
-        quantity: row.currency || transaction?.currency || 'NIO',
+        quantity: getCurrencySymbol(row.currency || transaction?.currency || 'NIO'),
         unitPrice: formatAmount(Number(row.amount || 0), row.currency || transaction?.currency || 'NIO', Number(row.exchangeRate || transaction?.exchangeRate || 1)),
         total: formatAmount(Number(row.amount || 0), row.currency || transaction?.currency || 'NIO', Number(row.exchangeRate || transaction?.exchangeRate || 1)),
       }));
@@ -3359,7 +3360,7 @@ const reportTemplateColumnAlign = (header: string): 'left' | 'center' | 'right' 
  * tabla del resto de las salidas configurables. El contenido sigue llegando
  * como secciones separadas para conservar sus bloques y gráficas.
  */
-export async function generateConfiguredReportSectionsPDF({ targetKey, title, tenantName, tenantLogo, sections, kpis, charts, dashboardPreferences, fileName, periodLabel, branchName, designOverride, forceNative = false, useVectorTables = false, format = 'configured', save = true, onProgress }: {
+export async function generateConfiguredReportSectionsPDF({ targetKey, title, tenantName, tenantLogo, sections, kpis, charts, contentMode = 'tables', dashboardPreferences, fileName, periodLabel, branchName, designOverride, forceNative = false, useVectorTables = false, format = 'configured', save = true, onProgress }: {
   targetKey: string;
   title: string;
   tenantName: string;
@@ -3367,6 +3368,7 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   sections: ConfiguredReportSectionInput[];
   kpis?: ConfiguredReportKpiInput[];
   charts?: PdfTemplateChart[];
+  contentMode?: ReportPdfContentMode;
   dashboardPreferences?: { indicators?: string[]; blocks?: string[] };
   fileName: string;
   periodLabel?: string;
@@ -3421,7 +3423,7 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
     })));
     return { id: section.id || `report-section-${sectionIndex + 1}`, title: section.title, columns, rows, color: section.color };
   });
-  if (!reportSections.length && !kpis?.length && !charts?.length) {
+  if (contentMode !== 'charts' && !reportSections.length && !kpis?.length && !charts?.length) {
     reportSections.push({
       id: 'empty-report',
       title: 'Sin registros para el alcance seleccionado',
@@ -3471,6 +3473,7 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
           reportSections,
           reportKpis: (kpis || []).map(kpi => ({ label: String(kpi.label ?? ''), value: String(kpi.value ?? ''), detail: String(kpi.detail ?? '') })),
           dashboardCharts: charts || [],
+          reportContentMode: contentMode,
           dashboardPreferences,
           items: firstRowSet,
           rows: firstRowSet,
@@ -3478,6 +3481,7 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
         },
       });
     } catch (error) {
+      if (charts?.length && contentMode !== 'tables') throw error;
       // Mantener una salida de contingencia si un contenido antiguo no es
       // compatible con el renderer semántico. El camino normal usa la plantilla.
       console.warn(`[PDF] Se usará la salida de contingencia para ${targetKey}.`, error);
@@ -3520,6 +3524,31 @@ export async function generateConfiguredReportSectionsPDF({ targetKey, title, te
   doc.text(nativePeriodText, margin, contentTop, { baseline: 'top' });
 
   let currentY = contentTop + Math.max(6, 6 * fontRatio);
+  const includeCharts = contentMode !== 'tables' && Boolean(charts?.length);
+  if (includeCharts) {
+    for (const [index, chart] of (charts || []).entries()) {
+      if (index > 0) {
+        doc.addPage();
+        currentY = logo ? 26 : 10;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10 * fontRatio);
+      doc.setTextColor(...text);
+      const chartTitleLines = doc.splitTextToSize(chart.title, contentWidth);
+      doc.text(chartTitleLines, margin, currentY);
+      currentY += chartTitleLines.length * doc.getLineHeight() / doc.internal.scaleFactor + 2;
+      const maxHeight = Math.max(40, pageHeight - currentY - 18);
+      if (!chart.imageDataUrl) throw new Error(`No se encontró la captura de «${chart.title}» para el PDF.`);
+      const imageSize = fitPdfImage(doc, chart.imageDataUrl, contentWidth, maxHeight);
+      const imageType = chart.imageDataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
+      doc.addImage(chart.imageDataUrl, imageType, (pageWidth - imageSize.width) / 2, currentY, imageSize.width, imageSize.height, undefined, 'FAST');
+      currentY += imageSize.height;
+    }
+    if (contentMode === 'both' && (reportSections.length || kpis?.length)) {
+      doc.addPage();
+      currentY = logo ? 26 : 10;
+    }
+  }
   if (kpis?.length) {
     currentY = drawReportKpiCards({
       doc, kpis: kpis.map(kpi => ({ ...kpi, color: primary })), marginX: margin, contentWidth, currentY,
@@ -3662,8 +3691,9 @@ export async function generateTrialBalancePDF({
 }) {
   ensurePdfBrowserPreview('Balance de comprobación');
   const period = dateFrom || dateTo ? `Período: ${dateFrom || 'Inicio'} - ${dateTo || 'Actual'}` : '';
-  const currencySuffix = currencyLabel ? ` · Moneda: ${currencyLabel}` : '';
-  const formatAmount = (value: unknown) => formatCurrencyNumber(value);
+  const currencySymbol = getCurrencySymbol(currencyLabel || 'NIO');
+  const currencySuffix = ` · Moneda: ${currencySymbol}`;
+  const formatAmount = (value: unknown) => formatCurrencyAmount(value, currencyLabel || 'NIO');
   const accountTypeLabel = (value: unknown) => ({
     ASSET: 'ACTIVOS',
     LIABILITY: 'PASIVOS',
@@ -3681,9 +3711,9 @@ export async function generateTrialBalancePDF({
       { header: 'Código', value: row => row.codigo },
       { header: 'Cuenta', value: row => row.cuenta },
       { header: 'Tipo', value: row => accountTypeLabel(row.tipo) },
-      { header: `Débitos${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.debitos), align: 'right' },
-      { header: `Créditos${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.creditos), align: 'right' },
-      { header: `Saldo${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.saldo), align: 'right' },
+      { header: `Débitos (${currencySymbol})`, value: row => formatAmount(row.debitos), align: 'right' },
+      { header: `Créditos (${currencySymbol})`, value: row => formatAmount(row.creditos), align: 'right' },
+      { header: `Saldo (${currencySymbol})`, value: row => formatAmount(row.saldo), align: 'right' },
     ],
     totals,
     format,
@@ -3726,8 +3756,9 @@ export async function generateJournalPDF({
   ensurePdfBrowserPreview('Libro diario');
   const period = dateFrom || dateTo ? `Período: ${dateFrom || 'Inicio'} - ${dateTo || 'Actual'}` : '';
   const statusLabel = filterStatus && filterStatus !== 'ALL' ? ` · Estado: ${pdfStatusLabel(filterStatus)}` : '';
-  const title = `Libro Diario${period ? ` · ${period}` : ''}${statusLabel}${currencyLabel ? ` · Moneda: ${currencyLabel}` : ''}`;
-  const formatAmount = (value: unknown) => formatCurrencyNumber(value);
+  const currencySymbol = getCurrencySymbol(currencyLabel || 'NIO');
+  const title = `Libro Diario${period ? ` · ${period}` : ''}${statusLabel} · Moneda: ${currencySymbol}`;
+  const formatAmount = (value: unknown) => formatCurrencyAmount(value, currencyLabel || 'NIO');
   const formatStatus = (value: unknown) => pdfStatusLabel(value).toUpperCase();
   const doc = await generateConfiguredReportTemplate({
     targetKey: 'contabilidad.journal',
@@ -3740,8 +3771,8 @@ export async function generateJournalPDF({
       { header: 'Fecha', value: row => row.date },
       { header: 'Descripción', value: row => row.description },
       { header: 'Estado', value: row => formatStatus(row.status) },
-      { header: `Debe${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.debit), align: 'right' },
-      { header: `Haber${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.credit), align: 'right' },
+      { header: `Debe (${currencySymbol})`, value: row => formatAmount(row.debit), align: 'right' },
+      { header: `Haber (${currencySymbol})`, value: row => formatAmount(row.credit), align: 'right' },
       { header: 'Ref. Tipo', value: row => row.referenceType || '-' },
       { header: 'Referencia', value: row => row.referenceNumber || '-' },
     ],
@@ -3787,8 +3818,9 @@ export async function generateLedgerPDF({
   ensurePdfBrowserPreview('Libro mayor');
   const period = dateFrom || dateTo ? `Período: ${dateFrom || 'Inicio'} - ${dateTo || 'Actual'}` : '';
   const filterAcc = accountName ? ` · Cuenta: ${accountName}` : '';
-  const title = `Libro Mayor${period ? ` · ${period}` : ''}${filterAcc}${currencyLabel ? ` · Moneda: ${currencyLabel}` : ''}`;
-  const formatAmount = (value: unknown) => formatCurrencyNumber(value);
+  const currencySymbol = getCurrencySymbol(currencyLabel || 'NIO');
+  const title = `Libro Mayor${period ? ` · ${period}` : ''}${filterAcc} · Moneda: ${currencySymbol}`;
+  const formatAmount = (value: unknown) => formatCurrencyAmount(value, currencyLabel || 'NIO');
   const doc = await generateConfiguredReportTemplate({
     targetKey: 'contabilidad.ledger',
     title,
@@ -3802,9 +3834,9 @@ export async function generateLedgerPDF({
       { header: 'Tipo', value: row => row.accountType || '-' },
       { header: 'Descripción', value: row => row.description },
       { header: 'Referencia', value: row => row.reference || '-' },
-      { header: `Débito${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.debit), align: 'right' },
-      { header: `Crédito${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.credit), align: 'right' },
-      { header: `Saldo${currencyLabel ? ` (${currencyLabel})` : ''}`, value: row => formatAmount(row.balance), align: 'right' },
+      { header: `Débito (${currencySymbol})`, value: row => formatAmount(row.debit), align: 'right' },
+      { header: `Crédito (${currencySymbol})`, value: row => formatAmount(row.credit), align: 'right' },
+      { header: `Saldo (${currencySymbol})`, value: row => formatAmount(row.balance), align: 'right' },
     ],
     totals,
     format,
@@ -4188,7 +4220,7 @@ export const generateConfiguredHistoryPDF = async ({
 export const generateSupplierHistoryPDF = async ({ supplier, items, tenantName, formatAmount, tenantLogo, format = 'configured', outputCurrency }: any) => generateConfiguredHistoryPDF({
   targetKey: 'compras.supplier-history',
   title: 'Historial de compras',
-  subtitle: outputCurrency ? `Productos y servicios adquiridos · Moneda: ${String(outputCurrency).toUpperCase()}` : 'Productos y servicios adquiridos',
+  subtitle: outputCurrency ? `Productos y servicios adquiridos · Moneda: ${getCurrencySymbol(outputCurrency)}` : 'Productos y servicios adquiridos',
   subjectLabel: 'Proveedor',
   subjectName: supplier?.name || '',
   subjectData: supplier || undefined,
@@ -4203,8 +4235,8 @@ export const generateSupplierHistoryPDF = async ({ supplier, items, tenantName, 
     { header: 'Documento', align: 'left', width: 14, value: (item: any) => item.docNumber || '—' },
     { header: 'Descripción', align: 'left', width: 30, value: (item: any) => commercialItemDescription(item, '—') },
     { header: 'Cant.', align: 'right', width: 8, value: (item: any) => Number(item.quantity ?? 0).toString() },
-    { header: outputCurrency ? `Precio U. (${String(outputCurrency).toUpperCase()})` : 'Precio U.', align: 'right', width: 13.5, value: (item: any) => formatAmount(Number(item.unitPrice || 0), item.currency, item.exchangeRate) },
-    { header: outputCurrency ? `Total (${String(outputCurrency).toUpperCase()})` : 'Total', align: 'right', width: 13.5, value: (item: any) => formatAmount(Number(item.total || 0), item.currency, item.exchangeRate) },
+    { header: outputCurrency ? `Precio U. (${getCurrencySymbol(outputCurrency)})` : 'Precio U.', align: 'right', width: 13.5, value: (item: any) => formatAmount(Number(item.unitPrice || 0), item.currency, item.exchangeRate) },
+    { header: outputCurrency ? `Total (${getCurrencySymbol(outputCurrency)})` : 'Total', align: 'right', width: 13.5, value: (item: any) => formatAmount(Number(item.total || 0), item.currency, item.exchangeRate) },
   ],
 });
 
@@ -4834,7 +4866,7 @@ export const generateSessionSummaryPDF = async ({
       title: 'Resumen del turno',
       columns: [
         { id: 'concept', label: 'Concepto', token: 'concept', width: 62, align: 'left' },
-        { id: 'amount', label: `Monto (${displayCurrency})`, token: 'amount', width: 38, align: 'right' },
+        { id: 'amount', label: `Monto (${getCurrencySymbol(displayCurrency)})`, token: 'amount', width: 38, align: 'right' },
       ],
       rows: summaryRows.map(([concept, amount]) => ({ concept, amount })),
     },
@@ -4853,14 +4885,14 @@ export const generateSessionSummaryPDF = async ({
           { id: 'type', label: 'Tipo', token: 'type', width: 15, align: 'left' },
           { id: 'description', label: 'Descripción', token: 'description', width: 34, align: 'left' },
           { id: 'time', label: 'Hora', token: 'time', width: 12, align: 'center' },
-          { id: 'amount', label: `Monto (${displayCurrency})`, token: 'amount', width: 20, align: 'right' },
+          { id: 'amount', label: `Monto (${getCurrencySymbol(displayCurrency)})`, token: 'amount', width: 20, align: 'right' },
         ],
       rows: configuredRows,
     },
   ];
   const sessionOpenedAt = session.openedAt || session.createdAt;
   const sessionOpenedAtLabel = sessionOpenedAt ? new Date(sessionOpenedAt).toLocaleString('es-NI') : '';
-  const configured = await renderConfiguredDefinition({ targetKey: 'ventas.cash-session', tenantName, tenantLogo, format: renderFormat, fileName: buildPdfFileName(['arqueo_de_caja', session.register?.code || 'sin_caja'], renderFormat), data: { document: { title: 'RESUMEN DE SESIÓN DE CAJA', number: session.register?.name || '', date: sessionOpenedAtLabel, status: session.status || '', notes: `Moneda: ${displayCurrency}` }, party: { name: session.user?.name || session.cashier?.name || '' }, reportSections: cashReportSections, rows: configuredRows, items: configuredRows, tableColumns: cashReportSections[1].columns } });
+  const configured = await renderConfiguredDefinition({ targetKey: 'ventas.cash-session', tenantName, tenantLogo, format: renderFormat, fileName: buildPdfFileName(['arqueo_de_caja', session.register?.code || 'sin_caja'], renderFormat), data: { document: { title: 'RESUMEN DE SESIÓN DE CAJA', number: session.register?.name || '', date: sessionOpenedAtLabel, status: session.status || '', notes: `Moneda: ${getCurrencySymbol(displayCurrency)}` }, party: { name: session.user?.name || session.cashier?.name || '' }, reportSections: cashReportSections, rows: configuredRows, items: configuredRows, tableColumns: cashReportSections[1].columns } });
   if (configured) return configured.doc;
   const settings = await getPdfDesignSettings('ventas.cash-session');
   const doc = new jsPDF(pdfDesignPaper(settings));
@@ -4915,7 +4947,7 @@ export const generateSessionSummaryPDF = async ({
     startY: 60,
     tableWidth: contentWidth,
     margin: { left: margin, right: margin, bottom: 18 },
-    head: [['Concepto', `Monto (${displayCurrency})`]],
+    head: [['Concepto', `Monto (${getCurrencySymbol(displayCurrency)})`]],
     body: hideSystemAmounts ? [
       ['Efectivo Contado', `${symbol} ${formatCurrencyNumber(totals.contado)}`],
     ] : [
@@ -4958,7 +4990,7 @@ export const generateSessionSummaryPDF = async ({
 
   autoTable(doc, {
     startY: (doc as any).lastAutoTable.finalY + 15,
-    head: [hideSystemAmounts ? ['Ref / Ticket', 'Tipo', 'Descripción', 'Hora'] : ['Ref / Ticket', 'Tipo', 'Descripción', 'Hora', `Monto (${displayCurrency})`]],
+    head: [hideSystemAmounts ? ['Ref / Ticket', 'Tipo', 'Descripción', 'Hora'] : ['Ref / Ticket', 'Tipo', 'Descripción', 'Hora', `Monto (${getCurrencySymbol(displayCurrency)})`]],
     body: tableData,
     tableWidth: contentWidth,
     margin: { left: margin, right: margin, bottom: 18 },
@@ -5030,18 +5062,18 @@ export const generateHistoricalCashReportPDF = async ({
         { header: 'Fecha', value: (r: any) => r.date, align: 'left' },
         { header: 'Caja', value: (r: any) => r.register, align: 'left' },
         { header: 'Cajero', value: (r: any) => r.cashier, align: 'left' },
-        { header: 'Ventas NIO', value: (r: any) => r.salesNio, align: 'right' },
-        { header: 'Ventas USD', value: (r: any) => r.salesUsd, align: 'right' },
-        { header: 'Dif. NIO', value: (r: any) => r.difference, align: 'right' },
-        { header: 'Depósito NIO', value: (r: any) => r.depositNio, align: 'right' },
+        { header: 'Ventas C$', value: (r: any) => r.salesNio, align: 'right' },
+        { header: 'Ventas $', value: (r: any) => r.salesUsd, align: 'right' },
+        { header: 'Dif. C$', value: (r: any) => r.difference, align: 'right' },
+        { header: 'Depósito C$', value: (r: any) => r.depositNio, align: 'right' },
       ],
       rows: configuredRows,
       totals: {
         'Sesiones consolidadas': `${summary.sessions || 0} (${summary.closedSessions || 0} cerradas)`,
-        'Ventas totales NIO': `C$ ${money(summary.salesNIO)}`,
-        'Ventas totales USD': `$ ${money(summary.salesUSD)}`,
-        'Diferencia acumulada NIO': `C$ ${money(summary.differenceNIO)}`,
-        'Depósitos acumulados NIO': `C$ ${money(summary.depositsNIO)}`,
+        'Ventas totales C$': `C$ ${money(summary.salesNIO)}`,
+        'Ventas totales $': `$ ${money(summary.salesUSD)}`,
+        'Diferencia acumulada C$': `C$ ${money(summary.differenceNIO)}`,
+        'Depósitos acumulados C$': `C$ ${money(summary.depositsNIO)}`,
       },
       fileName: buildDateFilteredPdfFileName(['reporte_historico_de_caja'], 'novahub-format', report.filters?.dateFrom, report.filters?.dateTo),
       save: true,
@@ -5063,10 +5095,10 @@ export const generateHistoricalCashReportPDF = async ({
       columns: [
         { id: 'sessions', label: 'Sesiones', token: 'sessions', width: 12, align: 'center' },
         { id: 'closedSessions', label: 'Cerradas', token: 'closedSessions', width: 12, align: 'center' },
-        { id: 'salesNio', label: 'Ventas NIO', token: 'salesNio', width: 19, align: 'right' },
-        { id: 'salesUsd', label: 'Ventas USD', token: 'salesUsd', width: 17, align: 'right' },
-        { id: 'differenceNio', label: 'Diferencia NIO', token: 'differenceNio', width: 20, align: 'right' },
-        { id: 'depositsNio', label: 'Depósitos NIO', token: 'depositsNio', width: 20, align: 'right' },
+        { id: 'salesNio', label: 'Ventas C$', token: 'salesNio', width: 19, align: 'right' },
+        { id: 'salesUsd', label: 'Ventas $', token: 'salesUsd', width: 17, align: 'right' },
+        { id: 'differenceNio', label: 'Diferencia C$', token: 'differenceNio', width: 20, align: 'right' },
+        { id: 'depositsNio', label: 'Depósitos C$', token: 'depositsNio', width: 20, align: 'right' },
       ],
       rows: [{
         sessions: String(summary.sessions || 0),
@@ -5083,8 +5115,8 @@ export const generateHistoricalCashReportPDF = async ({
       columns: [
         { id: 'method', label: 'Forma de pago', token: 'method', width: 28, align: 'left' },
         { id: 'operations', label: 'Operaciones', token: 'operations', width: 18, align: 'center' },
-        { id: 'amountNio', label: 'Monto NIO', token: 'amountNio', width: 27, align: 'right' },
-        { id: 'amountUsd', label: 'Monto USD', token: 'amountUsd', width: 27, align: 'right' },
+        { id: 'amountNio', label: 'Monto C$', token: 'amountNio', width: 27, align: 'right' },
+        { id: 'amountUsd', label: 'Monto $', token: 'amountUsd', width: 27, align: 'right' },
       ],
       rows: paymentMethodRows,
     },
@@ -5096,8 +5128,8 @@ export const generateHistoricalCashReportPDF = async ({
         { id: 'register', label: 'Caja', token: 'register', width: 14, align: 'left' },
         { id: 'cashier', label: 'Cajero', token: 'cashier', width: 14, align: 'left' },
         { id: 'sales-count', label: 'N.º ventas', token: 'salesCount', width: 8, align: 'right' },
-        { id: 'sales-amounts', label: 'Ventas NIO / USD', token: 'salesAmounts', width: 24.5, align: 'right' },
-        { id: 'difference-deposit', label: 'Dif. NIO / depósito NIO', token: 'differenceDeposit', width: 24.5, align: 'right' },
+        { id: 'sales-amounts', label: 'Ventas C$ / $', token: 'salesAmounts', width: 24.5, align: 'right' },
+        { id: 'difference-deposit', label: 'Dif. C$ / depósito C$', token: 'differenceDeposit', width: 24.5, align: 'right' },
       ],
       rows: historicalDetailRows,
     },
@@ -5148,7 +5180,7 @@ export const generateHistoricalCashReportPDF = async ({
     startY: 42,
     tableWidth: contentWidth,
     margin: { left: margin, right: margin },
-    head: [['Sesiones', 'Cerradas', 'Ventas NIO', 'Ventas USD', 'Diferencia NIO', 'Depósitos NIO']],
+    head: [['Sesiones', 'Cerradas', 'Ventas C$', 'Ventas $', 'Diferencia C$', 'Depósitos C$']],
     body: [[
       String(summary.sessions || 0),
       String(summary.closedSessions || 0),
@@ -5168,7 +5200,7 @@ export const generateHistoricalCashReportPDF = async ({
     startY: (doc as any).lastAutoTable.finalY + 8,
     tableWidth: contentWidth,
     margin: { left: margin, right: margin },
-    head: [['Forma de pago', 'Operaciones', 'Monto NIO', 'Monto USD']],
+    head: [['Forma de pago', 'Operaciones', 'Monto C$', 'Monto $']],
     body: paymentRows,
     theme: 'grid',
     headStyles: { fillColor: [71, 85, 105], textColor: 255, fontSize: 8, fontStyle: 'bold' },
@@ -5182,7 +5214,7 @@ export const generateHistoricalCashReportPDF = async ({
     startY: (doc as any).lastAutoTable.finalY + 8,
     tableWidth: contentWidth,
     margin: { left: margin, right: margin },
-    head: [['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas NIO / USD', 'Dif. NIO / depósito NIO']],
+    head: [['Fecha', 'Caja', 'Cajero', 'N.º ventas', 'Ventas C$ / $', 'Dif. C$ / depósito C$']],
     body: sessionRows,
     theme: 'grid',
     headStyles: { fillColor: primaryColor, textColor: 255, fontSize: 7, fontStyle: 'bold', halign: 'right' },
@@ -5226,12 +5258,12 @@ export const generateCashClosureReportPDF = async ({
   const invoices = detail.invoices || { rows: [], totals: {} };
   const payments = detail.payments || { rows: [], summary: {} };
   const cash = detail.cash || {};
-  const moneyFmt = (value: unknown, currency = 'NIO') => `${currency === 'USD' ? '$' : 'C$'} ${formatCurrencyNumber(value)}`;
+  const moneyFmt = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
   const closureRows = [...(invoices.rows || []), ...(payments.rows || [])].slice(0, 50).map((row: any) => ({
     reference: row.number || row.reference || '—',
     type: row.type || (row.number ? 'Factura' : 'Pago'),
     description: row.description || row.customer || row.number || 'Movimiento',
-    currency: row.currency || 'NIO',
+    currency: getCurrencySymbol(row.currency || 'NIO'),
     amount: typeof (row.amount ?? row.total) === 'number' ? moneyFmt(row.amount ?? row.total, row.currency) : String(row.amount || row.total || '—'),
   }));
   if (format === 'novahub-format' && !(await getPdfDesign('ventas.cash-historical-report')).settings?.curatedTemplateSelection) {
@@ -5245,7 +5277,7 @@ export const generateCashClosureReportPDF = async ({
         { header: 'Referencia', value: (r: any) => r.reference, align: 'left' },
         { header: 'Tipo', value: (r: any) => r.type, align: 'center' },
         { header: 'Cliente / Descripción', value: (r: any) => r.description, align: 'left' },
-        { header: 'Moneda', value: (r: any) => r.currency, align: 'center' },
+        { header: 'Símbolo', value: (r: any) => r.currency, align: 'center' },
         { header: 'Monto', value: (r: any) => r.amount, align: 'right' },
       ],
       rows: closureRows,
@@ -5274,7 +5306,7 @@ export const generateCashClosureReportPDF = async ({
   const dark: PdfRgb = [15, 55, 48];
   const text = pdfDesignColor(settings.textColor, [51, 65, 85]);
   const line: PdfRgb = [218, 231, 225];
-  const money = (value: unknown, currency = 'NIO') => `${currency === 'USD' ? '$' : 'C$'} ${formatCurrencyNumber(value)}`;
+  const money = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
   const date = (value: unknown) => value ? new Date(String(value)).toLocaleDateString('es-NI') : 'No aplica';
   const time = (value: unknown) => value ? new Date(String(value)).toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' }) : 'No aplica';
   const label = (value: unknown) => String(value || 'No aplica').replace(/_/g, ' ');
@@ -5321,7 +5353,7 @@ export const generateCashClosureReportPDF = async ({
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...text);
-  doc.text(`Cajero: ${session.openedBy?.name || 'No aplica'}    Cierre: ${session.closedBy?.name || 'Pendiente'}    Tipo de cambio: ${money(session.exchangeRateUSD, 'NIO')}/USD`, margin, 32);
+  doc.text(`Cajero: ${session.openedBy?.name || 'No aplica'}    Cierre: ${session.closedBy?.name || 'Pendiente'}    Tipo de cambio: ${money(session.exchangeRateUSD, 'NIO')}/$`, margin, 32);
   sectionTitle('Resumen de caja', margin, 43);
   autoTable(doc, {
     startY: 48,
@@ -5420,7 +5452,7 @@ export const generateCashClosureReportPDF = async ({
     startY: movementStart + 5,
     margin: { left: margin, right: margin },
     tableWidth: contentWidth,
-    head: [['Tipo', 'Fecha', 'Descripción', 'Método', 'C$', 'USD']],
+    head: [['Tipo', 'Fecha', 'Descripción', 'Método', 'C$', '$']],
     body: movementRows.length ? movementRows : [['No aplica', 'No aplica', 'No hay movimientos manuales', 'No aplica', 'C$ 0.00', '$ 0.00']],
     theme: 'grid', headStyles, bodyStyles: { ...tableStyles, fontSize: 6.5 }, styles: { ...tableStyles, fontSize: 6.5 },
   });

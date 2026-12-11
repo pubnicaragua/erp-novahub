@@ -10,6 +10,8 @@ import { toast } from '../../services/toast';
 import { normalizeSearchText } from '../../utils/searchText';
 import { customerMatchesSearch, getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 import { useAuth } from '../../contexts/AuthContext';
+import { useCurrency } from '../../contexts/CurrencyContext';
+import { formatCurrencyAmount } from '../../utils/currency';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -162,6 +164,7 @@ export function ForceSalesPortfoliosView({
   isSidebarCollapsed?: boolean;
 }) {
   const { canPerform } = useAuth();
+  const { baseCurrency } = useCurrency();
   const canReadCustomerBalances = canPerform('SALES_CLIENTS', 'view');
   const [portfolios, setPortfolios] = useState<ForceSalesPortfolio[]>([]);
   const [unlocatedCustomersOpen, setUnlocatedCustomersOpen] = useState(false);
@@ -676,7 +679,7 @@ export function ForceSalesPortfoliosView({
   const formatBalance = (value: number | string | undefined) => {
     const amount = Number(value);
     if (!Number.isFinite(amount)) return '—';
-    return `${new Intl.NumberFormat('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)} · moneda base`;
+    return `${formatCurrencyAmount(amount, receivablesSummary?.currency || baseCurrency)} · moneda base`;
   };
 
   if (importPreviewOpen) return <ForceSalesPortfolioImportPreview
@@ -724,7 +727,7 @@ export function ForceSalesPortfoliosView({
           <div className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Carteras activas</p><p className="mt-2 text-2xl font-black text-foreground">{activePortfolios.length}</p></div>
           <div className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes asignados</p><p className="mt-2 text-2xl font-black text-foreground">{activeCustomers}</p></div>
           <button type="button" onClick={() => setUnlocatedCustomersOpen(true)} aria-haspopup="dialog" aria-label={`Ver ${unlocatedCustomerCount} clientes sin ubicar`} className="min-w-0 w-full max-w-full rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 text-left shadow-sm transition-colors hover:border-amber-500/45 hover:bg-amber-500/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Clientes sin ubicar</span><span className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{loading ? 'Calculando…' : unlocatedCustomerCount}</span><span className="mt-1 block break-words text-xs leading-relaxed text-muted-foreground">Sin punto válido en las carteras activas visibles. Pulsa para verlos.</span></button>
-          {canReadCustomerBalances && <div className="min-w-0 max-w-full rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total pendiente</p><p className="mt-2 text-2xl font-black tabular-nums text-primary">{receivablesSummary ? `${formatBalance(receivablesSummary.totalPending).replace(' · moneda base', '')} ${receivablesSummary.currency}` : loading ? 'Calculando…' : 'No disponible'}</p><p className="mt-1 text-xs text-muted-foreground">{receivablesSummary ? `${receivablesSummary.customerCount} clientes · según tus carteras asignadas` : 'Revisa tu permiso de lectura de clientes para ver los saldos.'}</p></div>}
+          {canReadCustomerBalances && <div className="min-w-0 max-w-full rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total pendiente</p><p className="mt-2 text-2xl font-black tabular-nums text-primary">{receivablesSummary ? formatBalance(receivablesSummary.totalPending) : loading ? 'Calculando…' : 'No disponible'}</p><p className="mt-1 text-xs text-muted-foreground">{receivablesSummary ? `${receivablesSummary.customerCount} clientes · según tus carteras asignadas` : 'Revisa tu permiso de lectura de clientes para ver los saldos.'}</p></div>}
         </div>
 
         {loading && <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Cargando carteras…</div>}

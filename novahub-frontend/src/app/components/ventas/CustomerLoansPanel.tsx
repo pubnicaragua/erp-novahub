@@ -18,7 +18,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { toast } from '@/app/services/toast';
 import { getCustomerLoanMoraActions } from '../../utils/customer-loan-permissions';
-import { getCurrencyDecimalPlaces, roundCurrencyNumber } from '../../utils/currency';
+import { formatCurrencyAmount, roundCurrencyNumber } from '../../utils/currency';
 import { calculateCustomerCreditPlanEstimate, type CustomerCreditManualInstallmentDraft, type CustomerCreditPlanInstallment } from '../../utils/customerCreditInstallmentPlan';
 import { CustomerCreditInstallmentSchedule } from './CustomerCreditInstallmentSchedule';
 import { generateCustomerCreditInstallmentReport } from '../../utils/customerCreditInstallmentReport';
@@ -69,9 +69,7 @@ const unwrapList = (response: any): any[] => {
   if (Array.isArray(value?.items)) return value.items;
   return [];
 };
-const money = (value: unknown, currency: string) => new Intl.NumberFormat('es-NI', {
-  style: 'currency', currency: String(currency || 'NIO').toUpperCase(), maximumFractionDigits: getCurrencyDecimalPlaces(),
-}).format(Number(value || 0));
+const money = (value: unknown, currency: string) => formatCurrencyAmount(value, currency);
 const localDate = (value?: string | null) => {
   if (!value) return 'Sin fecha';
   const raw = String(value);

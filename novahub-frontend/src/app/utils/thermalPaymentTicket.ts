@@ -1,3 +1,5 @@
+import { formatCurrencyAmount } from './currency';
+
 export type ThermalPaymentTicket = {
   number?: string | null;
   date?: string | null;
@@ -48,7 +50,7 @@ const wrap = (value: unknown, width = 32) => {
   return lines;
 };
 
-const money = (amount: number, currency: string) => `${currency} ${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(amount) || 0)}`;
+const money = (amount: number, currency: string) => formatCurrencyAmount(amount, currency);
 const line = (value: string) => `${value}\n`;
 
 export function normalizeThermalTicketCopies(value: unknown): number {

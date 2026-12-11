@@ -7,11 +7,11 @@ import { toast } from '@/app/services/toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { getApiErrorMessage } from '../../services/api';
 import { loanInstallmentsService } from '../../services/finanzas.service';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 interface InstallmentRow { id: string; sequence: number; dueDate: string; principal: number | string; interest: number | string; total: number; status: string; paidAt?: string | null }
 
-const money = (value: unknown) => Number(value || 0).toLocaleString('es-NI', { minimumFractionDigits: getCurrencyDecimalPlaces(), maximumFractionDigits: getCurrencyDecimalPlaces() });
+const money = (value: unknown, currency = 'NIO') => formatCurrencyAmount(value, currency);
 const shortDate = (value: unknown) => (value ? new Date(String(value)).toLocaleDateString('es-NI', { timeZone: 'UTC' }) : '—');
 const STATUS_LABEL: Record<string, string> = { PENDING: 'Pendiente', PAID: 'Pagada', CANCELLED: 'Cancelada' };
 
@@ -67,9 +67,9 @@ export function LoanInstallmentsPanel({ incomeId, currency, canPay }: { incomeId
               <tr key={row.id} className="border-t border-border/40">
                 <td className="p-2">{row.sequence}</td>
                 <td className="p-2">{shortDate(row.dueDate)}</td>
-                <td className="p-2 text-right">{money(row.principal)}</td>
-                <td className="p-2 text-right">{money(row.interest)}</td>
-                <td className="p-2 text-right font-bold">{money(row.total)}</td>
+                <td className="p-2 text-right">{money(row.principal, currency)}</td>
+                <td className="p-2 text-right">{money(row.interest, currency)}</td>
+                <td className="p-2 text-right font-bold">{money(row.total, currency)}</td>
                 <td className="p-2">{STATUS_LABEL[row.status] || row.status}{row.paidAt ? ` · ${shortDate(row.paidAt)}` : ''}</td>
                 <td className="p-2 text-right">
                   {canPay && row.status === 'PENDING' && (

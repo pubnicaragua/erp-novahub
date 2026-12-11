@@ -7,7 +7,7 @@
   max-width: 52rem;
   padding: 2.5rem clamp(1rem, 5vw, 3.5rem);
   background: #fff;
-  color: #1a1a1a;
+  color: #000;
   border-radius: 6px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
   font-size: 15px;
@@ -23,16 +23,16 @@
 .org-doc-page ul { list-style: disc; padding-left: 1.6em; }
 .org-doc-page ol { list-style: decimal; padding-left: 1.6em; }
 .org-doc-page li > p { margin: 0; }
-.org-doc-page blockquote { border-left: 3px solid #9ca3af; padding-left: 1em; color: #4b5563; }
+.org-doc-page blockquote { border-left: 3px solid #9ca3af; padding-left: 1em; color: #000; }
 .org-doc-page hr { border: 0; border-top: 1px solid #9ca3af; margin: 1.2em 0; }
-.org-doc-page a { color: #0b5ed7; text-decoration: underline; }
+.org-doc-page a { color: #000; text-decoration: underline; }
 .org-doc-page code { background: #f3f4f6; border-radius: 4px; padding: 0 0.3em; font-family: Consolas, monospace; }
 .org-doc-page mark { border-radius: 2px; padding: 0 0.1em; }
 .org-doc-page p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: #9ca3af;
+  color: #000;
   pointer-events: none;
 }
 .org-doc-page table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0.8em 0; }
@@ -53,7 +53,7 @@
 .org-doc-page .org-find-current { background: #fb923c; color: #111; }
 .org-doc-page img.org-doc-img { max-width: 100%; height: auto; display: block; margin: 0.6em 0; }
 .org-doc-page img.org-doc-img.ProseMirror-selectednode { outline: 2px solid var(--primary, #01422c); }
-.org-doc-hf { margin: 0 auto 0.6rem; max-width: 52rem; text-align: center; font-size: 12px; color: #6b7280; }
+.org-doc-hf { margin: 0 auto 0.6rem; max-width: 52rem; text-align: center; font-size: 12px; color: #000; }
 .org-doc-hf:last-child { margin: 0.6rem auto 0; }
 .org-sheet-grid.org-sheet-nogrid tbody td { border-right-color: transparent; border-bottom-color: transparent; }
 .org-fullscreen .org-doc-scroll { max-height: calc(100vh - 12rem); }

@@ -14,9 +14,10 @@ import type { ReportExportRef, ReportProps } from './types';
 import { useTenantQuery, fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, finalizeExcelKpiRows, fitExcelImageDimensions, getBase64Image, prepareExcelCanvasClone, prepareExcelKpiColumns, sanitizeHtml2CanvasOklch, shouldIgnoreExcelCanvasElement } from '../../utils/reportExportUtils';
 import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfiguredReportSectionsPDF, getPdfDesignSettings, getPdfTemplateLogo, pdfDesignPaper, type ConfiguredReportSectionInput } from '../../utils/pdfGenerator';
+import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -73,7 +74,7 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   const { user, canPerform } = useAuth();
   const canViewPurchases = canPerform('REPORTS_PROVIDERS', 'view');
   const reportCurrency = displayMode === 'ORIGINAL' ? baseCurrency : displayCurrency;
-  const currencySymbol = reportCurrency === 'USD' ? '$' : 'C$';
+  const currencySymbol = getCurrencySymbol(reportCurrency);
   const formatConvertedAmount = (amount: number, sourceCurrency?: string, sourceExchangeRate?: number) =>
     formatAmountBySource(amount, sourceCurrency === 'NIO' ? baseCurrency : sourceCurrency, sourceExchangeRate);
   
@@ -96,11 +97,9 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
   const fmtShort = (v: number) => {
     const num = Number(v);
-    if (!Number.isFinite(num)) return 'C$0';
+    if (!Number.isFinite(num)) return `${currencySymbol} ${formatCurrencyNumber(0)}`;
     const converted = convertDisplayAmount(v, baseCurrency);
-    if (Math.abs(converted) >= 1000000) return `${currencySymbol}${(converted/1000000).toFixed(1)}M`;
-    if (Math.abs(converted) >= 1000) return `${currencySymbol}${(converted/1000).toFixed(1)}k`;
-    return `${currencySymbol}${converted.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+    return `${currencySymbol} ${formatCurrencyNumber(converted)}`;
   };
 
   const { start: currentStart } = useMemo(() => getRangeDates(dateRange), [dateRange]);
@@ -180,7 +179,7 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   }, [fBills, exchangeRate]);
 
   useImperativeHandle(ref, () => ({
-    exportPDF: async (format) => {
+    exportPDF: async (format, contentMode: ReportPdfContentMode = 'tables') => {
       try {
         toast.info('Generando PDF (Proveedores)...');
         const pdfSettings = await getPdfDesignSettings('reportes.providers');
@@ -230,7 +229,7 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         doc.setFontSize(9);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(120, 120, 120);
-        const currencyLabel = displayMode === 'ORIGINAL' ? `Original por operación · totales en ${baseCurrency}` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `Original por operación · totales en ${getCurrencySymbol(baseCurrency)}` : currencySymbol;
         doc.text(`Generado: ${now.toLocaleDateString('es-NI')} ${now.toLocaleTimeString('es-NI')}  |  Moneda: ${currencyLabel}`,
           pageWidth / 2,
           currentY,
@@ -256,6 +255,7 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         currentY = drawReportKpiCards({ doc, kpis, marginX, contentWidth, currentY, columns: 4, boxHeight: boxH, labelFontSize: 7.5, valueFontSize: 11, detailFontSize: 6.5, primaryColor: pdfSettings.primaryColor, secondaryColor: pdfSettings.secondaryColor });
 
         const renderSection = (title: string, headers: string[], rows: (string | number)[][], _colorRGB: number[]) => {
+          if (contentMode === 'charts') return;
           reportSections.push({ title, headers, rows, color: rgbPrimary });
           currentY = drawReportTable({ doc, title, headers, rows, color: rgbPrimary, marginX, contentWidth, currentY });
         };
@@ -272,10 +272,18 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         renderSection('Principales Proveedores', ['Proveedor', 'Compras', 'Participación'], topSuppliers.map(supplier => [supplier.name, money(supplier.value), percent(totalPurchased > 0 ? (supplier.value / totalPurchased) * 100 : 0)]), [245, 158, 11]);
         renderSection('Insumos con Mayor Gasto', ['Insumo', 'Monto', 'Unidades'], topProducts.map(product => [product.name, money(product.value), product.qty]), [59, 130, 246]);
 
+        const chartSnapshots = contentMode === 'tables' ? [] : await captureReportPdfCharts([
+          { id: 'providers-monthly-chart', title: 'Tendencia de abastecimiento', type: 'area' },
+          { id: 'providers-efficiency-chart', title: 'Eficiencia de proveedores', type: 'bar' },
+        ]);
         const configured = await generateConfiguredReportSectionsPDF({
           format,
+          contentMode,
           targetKey: 'reportes.providers', title: 'Reporte de Proveedores', tenantName: companyName, tenantLogo: logoUrl,
-          sections: reportSections, kpis: kpis.map(({ label, value, detail }) => ({ label, value, detail })), fileName: buildReportDownloadFileName(['reporte_proveedores'], 'pdf', dateRange), periodLabel: dateRange,
+          sections: reportSections,
+          kpis: contentMode === 'charts' ? [] : kpis.map(({ label, value, detail }) => ({ label, value, detail })),
+          charts: chartSnapshots,
+          fileName: buildReportDownloadFileName(['reporte_proveedores'], 'pdf', dateRange), periodLabel: dateRange,
         });
         if (configured) { toast.success('PDF generado exitosamente'); return; }
 
@@ -306,7 +314,7 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
         const primaryColor = themeConfig.colors.primary || '#10b981';
         const hexColor = primaryColor.startsWith('#') ? primaryColor.replace('#', '') : '10b981';
         const primaryHex = primaryColor.startsWith('#') ? primaryColor : '#10b981';
-        const currencyLabel = displayMode === 'ORIGINAL' ? `${baseCurrency} · totales agregados en moneda base` : (reportCurrency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)');
+        const currencyLabel = displayMode === 'ORIGINAL' ? `${getCurrencySymbol(baseCurrency)} · totales agregados en moneda base` : currencySymbol;
 
         ws.getColumn(1).width = 30;
         ws.getColumn(2).width = 22;
@@ -340,7 +348,7 @@ export const ProvidersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
 
         ws.mergeCells(`A${currentRow}:D${currentRow}`);
         const cMeta = ws.getCell(`A${currentRow}`);
-        cMeta.value = `Moneda: ${currencyLabel} (${currencySymbol})  |  ${new Date().toLocaleDateString('es-NI')}`;
+        cMeta.value = `Moneda: ${currencyLabel}  |  ${new Date().toLocaleDateString('es-NI')}`;
         cMeta.font = { size: 10, italic: true, color: { argb: 'FF888888' } };
         cMeta.alignment = { horizontal: 'center' };
         currentRow += 2;

@@ -1,7 +1,8 @@
 import type { PdfPaperFormat } from '../../utils/pdfDownloadFormats';
+import type { ReportPdfContentMode } from '../../utils/reportPdfTypes';
 
 export interface ReportExportRef {
-  exportPDF: (format: PdfPaperFormat) => void;
+  exportPDF: (format: PdfPaperFormat, contentMode?: ReportPdfContentMode) => void;
   exportExcel: () => void;
 }
 
