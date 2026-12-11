@@ -1494,10 +1494,12 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     const originalNumber = String(source.number || '').toUpperCase();
     const baseNumber = originalNumber.replace(/-ANUL\d*$/, '');
     let keepNumber = false;
+    let reissueOrderId: string | null = null;
     if (typeInvoiceNumber && baseNumber && /^[A-Z0-9][A-Z0-9/-]{0,29}$/.test(baseNumber)) {
       try {
-        // La anulada deja su número libre (queda como «FAC-26008-ANUL», con todo su historial) para que la nueva lo use.
-        if (originalNumber === baseNumber) await api.put(`/sales/invoices/${source.id}/number`, { number: `${baseNumber}-ANUL` });
+        // La anulada deja su número y su orden de venta (queda como «FAC-26008-ANUL», con todo su historial) para que la nueva los use.
+        const released = await api.post<{ number: string; salesOrderId: string | null }>(`/sales/invoices/${source.id}/release-for-reissue`, {});
+        reissueOrderId = released?.salesOrderId || null;
         keepNumber = true;
       } catch (error: any) {
         toast.error(error?.response?.data?.message || error?.message || 'No se pudo liberar el número de la factura anulada.');
@@ -1512,7 +1514,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     }));
     commitLocalDoc({
       ...localDocRef.current,
-      ...(keepNumber ? { number: baseNumber } : {}),
+      ...(keepNumber ? { number: baseNumber, ...(reissueOrderId ? { salesOrderId: reissueOrderId } : {}) } : {}),
       customerId: source.customerId,
       customer: source.customer,
       ...(raisesCreditEnabled ? { dueDate: getCreditTermDeadline(localDocRef.current?.date, source.customer?.creditDays ?? 0) } : {}),
