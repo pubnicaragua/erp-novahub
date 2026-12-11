@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, Loader2, Plus, Search, Ban, Play } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Loader2, Plus, Search, Ban, Play, Save } from 'lucide-react';
 import { Button } from '../ui/button';
+import { Combobox } from '../ui/Combobox';
 import { Input } from '../ui/input';
 import { toast } from '@/app/services/toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -23,6 +24,8 @@ interface Row {
   status: string;
   save: SaveState;
   error?: string;
+  /** Orden ya procesada con cambios por guardar (pide motivo). */
+  dirty?: boolean;
 }
 type Field = 'number' | 'date' | 'equipment' | 'driverName' | 'warehouseId' | 'productId' | 'quantity' | 'description';
 const FIELDS: Field[] = ['number', 'date', 'equipment', 'driverName', 'warehouseId', 'productId', 'quantity', 'description'];
@@ -58,6 +61,9 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   const [loaded, setLoaded] = useState(false);
   const [processOpen, setProcessOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [correcting, setCorrecting] = useState<Row | null>(null);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [savingCorrection, setSavingCorrection] = useState(false);
   const [results, setResults] = useState<{ processed: string[]; failed: Array<{ number: string; message: string }> } | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const inFlight = useRef(new Set<string>());
@@ -66,12 +72,12 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   const cells = useRef(new Map<string, HTMLElement>());
 
   const productsQuery = useQuery({
-    queryKey: ['consumption-orders', 'products'],
-    queryFn: () => inventoryService.getProductLookup({ page: 1, pageSize: 200 } as any),
+    queryKey: ['consumption-orders', 'products', 'recent'],
+    queryFn: () => inventoryService.getAllProductLookupPages({ sort: 'recent' } as any),
     enabled: active,
     staleTime: 5 * 60_000,
   });
-  const products: Array<{ id: string; name: string }> = useMemo(() => ((productsQuery.data as any)?.data || []).map((product: any) => ({ id: product.id, name: product.name })), [productsQuery.data]);
+  const products: Array<{ id: string; name: string; plain?: string }> = useMemo(() => ((productsQuery.data as any)?.data || []).map((product: any) => ({ id: product.id, name: product.code ? `${product.code} · ${product.name}` : product.name, plain: product.name })), [productsQuery.data]);
   const warehouseOptions: Array<{ id: string; name: string }> = useMemo(() => (warehouses || []).filter((w: any) => w.isActive !== false).map((w: any) => ({ id: w.id, name: w.name })), [warehouses]);
 
   const load = useCallback(async () => {
@@ -125,6 +131,8 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   };
 
   const edit = (key: string, field: Field, value: string) => {
+    const current = latest.current.find((row) => row.key === key);
+    if (current?.status === 'PROCESSED') { patch(key, { [field]: value, dirty: true } as Partial<Row>); return; }
     patch(key, { [field]: value, save: 'idle' } as Partial<Row>);
     schedule(key);
   };
@@ -153,7 +161,7 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
         const value = raw.trim();
         if (field === 'date') target.date = parseDate(value);
         else if (field === 'warehouseId') { const found = warehouseOptions.find((w) => normalize(w.name) === normalize(value)); if (found) target.warehouseId = found.id; else if (value) unmatched += 1; }
-        else if (field === 'productId') { const found = products.find((p) => normalize(p.name) === normalize(value)); if (found) target.productId = found.id; else if (value) unmatched += 1; }
+        else if (field === 'productId') { const found = products.find((p) => normalize(p.name) === normalize(value) || normalize(p.plain || '') === normalize(value)); if (found) target.productId = found.id; else if (value) unmatched += 1; }
         else if (field === 'quantity') target.quantity = value.replace(/,/g, '');
         else (target as any)[field] = value;
       });
@@ -183,6 +191,24 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
     catch (error: any) { toast.error(error?.response?.data?.message || error?.message || 'No se pudo cancelar.'); }
   };
 
+  const saveCorrection = async () => {
+    if (!correcting) return false;
+    setSavingCorrection(true);
+    try {
+      await api.put('/inventory/consumption-orders/upsert', {
+        id: correcting.id, number: correcting.number, date: correcting.date || null, equipment: correcting.equipment, driverName: correcting.driverName,
+        warehouseId: correcting.warehouseId || null, productId: correcting.productId || null, quantity: correcting.quantity === '' ? null : Number(correcting.quantity),
+        description: correcting.description, editReason: correctionReason.trim(),
+      });
+      toast.success(`Orden ${correcting.number} corregida.`);
+      setCorrecting(null); setCorrectionReason('');
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'No se pudo guardar la corrección.');
+    } finally { setSavingCorrection(false); }
+    return false;
+  };
+
   const readyToProcess = rows.filter((row) => row.id && row.status === 'PENDING' && row.save === 'saved' && row.warehouseId && row.productId && row.date && Number(row.quantity) > 0);
   const processReady = async () => {
     setProcessing(true);
@@ -205,13 +231,13 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   const input = (row: Row, field: Field, className = '') => (
     <Input
       ref={(node) => { if (node) cells.current.set(`${row.key}:${field}`, node); }}
-      type={field === 'quantity' ? 'number' : 'text'}
+      type={field === 'quantity' ? 'number' : field === 'date' ? 'date' : 'text'}
       min={field === 'quantity' ? 0 : undefined}
       step={field === 'quantity' ? 'any' : undefined}
       numericKind={field === 'quantity' ? 'decimal' : undefined}
       showStepper={field === 'quantity'}
       value={row[field]}
-      disabled={row.status !== 'PENDING'}
+      disabled={row.status === 'CANCELLED'}
       inputMode={field === 'quantity' ? 'decimal' : undefined}
       onChange={(event) => edit(row.key, field, event.target.value)}
       onPaste={(event) => handlePaste(event, row.key, field)}
@@ -220,11 +246,23 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
       aria-label={field}
     />
   );
-  const select = (row: Row, field: 'warehouseId' | 'productId', options: Array<{ id: string; name: string }>) => (
+  const select = (row: Row, field: 'warehouseId' | 'productId', options: Array<{ id: string; name: string }>) => field === 'productId' ? (
+    <Combobox
+      options={options.map((option) => ({ label: option.name, value: option.id }))}
+      value={row.productId}
+      onChange={(value) => edit(row.key, 'productId', value)}
+      disabled={row.status === 'CANCELLED'}
+      placeholder="Buscar producto…"
+      searchPlaceholder="Escriba código o nombre"
+      emptyMessage="Ningún producto coincide."
+      ariaLabel="Producto"
+      className="h-9 w-full justify-between border-0 bg-transparent px-1 text-sm font-normal shadow-none"
+    />
+  ) : (
     <select
       ref={(node) => { if (node) cells.current.set(`${row.key}:${field}`, node); }}
       value={row[field]}
-      disabled={row.status !== 'PENDING'}
+      disabled={row.status === 'CANCELLED'}
       onChange={(event) => edit(row.key, field, event.target.value)}
       onKeyDown={(event) => move(event, row.key, field)}
       className="h-9 w-full border-0 bg-transparent px-1 text-sm outline-none focus:bg-primary/5 focus:ring-1 focus:ring-primary disabled:text-muted-foreground"
@@ -248,6 +286,22 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
         closeOnConfirm={false}
         onConfirm={processReady}
       />
+      <ConfirmDialog
+        open={correcting !== null}
+        onOpenChange={(open) => { if (!open && !savingCorrection) setCorrecting(null); }}
+        title="Corregir orden ya procesada"
+        description={correcting ? `La orden ${correcting.number} ya descontó inventario. Al guardar, se devuelve lo descontado a su bodega y se registra el consumo corregido con la fecha de la orden. Nada se borra.` : ''}
+        confirmLabel="Guardar corrección"
+        cancelLabel="Cancelar"
+        loading={savingCorrection}
+        disabled={correctionReason.trim().length < 3}
+        closeOnConfirm={false}
+        onConfirm={saveCorrection}
+      >
+        <label className="block text-left text-xs font-bold text-foreground">Motivo de la corrección (queda en el movimiento)
+          <Input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} maxLength={200} className="mt-1.5 h-10" autoFocus />
+        </label>
+      </ConfirmDialog>
       {results && results.failed.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs" role="alert">
           <p className="font-bold text-amber-900">{results.processed.length} procesadas; {results.failed.length} quedaron pendientes:</p>
@@ -295,13 +349,13 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
                 <td>{input(row, 'description')}</td>
                 <td className="px-2 text-xs">
                   {row.status === 'CANCELLED' ? <span className="font-semibold text-muted-foreground">Cancelada</span>
-                    : row.status === 'PROCESSED' ? <span className="flex items-center gap-1 font-semibold text-blue-700"><CheckCircle2 className="size-3.5" />Procesada</span>
+                    : row.status === 'PROCESSED' ? <span className="flex items-center gap-1 font-semibold text-blue-700"><CheckCircle2 className="size-3.5" />{row.dirty ? 'Sin guardar' : 'Procesada'}</span>
                     : row.save === 'saving' ? <Loader2 className="size-4 animate-spin text-muted-foreground" />
                     : row.save === 'error' ? <span title={row.error} className="font-semibold text-rose-600">{row.error?.slice(0, 22) || 'Error'}</span>
                     : row.id ? <span className="flex items-center gap-1 font-semibold text-emerald-700"><CheckCircle2 className="size-3.5" />Guardada</span>
                     : (row.date || row.equipment || row.driverName || row.quantity) && !row.number.trim() ? <span className="font-semibold text-amber-700">Falta N.°</span> : null}
                 </td>
-                <td className="px-1">{row.status === 'PENDING' && (row.id || row.number) ? <button type="button" title="Cancelar orden" className="text-muted-foreground hover:text-rose-600" onClick={() => void cancelRow(row)}><Ban className="size-4" /></button> : null}</td>
+                <td className="px-1">{row.status === 'PROCESSED' && row.dirty ? <button type="button" title="Guardar corrección (pide motivo)" className="text-emerald-700 hover:text-emerald-900" onClick={() => { setCorrectionReason(''); setCorrecting(row); }}><Save className="size-4" /></button> : row.status === 'PENDING' && (row.id || row.number) ? <button type="button" title="Cancelar orden" className="text-muted-foreground hover:text-rose-600" onClick={() => void cancelRow(row)}><Ban className="size-4" /></button> : null}</td>
               </tr>
             ))}
           </tbody>

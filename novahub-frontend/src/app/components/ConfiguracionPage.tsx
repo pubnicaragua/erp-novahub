@@ -174,7 +174,7 @@ export const LEGACY_SUBMODULES_FOR_PERMS = [
   { id: 'INVENTORY_ATTRIBUTES', label: 'Atributos y categorías', parent: 'INVENTORY' },
   { id: 'INVENTORY_WAREHOUSES', label: 'Almacenes', parent: 'INVENTORY' },
   { id: 'INVENTORY_TRANSFERS', label: 'Transferencias', parent: 'INVENTORY' },
-  { id: 'INVENTORY_ADJUSTMENTS', label: 'Ajustes', parent: 'INVENTORY' },
+  { id: 'INVENTORY_ADJUSTMENTS', label: 'Ajustes y órdenes de consumo', parent: 'INVENTORY' },
   { id: 'INVENTORY_MOVEMENTS', label: 'Movimientos', parent: 'INVENTORY' },
   { id: 'INVENTORY_AUDITS', label: 'Auditorías', parent: 'INVENTORY' },
   { id: 'INVENTORY_LOSSES', label: 'Pérdidas', parent: 'INVENTORY' },
