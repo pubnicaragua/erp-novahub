@@ -9,9 +9,13 @@ const { contrastRatio, getReadableForeground, validateContrastPairs } = colorCon
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const themePath = path.resolve(scriptDirectory, '../src/styles/theme.css');
 const themeCss = fs.readFileSync(themePath, 'utf8');
+const globalStylesPath = path.resolve(scriptDirectory, '../src/styles/index.css');
+const globalStyles = fs.readFileSync(globalStylesPath, 'utf8');
 const appSourcePath = path.resolve(scriptDirectory, '../src/app');
 const htmlPath = path.resolve(scriptDirectory, '../index.html');
 const appHtml = fs.readFileSync(htmlPath, 'utf8');
+const appShellSource = fs.readFileSync(path.resolve(scriptDirectory, '../src/app/App.tsx'), 'utf8');
+const hrReportSource = fs.readFileSync(path.resolve(scriptDirectory, '../src/app/components/reportes/HRReportTab.tsx'), 'utf8');
 const uiPath = (name) => path.resolve(scriptDirectory, '../src/app/components/ui', name);
 const tableUi = fs.readFileSync(uiPath('EditableDataTable.tsx'), 'utf8');
 const multiSelectUi = fs.readFileSync(uiPath('MultiSelect.tsx'), 'utf8');
@@ -28,6 +32,36 @@ function readAppSources(directory) {
 }
 
 const appSource = readAppSources(appSourcePath);
+
+const globalTextColorRule = globalStyles.match(/:where\(body\)\s*:is\(([\s\S]*?)\):not\([^{}]*\)\s*\{\s*color:\s*var\(--contrast-text\)\s*!important;\s*\}/)?.[1];
+assert.ok(globalTextColorRule, 'las utilidades de color de texto deben usar el token negro/blanco del tema');
+assert.doesNotMatch(globalStyles, /\[class~="text-(?:muted-foreground|foreground)\/(?:20|30|40|50|60)"\][^{]*\{[^}]*color:\s*color-mix\(/, 'el texto atenuado no debe recuperar grises mediante transparencia');
+assert.match(globalStyles, /:where\(body\) \[class\*="opacity-"\][^{]*:has\([\s\S]*?\)\s*:not\(\[data-pdf-document-preview="true"\] \*\)\s*\{[^}]*opacity:\s*1\s*!important;/, 'la opacidad de un contenedor no debe volver gris su texto');
+assert.match(themeCss, /select:not\(\[multiple\]\):disabled\s*\{[^}]*opacity:\s*1;/, 'los select deshabilitados deben conservar el color sólido de su texto');
+assert.doesNotMatch(globalTextColorRule, /\[class\*="text-(?:black|white)"\]/, 'el texto sobre superficies de marca debe conservar el primer plano semántico');
+assert.match(globalStyles, /:where\(body\)\s+\[class\*="text-white\/"\]:not\(\[data-pdf-document-preview="true"\] \*\)\s*\{\s*color:\s*#fff\s*!important;\s*opacity:\s*1\s*!important;/, 'el blanco translúcido en superficies oscuras debe permanecer blanco sólido');
+const globalUtilityFamilies = [
+  'text-card', 'text-popover', 'text-background', 'text-border', 'text-current', 'text-muted', 'text-foreground/',
+  'text-primary', 'text-secondary', 'text-accent', 'text-destructive', 'text-success', 'text-warning', 'text-danger', 'text-info',
+  'text-emerald', 'text-green', 'text-red', 'text-rose', 'text-amber', 'text-orange', 'text-yellow', 'text-lime', 'text-teal',
+  'text-cyan', 'text-sky', 'text-blue', 'text-indigo', 'text-violet', 'text-purple', 'text-fuchsia', 'text-pink',
+  'text-slate-', 'text-gray-', 'text-zinc-', 'text-neutral-', 'text-stone-', 'text-[#', 'text-[rgb', 'text-[hsl', 'text-[oklch',
+  'text-[var(', 'text-[color:', 'text-sidebar-foreground',
+];
+assert.ok(globalUtilityFamilies.every((family) => globalTextColorRule.includes(`[class*="${family}"]`)), 'los colores de texto usados por los módulos deben estar cubiertos por el token de contraste');
+assert.match(globalStyles, /\.recharts-tooltip-wrapper/);
+assert.match(globalStyles, /\.recharts-cartesian-axis-tick-value/);
+assert.match(globalStyles, /\.audit-workspace \[class\*="text-"\]/);
+assert.match(globalStyles, /:where\(body\) \.recharts-tooltip-wrapper :not\(svg\)[^{]*\{\s*color:\s*var\(--contrast-text\)\s*!important;/);
+assert.match(globalStyles, /:where\(body\) :is\(\.recharts-cartesian-axis-tick-value, \.recharts-polar-angle-axis-tick-value, \.recharts-text\)[^{]*\{\s*fill:\s*var\(--contrast-text\)\s*!important;/);
+const hrChartTipSource = hrReportSource.match(/const ChartTip[\s\S]*?const axisTick/)?.[0];
+assert.ok(hrChartTipSource, 'el tooltip de RH debe estar disponible para validar su tema');
+assert.match(hrChartTipSource, /bg-popover/);
+assert.match(hrChartTipSource, /text-foreground/);
+assert.doesNotMatch(hrChartTipSource, /bg-\[#18181b\]|text-white|p\.color\s*\|\|\s*p\.stroke/);
+assert.match(hrReportSource, /const axisTick = \{\s*fill: 'var\(--contrast-text\)'/);
+assert.match(appShellSource, /background:\s*'var\(--background\)'[\s\S]*color:\s*'var\(--contrast-text\)'/, 'la pantalla de recuperación debe seguir el tema claro u oscuro');
+assert.doesNotMatch(appShellSource, /#d1d5db|#9ca3af|#ff6b6b/i, 'la pantalla de recuperación no debe usar texto gris o rojo fijo');
 
 assert.match(appHtml, /localStorage\.getItem\('novahub:manager-theme'\)/, 'el modo inicial debe leer el fallback guardado de Manager antes de React');
 assert.match(appHtml, /managerTheme\.mode === 'dark'[^\n]+managerTheme\.mode === 'light'/, 'el modo inicial debe respetar dark y light del fallback guardado');
@@ -97,6 +131,11 @@ for (const [selector, themeName] of [[':root', 'claro'], ['\\.dark', 'oscuro']])
     background: tokens[background],
     minRatio,
   }))));
+}
+
+for (const token of ['foreground', 'contrast-text', 'card-foreground', 'popover-foreground', 'secondary-foreground', 'muted-foreground']) {
+  assert.equal(themeTokens.get('claro')?.[token], '#000', `${token} debe ser negro puro en modo claro`);
+  assert.equal(themeTokens.get('oscuro')?.[token], '#fff', `${token} debe ser blanco puro en modo oscuro`);
 }
 
 if (themeTokens.get('oscuro')?.primary === themeTokens.get('claro')?.primary) {

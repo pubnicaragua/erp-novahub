@@ -271,7 +271,7 @@ select.erp-filter-select,
   }
 
   [data-platform-quote-editor] > [data-slot="card-content"] > div:nth-child(3) > div > div:nth-child(3) > table > tbody > tr:not(:has(td[colspan])) > td::before {
-    color: rgb(100 116 139);
+    color: var(--contrast-text);
     font-size: .58rem;
     font-weight: 900;
     line-height: 1rem;
@@ -379,11 +379,11 @@ select.erp-filter-select,
     border-radius: .55rem;
     background: #fff !important;
     padding: .4rem .55rem !important;
-    color: #0f172a;
+    color: #000;
   }
 
   [data-platform-quote-editor] table > tbody > tr:not(:has(td[colspan])) input::placeholder {
-    color: rgb(100 116 139 / 0.82);
+    color: var(--contrast-text);
     opacity: 1;
   }
 
@@ -501,7 +501,7 @@ select.erp-filter-select,
   }
 
   [data-quote-table] > div > div:nth-child(3) > table > tbody > tr:not(:has(td[colspan])) > td::before {
-    color: rgb(100 116 139);
+    color: var(--contrast-text);
     font-size: .58rem;
     font-weight: 900;
     line-height: 1rem;
@@ -1081,42 +1081,11 @@ th .column-filter-menu .column-filter-icon,
 }
 
 
-/*
- * Readability baseline for every ERP module.
- * Low-opacity muted utilities remain part of the visual hierarchy, but no
- * longer make labels, details or empty-state copy disappear in either theme.
- */
-[class~="text-muted-foreground/20"] {
-  color: color-mix(in oklch, var(--foreground) 68%, transparent) !important;
-}
-
-[class~="text-muted-foreground/30"] {
-  color: color-mix(in oklch, var(--foreground) 72%, transparent) !important;
-}
-
-[class~="text-muted-foreground/40"] {
-  color: color-mix(in oklch, var(--foreground) 76%, transparent) !important;
-}
-
-[class~="text-muted-foreground/50"] {
-  color: color-mix(in oklch, var(--foreground) 80%, transparent) !important;
-}
-[class~="text-muted-foreground/60"] {
-  color: color-mix(in oklch, var(--foreground) 84%, transparent) !important;
-}
-
-[class~="text-foreground/20"],
-[class~="text-foreground/30"],
-[class~="text-foreground/40"],
-[class~="text-foreground/50"] {
-  color: color-mix(in oklch, var(--foreground) 80%, transparent) !important;
-}
-
 /* Sonner gives descriptions a fixed gray color by default. Keep the
    existing neutral toast surface while strengthening the description color
    so floating notifications remain readable in both themes. */
 .erp-toaster [data-sonner-toast][data-styled='true'] [data-description] {
-  color: color-mix(in oklch, currentColor 82%, transparent) !important;
+  color: var(--contrast-text) !important;
   opacity: 1 !important;
 }
 
@@ -1218,7 +1187,7 @@ th .column-filter-menu .column-filter-icon,
 
 .topbar-notifications-panel .topbar-notifications-meta,
 .topbar-notifications-panel .topbar-notifications-action {
-  color: color-mix(in oklch, var(--popover-foreground) 70%, transparent);
+  color: var(--contrast-text);
 }
 
 .topbar-notifications-panel .topbar-notifications-action:hover {
@@ -1241,15 +1210,15 @@ th .column-filter-menu .column-filter-icon,
 
 .topbar-notifications-panel .topbar-notification-detail,
 .topbar-notifications-panel .topbar-notifications-empty {
-  color: color-mix(in oklch, var(--popover-foreground) 78%, transparent);
+  color: var(--contrast-text);
 }
 
 .notifications-table .notification-table-detail {
-  color: color-mix(in oklch, var(--foreground) 72%, transparent);
+  color: var(--contrast-text);
 }
 
 .notifications-table .notification-table-meta {
-  color: color-mix(in oklch, var(--foreground) 64%, transparent);
+  color: var(--contrast-text);
 }
 
 /* Sales module responsive guardrails. Keep layouts within the viewport and
@@ -2238,7 +2207,7 @@ th .column-filter-menu .column-filter-icon,
 
   .sales-line-product-header > span:nth-child(2),
   .sales-line-product-header > span:nth-child(3) {
-    color: hsl(var(--muted-foreground) / 0.82);
+    color: var(--contrast-text);
   }
 
   .sales-line-product-header.sales-line-product-header--two-columns {
@@ -2391,7 +2360,7 @@ th .column-filter-menu .column-filter-icon,
 
   .sales-item-row > div::before {
     display: block;
-    color: hsl(var(--muted-foreground) / 0.7);
+    color: var(--contrast-text);
     font-size: 0.625rem;
     font-weight: 900;
     line-height: 1rem;
@@ -2539,7 +2508,7 @@ th .column-filter-menu .column-filter-icon,
 
   .purchases-module .purchase-item-row > [class*="col-span-"]::before {
     display: block;
-    color: hsl(var(--muted-foreground) / 0.7);
+    color: var(--contrast-text);
     font-size: 0.625rem;
     font-weight: 900;
     line-height: 1rem;
@@ -2622,6 +2591,218 @@ th .column-filter-menu .column-filter-icon,
   .sales-line-product-fields.sales-quote-line-product-fields .sales-line-price-list > span {
     display: none;
   }
+}
+
+/* Conserva texto en negro puro en el tema claro y blanco puro en el oscuro,
+   incluso en módulos que usan clases de texto semánticas o colores utilitarios. */
+:where(body) :is(
+  [class*="text-card"],
+  [class*="text-popover"],
+  [class*="text-background"],
+  [class*="text-border"],
+  [class*="text-current"],
+  [class*="text-muted"],
+  [class*="text-foreground/"],
+  [class*="text-primary"]:not([class*="text-primary-foreground"]),
+  [class*="text-secondary"]:not([class*="text-secondary-foreground"]),
+  [class*="text-accent"]:not([class*="text-accent-foreground"]),
+  [class*="text-destructive"]:not([class*="text-destructive-foreground"]),
+  [class*="text-success"]:not([class*="text-success-foreground"]),
+  [class*="text-warning"]:not([class*="text-warning-foreground"]),
+  [class*="text-danger"],
+  [class*="text-info"]:not([class*="text-info-foreground"]),
+  [class*="text-emerald"],
+  [class*="text-green"],
+  [class*="text-red"],
+  [class*="text-rose"],
+  [class*="text-amber"],
+  [class*="text-orange"],
+  [class*="text-yellow"],
+  [class*="text-lime"],
+  [class*="text-teal"],
+  [class*="text-cyan"],
+  [class*="text-sky"],
+  [class*="text-blue"],
+  [class*="text-indigo"],
+  [class*="text-violet"],
+  [class*="text-purple"],
+  [class*="text-fuchsia"],
+  [class*="text-pink"],
+  [class*="text-slate-"],
+  [class*="text-gray-"],
+  [class*="text-zinc-"],
+  [class*="text-neutral-"],
+  [class*="text-stone-"],
+  [class*="text-[#"],
+  [class*="text-[rgb"],
+  [class*="text-[hsl"],
+  [class*="text-[oklch"],
+  [class*="text-[var("],
+  [class*="text-[color:"],
+  [class*="text-sidebar-foreground"]
+):not([data-pdf-document-preview="true"] *) {
+  color: var(--contrast-text) !important;
+}
+
+/* Los estados con opacity-* no deben atenuar texto visible. Las transiciones
+   opacity-0 se conservan para contenido que aparece al interactuar. */
+:where(body) [class*="opacity-"]:not([class*="opacity-0"]):has(
+  p, span, a, button, label, small, strong, em, b, i, li, dt, dd, th, td,
+  time, summary, blockquote, caption, legend, h1, h2, h3, h4, h5, h6,
+  input, textarea, select
+):not([data-pdf-document-preview="true"] *) {
+  opacity: 1 !important;
+}
+
+:where(body) [class*="text-primary-foreground/"]:not([data-pdf-document-preview="true"] *) {
+  color: var(--primary-foreground) !important;
+}
+
+:where(body) [class*="text-accent-foreground/"]:not([data-pdf-document-preview="true"] *) {
+  color: var(--accent-foreground) !important;
+}
+
+:where(body) [class*="text-white/"]:not([data-pdf-document-preview="true"] *) {
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+:where(body) [class*="bg-slate-950"][class*="text-slate-"] {
+  color: #fff !important;
+}
+
+:where(body) [role="dialog"][class*="bg-slate-950"] [class*="text-slate-"] {
+  color: #fff !important;
+}
+
+:where(body) [class*="placeholder:text-"]:not([data-pdf-document-preview="true"] *)::placeholder {
+  color: var(--contrast-text) !important;
+  opacity: 1 !important;
+}
+
+:where(body) :is(.recharts-tooltip-wrapper, .recharts-legend-item-text):not([data-pdf-document-preview="true"] *),
+:where(body) .recharts-tooltip-wrapper :not(svg):not([data-pdf-document-preview="true"] *) {
+  color: var(--contrast-text) !important;
+}
+
+:where(body) :is(.recharts-cartesian-axis-tick-value, .recharts-polar-angle-axis-tick-value, .recharts-text):not([data-pdf-document-preview="true"] *) {
+  fill: var(--contrast-text) !important;
+  color: var(--contrast-text) !important;
+}
+
+/* El editor PDF usa paneles oscuros fijos en cualquier tema. Mantén sus
+   controles en blanco puro y conserva los colores configurables de la hoja. */
+[data-testid="pdf-template-canvas-editor"] {
+  color: #fff;
+}
+
+[data-pdf-document-preview="true"] {
+  color: #000;
+}
+
+/* Recharts comparte contraste, guías y tooltips en todos los módulos. */
+:where(body) .recharts-cartesian-grid line:not([data-pdf-document-preview="true"] *) {
+  stroke: var(--border) !important;
+  opacity: 0.72;
+}
+
+:where(body) :is(.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line):not([data-pdf-document-preview="true"] *) {
+  stroke: var(--border) !important;
+}
+
+:where(body) :is(.recharts-cartesian-axis-tick-value, .recharts-polar-angle-axis-tick-value):not([data-pdf-document-preview="true"] *) {
+  fill: var(--contrast-text) !important;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+:where(body) .recharts-tooltip-wrapper:not([data-pdf-document-preview="true"] *) {
+  z-index: 30 !important;
+}
+
+:where(body) :is(.recharts-tooltip-wrapper .recharts-default-tooltip, .recharts-tooltip-wrapper > div):not([data-pdf-document-preview="true"] *) {
+  background: var(--popover) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.75rem !important;
+  color: var(--contrast-text) !important;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--contrast-text) 16%, transparent) !important;
+}
+
+:where(body) .recharts-curve.recharts-tooltip-cursor:not([data-pdf-document-preview="true"] *) {
+  stroke: color-mix(in srgb, var(--contrast-text) 38%, var(--border)) !important;
+  stroke-width: 1.5px;
+}
+
+:where(body) .recharts-rectangle.recharts-tooltip-cursor:not([data-pdf-document-preview="true"] *) {
+  fill: color-mix(in srgb, var(--primary) 10%, transparent) !important;
+}
+
+:where(body) .recharts-bar-rectangle path,
+:where(body) .recharts-sector {
+  transition: filter 140ms ease, opacity 140ms ease;
+}
+
+:where(body) .recharts-bar-rectangle:hover path,
+:where(body) .recharts-sector:hover {
+  filter: brightness(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(body) .recharts-bar-rectangle path,
+  :where(body) .recharts-sector {
+    transition: none;
+  }
+}
+
+[data-testid="pdf-template-canvas-editor"] :is(
+  [class*="text-slate-"],
+  [class*="text-gray-"],
+  [class*="text-zinc-"],
+  [class*="text-neutral-"],
+  [class*="text-stone-"],
+  [class*="text-emerald-"],
+  [class*="text-amber-"],
+  [class*="text-rose-"]
+):not([data-pdf-document-preview="true"] *) {
+  color: #fff !important;
+}
+
+[data-testid="pdf-template-canvas-editor"] [class*="placeholder:text-"]:not([data-pdf-document-preview="true"] *)::placeholder {
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+.audit-workspace [class*="text-"]:not([class*="text-white"]) {
+  color: var(--contrast-text) !important;
+}
+
+.audit-workspace [class*="text-white/"] {
+  color: #fff !important;
+}
+
+.dark .audit-workspace {
+  background-color: var(--background) !important;
+  color: var(--contrast-text);
+}
+
+.dark .audit-workspace :is(
+  [class*="bg-white"],
+  [class*="bg-[#2"],
+  [class*="bg-[#3"],
+  [class*="bg-[#4"],
+  [class*="bg-[#5"],
+  [class*="bg-[#6"],
+  [class*="bg-[#7"],
+  [class*="bg-[#8"],
+  [class*="bg-[#9"],
+  [class*="bg-[#a"],
+  [class*="bg-[#b"],
+  [class*="bg-[#c"],
+  [class*="bg-[#d"],
+  [class*="bg-[#e"],
+  [class*="bg-[#f"]
+) {
+  background-color: var(--card) !important;
 }
 
 @media (max-width: 639px) {
@@ -2883,7 +3064,7 @@ main.module-notificaciones:has([data-message-scroll-layout="contained"]) {
     content: attr(data-label);
     min-width: 0;
     text-align: left !important;
-    color: hsl(var(--muted-foreground) / 0.75);
+    color: var(--contrast-text);
     font-size: 0.625rem;
     font-weight: 900;
     line-height: 1rem;
@@ -3106,7 +3287,7 @@ main.module-notificaciones:has([data-message-scroll-layout="contained"]) {
 }
 
 .accounting-module-content [data-account-order-dragging="true"] [draggable="true"] {
-  color: hsl(var(--primary));
+  color: var(--contrast-text);
   background-color: hsl(var(--primary) / 0.16);
   cursor: grabbing;
 }
@@ -3258,7 +3439,7 @@ main.module-notificaciones:has([data-message-scroll-layout="contained"]) {
     content: attr(data-label);
     min-width: 0;
     text-align: left !important;
-    color: hsl(var(--muted-foreground) / 0.75);
+    color: var(--contrast-text);
     font-size: 0.625rem;
     font-weight: 900;
     line-height: 1rem;

@@ -3,20 +3,20 @@
 :root {
   --font-size: 16px;
   --background: #f8fafc;
-  --foreground: oklch(0.145 0 0);
+  --foreground: #000;
   --contrast-text: #000;
   --card: #ffffff;
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: var(--contrast-text);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover-foreground: var(--contrast-text);
   --primary: #01422c;
   --primary-foreground: #ffffff;
   --secondary: oklch(0.95 0.0058 264.53);
-  --secondary-foreground: #030213;
+  --secondary-foreground: var(--contrast-text);
   --muted: #ececf0;
-  --muted-foreground: #717182;
+  --muted-foreground: var(--contrast-text);
   --accent: #74c044;
-  --accent-foreground: #01422c;
+  --accent-foreground: #000;
   --destructive: #d4183d;
   --destructive-foreground: #ffffff;
   /* Semantic aliases intentionally derive from the configured brand tokens.
@@ -60,20 +60,20 @@
 
 .dark {
   --background: oklch(0.205 0.005 155);
-  --foreground: oklch(0.985 0 0);
+  --foreground: #fff;
   --contrast-text: #fff;
   --card: oklch(0.245 0.005 155);
-  --card-foreground: oklch(0.985 0 0);
+  --card-foreground: var(--contrast-text);
   --popover: oklch(0.235 0.005 155);
-  --popover-foreground: oklch(0.985 0 0);
+  --popover-foreground: var(--contrast-text);
   --primary: #1a9e71;
   --primary-foreground: #000000;
   --secondary: oklch(0.31 0.005 155);
-  --secondary-foreground: oklch(0.985 0 0);
+  --secondary-foreground: var(--contrast-text);
   --muted: oklch(0.28 0.005 155);
-  --muted-foreground: oklch(0.72 0.005 155);
+  --muted-foreground: var(--contrast-text);
   --accent: #74c044;
-  --accent-foreground: #01422c;
+  --accent-foreground: #000;
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.35 0.005 155);
@@ -263,7 +263,7 @@ html[data-theme-transition="active"]::view-transition-new(root) {
 
   select:not([multiple]):disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 1;
   }
 
   select option,
