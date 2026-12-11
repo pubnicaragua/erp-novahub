@@ -1091,11 +1091,12 @@ export function CreditosProveedorView({ data, loading, onRefresh, supplierCatalo
                         disabled={!canMutate}
                         type="number" 
                         min="0" 
+                        showStepper
                         step={itemAllowsFractions(item) ? 'any' : '1'}
                         numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantity === 0 ? '' : item.quantity} 
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)} 
-                        className="h-8 text-xs text-right" 
+                        className="h-8 pr-9 text-xs text-right"
                         placeholder="0" 
                       />
                     </div>

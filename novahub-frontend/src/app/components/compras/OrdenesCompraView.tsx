@@ -72,6 +72,7 @@ import { fetchAllReportPages } from '../../hooks/useTenantQuery';
 import { firstReadable } from '../../utils/displayText';
 import { DEFAULT_EXCHANGE_RATE } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
+import { normalizePurchaseOrderQuantity } from '../../utils/purchaseOrderQuantity';
 
 interface Props {
   data: PurchaseOrder[];
@@ -450,7 +451,7 @@ function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollaps
           <ImportPreviewField label="Descripción *" className="sm:col-span-2"><Input value={row.description} onChange={(event) => onRowUpdate(index, 'description', event.target.value)} className={`${importPreviewFieldClass} ${!row.description ? 'border-red-500' : ''}`} disabled={importing} /></ImportPreviewField>
           <ImportPreviewField label="Notas"><div><Input value={row.commercialNoteSnapshot || ''} maxLength={100} onChange={(event) => onRowUpdate(index, 'commercialNoteSnapshot', event.target.value)} className={importPreviewFieldClass} disabled={importing} /><p className="mt-1 text-[10px] text-muted-foreground">{Array.from(row.commercialNoteSnapshot || '').length}/100</p></div></ImportPreviewField>
           <ImportPreviewField label="Categoría" className="sm:col-span-2"><div className="flex min-w-0 items-center gap-1"><Combobox options={categoryComboboxOptions} value={categoryValue === '__none__' ? '' : String(categoryValue)} onChange={(value) => onCategoryChange(index, value, categoryComboboxOptions.find((option) => option.value === value)?.label)} placeholder={row.category ? `No existe: ${row.category}` : 'Seleccionar categoría *'} searchPlaceholder="Buscar categoría..." emptyMessage="No se encontró la categoría" maxVisibleOptions={100} ariaLabel={`Categoría de ${row.sku || `fila ${index + 1}`}`} className={`${importPreviewFieldClass} min-w-0 flex-1 ${row._hasError ? 'border-red-500' : matchingCategory ? '' : 'border-amber-500/70 text-amber-700'}`} contentClassName="z-[80] w-[min(24rem,calc(100vw-2rem))]" disabled={importing} /><Button type="button" variant="outline" size="sm" className="size-9 shrink-0 rounded-lg border-amber-500/50 p-0 text-amber-600" title="Crear esta categoría" aria-label="Crear esta categoría" onClick={() => openCategoryDialog(index, row.category || '')} disabled={importing}><Plus className="size-3.5" /></Button></div></ImportPreviewField>
-          <ImportPreviewField label="Cantidad"><Input type="number" min={0} step={importRowAllowsFractions(row) ? 'any' : '1'} numericKind={importRowAllowsFractions(row) ? 'decimal' : 'integer'} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
+          <ImportPreviewField label="Cantidad"><Input type="number" min={1} showStepper stepperWrapperClassName="w-full" step={importRowAllowsFractions(row) ? 'any' : '1'} numericKind={importRowAllowsFractions(row) ? 'decimal' : 'integer'} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value === '' ? '' : String(normalizePurchaseOrderQuantity(event.target.value, importRowAllowsFractions(row))))} onBlur={(event) => onRowUpdate(index, 'quantity', String(normalizePurchaseOrderQuantity(event.target.value, importRowAllowsFractions(row))))} className={`${importPreviewFieldClass} pr-9 text-right`} disabled={importing} /></ImportPreviewField>
           <ImportPreviewField label={`Costo unitario de compra (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(row.unitPrice)} onChange={(event) => onRowUpdate(index, 'unitPrice', normalizePurchaseDecimalInput(event.target.value))} className={`${importPreviewFieldClass} text-right`} disabled={importing} currencyPrecision /></ImportPreviewField>
           <ImportPreviewField label="Tipo IVA"><select value={taxValue} onChange={(event) => onRowUpdate(index, 'taxType', event.target.value)} className={importPreviewFieldClass} disabled={importing}><option value="">Seleccionar IVA</option>{taxOptions.filter((option) => option.isActive !== false).map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></ImportPreviewField>
           <ImportPreviewField label={`Base IVA (${currencySymbol})`}><Input type="text" inputMode="decimal" value={formatInputNumber(isTaxExempt(taxValue) ? 0 : tax.taxBase)} readOnly className={`${importPreviewFieldClass} bg-muted/35 text-right text-muted-foreground`} currencyPrecision /></ImportPreviewField>
@@ -639,7 +640,7 @@ function PurchaseImportPreview({ rows, products = [], fileName, isSidebarCollaps
                     {row._errorMessage?.includes('Categoría') && <p className="mt-1 text-[10px] font-semibold text-red-500">Selecciona una categoría o créala con +</p>}
                   </TableCell>
                   <TableCell className="p-1 text-right text-xs font-black text-primary">{row.currentStock ?? '—'}</TableCell>
-                  <TableCell className="p-1"><Input type="number" min={0} step={importRowAllowsFractions(row) ? 'any' : '1'} numericKind={importRowAllowsFractions(row) ? 'decimal' : 'integer'} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value)} className="h-8 border-2 border-border bg-background text-right text-xs shadow-sm" /></TableCell>
+                  <TableCell className="p-1"><Input type="number" min={1} showStepper stepperWrapperClassName="w-full" step={importRowAllowsFractions(row) ? 'any' : '1'} numericKind={importRowAllowsFractions(row) ? 'decimal' : 'integer'} value={row.quantity} onChange={(event) => onRowUpdate(index, 'quantity', event.target.value === '' ? '' : String(normalizePurchaseOrderQuantity(event.target.value, importRowAllowsFractions(row))))} onBlur={(event) => onRowUpdate(index, 'quantity', String(normalizePurchaseOrderQuantity(event.target.value, importRowAllowsFractions(row))))} className="h-8 border-2 border-border bg-background pr-9 text-right text-xs shadow-sm" /></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(row.unitPrice)} onChange={(event) => onRowUpdate(index, 'unitPrice', normalizePurchaseDecimalInput(event.target.value))} className="h-8 border-2 border-primary/30 bg-background text-right text-xs shadow-sm" currencyPrecision /></TableCell>
                   <TableCell className="p-1"><select value={taxValue} onChange={(event) => onRowUpdate(index, 'taxType', event.target.value)} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Seleccionar IVA</option>{taxValue && !taxOptionExists && <option value={taxValue}>{taxValue}</option>}{taxOptions.filter((option) => option.isActive !== false).map((option) => <option key={option.code} value={option.code}>{option.name} ({option.rate}%)</option>)}</select></TableCell>
                   <TableCell className="p-1"><Input type="text" inputMode="decimal" value={formatInputNumber(isTaxExempt(taxValue) ? 0 : tax.taxBase)} readOnly aria-readonly="true" tabIndex={-1} className="h-8 border-2 border-border/70 bg-muted/35 text-right text-xs text-muted-foreground shadow-sm" currencyPrecision /></TableCell>
@@ -1280,8 +1281,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
         match && forceManualSku && row.similarityResolution !== 'CREATE_NEW' ? 'Este SKU ya está usado; escribe otro SKU para crear un producto nuevo' : '',
         !String(row.description || '').trim() && !linkedProduct ? 'Descripción requerida para SKU no encontrado' : '',
         !categoryName ? 'Categoría requerida' : !resolvedCategoryId && !canCreateCategoryOnImport ? 'Categoría no encontrada; selecciona una existente o créala' : '',
-        !Number.isFinite(quantity) || quantity <= 0 ? 'Cantidad debe ser mayor que cero' : '',
-        Number.isFinite(quantity) && !Number.isInteger(quantity) ? 'Cantidad debe ser un número entero' : '',
+        !Number.isFinite(quantity) || quantity < 1 ? 'Cantidad debe ser al menos uno' : '',
+        Number.isFinite(quantity) && !purchaseItemAllowsFractions(row) && !Number.isInteger(quantity) ? 'Cantidad debe ser un número entero' : '',
         !Number.isFinite(unitPrice) || unitPrice < 0 ? 'Costo unitario de compra inválido' : '',
         hasInvalidImportNumber(row.taxBase) || hasInvalidImportNumber(row.taxRate) || hasInvalidImportNumber(row.taxAmount) ? 'Los valores de IVA deben ser numéricos' : '',
         hasInvalidImportNumber(row.withholdingBase) || hasInvalidImportNumber(row.withholdingRate) || hasInvalidImportNumber(row.withholdingTotal) ? 'Los valores de retención deben ser numéricos' : '',
@@ -2545,7 +2546,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
     }
 
     const normalizedItems = (localDoc.items || []).map((it: any) => {
-      const quantity = Math.max(0, Math.trunc(Number(it.quantity || 0)));
+      const quantity = normalizePurchaseOrderQuantity(it.quantity, purchaseItemAllowsFractions(it));
       const unitPrice = Math.max(0, Number(it.unitPrice || 0));
       const taxType = it.taxType || 'GRAVADO';
       const tax = calcItemTax({ ...it, quantity, unitPrice, taxType });
@@ -2594,7 +2595,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       items: normalizedItems.map((it: any) => ({
         ...it,
         description: it.description || it.name || '',
-        quantity: Math.trunc(Number(it.quantity || 0)),
+        quantity: normalizePurchaseOrderQuantity(it.quantity, purchaseItemAllowsFractions(it)),
         unitPrice: Number(it.unitPrice || 0),
         taxType: it.taxType || 'GRAVADO',
         taxRate: Number(it.taxRate || 0),
@@ -2685,7 +2686,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       if (!prev) return prev;
       const newItems = [...(prev.items || [])];
       const nextValue = field === 'quantity' && value !== ''
-        ? Math.max(0, Math.trunc(Number(value) || 0))
+        ? normalizePurchaseOrderQuantity(value, purchaseItemAllowsFractions(currentItem))
         : value;
       newItems[idx] = { ...newItems[idx], [field]: nextValue };
 
@@ -2754,7 +2755,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
       ?? (selected.quantity ?? 0);
     const rawTaxRate = Number(selected.taxRate);
     const taxRate = rawTaxRate > 0 && rawTaxRate <= 1 ? rawTaxRate * 100 : Number.isFinite(rawTaxRate) && rawTaxRate >= 0 ? rawTaxRate : 15;
-    const quantity = Math.max(0, Math.trunc(Number(currentItem.quantity || 1)));
+    const quantity = normalizePurchaseOrderQuantity(currentItem.quantity, purchaseItemAllowsFractions(currentItem));
     const lineTotal = Number((quantity * purchasePrice).toFixed(getCurrencyDecimalPlaces()));
     const taxType = selected.taxType || (taxRate > 0 ? 'GRAVADO' : 'EXENTO');
     const taxBase = isTaxExempt(taxType) ? 0 : lineTotal;
@@ -3339,14 +3340,17 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                         data-testid="purchase-order-item-quantity"
                         disabled={!canEditOrderItems}
                         type="number"
-                        min="0"
+                        min="1"
+                        showStepper
+                        stepperWrapperClassName="w-full"
                         step={purchaseItemAllowsFractions(item) ? 'any' : '1'}
                         numericKind={purchaseItemAllowsFractions(item) ? 'decimal' : 'integer'}
                         inputMode={purchaseItemAllowsFractions(item) ? 'decimal' : 'numeric'}
                         value={item.quantity ?? ''}
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
-                        className="h-8 text-xs text-right"
-                        placeholder="0"
+                        onBlur={(e) => handleItemChange(idx, 'quantity', normalizePurchaseOrderQuantity(e.target.value, purchaseItemAllowsFractions(item)))}
+                        className="h-8 pr-9 text-xs text-right"
+                        placeholder="1"
                       />
                     </div>
                     <div className="col-span-1 min-w-0 xl:col-span-2">

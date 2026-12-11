@@ -28,6 +28,7 @@
   --info: var(--primary);
   --info-foreground: var(--primary-foreground);
   --border: rgba(0, 0, 0, 0.1);
+  --input-border: color-mix(in srgb, var(--foreground) 45%, var(--background));
   --input: transparent;
   --input-background: #f3f3f5;
   --switch-background: #cbced4;
@@ -77,6 +78,7 @@
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.35 0.005 155);
+  --input-border: color-mix(in srgb, var(--foreground) 45%, var(--background));
   --input: oklch(0.31 0.005 155);
   --ring: var(--primary);
   --font-weight-medium: 500;

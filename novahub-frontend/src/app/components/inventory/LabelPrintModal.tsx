@@ -250,9 +250,10 @@ export function LabelPrintModal({ open, onClose, products, companyName = 'Nova H
                         type="number"
                         min={1}
                         max={100}
+                        showStepper
                         value={config?.quantity || 1}
                         onChange={(e) => updateConfig(product.id, { quantity: Math.max(1, Number(e.target.value) || 1) })}
-                        className="h-7 w-14 text-center text-xs"
+                        className="h-7 w-20 pr-9 text-center text-xs"
                       />
                       <button
                         type="button"

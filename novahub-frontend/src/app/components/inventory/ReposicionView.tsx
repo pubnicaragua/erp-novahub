@@ -306,7 +306,7 @@ export function ReposicionView({ warehouses }: Props) {
                       <TableCell className="tabular-nums">{number(row.reorderPoint)}</TableCell>
                       <TableCell>
                         {row.suggestedQty > 0 && canCreateOrders && selected[row.key] !== undefined ? (
-                          <Input type="number" min={1} value={selected[row.key]} aria-label={`Cantidad a pedir de ${row.productName}`} className="h-8 w-24 tabular-nums"
+                          <Input type="number" min={1} showStepper stepperWrapperClassName="w-24" value={selected[row.key]} aria-label={`Cantidad a pedir de ${row.productName}`} className="h-8 w-24 pr-9 tabular-nums"
                             onChange={(event) => setSelected((current) => ({ ...current, [row.key]: Math.max(1, Number(event.target.value) || 1) }))} />
                         ) : (
                           <span className="font-black tabular-nums">{row.suggestedQty > 0 ? number(row.suggestedQty) : '—'}</span>

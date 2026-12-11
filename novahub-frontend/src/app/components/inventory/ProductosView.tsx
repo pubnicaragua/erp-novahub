@@ -3053,10 +3053,11 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
           <Input
             type="number"
             min={0}
+            showStepper
             value={product.minStock ?? 0}
             onChange={(e) => handleUpdateField(product.id, 'minStock', Math.max(0, Number(e.target.value) || 0))}
             onKeyDown={(e) => handleKeyDown(e, product.id)}
-            className="h-8 min-w-0 w-full text-right text-xs"
+            className="h-8 min-w-0 w-full pr-9 text-right text-xs"
             disabled={isSaving}
           />
         </TableCell>}
@@ -3064,11 +3065,12 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
           <Input
             type="number"
             min={0}
+            showStepper
             value={product.maxStock ?? 0}
             onFocus={(e) => e.target.select()}
             onChange={(e) => handleUpdateField(product.id, 'maxStock', Math.max(0, Number(e.target.value) || 0))}
             onKeyDown={(e) => handleKeyDown(e, product.id)}
-            className="h-8 min-w-0 w-full text-right text-xs"
+            className="h-8 min-w-0 w-full pr-9 text-right text-xs"
             disabled={isSaving}
           />
         </TableCell>}
@@ -5634,6 +5636,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                                 <Input
                                   type="number"
                                   min={0}
+                                  showStepper
                                   value={row.initialStock ?? ''}
                                   onChange={(e) => handleImportRowUpdate(i, 'initialStock', Number(e.target.value) || 0)}
                                   aria-label="Stock inicial"
@@ -5642,7 +5645,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                                 />
                               </TableCell>
                               <TableCell className="p-1">
-                                <Input type="number" min={0} value={row.minStock} onChange={(e) => handleImportRowUpdate(i, 'minStock', Number(e.target.value) || 0)} className="h-8 text-xs text-right" />
+                              <Input type="number" min={0} showStepper value={row.minStock} onChange={(e) => handleImportRowUpdate(i, 'minStock', Number(e.target.value) || 0)} className="h-8 pr-9 text-xs text-right" />
                               </TableCell>
                               <TableCell className="p-1 text-center">
                                 {!row.warehouse || importWarehouseByName.has(String(row.warehouse || '').trim().toLowerCase()) ? (
@@ -5842,7 +5845,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                     {item.isVariable ? (
                       <Badge variant="outline" className="shrink-0 text-[9px]">{item.quantity} uds. · variantes</Badge>
                     ) : (
-                      <Input type="number" min={1} className="h-8 w-16 shrink-0 text-right text-xs tabular-nums" value={item.quantity} onChange={(event) => updateSolicitudQuantity(item.productId, Number(event.target.value))} disabled={solicitudCreating} aria-label={`Cantidad de ${item.productName}`} />
+                      <Input type="number" min={1} showStepper stepperWrapperClassName="w-20 shrink-0" className="h-8 w-20 shrink-0 pr-9 text-right text-xs tabular-nums" value={item.quantity} onChange={(event) => updateSolicitudQuantity(item.productId, Number(event.target.value))} disabled={solicitudCreating} aria-label={`Cantidad de ${item.productName}`} />
                     )}
                     <button type="button" className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => removeSolicitudProduct(item.productId)} disabled={solicitudCreating} aria-label={`Quitar ${item.productName} de la solicitud`} title="Quitar de la solicitud">
                       <X className="size-3.5" />
@@ -6024,7 +6027,9 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                                             <Input
                                               type="number"
                                               min={0}
-                                              className="h-7 w-16 shrink-0 text-right text-[10px] tabular-nums"
+                                              showStepper
+                                              stepperWrapperClassName="w-20 shrink-0"
+                                              className="h-7 w-20 shrink-0 pr-9 text-right text-[10px] tabular-nums"
                                               value={selectedItem.variantQuantities?.[variant.id] || ''}
                                               onChange={(event) => updateSolicitudVariantQuantity(product.id, variant.id, Number(event.target.value))}
                                               disabled={solicitudCreating}
@@ -6046,7 +6051,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                                       {selectedItem.quantity} uds.
                                     </span>
                                   ) : (
-                                    <Input type="number" min={1} className="ml-auto h-8 w-full max-w-[6rem] text-right text-xs" value={isSelected ? selectedItem.quantity : ''} onChange={(event) => updateSolicitudQuantity(product.id, Number(event.target.value))} disabled={!isSelected || solicitudCreating} placeholder="—" aria-label={`Cantidad total a solicitar de ${product.name}`} />
+                                    <Input type="number" min={1} showStepper stepperWrapperClassName="ml-auto w-full max-w-[6rem]" className="ml-auto h-8 w-full max-w-[6rem] pr-9 text-right text-xs" value={isSelected ? selectedItem.quantity : ''} onChange={(event) => updateSolicitudQuantity(product.id, Number(event.target.value))} disabled={!isSelected || solicitudCreating} placeholder="—" aria-label={`Cantidad total a solicitar de ${product.name}`} />
                                   )}
                                 </TableCell>
                               </TableRow>
@@ -6083,7 +6088,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                             {!isSelected || !selectedItem.isVariable ? (
                               <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/40 pt-3">
                                 <label htmlFor={`solicitud-quantity-${product.id}`} className="min-w-0 text-xs font-bold">Cantidad total a solicitar</label>
-                                <Input id={`solicitud-quantity-${product.id}`} type="number" min={1} className="h-9 w-24 shrink-0 text-right text-xs" value={isSelected ? selectedItem.quantity : ''} onChange={(event) => updateSolicitudQuantity(product.id, Number(event.target.value))} disabled={!isSelected || solicitudCreating} placeholder="—" aria-label={`Cantidad total a solicitar de ${product.name}`} />
+                                <Input id={`solicitud-quantity-${product.id}`} type="number" min={1} showStepper stepperWrapperClassName="w-24 shrink-0" className="h-9 w-24 shrink-0 pr-9 text-right text-xs" value={isSelected ? selectedItem.quantity : ''} onChange={(event) => updateSolicitudQuantity(product.id, Number(event.target.value))} disabled={!isSelected || solicitudCreating} placeholder="—" aria-label={`Cantidad total a solicitar de ${product.name}`} />
                               </div>
                             ) : null}
                             {isSelected && selectedItem?.isVariable && selectedItem.variants?.length ? (
@@ -6098,7 +6103,9 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                                     <Input
                                       type="number"
                                       min={0}
-                                      className="h-8 w-20 shrink-0 text-right text-xs tabular-nums"
+                                      showStepper
+                                      stepperWrapperClassName="w-24 shrink-0"
+                                      className="h-8 w-24 shrink-0 pr-9 text-right text-xs tabular-nums"
                                       value={selectedItem.variantQuantities?.[variant.id] || ''}
                                       onChange={(event) => updateSolicitudVariantQuantity(product.id, variant.id, Number(event.target.value))}
                                       disabled={solicitudCreating}

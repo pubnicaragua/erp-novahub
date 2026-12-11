@@ -1456,6 +1456,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                     <Input data-testid={`sales-order-quantity-${idx}`}
                       type="number" 
                       min="0"
+                      showStepper
                       step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
                       numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                        max={resolveItemType(item) === 'SERVICE' ? 1000000 : (products.find(x => x.id === item.productId) ? getProductStockForSalesWarehouse(products.find(x => x.id === item.productId), item.warehouseId || localDoc?.warehouseId, item.variantId) ?? 1000000 : 1000000)}

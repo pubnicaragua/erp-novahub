@@ -818,12 +818,12 @@ export function FacturasProveedorView({ data, summaryData, summaryLoading, summa
                       <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/50 mb-1">Cant.</p>
                       <Input 
                         disabled={isNew ? !canRegisterInvoice : !canEditInvoice}
-                        type="number" min="0" 
+                        type="number" min="0" showStepper
                         step={itemAllowsFractions(item) ? 'any' : '1'}
                         numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantity === 0 ? '' : item.quantity} 
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)} 
-                        className="h-8 text-xs text-right" placeholder="0" 
+                        className="h-8 pr-9 text-xs text-right" placeholder="0"
                       />
                     </div>
                     <div className="col-span-2">

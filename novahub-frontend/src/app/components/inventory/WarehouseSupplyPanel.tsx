@@ -213,7 +213,7 @@ export function WarehouseSupplyPanel() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="supply-quantity">Cantidad solicitada</Label>
-                  <Input id="supply-quantity" type="number" min="0.01" step="0.01" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+                  <Input id="supply-quantity" type="number" min="0.01" step="0.01" showStepper value={quantity} onChange={(event) => setQuantity(event.target.value)} />
                 </div>
                 <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="supply-notes">Observaciones</Label>

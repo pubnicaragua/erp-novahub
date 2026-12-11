@@ -133,7 +133,22 @@ button[data-action-busy='true']:not(:has(.animate-spin, [data-loading-indicator=
 input.border-input,
 textarea.border-input,
 select.border-input {
-  border-color: var(--border);
+  border-color: var(--input-border);
+}
+
+/* Respaldo para controles nativos antiguos que no usan el componente Input.
+   Las utilidades de cada vista pueden ajustar el borde; los controles de
+   selección conservan su apariencia propia. */
+@layer base {
+  :where(
+    input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+    textarea,
+    select
+  ) {
+    border-color: var(--input-border);
+    border-style: solid;
+    border-width: 1px;
+  }
 }
 
 /* Selectores compactos de filtros y distribución. El ancho se ajusta al
@@ -1576,7 +1591,6 @@ th .column-filter-menu .column-filter-icon,
 .sales-module textarea.border-input,
 .purchases-module input.border-input,
 .purchases-module textarea.border-input {
-  border-color: var(--border);
   background-color: var(--background);
 }
 

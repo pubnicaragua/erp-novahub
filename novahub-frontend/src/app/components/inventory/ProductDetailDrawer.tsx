@@ -1003,7 +1003,7 @@ export function ProductDetailDrawer({
                         <div className="space-y-1"><Label className="text-[10px] uppercase tracking-wider">Vencimiento</Label><Input type="date" value={lotDraft.expirationDate} onChange={(event) => setLotDraft((previous) => ({ ...previous, expirationDate: event.target.value }))} /></div>
                         <div className="space-y-1"><Label className="text-[10px] uppercase tracking-wider">Fabricación</Label><Input type="date" value={lotDraft.manufactureDate} onChange={(event) => setLotDraft((previous) => ({ ...previous, manufactureDate: event.target.value }))} /></div>
                         <div className="space-y-1"><Label className="text-[10px] uppercase tracking-wider">Bodega</Label><select value={lotDraft.warehouseId} onChange={(event) => setLotDraft((previous) => ({ ...previous, warehouseId: event.target.value }))} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="">Seleccionar</option>{warehouses.map((warehouse: any) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></div>
-                        <div className="space-y-1"><Label className="text-[10px] uppercase tracking-wider">Cantidad inicial</Label><Input type="number" min={0} value={lotDraft.quantity} onChange={(event) => setLotDraft((previous) => ({ ...previous, quantity: event.target.value }))} placeholder="0" /></div>
+                        <div className="space-y-1"><Label className="text-[10px] uppercase tracking-wider">Cantidad inicial</Label><Input type="number" min={0} showStepper value={lotDraft.quantity} onChange={(event) => setLotDraft((previous) => ({ ...previous, quantity: event.target.value }))} placeholder="0" /></div>
                       </div>
                       <div className="mt-3 flex justify-end"><Button type="button" size="sm" onClick={() => void createLotWithStock()} disabled={savingLot}>{savingLot ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Check className="mr-2 size-4" />}Registrar lote</Button></div>
                     </Card>
@@ -1068,6 +1068,7 @@ export function ProductDetailDrawer({
                                     <Input
                                       type="number"
                                       min={0}
+                                      showStepper
                                       value={draft?.minStock ?? (item.minStock != null ? String(item.minStock) : '0')}
                                       onChange={(e) => setLevelDrafts((prev) => ({ ...prev, [String(item.warehouseId)]: { minStock: e.target.value, maxStock: draft?.maxStock ?? (item.maxStock != null ? String(item.maxStock) : '0') } }))}
                                       onKeyDown={(e) => { if (e.key === 'Enter') void saveLevelMinMax(item); }}
@@ -1080,6 +1081,7 @@ export function ProductDetailDrawer({
                                     <Input
                                       type="number"
                                       min={0}
+                                      showStepper
                                       value={draft?.maxStock ?? (item.maxStock != null ? String(item.maxStock) : '0')}
                                       onChange={(e) => setLevelDrafts((prev) => ({ ...prev, [String(item.warehouseId)]: { minStock: draft?.minStock ?? (item.minStock != null ? String(item.minStock) : '0'), maxStock: e.target.value } }))}
                                       onKeyDown={(e) => { if (e.key === 'Enter') void saveLevelMinMax(item); }}

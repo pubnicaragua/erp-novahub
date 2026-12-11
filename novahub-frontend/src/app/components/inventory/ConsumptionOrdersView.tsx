@@ -203,15 +203,20 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   const savedCount = rows.filter((row) => row.id && row.status !== 'CANCELLED').length;
 
   const input = (row: Row, field: Field, className = '') => (
-    <input
+    <Input
       ref={(node) => { if (node) cells.current.set(`${row.key}:${field}`, node); }}
+      type={field === 'quantity' ? 'number' : 'text'}
+      min={field === 'quantity' ? 0 : undefined}
+      step={field === 'quantity' ? 'any' : undefined}
+      numericKind={field === 'quantity' ? 'decimal' : undefined}
+      showStepper={field === 'quantity'}
       value={row[field]}
       disabled={row.status !== 'PENDING'}
       inputMode={field === 'quantity' ? 'decimal' : undefined}
       onChange={(event) => edit(row.key, field, event.target.value)}
       onPaste={(event) => handlePaste(event, row.key, field)}
       onKeyDown={(event) => move(event, row.key, field)}
-      className={`h-9 w-full border-0 bg-transparent px-2 text-sm outline-none focus:bg-primary/5 focus:ring-1 focus:ring-primary disabled:text-muted-foreground disabled:line-through ${className}`}
+      className={`h-9 w-full border-0 bg-transparent px-2 ${field === 'quantity' ? 'pr-9' : ''} text-sm outline-none focus:bg-primary/5 focus:ring-1 focus:ring-primary disabled:text-muted-foreground disabled:line-through ${className}`}
       aria-label={field}
     />
   );

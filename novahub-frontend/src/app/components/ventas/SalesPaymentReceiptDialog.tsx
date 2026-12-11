@@ -161,7 +161,7 @@ export function SalesPaymentReceiptDialog({
         <DialogFooter className="flex-col gap-3 sm:flex-col sm:items-stretch sm:justify-start sm:space-x-0">
           <div className="w-24 space-y-1.5">
             <Label htmlFor={copiesInputId} className="text-xs">Copias</Label>
-            <Input id={copiesInputId} aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={copies} onChange={(event) => setCopies(event.target.value)} />
+            <Input id={copiesInputId} aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" showStepper inputMode="numeric" value={copies} onChange={(event) => setCopies(event.target.value)} />
           </div>
           {printError && <p role="alert" className="flex w-full items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-left text-xs text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{printError}</p>}
           {printSuccess && <p role="status" className="flex w-full items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-left text-xs text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="size-4 shrink-0" />{printSuccess}</p>}

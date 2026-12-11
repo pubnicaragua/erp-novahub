@@ -3475,7 +3475,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     </div>
                   )}
                   <div className="min-w-0 xl:col-span-1">
-                    <Input type="number" min="0" max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="0"
+                    <Input type="number" min="0" showStepper max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="0"
                       onChange={(e) => {
                         let newQty = Number(e.target.value);
                         const p = findProductForItem(item);
@@ -3969,7 +3969,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             <div className="flex w-full min-w-0 items-end justify-between gap-3 sm:w-auto sm:justify-start">
               <div className="w-24 shrink-0 space-y-1.5">
                 <Label htmlFor="invoice-ticket-copies" className="text-xs">Copias</Label>
-                <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} className="h-9" />
+                <Input id="invoice-ticket-copies" aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" showStepper inputMode="numeric" value={ticketCopies} onChange={(event) => setTicketCopies(event.target.value)} className="h-9" />
               </div>
               <Button type="button" variant="outline" onClick={() => setPaymentVoucher(null)} className="shrink-0">Cerrar</Button>
             </div>

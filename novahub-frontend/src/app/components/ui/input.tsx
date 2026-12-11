@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { cn } from "./utils";
+import { inputBaseClassName, inputStateClassName } from "./inputStyles";
 import { resolveNumberInputStep } from "../../utils/inputStep";
 import { DateField } from "./DateField";
 import { DateTimePickerField } from "./DateTimePickerField";
@@ -11,6 +12,8 @@ type InputProps = React.ComponentProps<"input"> & {
   currencyPrecision?: boolean;
   clearable?: boolean;
   numericKind?: NumericFieldKind;
+  showStepper?: boolean;
+  stepperWrapperClassName?: string;
 };
 
 type SharedDateInputProps = {
@@ -166,7 +169,7 @@ function SharedDateInput({ props, type, forwardedRef }: SharedDateInputProps) {
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, step, ...props }, ref) => {
+  ({ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, showStepper, stepperWrapperClassName, step, ...props }, ref) => {
     if (type === 'date' || type === 'datetime-local' || type === 'month') {
       return <SharedDateInput type={type} props={{ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, step, ...props }} forwardedRef={ref} />;
     }
@@ -179,6 +182,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           className={className}
           currencyPrecision={currencyPrecision}
           numericKind={numericKind ?? (props.inputMode === 'decimal' ? 'decimal' : undefined)}
+          showStepper={showStepper}
+          stepperWrapperClassName={stepperWrapperClassName}
           step={step}
           onClick={onClick}
           onWheel={onWheel}
@@ -199,9 +204,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         data-slot="input"
         step={resolveNumberInputStep(type, step, currencyPrecision)}
           className={cn(
-          "file:text-foreground placeholder:text-foreground/65 selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-border flex h-9 w-full min-w-0 rounded-md border px-3 py-1 text-sm bg-input-background transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 [color-scheme:light] dark:[color-scheme:dark]",
-          "focus-visible:border-primary focus-visible:ring-primary/50 focus-visible:ring-[3px]",
-          "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+          inputBaseClassName,
+          inputStateClassName,
           opensNativePicker && "cursor-pointer",
           className,
         )}

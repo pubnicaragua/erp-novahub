@@ -3046,7 +3046,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
 
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Cantidad</Label>
-                              <Input type="number" step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity, quantityMinimum), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg text-center text-xs font-mono" min={quantityMinimum} />
+                              <Input type="number" step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity, quantityMinimum), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg pr-9 text-center text-xs font-mono" min={quantityMinimum} showStepper />
                             </div>
 
                             <div className="min-w-0 space-y-1.5">
@@ -3336,7 +3336,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
 
             {createdTicketError && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{createdTicketError}</p>}
             {canPrintPos && createdPaymentLines.length > 0 && <div className="mt-4 flex min-w-0 flex-col gap-2 rounded-2xl border border-border/60 bg-muted/15 p-3 sm:flex-row sm:items-end">
-              <label className="w-full space-y-1 text-xs font-bold text-muted-foreground sm:w-28">Copias de ticket<Input aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" inputMode="numeric" value={createdTicketCopies} onChange={(event) => setCreatedTicketCopies(event.target.value)} /></label>
+              <label className="w-full space-y-1 text-xs font-bold text-muted-foreground sm:w-28">Copias de ticket<Input aria-label="Cantidad de tickets a imprimir" type="number" min="1" max="99" step="1" showStepper inputMode="numeric" value={createdTicketCopies} onChange={(event) => setCreatedTicketCopies(event.target.value)} /></label>
               <p className="min-w-0 flex-1 text-xs text-muted-foreground">Al imprimir, NovaHub buscará una conexión Bluetooth compatible. Si no funciona, puedes reintentar o imprimir desde PDF.</p>
             </div>}
 

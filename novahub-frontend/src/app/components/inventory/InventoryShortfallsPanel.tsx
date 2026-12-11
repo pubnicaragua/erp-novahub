@@ -233,7 +233,7 @@ export function InventoryShortfallsPanel({ active = true }: { active?: boolean }
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[10px] font-bold">Cantidad faltante</Label>
-                <Input type="number" min="0" step="any" value={form.quantity} onChange={(e) => setForm((f: any) => ({ ...f, quantity: e.target.value }))} />
+                <Input type="number" min="0" step="any" showStepper value={form.quantity} onChange={(e) => setForm((f: any) => ({ ...f, quantity: e.target.value }))} />
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] font-bold">Precio unitario (opcional)</Label>

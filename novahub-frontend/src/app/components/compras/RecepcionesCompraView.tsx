@@ -1564,6 +1564,7 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                       <Input
                         type="number"
                         min="0"
+                        showStepper
                         max={maxCreditQuantity}
                         step={allowsFractions ? 'any' : '1'}
                         numericKind={allowsFractions ? 'decimal' : 'integer'}
@@ -1576,7 +1577,7 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                             : 0;
                           setCreditQuantities((current) => ({ ...current, [item.id]: next }));
                         }}
-                        className="h-9 text-right text-xs font-black tabular-nums"
+                        className="h-9 pr-9 text-right text-xs font-black tabular-nums"
                       />
                     </div>
                   );
@@ -2005,11 +2006,12 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         disabled={!canEditCurrent}
                         type="number"
                         min="0"
+                        showStepper
                         step={itemAllowsFractions(item) ? 'any' : '1'}
                         numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantityOrdered === 0 ? '' : item.quantityOrdered}
                         onChange={(e) => handleItemChange(idx, 'quantityOrdered', e.target.value)}
-                        className="h-8 bg-muted/20 text-right text-xs"
+                        className="h-8 bg-muted/20 pr-9 text-right text-xs"
                         placeholder="0"
                       />
                     </div>
@@ -2019,11 +2021,12 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         disabled={!canChangeReceivingDetails}
                         type="number"
                         min="0"
+                        showStepper
                         step={itemAllowsFractions(item) ? 'any' : '1'}
                         numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantityReceived === 0 ? '' : item.quantityReceived}
                         onChange={(e) => handleItemChange(idx, 'quantityReceived', e.target.value)}
-                        className={cn('h-8 text-right text-xs font-bold', faltante ? 'border-amber-500/50 text-amber-500' : 'border-emerald-500/50 text-emerald-500')}
+                        className={cn('h-8 pr-9 text-right text-xs font-bold', faltante ? 'border-amber-500/50 text-amber-500' : 'border-emerald-500/50 text-emerald-500')}
                         placeholder="0"
                       />
                     </div>
@@ -2033,11 +2036,12 @@ export function RecepcionesCompraView({ data, summaryData, summaryLoading, summa
                         disabled={!canChangeReceivingDetails}
                         type="number"
                         min="0"
+                        showStepper
                         step={itemAllowsFractions(item) ? 'any' : '1'}
                         numericKind={itemAllowsFractions(item) ? 'decimal' : 'integer'}
                         value={item.quantityRejected === 0 ? '' : item.quantityRejected}
                         onChange={(e) => handleItemChange(idx, 'quantityRejected', e.target.value)}
-                        className={cn('h-8 text-right text-xs font-bold', rechazado ? 'border-amber-500/50 text-amber-700 dark:text-amber-300' : '')}
+                        className={cn('h-8 pr-9 text-right text-xs font-bold', rechazado ? 'border-amber-500/50 text-amber-700 dark:text-amber-300' : '')}
                         placeholder="0"
                       />
                     </div>

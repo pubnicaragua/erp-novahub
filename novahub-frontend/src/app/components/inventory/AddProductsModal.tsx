@@ -1599,18 +1599,19 @@ export function AddProductsModal({ open, onOpenChange, categories, warehouses, b
                       data-testid="inventory-product-initial-stock"
                       type="number"
                       min={0}
+                      showStepper
                       value={draftProduct.initialStock}
                       onChange={e => handleUpdateDraft('initialStock', e.target.value)}
-                      className="h-8 text-xs text-right mt-1 tabular-nums"
+                      className="h-8 pr-9 text-xs text-right mt-1 tabular-nums"
                     />
                   </div>
                   <div className={isPagePresentation ? 'col-span-1 md:row-start-5 md:col-span-3' : 'col-span-1'}>
                     <label className="text-[10px] uppercase font-bold text-muted-foreground">Stock mínimo</label>
-                    <Input type="number" min={0} value={draftProduct.minStock} onChange={e => handleUpdateDraft('minStock', e.target.value)} className="h-8 text-xs text-right mt-1 tabular-nums" />
+                    <Input type="number" min={0} showStepper value={draftProduct.minStock} onChange={e => handleUpdateDraft('minStock', e.target.value)} className="h-8 pr-9 text-xs text-right mt-1 tabular-nums" />
                   </div>
                   <div className={isPagePresentation ? 'col-span-1 md:row-start-5 md:col-span-3' : 'col-span-1'}>
                     <label className="text-[10px] uppercase font-bold text-muted-foreground">Stock máximo</label>
-                    <Input type="number" min={0} value={draftProduct.maxStock} onChange={e => handleUpdateDraft('maxStock', e.target.value)} className="h-8 text-xs text-right mt-1 tabular-nums" />
+                    <Input type="number" min={0} showStepper value={draftProduct.maxStock} onChange={e => handleUpdateDraft('maxStock', e.target.value)} className="h-8 pr-9 text-xs text-right mt-1 tabular-nums" />
                   </div>
                 </>
                 ) : (
@@ -1859,15 +1860,15 @@ export function AddProductsModal({ open, onOpenChange, categories, warehouses, b
                               <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
                                 <div className="min-w-0">
                                   <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Stock</span>
-                                  <Input type="number" min={0} step="1" value={draftProduct.variantInitialStocks?.[key] || ''} onChange={(e) => updateVariantInitialStock(combination, e.target.value)} className="h-8 w-full text-right text-xs tabular-nums" aria-label={`Stock inicial para ${combinationLabel}`} />
+                                  <Input type="number" min={0} step="1" showStepper value={draftProduct.variantInitialStocks?.[key] || ''} onChange={(e) => updateVariantInitialStock(combination, e.target.value)} className="h-8 w-full pr-9 text-right text-xs tabular-nums" aria-label={`Stock inicial para ${combinationLabel}`} />
                                 </div>
                                 <div className="min-w-0">
                                   <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Mín.</span>
-                                  <Input type="number" min={0} value={draftProduct.variantMinStocks?.[key] ?? ''} onChange={(e) => updateVariantStockThreshold('min', combination, e.target.value)} className="h-8 w-full text-right text-xs tabular-nums" aria-label={`Stock mínimo para ${combinationLabel}`} />
+                                  <Input type="number" min={0} showStepper value={draftProduct.variantMinStocks?.[key] ?? ''} onChange={(e) => updateVariantStockThreshold('min', combination, e.target.value)} className="h-8 w-full pr-9 text-right text-xs tabular-nums" aria-label={`Stock mínimo para ${combinationLabel}`} />
                                 </div>
                                 <div className="min-w-0">
                                   <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Máx.</span>
-                                  <Input type="number" min={0} value={draftProduct.variantMaxStocks?.[key] ?? ''} onChange={(e) => updateVariantStockThreshold('max', combination, e.target.value)} className="h-8 w-full text-right text-xs tabular-nums" aria-label={`Stock máximo para ${combinationLabel}`} />
+                                  <Input type="number" min={0} showStepper value={draftProduct.variantMaxStocks?.[key] ?? ''} onChange={(e) => updateVariantStockThreshold('max', combination, e.target.value)} className="h-8 w-full pr-9 text-right text-xs tabular-nums" aria-label={`Stock máximo para ${combinationLabel}`} />
                                 </div>
                                 {canViewInventoryCost && <div className="min-w-0">
                                   <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Costo propio</span>

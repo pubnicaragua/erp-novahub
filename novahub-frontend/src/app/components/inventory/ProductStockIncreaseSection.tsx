@@ -239,7 +239,7 @@ export function ProductStockIncreaseSection({ product, baseCurrency, onStockIncr
 
             <div className="space-y-1.5">
               <Label htmlFor="manual-stock-quantity" className="flex items-end leading-tight sm:min-h-10">Cantidad a agregar</Label>
-              <Input id="manual-stock-quantity" type="number" min={allowsQuantityFractions ? '0.0000001' : '1'} step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={saving} inputMode={allowsQuantityFractions ? 'decimal' : 'numeric'} />
+              <Input id="manual-stock-quantity" type="number" min={allowsQuantityFractions ? '0.0000001' : '1'} showStepper step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={saving} inputMode={allowsQuantityFractions ? 'decimal' : 'numeric'} />
             </div>
 
             {canOverrideCost && (

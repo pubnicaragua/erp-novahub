@@ -32,7 +32,7 @@ export function ExtraSupplierOrders({ mainQuantity, rows, options, disabled, idP
       {rows.length > 0 && (
         <label className="block max-w-xs text-[11px] font-semibold" htmlFor={`${idPrefix}-main-quantity`}>
           Galones del primer pedido
-          <Input id={`${idPrefix}-main-quantity`} type="number" min="0" step="any" inputMode="decimal" disabled={disabled} value={mainQuantity} onChange={(event) => onChange({ supplierOrderQuantity: event.target.value })} className="mt-1 h-9" />
+          <Input id={`${idPrefix}-main-quantity`} type="number" min="0" step="any" inputMode="decimal" showStepper disabled={disabled} value={mainQuantity} onChange={(event) => onChange({ supplierOrderQuantity: event.target.value })} className="mt-1 h-9 pr-9" />
         </label>
       )}
       {rows.map((row, index) => (
@@ -42,7 +42,7 @@ export function ExtraSupplierOrders({ mainQuantity, rows, options, disabled, idP
             {hint(row.supplierOrderNumber)}
           </div>
           <Input aria-label={`Remisión del pedido ${index + 2}`} placeholder="Remisión Nº" disabled={disabled} maxLength={40} value={row.remisionNumber} onChange={(event) => update(index, { remisionNumber: event.target.value })} className="h-9" />
-          <Input aria-label={`Galones del pedido ${index + 2}`} placeholder="Galones" type="number" min="0" step="any" inputMode="decimal" disabled={disabled} value={row.quantity} onChange={(event) => update(index, { quantity: event.target.value })} className="h-9" />
+          <Input aria-label={`Galones del pedido ${index + 2}`} placeholder="Galones" type="number" min="0" step="any" inputMode="decimal" showStepper disabled={disabled} value={row.quantity} onChange={(event) => update(index, { quantity: event.target.value })} className="h-9 pr-9" />
           <Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={`Quitar pedido ${index + 2}`} onClick={() => onChange({ extraOrders: rows.filter((_, i) => i !== index) })}><X className="size-4" aria-hidden="true" /></Button>
         </div>
       ))}

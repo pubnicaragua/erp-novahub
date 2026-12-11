@@ -118,11 +118,12 @@ function TransferItemEditor({
             type="number"
             min={1}
             max={available ?? undefined}
+            showStepper
             value={quantity}
             onChange={(event) => onQuantityChange(Number(event.target.value) || 1)}
             disabled={saving || itemSerialRequired}
             aria-label="Cantidad a transferir"
-            className="h-10 w-full text-right text-sm tabular-nums"
+            className="h-10 w-full pr-9 text-right text-sm tabular-nums"
             data-testid="inventory-transfer-quantity"
           />
           {item.productId && available !== null && (

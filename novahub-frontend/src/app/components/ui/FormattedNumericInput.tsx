@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import {
@@ -8,6 +9,8 @@ import {
   parseGroupedNumericInput,
 } from '../../utils/numericInput';
 import { resolveNumberInputStep } from '../../utils/inputStep';
+import { cn } from './utils';
+import { inputBaseClassName, inputStateClassName } from './inputStyles';
 
 export type NumericFieldKind = 'integer' | 'decimal' | 'currency';
 
@@ -17,6 +20,8 @@ type FormattedNumericInputProps = Omit<React.ComponentProps<'input'>, 'type' | '
   type?: 'number';
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
   step?: string | number;
+  showStepper?: boolean;
+  stepperWrapperClassName?: string;
 };
 
 function countMeaningfulCharacters(value: string): number {
@@ -100,6 +105,9 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     name,
     form,
     inputMode,
+    className,
+    showStepper,
+    stepperWrapperClassName,
     'aria-invalid': ariaInvalid,
     ...props
   }, forwardedRef) => {
@@ -212,31 +220,75 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     const spinValue = canonicalFormValue && canonicalFormValue !== '-' && Number.isFinite(Number(canonicalFormValue))
       ? Number(canonicalFormValue)
       : undefined;
+    const minimum = min === undefined ? undefined : Number(min);
+    const maximum = max === undefined ? undefined : Number(max);
+    const stepNumber = step === undefined || String(step) === 'any' ? 1 : Number(step);
+    const stepAmount = Number.isFinite(stepNumber) && stepNumber > 0 ? stepNumber : 1;
+    const currentStepValue = spinValue ?? (Number.isFinite(minimum) ? minimum : 0);
+    const disabled = Boolean(props.disabled || props.readOnly);
+    const decreaseDisabled = disabled || (Number.isFinite(minimum) && currentStepValue <= minimum!);
+    const increaseDisabled = disabled || (Number.isFinite(maximum) && currentStepValue >= maximum!);
+
+    const adjustValue = (direction: -1 | 1) => {
+      const input = inputRef.current;
+      if (!input || disabled) return;
+      const rawValue = parseGroupedNumericInput(input.value, maxFractionDigits);
+      const current = rawValue && Number.isFinite(Number(rawValue))
+        ? Number(rawValue)
+        : Number.isFinite(minimum) ? minimum! : 0;
+      const next = current + direction * stepAmount;
+      const bounded = Math.max(Number.isFinite(minimum) ? minimum! : -Infinity, Math.min(Number.isFinite(maximum) ? maximum! : Infinity, next));
+      const normalized = kind === 'integer' ? String(Math.trunc(bounded)) : String(Number(bounded.toPrecision(12)));
+      setDraft(normalized);
+      setInputError('');
+      input.setCustomValidity('');
+      if (!controlled) setUncontrolledValue(normalized);
+      const event = { currentTarget: input, target: input } as React.ChangeEvent<HTMLInputElement>;
+      onChange?.(createCanonicalInputEvent(event, normalized, name));
+    };
+
+    const inputElement = (
+      <input
+        {...props}
+        ref={inputRef}
+        type="text"
+        data-slot="input"
+        name={undefined}
+        form={form}
+        inputMode={inputMode ?? (kind === 'integer' ? 'numeric' : 'decimal')}
+        role="spinbutton"
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={spinValue}
+        aria-invalid={invalid || undefined}
+        value={formattedValue}
+        onChange={handleChange}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onInvalid={onInvalid}
+        onWheel={(event) => {
+          if (document.activeElement === event.currentTarget) event.currentTarget.blur();
+          onWheel?.(event);
+        }}
+        className={cn(inputBaseClassName, inputStateClassName, showStepper && 'pr-9', className)}
+      />
+    );
 
     return (
       <>
-        <input
-          {...props}
-          ref={inputRef}
-          type="text"
-          name={undefined}
-          form={form}
-          inputMode={inputMode ?? (kind === 'integer' ? 'numeric' : 'decimal')}
-          role="spinbutton"
-          aria-valuemin={min}
-          aria-valuemax={max}
-          aria-valuenow={spinValue}
-          aria-invalid={invalid || undefined}
-          value={formattedValue}
-          onChange={handleChange}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onInvalid={onInvalid}
-          onWheel={(event) => {
-            if (document.activeElement === event.currentTarget) event.currentTarget.blur();
-            onWheel?.(event);
-          }}
-        />
+        {showStepper ? (
+          <div data-slot="numeric-stepper" className={cn('relative min-w-0 max-w-full', stepperWrapperClassName)}>
+            {inputElement}
+            <div className="absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-[inherit] border-l border-[var(--input-border)] bg-background">
+              <button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex min-h-0 flex-1 items-center justify-center border-0 bg-transparent p-0 text-foreground hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40">
+                <ChevronUp aria-hidden="true" className="size-3.5" />
+              </button>
+              <button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex min-h-0 flex-1 items-center justify-center border-0 border-t border-t-[var(--input-border)] bg-transparent p-0 text-foreground hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40">
+                <ChevronDown aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : inputElement}
         {name && (
           <input
             type="hidden"
