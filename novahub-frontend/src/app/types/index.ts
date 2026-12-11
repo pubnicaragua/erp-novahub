@@ -6,7 +6,7 @@
 // ---- Shared / Base ----
 export type EntityStatus = 'active' | 'inactive' | 'archived' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type DocumentStatus = 'draft' | 'in_process' | 'sent' | 'approved' | 'rejected' | 'cancelled' | 'DRAFT' | 'IN_PROCESS' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
-export type PaymentStatus = 'pending' | 'partial' | 'credit' | 'paid' | 'overdue' | 'refunded' | 'cancelled' | 'PENDING' | 'PARTIAL' | 'CREDIT' | 'PAID' | 'OVERDUE' | 'REFUNDED' | 'CANCELLED';
+export type PaymentStatus = 'pending' | 'partial' | 'credit' | 'paid' | 'overdue' | 'refunded' | 'cancelled' | 'voided' | 'PENDING' | 'PARTIAL' | 'CREDIT' | 'PAID' | 'OVERDUE' | 'REFUNDED' | 'CANCELLED' | 'VOIDED';
 export type PaymentMethod = 'cash' | 'transfer' | 'check' | 'card' | 'other' | 'customer_balance' | 'CASH' | 'TRANSFER' | 'CHECK' | 'CARD' | 'OTHER' | 'CUSTOMER_BALANCE';
 export type Currency = 'USD' | 'EUR' | 'GTQ' | 'HNL' | 'NIO' | 'CRC' | 'PAB';
 
@@ -576,6 +576,7 @@ export interface Invoice {
   sourceType?: 'ESTIMATE' | 'SALES_ORDER' | 'CASH_SALE' | 'RECURRING' | 'DIRECT' | string;
   sourceLabel?: string | null;
   status: PaymentStatus;
+  cancellationRequests?: Array<{ status: string; createdAt?: string }>;
   creditNotes?: Array<{
     id: string;
     number: string;

@@ -137,7 +137,9 @@ const statusOptions = [
   { label: 'A crédito', value: 'CREDIT', color: SALES_STATUS_COLORS.CREDIT },
   { label: 'Pagada', value: 'PAID', color: SALES_STATUS_COLORS.PAID },
   { label: 'Pagada · A crédito', value: 'PAID_CREDIT', color: SALES_STATUS_COLORS.PAID },
-  { label: 'Cancelada', value: 'CANCELLED', color: SALES_WORKFLOW_STATUS_COLORS.CANCELLED },
+  { label: 'Enviada a anulación', value: 'CANCELLATION_REQUESTED', color: SALES_STATUS_COLORS.CANCELLATION_REQUESTED },
+  { label: 'Anulada', value: 'VOIDED', color: SALES_STATUS_COLORS.VOIDED },
+  { label: 'Cancelada (borrador)', value: 'CANCELLED', color: SALES_WORKFLOW_STATUS_COLORS.CANCELLED },
 ];
 
 const paymentMethodOptions = [
@@ -152,6 +154,7 @@ const isInvoiceInCashQueue = (invoice?: Partial<Invoice> | null) =>
   ['PENDING', 'CLAIMED'].includes(String(invoice?.cashQueue?.status || '').toUpperCase());
 
 const invoiceStatusFilterKey = (invoice: Partial<Invoice>) => {
+  if (invoice.cancellationRequests?.some((request) => ['PENDING', 'PROCESSING', 'FAILED'].includes(String(request.status || '').toUpperCase()))) return 'CANCELLATION_REQUESTED';
   if (isInvoiceInCashQueue(invoice)) return 'CASH_QUEUE';
   const status = String(invoice.status || '').toUpperCase();
   if (status === 'PAID' && invoice.wasFinanced) return 'PAID_CREDIT';
@@ -161,7 +164,7 @@ const invoiceStatusFilterKey = (invoice: Partial<Invoice>) => {
 
 const invoiceIsOverdue = (invoice: Partial<Invoice>) => {
   const status = String(invoice.status || '').toUpperCase();
-  if (['DRAFT', 'PAID', 'CANCELLED', 'REFUNDED'].includes(status) || Number(invoice.balance || 0) <= 0.01 || !invoice.dueDate) return false;
+  if (['DRAFT', 'PAID', 'CANCELLED', 'VOIDED', 'REFUNDED'].includes(status) || Number(invoice.balance || 0) <= 0.01 || !invoice.dueDate) return false;
   const due = new Date(invoice.dueDate);
   due.setHours(0, 0, 0, 0);
   const today = new Date();
@@ -257,7 +260,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     }
   });
   const [layoutMode, setLayoutMode] = useState<'table' | 'cards'>('table');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'RECEIVABLE' | 'OVERDUE' | 'DRAFT' | 'PENDING' | 'CASH_QUEUE' | 'CREDIT' | 'PAID' | 'PAID_CREDIT' | 'CANCELLED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'RECEIVABLE' | 'OVERDUE' | 'DRAFT' | 'PENDING' | 'CASH_QUEUE' | 'CREDIT' | 'PAID' | 'PAID_CREDIT' | 'CANCELLATION_REQUESTED' | 'VOIDED' | 'CANCELLED'>('ALL');
   useEffect(() => { try { sessionStorage.removeItem('global-search-term') } catch {} }, [])
   const [pendingCancelIds, setPendingCancelIds] = useState<string[] | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -381,7 +384,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     return () => { alive = false; };
   }, [needsSuggestedNumber]);
   // Con formatos oficiales, una factura emitida sigue «pendiente de facturar» hasta que se imprime.
-  const awaitingPrint = (invoice: Partial<Invoice>) => raisesCreditEnabled && !invoice.printedAt && !['DRAFT', 'CANCELLED'].includes(String(invoice.status || '').toUpperCase());
+  const awaitingPrint = (invoice: Partial<Invoice>) => raisesCreditEnabled && !invoice.printedAt && !['DRAFT', 'CANCELLED', 'VOIDED'].includes(String(invoice.status || '').toUpperCase());
   const [creditLoading, setCreditLoading] = useState(false);
   const [detailInvoice, setDetailInvoice] = useState<Invoice | null>(null);
   const [salesImportOpen, setSalesImportOpen] = useState(false);
@@ -909,7 +912,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       invoice?.id
         && canPerform('SALES_INVOICES', 'sendToCash')
         && (status !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit'))
-        && !['PAID', 'CANCELLED', 'CREDIT'].includes(status)
+        && !['PAID', 'CANCELLED', 'VOIDED', 'CREDIT'].includes(status)
         && getInvoiceActionBalance(invoice) > 0.01
         && !isInvoiceInCashQueue(invoice),
     );
@@ -2105,7 +2108,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
 
   function getInvoiceBalance(invoice: Partial<Invoice>) {
     const status = String(invoice.status || '').toUpperCase();
-    if (status === 'DRAFT' || status === 'CANCELLED') return 0;
+    if (['DRAFT', 'CANCELLED', 'VOIDED'].includes(status)) return 0;
     const total = Number(invoice.total);
     const amountPaid = Number(invoice.amountPaid || 0);
     if (Number.isFinite(total)) {
@@ -2159,6 +2162,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
 
   const isInvoiceCancellableFromList = (invoice: Partial<Invoice>) => {
     const status = String(invoice.status || '').toUpperCase();
+    if (invoice.cancellationRequests?.some((request) => ['PENDING', 'PROCESSING', 'FAILED'].includes(String(request.status || '').toUpperCase()))) return false;
     // Pagadas, o emitidas sin ningún abono (la misma regla que valida el servidor).
     return status === 'PAID' || (['PENDING', 'CREDIT', 'OVERDUE'].includes(status) && !(Number(invoice.amountPaid || 0) > 0));
   };
@@ -2352,12 +2356,16 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         // Con formatos oficiales: Pendiente de facturar → Facturada → Pagada; anulada en rojo.
         const rowStatus = String(row.status || '').toUpperCase();
         const official = raisesCreditEnabled && rowStatus !== 'DRAFT';
+        const hasCancellationRequest = row.cancellationRequests?.some((request) => ['PENDING', 'PROCESSING', 'FAILED'].includes(String(request.status || '').toUpperCase()));
         const officialLabel = !official ? null
-          : rowStatus === 'CANCELLED' ? 'Anulada'
+          : hasCancellationRequest ? 'Enviada a anulación'
+          : rowStatus === 'VOIDED' ? 'Anulada'
+          : rowStatus === 'CANCELLED' ? 'Cancelada'
           : awaitingPrint(row) ? 'Pendiente de facturar'
           : rowStatus === 'PAID' ? 'Pagada'
           : invoiceIsOverdue(row) ? 'Facturada · Atrasada' : 'Facturada';
-        const officialColor = officialLabel === 'Anulada' ? 'bg-rose-600/15 text-rose-600'
+        const officialColor = officialLabel === 'Anulada' || officialLabel === 'Cancelada' ? 'bg-rose-600/15 text-rose-600'
+          : officialLabel === 'Enviada a anulación' ? 'bg-amber-500/15 text-amber-600'
           : officialLabel === 'Pendiente de facturar' ? 'bg-amber-500/15 text-amber-600'
           : officialLabel === 'Pagada' ? SALES_STATUS_COLORS.PAID
           : 'bg-sky-500/15 text-sky-600';
@@ -2931,7 +2939,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
 
   // ─── INLINE EDITOR VIEW ────────────────────────────────────────────────
   if ((editingId || isCreating) && localDoc) {
-    const isInvoiceLocked = !isCreating && ['PAID', 'CANCELLED'].includes(String(localDoc?.status || '').toUpperCase());
+    const isInvoiceLocked = !isCreating && ['PAID', 'CANCELLED', 'VOIDED'].includes(String(localDoc?.status || '').toUpperCase());
     const isDraftInvoice = isCreating || String(localDoc?.status || '').toUpperCase() === 'DRAFT';
     const newInvoiceCreditCandidate = { ...localDoc, status: 'PENDING' } as Invoice;
     const canEmitNewInvoiceToCredit = Boolean(
@@ -3199,7 +3207,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               const calc = recalcTotals(newItems, localRates.dRate, localRates.tRate);
               setLocalDoc({ ...localDoc, items: newItems, ...calc });
               handleUpdate(localDoc!.id, { items: newItems, ...calc });
-            }} sourceType="INVOICE" sourceId={String(localDoc?.id)} revenue={toBaseAmount(Number(localDoc?.subtotal ?? localDoc?.total ?? 0), localDoc?.currency, Number(localDoc?.exchangeRate || 0) || undefined)} quantity={Number(localDoc?.items?.[0]?.quantity) || undefined} currency={baseCurrency} readOnly={['PAID', 'CANCELLED', 'REFUNDED'].includes(String(localDoc?.status || '').toUpperCase())} />
+            }} sourceType="INVOICE" sourceId={String(localDoc?.id)} revenue={toBaseAmount(Number(localDoc?.subtotal ?? localDoc?.total ?? 0), localDoc?.currency, Number(localDoc?.exchangeRate || 0) || undefined)} quantity={Number(localDoc?.items?.[0]?.quantity) || undefined} currency={baseCurrency} readOnly={['PAID', 'CANCELLED', 'VOIDED', 'REFUNDED'].includes(String(localDoc?.status || '').toUpperCase())} />
           )}
           <Card className="rounded-2xl border-border/50" data-tour="sales-form-summary">
             <CardContent className="min-w-0 p-4 space-y-3 sm:p-6">
@@ -3691,7 +3699,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
                 <SelectTrigger aria-label="Filtrar facturas por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
                 <SelectContent align="start">
-                  <SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="DRAFT">Borrador</SelectItem><SelectItem value="PENDING">Pendiente de cobro</SelectItem><SelectItem value="CASH_QUEUE">Enviada a caja</SelectItem><SelectItem value="CREDIT">A crédito</SelectItem><SelectItem value="OVERDUE">A crédito · Atrasada</SelectItem><SelectItem value="PAID">Pagada</SelectItem><SelectItem value="PAID_CREDIT">Pagada · A crédito</SelectItem><SelectItem value="CANCELLED">Cancelada</SelectItem>
+                  <SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="DRAFT">Borrador</SelectItem><SelectItem value="PENDING">Pendiente de cobro</SelectItem><SelectItem value="CASH_QUEUE">Enviada a caja</SelectItem><SelectItem value="CREDIT">A crédito</SelectItem><SelectItem value="OVERDUE">A crédito · Atrasada</SelectItem><SelectItem value="PAID">Pagada</SelectItem><SelectItem value="PAID_CREDIT">Pagada · A crédito</SelectItem><SelectItem value="CANCELLATION_REQUESTED">Enviada a anulación</SelectItem><SelectItem value="VOIDED">Anulada</SelectItem><SelectItem value="CANCELLED">Cancelada (borrador)</SelectItem>
                 </SelectContent>
               </Select>
             </label>
@@ -3783,7 +3791,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                 documentLabel="factura"
                 onSend={() => handleWhatsApp(row)}
               />
-              {canPerform('SALES_INVOICES', 'create') && String(row.status).toUpperCase() === 'CANCELLED' && <SalesActionTooltip label="Duplicar factura anulada"><Button type="button" aria-label={`Duplicar ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-primary hover:bg-primary/10" onClick={(event) => { event.stopPropagation(); void duplicateInvoice(row); }}><Copy className="size-4" /></Button></SalesActionTooltip>}
+              {canPerform('SALES_INVOICES', 'create') && ['CANCELLED', 'VOIDED'].includes(String(row.status).toUpperCase()) && <SalesActionTooltip label="Duplicar factura anulada"><Button type="button" aria-label={`Duplicar ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-primary hover:bg-primary/10" onClick={(event) => { event.stopPropagation(); void duplicateInvoice(row); }}><Copy className="size-4" /></Button></SalesActionTooltip>}
               {canPerform('SALES_INVOICES', 'cancel') && isDraftInvoice(row) && <SalesActionTooltip label="Cancelar factura en borrador"><Button type="button" aria-label={`Cancelar factura en borrador ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors" onClick={() => { setPendingDraftCancelInvoiceId(row.id); setDraftCancelReason(''); setDraftCancelReasonAttempted(false); }}><Ban className="size-4" /></Button></SalesActionTooltip>}
               {canPerform('SALES_INVOICES', 'cancel') && isInvoiceCancellableFromList(row) && (
               <SalesActionTooltip label="Anular factura"><Button type="button" aria-label={`Solicitar anulación de ${row.number}`} variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors" onClick={() => { setPendingCancelIds([row.id]); setCancelReason(''); setCancelReasonAttempted(false); }}>
@@ -3832,11 +3840,11 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             showLabel
           />
           {canSendInvoiceToCash(detailInvoice) && <SalesActionTooltip label={hasOpenCash ? 'Enviar factura a Caja' : 'No hay una caja abierta en esta sucursal'}><Button type="button" variant="outline" aria-label="Enviar factura a Caja" className={cn('rounded-xl border-emerald-500/30 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400', (!hasOpenCash || cashAvailabilityQuery.isLoading) && 'cursor-not-allowed opacity-50')} disabled={sendToCashLoadingId === detailInvoice.id || !hasOpenCash || cashAvailabilityQuery.isLoading} onClick={() => void handleSendInvoiceToCash(detailInvoice)}><Inbox className="mr-2 size-4" />Caja</Button></SalesActionTooltip>}
-          {canPerform('SALES_INVOICES', 'sendToCredit') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED', 'CREDIT'].includes(String(detailInvoice.status).toUpperCase()) && !detailInvoice.creditNotes?.some((credit) => ['ACTIVE', 'ISSUED', 'PARTIAL', 'APPLIED'].includes(String(credit.status).toUpperCase())) && getInvoiceActionBalance(detailInvoice) > 0.01 && <SalesActionTooltip label="Enviar factura a crédito"><Button type="button" variant="outline" aria-label="A crédito" className={cn('rounded-xl border-primary/30 text-primary hover:bg-primary/10', !canRaiseCredit && !invoiceFitsAvailableCredit(detailInvoice) && 'cursor-not-allowed text-muted-foreground opacity-60')} disabled={!canRaiseCredit && !invoiceFitsAvailableCredit(detailInvoice)} onClick={() => openInvoiceCredit(detailInvoice)}><Send className="mr-2 size-4" />A crédito</Button></SalesActionTooltip>}
-          {canPerform('SALES_INVOICES', 'pay') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoicePaymentBalance(detailInvoice, getInvoiceBalance(detailInvoice)) > 0 && <Button type="button" variant="outline" aria-label="Registrar pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" disabled={paymentLoading && paymentInvoice?.id === detailInvoice.id} onClick={() => openInvoicePayment(detailInvoice)}><CreditCard className="mr-2 size-4" />Pagar</Button>}
-          {(canPerform('SALES_INVOICES', 'createPaymentLink') || canPerform('SALES_INVOICES', 'reconcilePaymentLink') || canPerform('SALES_INVOICES', 'cancelPaymentLink')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Links de pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPaylinkInvoice(detailInvoice)}><Link2 className="mr-2 size-4" />Links</Button>}
-          {(canPerform('SALES_INVOICES', 'createAppToAppPayment') || canPerform('SALES_INVOICES', 'reconcileAppToAppPayment')) && !['PAID', 'CANCELLED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Cobros con Poket" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPoketAppInvoice(detailInvoice)}><Smartphone className="mr-2 size-4" />Poket</Button>}
-              {canPerform('SALES_INVOICES', 'create') && String(detailInvoice.status).toUpperCase() === 'CANCELLED' && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void duplicateInvoice(detailInvoice)}><Copy className="mr-2 size-4" />Duplicar</Button>}
+          {canPerform('SALES_INVOICES', 'sendToCredit') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED', 'VOIDED', 'CREDIT'].includes(String(detailInvoice.status).toUpperCase()) && !detailInvoice.creditNotes?.some((credit) => ['ACTIVE', 'ISSUED', 'PARTIAL', 'APPLIED'].includes(String(credit.status).toUpperCase())) && getInvoiceActionBalance(detailInvoice) > 0.01 && <SalesActionTooltip label="Enviar factura a crédito"><Button type="button" variant="outline" aria-label="A crédito" className={cn('rounded-xl border-primary/30 text-primary hover:bg-primary/10', !canRaiseCredit && !invoiceFitsAvailableCredit(detailInvoice) && 'cursor-not-allowed text-muted-foreground opacity-60')} disabled={!canRaiseCredit && !invoiceFitsAvailableCredit(detailInvoice)} onClick={() => openInvoiceCredit(detailInvoice)}><Send className="mr-2 size-4" />A crédito</Button></SalesActionTooltip>}
+          {canPerform('SALES_INVOICES', 'pay') && (String(detailInvoice.status).toUpperCase() !== 'DRAFT' || canPerform('SALES_INVOICES', 'submit')) && !['PAID', 'CANCELLED', 'VOIDED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoicePaymentBalance(detailInvoice, getInvoiceBalance(detailInvoice)) > 0 && <Button type="button" variant="outline" aria-label="Registrar pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" disabled={paymentLoading && paymentInvoice?.id === detailInvoice.id} onClick={() => openInvoicePayment(detailInvoice)}><CreditCard className="mr-2 size-4" />Pagar</Button>}
+          {(canPerform('SALES_INVOICES', 'createPaymentLink') || canPerform('SALES_INVOICES', 'reconcilePaymentLink') || canPerform('SALES_INVOICES', 'cancelPaymentLink')) && !['PAID', 'CANCELLED', 'VOIDED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Links de pago" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPaylinkInvoice(detailInvoice)}><Link2 className="mr-2 size-4" />Links</Button>}
+          {(canPerform('SALES_INVOICES', 'createAppToAppPayment') || canPerform('SALES_INVOICES', 'reconcileAppToAppPayment')) && !['PAID', 'CANCELLED', 'VOIDED'].includes(String(detailInvoice.status).toUpperCase()) && getInvoiceBalance(detailInvoice) > 0.01 && <Button type="button" variant="outline" aria-label="Cobros con Poket" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10" onClick={() => setPoketAppInvoice(detailInvoice)}><Smartphone className="mr-2 size-4" />Poket</Button>}
+              {canPerform('SALES_INVOICES', 'create') && ['CANCELLED', 'VOIDED'].includes(String(detailInvoice.status).toUpperCase()) && <Button type="button" variant="outline" className="rounded-xl" onClick={() => void duplicateInvoice(detailInvoice)}><Copy className="mr-2 size-4" />Duplicar</Button>}
               {String(detailInvoice.status).toUpperCase() === 'DRAFT' && canPerform('SALES_INVOICES', 'submit') && <Button type="button" variant="outline" className="rounded-xl" onClick={async () => {
                 const toastId = toast.loading(`Dejando ${detailInvoice.number} pendiente de cobro...`);
                 try {

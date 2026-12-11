@@ -121,6 +121,7 @@ const statusLabels: Record<string, string> = {
   PAID: 'Pagada',
   REFUNDED: 'Reembolsada',
   VOIDED: 'Anulada',
+  CANCELLATION_REQUESTED: 'Enviada a anulación',
   CANCELLED: 'Cancelada',
   INACTIVE: 'Inactiva',
   ARCHIVED: 'Archivada',
@@ -147,7 +148,8 @@ export function SalesDocumentDetailSheet({
 
   if (!document) return null;
 
-  const status = String(document.status || '').toUpperCase();
+  const hasCancellationRequest = (document as any).cancellationRequests?.some((request: any) => ['PENDING', 'PROCESSING', 'FAILED'].includes(String(request.status || '').toUpperCase()));
+  const status = hasCancellationRequest ? 'CANCELLATION_REQUESTED' : String(document.status || '').toUpperCase();
   const statusLabel = status === 'ACTIVE' && Number((document as any).overdueBalance || 0) > 0.01
     ? 'Activo (Atrasado)'
     : status === 'PAID' && entity === 'CREDIT_NOTE'

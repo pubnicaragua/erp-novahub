@@ -45,6 +45,7 @@ const statusLabels: Record<string, string> = {
   CREDIT: 'A crédito',
   PAID: 'Pagada',
   PAID_CREDIT: 'Pagada · A crédito',
+  CANCELLATION_REQUESTED: 'Enviada a anulación',
   CANCELLED: 'Cancelada',
   APPROVED: 'Aprobada',
   ISSUED: 'Emitida',
@@ -94,7 +95,10 @@ export function InvoiceDetailSheet({
 
   const rawStatus = String(invoice.status || '').toUpperCase();
   const inCashQueue = ['PENDING', 'CLAIMED'].includes(String(invoice.cashQueue?.status || '').toUpperCase());
-  const status = inCashQueue
+  const hasCancellationRequest = invoice.cancellationRequests?.some((request) => ['PENDING', 'PROCESSING', 'FAILED'].includes(String(request.status || '').toUpperCase()));
+  const status = hasCancellationRequest
+    ? 'CANCELLATION_REQUESTED'
+    : inCashQueue
     ? 'CASH_QUEUE'
     : rawStatus === 'PAID' && invoice.wasFinanced
       ? 'PAID_CREDIT'

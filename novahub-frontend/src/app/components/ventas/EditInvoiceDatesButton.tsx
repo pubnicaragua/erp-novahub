@@ -18,7 +18,7 @@ export function EditInvoiceDatesButton({ invoice, onSaved }: { invoice: { id: st
   const [date, setDate] = useState('');
   const [paymentDate, setPaymentDate] = useState('');
   const [saving, setSaving] = useState(false);
-  if (!enabled || String(invoice.status).toUpperCase() === 'CANCELLED' || !(user?.isTenantAdmin || canPerform('SALES_INVOICES', 'editNumber'))) return null;
+  if (!enabled || ['CANCELLED', 'VOIDED'].includes(String(invoice.status).toUpperCase()) || !(user?.isTenantAdmin || canPerform('SALES_INVOICES', 'editNumber'))) return null;
 
   return <>
     <Button type="button" variant="outline" className="rounded-xl" onClick={() => { setDate(day(invoice.date)); setPaymentDate(day(invoice.creditTermDeadline || invoice.dueDate)); setOpen(true); }}>

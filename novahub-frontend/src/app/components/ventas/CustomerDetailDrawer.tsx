@@ -136,15 +136,19 @@ type RelatedTransaction = {
   document?: any;
 };
 
-const getInvoiceStatusInfo = (status?: string) => {
+const getInvoiceStatusInfo = (status?: string, cancellationRequests?: Array<{ status: string }>) => {
   const normalized = String(status || '').toUpperCase();
+  if (cancellationRequests?.some((request) => ['PENDING', 'PROCESSING', 'FAILED'].includes(String(request.status || '').toUpperCase()))) {
+    return { label: 'Enviada a anulación', normalized: 'CANCELLATION_REQUESTED' };
+  }
   const labels: Record<string, string> = {
     DRAFT: 'Borrador',
     PENDING: 'Pendiente de cobro',
     PARTIAL: 'A crédito',
     PAID: 'Pagada',
     OVERDUE: 'A crédito · Atrasada',
-    CANCELLED: 'Anulada',
+    VOIDED: 'Anulada',
+    CANCELLED: 'Cancelada',
   };
   return { label: labels[normalized] || 'Estado registrado', normalized };
 };
@@ -1469,7 +1473,7 @@ function MovementInlineDetail({ transaction, onClose, formatAmount, tenantName, 
 }
 
 function InvoiceInlineDetail({ invoice, onClose, formatAmount, tenantName, tenantLogo }: InvoiceInlineDetailProps) {
-  const statusInfo = getInvoiceStatusInfo(invoice.status);
+  const statusInfo = getInvoiceStatusInfo(invoice.status, invoice.cancellationRequests);
   const paymentPresentation = getInvoicePaymentPresentation(invoice);
   const handleDownloadPdf = async (format: PdfDownloadFormat) => {
     const previewToastId = toast.loading('Preparando la previsualización de la factura...');

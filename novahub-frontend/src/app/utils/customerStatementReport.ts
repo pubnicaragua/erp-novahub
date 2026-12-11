@@ -109,7 +109,7 @@ export async function loadCustomerBilling(customerId: string): Promise<BillingRo
   }
   const today = Date.now();
   return all
-    .filter((invoice) => !['DRAFT', 'CANCELLED'].includes(String(invoice.status).toUpperCase()))
+    .filter((invoice) => !['DRAFT', 'CANCELLED', 'VOIDED'].includes(String(invoice.status).toUpperCase()))
     .map((invoice): BillingRow => {
       const date = dayOnly(invoice.date); const due = dayOnly(invoice.dueDate) || date;
       const total = Number(invoice.total || 0); const balance = Math.max(0, Number(invoice.balance || 0));

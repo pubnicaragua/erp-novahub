@@ -145,16 +145,16 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   // the system does not store a customer lifetime/churn model in this report.
   const averageSalePerCustomer = useMemo(() => {
     if (customers.length === 0) return 0;
-    const validInvoices = invoices.filter(i => i.status !== 'CANCELLED' && i.status !== 'DRAFT');
+    const validInvoices = invoices.filter(i => !['CANCELLED', 'VOIDED', 'DRAFT'].includes(String(i.status || '').toUpperCase()));
     const totalValid = validInvoices.reduce((acc, i) => acc + documentTotal(i), 0);
     return totalValid / customers.length;
   }, [invoices, customers, exchangeRate]);
-  const originalCurrencies = summarizeAmountsByCurrency([...fInv, ...fPay, ...invoices.filter((invoice) => invoice.status !== 'CANCELLED' && invoice.status !== 'DRAFT')], () => 0, (row: any) => row.currency || baseCurrency).map((item) => item.currency);
+  const originalCurrencies = summarizeAmountsByCurrency([...fInv, ...fPay, ...invoices.filter((invoice) => !['CANCELLED', 'VOIDED', 'DRAFT'].includes(String(invoice.status || '').toUpperCase()))], () => 0, (row: any) => row.currency || baseCurrency).map((item) => item.currency);
   const originalSum = (rows: any[], amountOf: (row: any) => number, currency: SupportedCurrency) => rows.filter((row) => normalizeCurrency(row.currency || baseCurrency) === currency).reduce((sum, row) => sum + (Number.isFinite(amountOf(row)) ? amountOf(row) : 0), 0);
   const originalSold = (currency: SupportedCurrency) => originalSum(fInv, (row) => Number(row.total ?? row.baseTotal ?? 0), currency);
   const originalPaid = (currency: SupportedCurrency) => originalSum(fPay, (row) => Number(row.amount ?? row.baseAmount ?? 0), currency);
   const originalAverageSale = (currency: SupportedCurrency) => {
-    const valid = invoices.filter((invoice) => invoice.status !== 'CANCELLED' && invoice.status !== 'DRAFT');
+    const valid = invoices.filter((invoice) => !['CANCELLED', 'VOIDED', 'DRAFT'].includes(String(invoice.status || '').toUpperCase()));
     return customers.length > 0 ? originalSum(valid, (row) => Number(row.total ?? row.baseTotal ?? 0), currency) / customers.length : 0;
   };
   const renderCustomerMoneyKpi = (title: string, total: number, amountByCurrency: (currency: SupportedCurrency) => number, color: string, detail: (currency: SupportedCurrency) => string) => displayMode === 'ORIGINAL'
@@ -189,7 +189,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
   }, [fInv, exchangeRate]);
 
   const topByBalance = useMemo(() => {
-    return Object.entries(invoices.filter(i => i.status !== 'PAID' && i.status !== 'CANCELLED').reduce((acc: Record<string, number>, inv: any) => {
+    return Object.entries(invoices.filter(i => !['PAID', 'CANCELLED', 'VOIDED'].includes(String(i.status || '').toUpperCase())).reduce((acc: Record<string, number>, inv: any) => {
       const n = inv.customer?.name || inv.customerName || 'Cliente';
       const balance = inv.balance ?? inv.balanceDue ?? (Number(inv.total || 0) - Number(inv.amountPaid || 0));
       acc[n] = (acc[n] || 0) + toBaseAmount(Number(balance || 0), inv.currency, sourceRate(inv.exchangeRate));

@@ -37,13 +37,14 @@ interface AuditResult {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Pendiente', PAID: 'Pagada', PARTIAL: 'Parcial', OVERDUE: 'Vencida', DRAFT: 'Borrador', CANCELLED: 'Anulada',
+  PENDING: 'Pendiente', PAID: 'Pagada', PARTIAL: 'Parcial', OVERDUE: 'Vencida', DRAFT: 'Borrador', CANCELLED: 'Cancelada', VOIDED: 'Anulada',
 };
 
 const ACTION_META: Record<string, { label: string; cls: string }> = {
   AUDIT: { label: 'Auditada', cls: 'bg-primary/10 text-primary border-primary/20' },
   SENT_TO_CORRECT: { label: 'En corrección', cls: 'bg-sky-500/10 text-sky-600 border-sky-500/20' },
   CANCELLED: { label: 'Anulada', cls: 'bg-destructive/10 text-destructive border-destructive/20' },
+  VOIDED: { label: 'Anulada', cls: 'bg-destructive/10 text-destructive border-destructive/20' },
   REISSUED: { label: 'Reemitida', cls: 'bg-violet-500/10 text-violet-600 border-violet-500/20' },
 };
 
@@ -51,6 +52,7 @@ const HISTORY_ACTIONS = [
   { value: 'AUDIT', label: 'Auditorías' },
   { value: 'SENT_TO_CORRECT', label: 'Enviadas a corregir' },
   { value: 'CANCELLED', label: 'Anuladas' },
+  { value: 'VOIDED', label: 'Anuladas' },
   { value: 'REISSUED', label: 'Reemitidas' },
 ];
 
@@ -134,7 +136,7 @@ export function InvoiceAuditView() {
   const histTotalPages = Math.max(1, Math.ceil(histTotal / 20));
   const reissueCandidateData = reissueCandidatesQuery.data as any;
   const reissueCandidates: any[] = (Array.isArray(reissueCandidateData) ? reissueCandidateData : Array.isArray(reissueCandidateData?.items) ? reissueCandidateData.items : [])
-    .filter((item: any) => item.id !== reissueTarget?.invoiceId && String(item.status || '').toUpperCase() !== 'CANCELLED');
+    .filter((item: any) => item.id !== reissueTarget?.invoiceId && !['CANCELLED', 'VOIDED'].includes(String(item.status || '').toUpperCase()));
 
   const allSelectedOnPage = items.length > 0 && items.every((item) => selected.has(item.id));
 
@@ -520,7 +522,7 @@ export function InvoiceAuditView() {
                               )}
                             </>
                           )}
-                          {canReissueInvoice && String(item.status || '').toUpperCase() === 'CANCELLED' && item.audit?.action !== 'REISSUED' && (
+                          {canReissueInvoice && ['CANCELLED', 'VOIDED'].includes(String(item.status || '').toUpperCase()) && item.audit?.action !== 'REISSUED' && (
                             <Button variant="ghost" size="icon" className="size-8 rounded-lg text-violet-600 hover:bg-violet-500/10 hover:text-violet-600" onClick={() => openReissueDialog(item)} title="Registrar reemisión" aria-label={`Registrar reemisión de factura ${item.number}`}>
                               <FilePlus2 className="size-3.5" />
                             </Button>

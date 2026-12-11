@@ -3249,7 +3249,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                 ) : (
                   <div className="space-y-2 max-h-60 overflow-y-auto">
                     {recentInvoices.map((inv) => {
-                      const statusLabel = inv.status === 'PAID' ? 'PAGADA' : inv.status === 'DRAFT' ? 'BORRADOR' : inv.status === 'CANCELLED' ? 'ANULADA' : inv.status;
+                      const statusLabel = inv.status === 'PAID' ? 'PAGADA' : inv.status === 'DRAFT' ? 'BORRADOR' : inv.status === 'VOIDED' ? 'ANULADA' : inv.status === 'CANCELLED' ? 'CANCELADA' : inv.status;
                       const isExportingThis = exportingInvoiceId === inv.id;
                       return (
                         <div key={inv.id} className="rounded-xl border border-border/30 px-3 py-2 flex items-center justify-between gap-2">
