@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, Loader2, Plus, Search, Ban } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Loader2, Plus, Search, Ban, Play } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { toast } from '@/app/services/toast';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { api } from '../../services/api';
 import { inventoryService } from '../../services/inventario.service';
 
@@ -55,6 +56,9 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [processOpen, setProcessOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [results, setResults] = useState<{ processed: string[]; failed: Array<{ number: string; message: string }> } | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const inFlight = useRef(new Set<string>());
   const latest = useRef<Row[]>([]);
@@ -179,6 +183,21 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
     catch (error: any) { toast.error(error?.response?.data?.message || error?.message || 'No se pudo cancelar.'); }
   };
 
+  const readyToProcess = rows.filter((row) => row.id && row.status === 'PENDING' && row.save === 'saved' && row.warehouseId && row.productId && row.date && Number(row.quantity) > 0);
+  const processReady = async () => {
+    setProcessing(true);
+    try {
+      const result = await api.post<{ processed: string[]; failed: Array<{ number: string; message: string }> }>('/inventory/consumption-orders/process', { ids: readyToProcess.map((row) => row.id) });
+      setResults(result);
+      setProcessOpen(false);
+      await load();
+      if (!result.failed.length) toast.success(`${result.processed.length} órdenes procesadas.`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'No se pudo procesar.');
+    } finally { setProcessing(false); }
+    return false;
+  };
+
   const pending = rows.filter((row) => row.save === 'saving').length;
   const failed = rows.filter((row) => row.save === 'error').length;
   const savedCount = rows.filter((row) => row.id && row.status !== 'CANCELLED').length;
@@ -213,6 +232,26 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
 
   return (
     <div className="space-y-3" data-testid="consumption-orders">
+      <ConfirmDialog
+        open={processOpen}
+        onOpenChange={(open) => { if (!processing) setProcessOpen(open); }}
+        title="Procesar órdenes de consumo"
+        description={`Se descontará de cada bodega lo consumido en ${readyToProcess.length} orden(es). Si una bodega no tiene existencias suficientes, esa orden queda pendiente con el motivo. El asiento contable lo define Contabilidad en el libro diario.`}
+        confirmLabel="Procesar"
+        cancelLabel="Cancelar"
+        loading={processing}
+        closeOnConfirm={false}
+        onConfirm={processReady}
+      />
+      {results && results.failed.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs" role="alert">
+          <p className="font-bold text-amber-900">{results.processed.length} procesadas; {results.failed.length} quedaron pendientes:</p>
+          <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5">
+            {results.failed.map((item) => <li key={item.number}><b>{item.number}</b>: {item.message}</li>)}
+          </ul>
+          <button type="button" className="mt-1 font-semibold underline" onClick={() => setResults(null)}>Cerrar aviso</button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Órdenes de consumo</h2>
@@ -223,6 +262,7 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
             : failed > 0 ? <span className="flex items-center gap-1 text-rose-600"><CircleAlert className="size-3.5" />{failed} sin guardar</span>
             : <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="size-3.5" />{savedCount} guardadas</span>}
           <div className="relative"><Search className="pointer-events-none absolute left-2 top-2.5 size-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar orden, equipo o conductor" className="h-9 w-64 pl-8" /></div>
+          <Button type="button" size="sm" variant="outline" disabled={!readyToProcess.length || pending > 0} onClick={() => setProcessOpen(true)}><Play className="mr-1 size-4" />Procesar {readyToProcess.length || ''}</Button>
           <Button type="button" size="sm" onClick={() => addRows(10)}><Plus className="mr-1 size-4" />Agregar 10 filas</Button>
         </div>
       </div>
@@ -250,6 +290,7 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
                 <td>{input(row, 'description')}</td>
                 <td className="px-2 text-xs">
                   {row.status === 'CANCELLED' ? <span className="font-semibold text-muted-foreground">Cancelada</span>
+                    : row.status === 'PROCESSED' ? <span className="flex items-center gap-1 font-semibold text-blue-700"><CheckCircle2 className="size-3.5" />Procesada</span>
                     : row.save === 'saving' ? <Loader2 className="size-4 animate-spin text-muted-foreground" />
                     : row.save === 'error' ? <span title={row.error} className="font-semibold text-rose-600">{row.error?.slice(0, 22) || 'Error'}</span>
                     : row.id ? <span className="flex items-center gap-1 font-semibold text-emerald-700"><CheckCircle2 className="size-3.5" />Guardada</span>
