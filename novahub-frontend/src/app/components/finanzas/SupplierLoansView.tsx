@@ -67,7 +67,8 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   const { baseCurrency, exchangeRate, formatExplicitAmount } = useCurrency();
   const queryClient = useQueryClient();
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
-  const activeBranchId = String(branchId || selectedBranchId || user?.branchId || (branches.length === 1 ? branches[0].id : '') || '');
+  const activeBranchId = [branchId, selectedBranchId, user?.branchId, branches.length === 1 ? branches[0].id : undefined]
+    .find((id) => Boolean(id) && id !== tenantId) || '';
   const activeBranchName = branches.find((branch) => branch.id === activeBranchId)?.name || String(user?.branchName || user?.branch?.name || '');
   const canCreate = canPerform('FINANCIAL_SUPPLIER_LOANS', 'create');
   const canApprove = canPerform('FINANCIAL_SUPPLIER_LOANS', 'approve');
@@ -426,10 +427,11 @@ export function SupplierLoanPayablesPanel({ branchId }: { branchId?: string | nu
   const { formatExplicitAmount } = useCurrency();
   const queryClient = useQueryClient();
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
+  const scopedBranchId = branchId && branchId !== tenantId ? branchId : undefined;
   const canPay = canPerform('FINANCIAL_PAYABLES', 'pay') || canPerform('FINANCIAL_SUPPLIER_LOANS', 'pay');
   const query = useQuery({
-    queryKey: ['finance', 'supplier-loan-payables', tenantId, branchId || 'scoped'],
-    queryFn: ({ signal }) => supplierLoansService.getPayables({ branchId: branchId || undefined }, signal),
+    queryKey: ['finance', 'supplier-loan-payables', tenantId, scopedBranchId || 'scoped'],
+    queryFn: ({ signal }) => supplierLoansService.getPayables({ branchId: scopedBranchId }, signal),
     enabled: Boolean(tenantId), staleTime: 30_000, refetchOnWindowFocus: false,
   });
   const [paymentTarget, setPaymentTarget] = useState<{ installment: any; currency: string; loanNumber: string } | null>(null);
