@@ -3233,24 +3233,24 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                  </SalesCustomerActionButton>
                </div>
             </div>
-            <div className="space-y-2">
-              <div className="hidden xl:grid grid-cols-12 gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2">
-                <div className={cn("sales-line-product-header sales-quote-line-product-header xl:col-span-7", pricingMode === 'individual' && "xl:col-span-5", productLineLayoutClass)}>
+            <div className="invoice-lines space-y-2" data-pricing-mode={pricingMode}>
+              <div className="invoice-line-header gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <div className={cn('sales-line-product-header sales-quote-line-product-header', productLineLayoutClass)}>
                   <span>Producto</span>
                   {showPriceListColumn && <span>Lista de precios</span>}
                 </div>
-                {pricingMode === 'individual' && <div className="col-span-2 grid grid-cols-2 gap-1.5">
+                {pricingMode === 'individual' && <div className="grid grid-cols-2 gap-1.5">
                   <div>Aplicar</div>
                   <div className="text-right">Desc.</div>
                 </div>}
-                <div className="col-span-1 text-right">Cant.</div>
-                <div className={cn("col-span-2 text-right", pricingMode === 'individual' && "xl:col-span-1")}>Precio U.</div>
-                {pricingMode === 'individual' && <div className="col-span-2 text-right xl:col-span-1">IVA</div>}
-                <div className="col-span-2 text-right">Total</div>
+                <div className="text-center">Cant.</div>
+                <div className="text-right">Precio U.</div>
+                {pricingMode === 'individual' && <div className="text-right">IVA</div>}
+                <div className="text-right">Total</div>
               </div>
               {(localDoc.items || []).map((item: any, idx: number) => (
-                <div key={item.id || idx} data-item-layout="standard" data-pricing-mode={pricingMode} className="sales-item-row grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border/50 bg-muted/5 p-3 items-start xl:grid-cols-12 xl:gap-2 xl:rounded-none xl:border-0 xl:bg-transparent xl:p-0">
-                  <div data-item-role="product-area" className={cn("min-w-0 xl:col-span-7", pricingMode === 'individual' && "xl:col-span-5")}>
+                <div key={item.id || idx} className="invoice-line grid min-w-0 items-start gap-3 rounded-xl border border-border/50 bg-muted/5 p-3">
+                  <div data-item-role="product-area" data-invoice-label="Producto" className="invoice-line-product min-w-0">
                     <div className={cn('sales-line-product-fields sales-quote-line-product-fields', productLineLayoutClass)}>
                       <div data-item-role="product-picker" className="sales-line-product-picker min-w-0">
                         <SalesProductPicker
@@ -3453,7 +3453,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     )}
                   </div>
                   {pricingMode === 'individual' && (
-                    <div className="col-span-2 mt-0 grid min-w-0 grid-cols-2 items-start gap-1.5 self-start text-[10px]">
+                    <div data-invoice-label="Descuento e IVA" className="invoice-line-tax-options grid min-w-0 grid-cols-2 items-start gap-1.5 text-[10px]">
                       <label className="relative flex min-w-0 flex-1 items-center font-black uppercase tracking-wider">
                         <span className="flex h-8 w-full items-center gap-1.5 rounded-md border border-input bg-background px-2">
                           <input type="checkbox" checked={Number(item.taxRate || 0) > 0} onChange={(event) => {
@@ -3474,8 +3474,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                       </label>
                     </div>
                   )}
-                  <div className="min-w-0 xl:col-span-1">
-                    <QuantityInput max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="1" stepperWrapperClassName="h-8"
+                  <div data-invoice-label="Cantidad" className="invoice-line-quantity min-w-0">
+                    <QuantityInput aria-label={`Cantidad de la línea ${idx + 1}`} max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="1" stepperWrapperClassName="h-8"
                       onChange={(e) => {
                         let newQty = Number(e.target.value);
                         const p = findProductForItem(item);
@@ -3495,7 +3495,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                         }
                        }} className="text-xs" disabled={Boolean(item.productId && isSerialTracked(findProductForItem(item))) || isInvoiceLocked} />
                   </div>
-                  <div className={cn("col-span-2", pricingMode === 'individual' && "xl:col-span-1")}>
+                  <div className="min-w-0" data-invoice-label="Precio unitario">
                     <Input type="number" inputMode="decimal" min="0" step="any" currencyPrecision value={item.unitPrice === undefined || item.unitPrice === null ? '' : item.unitPrice} placeholder="0"
                       readOnly={Boolean(item.productId)}
                       title={item.productId ? 'Precio definido por la lista de precios' : 'Precio personalizado'}
@@ -3513,7 +3513,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                        }} className="h-8 w-full rounded-md border border-input bg-background text-xs text-right" disabled={isInvoiceLocked} />
                   </div>
                   {pricingMode === 'individual' && (
-                    <div className="col-span-2 flex items-center justify-end xl:col-span-1">
+                    <div className="min-w-0" data-invoice-label="IVA">
                       <Input
                         type="text"
                         readOnly
@@ -3522,9 +3522,9 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                       />
                     </div>
                   )}
-                  <div data-item-role="total-actions" className="flex min-w-0 items-center justify-end gap-2 text-right xl:col-span-2">
-                    <span className="text-sm font-black">{localDoc?.currency === 'USD' ? '$' : 'C$'} {formatSalesAmount(item.total)}</span>
-                     <Button type="button" variant="ghost" size="icon" disabled={isInvoiceLocked} className="size-6 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 rounded-md" onClick={() => {
+                  <div data-item-role="total-actions" className="invoice-line-total flex min-w-0 flex-wrap items-center justify-end gap-2 text-right">
+                    <span className="min-w-0 break-words text-sm font-black">{localDoc?.currency === 'USD' ? '$' : 'C$'} {formatSalesAmount(item.total)}</span>
+                     <Button type="button" variant="ghost" size="icon" disabled={isInvoiceLocked} aria-label={`Eliminar línea ${idx + 1}`} className="size-6 shrink-0 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 rounded-md" onClick={() => {
                       const newItems = [...(localDoc.items || [])]; newItems.splice(idx, 1);
                       const calc = recalcTotals(newItems, localRates.dRate, localRates.tRate);
                       setLocalDoc({ ...localDoc, items: newItems, ...calc });

@@ -2362,6 +2362,84 @@ th .column-filter-menu .column-filter-icon,
   }
 }
 
+[data-slot="numeric-stepper"] {
+  container-type: inline-size;
+  grid-template-columns: min(2rem, 20%) minmax(0, 1fr) min(2rem, 20%);
+}
+
+[data-slot="numeric-stepper"] > .numeric-stepper-input {
+  font-size: min(1.125rem, calc((100cqi - min(4rem, 40cqi) - 0.5rem) / (var(--numeric-stepper-characters) * 0.7)));
+}
+
+.invoice-lines {
+  container: invoice-lines / inline-size;
+  --invoice-line-columns: minmax(0, 1fr) 14rem minmax(8rem, 0.45fr) minmax(9rem, 0.45fr);
+}
+
+.invoice-lines[data-pricing-mode="individual"] {
+  --invoice-line-columns: minmax(0, 1fr) minmax(8rem, 0.4fr) 14rem minmax(7rem, 0.3fr) minmax(7rem, 0.3fr) minmax(9rem, 0.4fr);
+}
+
+.invoice-line-header {
+  display: none;
+}
+
+.invoice-line {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.invoice-line > [data-invoice-label]::before {
+  content: attr(data-invoice-label);
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.invoice-line-tax-options::before {
+  grid-column: 1 / -1;
+}
+
+@container invoice-lines (min-width: 32rem) {
+  .invoice-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .invoice-line-product,
+  .invoice-line-total {
+    grid-column: 1 / -1;
+  }
+}
+
+@container invoice-lines (min-width: 68rem) {
+  :is(.invoice-line-header, .invoice-line) {
+    grid-template-columns: var(--invoice-line-columns);
+  }
+
+  .invoice-line-header {
+    display: grid;
+  }
+
+  .invoice-line {
+    gap: 0.5rem;
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .invoice-line-product,
+  .invoice-line-total {
+    grid-column: auto;
+  }
+
+  .invoice-line > [data-invoice-label]::before {
+    display: none;
+  }
+}
+
 /* Compact sales editors use card rows instead of squeezed legacy grids. */
 @media (max-width: 1279px) {
   .sales-item-row > div {

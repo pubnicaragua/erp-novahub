@@ -260,6 +260,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
       onChange?.(createCanonicalInputEvent(event, normalized, name));
     };
 
+    const stepperCharacterCount = Math.max(1, formattedValue.length, formattedValue ? 0 : (props.placeholder?.length ?? 0));
     const inputElement = (
       <input
         {...props}
@@ -275,6 +276,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
         aria-valuenow={spinValue}
         aria-invalid={invalid || undefined}
         value={formattedValue}
+        style={showStepper ? { ...props.style, '--numeric-stepper-characters': stepperCharacterCount } as React.CSSProperties : props.style}
         onChange={handleChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
@@ -287,7 +289,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
           inputBaseClassName,
           inputStateClassName,
           className,
-          showStepper && 'h-full w-full min-w-0 rounded-none border-0 bg-transparent px-1 py-0 text-center text-lg font-black tabular-nums text-foreground shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
+          showStepper && 'numeric-stepper-input h-full w-full min-w-0 rounded-none border-0 bg-transparent px-1 py-0 text-center font-black tabular-nums text-foreground shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
         )}
       />
     );
@@ -295,12 +297,12 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     return (
       <>
         {showStepper ? (
-          <div data-slot="numeric-stepper" className={cn('grid h-10 w-full min-w-[5.5rem] max-w-full grid-cols-[2rem_minmax(1.5rem,1fr)_2rem] items-stretch gap-0 overflow-hidden rounded-xl border border-primary/60 bg-primary/5 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20', stepperWrapperClassName)}>
-            <button data-quantity-stepper-button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex h-full w-8 shrink-0 items-center justify-center rounded-none border-0 border-r border-primary/40 bg-primary/10 p-0 text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted/60 disabled:text-muted-foreground">
+          <div data-slot="numeric-stepper" className={cn('grid h-10 w-full min-w-0 max-w-full items-stretch gap-0 overflow-hidden rounded-xl border border-primary/60 bg-primary/5 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20', stepperWrapperClassName)}>
+            <button data-quantity-stepper-button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex h-full w-full min-w-0 items-center justify-center rounded-none border-0 border-r border-primary/40 bg-primary/10 p-0 text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted/60 disabled:text-muted-foreground">
               <Minus aria-hidden="true" className="size-4" />
             </button>
             {inputElement}
-            <button data-quantity-stepper-button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex h-full w-8 shrink-0 items-center justify-center rounded-none border-0 border-l border-primary/40 bg-primary/10 p-0 text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted/60 disabled:text-muted-foreground">
+            <button data-quantity-stepper-button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex h-full w-full min-w-0 items-center justify-center rounded-none border-0 border-l border-primary/40 bg-primary/10 p-0 text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted/60 disabled:text-muted-foreground">
               <Plus aria-hidden="true" className="size-4" />
             </button>
           </div>
