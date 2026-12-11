@@ -3708,6 +3708,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
             setPendingCancelIds(rowsToCancel.map((invoice) => invoice.id));
           } : undefined}
           bulkAction="cancel"
+          bulkItemSingularLabel="factura"
+          bulkItemPluralLabel="facturas"
           isLoading={loading}
           bulkActions={canPerform('SALES_INVOICES', 'cancel') ? () => null : undefined}
           actions={(row) => (

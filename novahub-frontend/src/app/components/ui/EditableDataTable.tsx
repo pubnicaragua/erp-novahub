@@ -78,6 +78,9 @@ interface EditableDataTableProps<T> {
   onBulkDelete?: (ids: (string | number)[]) => Promise<void>;
   /** Use cancel semantics for transactional records that must never be deleted. */
   bulkAction?: 'delete' | 'cancel' | 'reject';
+  /** Nouns used to describe the selected records in bulk action confirmations. */
+  bulkItemSingularLabel?: string;
+  bulkItemPluralLabel?: string;
   /** Disable selection for rows whose workflow is already approved/applied. */
   isRowSelectable?: (row: T) => boolean;
   /** Keep selected row IDs when paginated data changes, within the same selection scope. */
@@ -130,6 +133,8 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   onRowDelete,
   onBulkDelete,
   bulkAction = 'delete',
+  bulkItemSingularLabel = 'registro',
+  bulkItemPluralLabel = 'registros',
   isRowSelectable,
   preserveSelectionAcrossPages = false,
   selectionScopeKey,
@@ -1325,11 +1330,18 @@ export function EditableDataTable<T extends { [key: string]: any }>({
       <ConfirmDialog
         open={confirmBulkDeleteIds.length > 0}
         onOpenChange={(open) => { if (!open) setConfirmBulkDeleteIds([]); }}
-        title={isBulkCancel || isBulkReject ? `¿${bulkActionLabel} registros seleccionados?` : '¿Eliminar registros seleccionados?'}
+        title={isBulkCancel
+          ? `¿Cancelar ${confirmBulkDeleteIds.length} ${confirmBulkDeleteIds.length === 1 ? bulkItemSingularLabel : bulkItemPluralLabel}?`
+          : isBulkReject ? '¿Rechazar registros seleccionados?' : '¿Eliminar registros seleccionados?'}
         description={isBulkCancel || isBulkReject
-          ? `${confirmBulkDeleteIds.length} registros quedarán ${isBulkReject ? 'rechazados' : 'cancelados'}. No se borrará ningún dato y esta acción no se puede deshacer.`
+          ? isBulkCancel
+            ? `Se cancelará${confirmBulkDeleteIds.length === 1 ? '' : 'n'} ${confirmBulkDeleteIds.length} ${confirmBulkDeleteIds.length === 1 ? bulkItemSingularLabel : bulkItemPluralLabel}. Se conservarán sus datos y esta acción no se puede deshacer.`
+            : `${confirmBulkDeleteIds.length} registros quedarán rechazados. No se borrará ningún dato y esta acción no se puede deshacer.`
           : `Se eliminarán ${confirmBulkDeleteIds.length} registros. Esta acción no se puede deshacer.`}
-        confirmLabel={bulkActionLabel}
+        cancelLabel={isBulkCancel ? 'Volver' : 'Cancelar'}
+        confirmLabel={isBulkCancel
+          ? `Sí, cancelar ${confirmBulkDeleteIds.length} ${confirmBulkDeleteIds.length === 1 ? bulkItemSingularLabel : bulkItemPluralLabel}`
+          : bulkActionLabel}
         variant="destructive"
         loading={bulkDeleteLoading}
         onConfirm={async () => {
