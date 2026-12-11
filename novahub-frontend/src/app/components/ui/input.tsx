@@ -236,14 +236,17 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
 Input.displayName = "Input";
 
+export const MIN_DECIMAL_QUANTITY = 0.000001;
+
 type QuantityInputProps = Omit<InputProps, 'type' | 'min' | 'showStepper' | 'clampToMin'> & {
   min?: number | string;
 };
 
 export const QuantityInput = React.forwardRef<HTMLInputElement, QuantityInputProps>(
-  ({ min = 1, ...props }, ref) => {
+  ({ min, step, numericKind = Number(step) === 1 ? 'integer' : 'decimal', ...props }, ref) => {
+    const minimum = numericKind === 'integer' ? 1 : MIN_DECIMAL_QUANTITY;
     const requestedMinimum = Number(min);
-    const resolvedMinimum = Number.isFinite(requestedMinimum) ? Math.max(1, requestedMinimum) : 1;
+    const resolvedMinimum = Number.isFinite(requestedMinimum) ? Math.max(minimum, requestedMinimum) : minimum;
 
     return (
       <Input
@@ -251,6 +254,8 @@ export const QuantityInput = React.forwardRef<HTMLInputElement, QuantityInputPro
         ref={ref}
         type="number"
         min={resolvedMinimum}
+        numericKind={numericKind}
+        step={step ?? (numericKind === 'integer' ? '1' : 'any')}
         showStepper
         clampToMin
       />

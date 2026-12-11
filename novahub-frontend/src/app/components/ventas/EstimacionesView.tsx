@@ -62,7 +62,6 @@ import { TripCostBlock } from '../flota/TripCostBlock';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
 import { cajaService } from '../../services/caja.service';
-import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface EstimacionesViewProps {
   data: Estimate[];
@@ -115,7 +114,6 @@ const actionButtonClass = 'text-muted-foreground hover:bg-muted/40 hover:text-mu
 const actionIconClass = 'size-4 text-muted-foreground';
 
 export function EstimacionesView({ data, summaryData, summaryLoading, summaryError, loading: _loading, onRefresh, onConvertedToOrder, onConvertedToInvoice, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, selectedBranchId = '', salesAlert }: EstimacionesViewProps) {
-  const { units: measureUnits } = useProductCatalogOptions();
   const { user, canPerform } = useAuth();
   const { themeConfig } = useTheme();
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, toBaseAmount } = useCurrency();
@@ -1368,8 +1366,6 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                   )}
                   <div className="min-w-0 xl:col-span-1">
                     <QuantityInput
-                      step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
-                      numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                       value={Number(item.quantity) || ''}
                       placeholder="1"
                       stepperWrapperClassName="h-8"

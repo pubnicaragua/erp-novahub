@@ -8,7 +8,7 @@ import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { safeGetItem, safeSetItem } from '../../services/safe-storage';
 import { Badge } from '../ui/badge';
-import { Input, QuantityInput } from '../ui/input';
+import { Input, MIN_DECIMAL_QUANTITY, QuantityInput } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { toast } from '@/app/services/toast';
@@ -81,7 +81,6 @@ import { VoiceSaleComposer } from './VoiceSaleComposer';
 import { SalesImportWizard } from './importacion/SalesImportWizard';
 import { formatQuantityNumber, getCurrencyDecimalPlaces } from '../../utils/currency';
 import { firstReadable } from '../../utils/displayText';
-import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface CartItem extends PosInvoiceItem {
   productId: string;
@@ -198,7 +197,6 @@ function getInitialShowAvailability(): boolean {
 
 const GENERAL_CUSTOMER_SELECT_VALUE = '__general_customer__';
 const GENERAL_CUSTOMER_NAME = 'Cliente General';
-const MIN_QUANTITY = 1;
 const MIN_DISCOUNT_PERCENT = 0;
 const MAX_DISCOUNT_PERCENT = 100;
 // IVA general vigente para ventas en Nicaragua. Se usa como regla de cálculo
@@ -371,9 +369,9 @@ function calculateIndividualLineTotal(item: CartItem) {
   return taxable + tax;
 }
 
-function normalizeQuantity(value: string, fallback: number, minimum = MIN_QUANTITY) {
+function normalizeQuantity(value: string, fallback: number) {
   const quantity = Number(value);
-  return Number.isFinite(quantity) && quantity >= minimum ? quantity : fallback;
+  return Number.isFinite(quantity) && quantity >= MIN_DECIMAL_QUANTITY ? quantity : fallback;
 }
 
 function normalizeDiscountPercent(value: string) {
@@ -450,7 +448,6 @@ interface FacturacionCajaViewProps {
 
 export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employees = [] }: FacturacionCajaViewProps) {
   const { formatConvertedAmount: formatCurrency, formatExplicitAmount, displayCurrency, baseCurrency, exchangeRate: globalRate, convertBetweenCurrencies, toBaseAmount } = useCurrency();
-  const { units: measureUnits } = useProductCatalogOptions();
   const { user, canPerform } = useAuth();
   const salesIntegrationQuery = useSalesIntegrationPolicy();
   const salesAccountingRequired = salesIntegrationQuery.data?.accountingRequired ?? true;
@@ -1461,12 +1458,12 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
     const normalizedVariantId = String(variantId || '').trim() || null;
     setAvailabilityProduct(product);
     setAvailabilityVariantId(normalizedVariantId);
-    setAvailabilityQuantity(Math.max(1, quantity));
+    setAvailabilityQuantity(quantity);
     setAvailabilityRows([]);
     setAvailabilityOpen(true);
     setAvailabilityLoading(true);
     try {
-      setAvailabilityRows(await cajaService.getProductAvailability(product.id, Math.max(1, quantity), undefined, normalizedVariantId));
+      setAvailabilityRows(await cajaService.getProductAvailability(product.id, quantity, undefined, normalizedVariantId));
     } catch (error: unknown) {
       setAvailabilityRows([]);
       toast.error(getErrorMessage(error, 'Error al consultar disponibilidad'));
@@ -1517,7 +1514,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
   };
 
   const handleVariantSelected = (product: PosProduct, variant: PosProductVariant, requestedQuantity = 1, overrideUnitPrice?: number) => {
-    const quantity = Math.max(1, Math.floor(Number(requestedQuantity) || 1));
+    const quantity = normalizeQuantity(String(requestedQuantity), 1);
     const isService = product.itemType === 'SERVICE';
     const warehouseId = isService ? undefined : (selectedWarehouseId || undefined);
     const configuredPrice = isService
@@ -1582,7 +1579,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
   };
 
   const addItem = (product: PosProduct, requestedQuantity = 1, overrideUnitPrice?: number) => {
-    const quantity = Math.max(1, Math.floor(Number(requestedQuantity) || 1));
+    const quantity = normalizeQuantity(String(requestedQuantity), 1);
     const isService = product.itemType === 'SERVICE';
     const warehouseId = isService ? undefined : (selectedWarehouseId || undefined);
     if (product.trackInventory && !warehouseId) {
@@ -1662,7 +1659,8 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
           ? `Stock insuficiente para ${product.name} - ${variant.attributes?.map((attribute) => attribute.value).join(' / ') || variant.name}. Disponible en esta bodega: ${Math.max(0, availableStock - globalQty)}`
           : stockBlockedMessage(product, globalQty);
         notifyInsufficientStock(message, product, quantity, variantId);
-        finalQty = Math.max(1, availableStock - globalQty);
+        finalQty = availableStock - globalQty;
+        if (finalQty < MIN_DECIMAL_QUANTITY) return;
       }
     }
 
@@ -2947,8 +2945,6 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                   <div className="space-y-3" aria-label="Productos y servicios agregados">
                     {cart.map((item) => {
                       const product = productsById.get(item.productId);
-                      const allowsQuantityFractions = unitAllowsFractions((product as any)?.unit || (product as any)?.details?.unit, measureUnits);
-                      const quantityMinimum = MIN_QUANTITY;
                       const itemTotal = pricingMode === 'individual' ? calculateIndividualLineTotal(item) : item.lineTotal;
                       return (
                         <article
@@ -3046,7 +3042,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
 
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Cantidad</Label>
-                              <QuantityInput step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity, quantityMinimum), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="text-xs font-mono" min={quantityMinimum} stepperWrapperClassName="h-9" />
+                              <QuantityInput value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="text-xs font-mono" stepperWrapperClassName="h-9" />
                             </div>
 
                             <div className="min-w-0 space-y-1.5">

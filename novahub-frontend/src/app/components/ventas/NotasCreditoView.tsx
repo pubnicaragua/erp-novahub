@@ -138,9 +138,9 @@ const addDays = (date: Date, days: number) => {
   return next.toISOString().split('T')[0];
 };
 
-const toWholeQuantity = (value: string | number) => {
+const toNonNegativeQuantity = (value: string | number) => {
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : 0;
+  return Number.isFinite(parsed) ? Math.max(0, Number(parsed.toFixed(6))) : 0;
 };
 
 export function NotasCreditoView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, customers = [], customersError = false, employees = [], products = [], productsLoading = false, productsError = false, warehouses = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange }: NotasCreditoViewProps) {
@@ -422,7 +422,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
     let discountAmount = 0;
     let taxAmount = 0;
     const normalizedItems = items.map((item) => {
-      const quantity = toWholeQuantity(item.quantity || 0);
+      const quantity = toNonNegativeQuantity(item.quantity || 0);
       const unitPrice = Math.max(0, Number(item.unitPrice || 0));
       const discount = Math.min(100, Math.max(0, Number(item.discount || 0)));
       const taxRate = Math.max(0, Number(item.taxRate || 0));
@@ -580,7 +580,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
     if (!localDoc.items?.length) return void toast.error('Agrega al menos un producto o servicio');
     if (localDoc.items.some((item: any) => !item.productId)) return void toast.error('Selecciona el producto o servicio de cada línea');
     if (localDoc.items.some((item: any) => item.priceMissing)) return void toast.error('Algunos productos no tienen precio en la lista seleccionada. Elige otra lista de precios.');
-    if (localDoc.items.some((item: any) => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)) return void toast.error('Las cantidades deben ser enteros mayores que cero');
+    if (localDoc.items.some((item: any) => toNonNegativeQuantity(item.quantity) <= 0)) return void toast.error('Las cantidades deben ser mayores que cero');
     const customer = customerFor(localDoc.customerId);
     if (Number(customer?.creditLimit || 0) <= 0) return void showCreditLimitRequired();
     const interestModeForPlan = String(localDoc.interestMode || 'NONE');
@@ -630,7 +630,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
           priceListId: item.priceListId || undefined,
           description: item.description || '',
           commercialNoteSnapshot: item.commercialNoteSnapshot || null,
-          quantity: toWholeQuantity(item.quantity || 1),
+          quantity: toNonNegativeQuantity(item.quantity || 1),
           unitPrice: Number(item.unitPrice || 0),
           taxRate: Math.max(0, Number(item.taxRate || 0)),
           discount: Math.min(100, Math.max(0, Number(item.discount || 0))),
@@ -1438,7 +1438,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
                       </label>
                     </div>
                     <div className="min-w-0 xl:col-span-1">
-                      <QuantityInput aria-label={`Cantidad de la línea ${index + 1}`} inputMode="numeric" min={1} step="1" required aria-invalid={creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)} aria-describedby={creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) ? `credit-quantity-${index}-error` : undefined} value={Number(item.quantity) || ''} onChange={(event) => updateItem(index, { quantity: toWholeQuantity(event.target.value) })} placeholder="1" />{creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) && <p id={`credit-quantity-${index}-error`} role="alert" className="mt-1 text-[10px] text-destructive">Ingresa una cantidad entera mayor que cero.</p>}
+                      <QuantityInput aria-label={`Cantidad de la línea ${index + 1}`} required aria-invalid={creditReasonAttempted && (toNonNegativeQuantity(item.quantity) <= 0)} aria-describedby={creditReasonAttempted && (toNonNegativeQuantity(item.quantity) <= 0) ? `credit-quantity-${index}-error` : undefined} value={Number(item.quantity) || ''} onChange={(event) => updateItem(index, { quantity: toNonNegativeQuantity(event.target.value) })} placeholder="1" />{creditReasonAttempted && (toNonNegativeQuantity(item.quantity) <= 0) && <p id={`credit-quantity-${index}-error`} role="alert" className="mt-1 text-[10px] text-destructive">Ingresa una cantidad mayor que cero.</p>}
                     </div>
                     <div className="min-w-0 xl:col-span-1">
                       <Input type="text" inputMode="decimal" min="0" value={item.unitPrice === undefined || item.unitPrice === null ? '' : item.unitPrice} readOnly={Boolean(item.productId)} title={item.productId ? 'Precio definido por la lista de precios' : 'Precio personalizado'} onChange={(event) => updateItem(index, { unitPrice: Number(String(event.target.value).replace(/,/g, '')) || 0 })} placeholder="0" currencyPrecision />

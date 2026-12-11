@@ -178,7 +178,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
         return;
       }
 
-      const parsed = clampValueToMinimum(parsedInput) ?? parsedInput;
+      const parsed = kind === 'decimal' ? parsedInput : clampValueToMinimum(parsedInput) ?? parsedInput;
       input.setCustomValidity('');
       setInputError('');
       const formatted = formatGroupedNumericInput(parsed, maxFractionDigits);
@@ -192,6 +192,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
         pendingCaretRef.current = caret;
         setDraft(formatted);
       }
+      if (kind === 'decimal' && clampToMin && !(Number(parsed) >= minimum!)) return;
       if (!controlled) setUncontrolledValue(parsed);
       onChange?.(createCanonicalInputEvent(event, parsed, name) as React.ChangeEvent<HTMLInputElement>);
     };
@@ -199,7 +200,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     const handleFocus = (event: React.FocusEvent<HTMLInputElement>) => {
       focusedRef.current = true;
       const parsedInput = parseGroupedNumericInput(event.currentTarget.value, maxFractionDigits);
-      const parsed = parsedInput === null ? null : clampValueToMinimum(parsedInput);
+      const parsed = kind === 'decimal' ? parsedInput : clampValueToMinimum(parsedInput);
       const nextValue = parsed === null
         ? event.currentTarget.value
         : formatGroupedNumericInput(parsed, maxFractionDigits);
@@ -210,7 +211,10 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {
       focusedRef.current = false;
       const parsedInput = parseGroupedNumericInput(event.currentTarget.value, maxFractionDigits);
-      const parsed = parsedInput === null ? null : clampValueToMinimum(parsedInput);
+      const clamped = clampValueToMinimum(parsedInput);
+      const parsed = kind === 'decimal' && clampToMin && parsedInput !== null && !(Number(parsedInput) >= minimum!)
+        ? canonicalValue
+        : clamped;
 
       if (parsed !== null) {
         const message = validateNumericValue(parsed, kind, min, max, resolvedStep);
@@ -248,7 +252,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
       const rawValue = parseGroupedNumericInput(input.value, maxFractionDigits);
       const current = rawValue && Number.isFinite(Number(rawValue))
         ? Number(rawValue)
-        : Number.isFinite(minimum) ? minimum! : 0;
+        : kind === 'integer' && Number.isFinite(minimum) ? minimum! : 0;
       const next = current + direction * stepAmount;
       const bounded = Math.max(Number.isFinite(minimum) ? minimum! : -Infinity, Math.min(Number.isFinite(maximum) ? maximum! : Infinity, next));
       const normalized = kind === 'integer' ? String(Math.trunc(bounded)) : String(Number(bounded.toPrecision(12)));

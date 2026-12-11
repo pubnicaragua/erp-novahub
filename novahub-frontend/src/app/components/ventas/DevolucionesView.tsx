@@ -44,11 +44,11 @@ import { normalizeCurrency, roundCurrencyNumber, summarizeAmountsByCurrency, typ
 import { normalizeSalesExtraCharges } from '../../utils/salesCharges';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 
-const toWholeQuantity = (value: string | number, max?: number) => {
+const toNonNegativeQuantity = (value: string | number, max?: number) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return 0;
-  const whole = Math.max(0, Math.trunc(parsed));
-  return max === undefined ? whole : Math.min(Math.floor(max), whole);
+  const quantity = Math.max(0, Number(parsed.toFixed(6)));
+  return max === undefined ? quantity : Math.min(max, quantity);
 };
 
 const roundMoney = (value: number) => roundCurrencyNumber(value);
@@ -72,7 +72,7 @@ const allocateInvoiceAmount = (target: number, rows: any[], valueKey: string, ba
 const buildInvoiceReturnItems = (invoice?: Invoice | null) => {
   const invoiceItems = invoice?.items || [];
   const rows = invoiceItems.map((source: any) => {
-    const originalQuantity = toWholeQuantity(source.quantity || 0);
+    const originalQuantity = toNonNegativeQuantity(source.quantity || 0);
     const unitPrice = Number(source.unitPrice || 0);
     const gross = roundMoney(originalQuantity * unitPrice);
     const discountRate = Number(source.discount || 0);
@@ -141,9 +141,9 @@ const invoiceReturnChargesFor = (invoice?: Invoice | null): SelectedSalesReturnC
 
 const returnTotalsFor = (items: any[], invoice?: Invoice | null, selectedCharges: SelectedSalesReturnCharge[] = []) => {
   const rows = items.reduce((acc, item) => ({
-    subtotal: roundMoney(acc.subtotal + Number(item.sourceSubtotal || 0) * (Number(item.quantity || 0) / Math.max(1, Number(item.originalQuantity || item.quantity || 1)))),
-    discountAmount: roundMoney(acc.discountAmount + Number(item.sourceDiscountAmount || 0) * (Number(item.quantity || 0) / Math.max(1, Number(item.originalQuantity || item.quantity || 1)))),
-    taxAmount: roundMoney(acc.taxAmount + Number(item.sourceTaxAmount || 0) * (Number(item.quantity || 0) / Math.max(1, Number(item.originalQuantity || item.quantity || 1)))),
+    subtotal: roundMoney(acc.subtotal + Number(item.sourceSubtotal || 0) * (Number(item.quantity || 0) / Number(item.originalQuantity || item.quantity || 1))),
+    discountAmount: roundMoney(acc.discountAmount + Number(item.sourceDiscountAmount || 0) * (Number(item.quantity || 0) / Number(item.originalQuantity || item.quantity || 1))),
+    taxAmount: roundMoney(acc.taxAmount + Number(item.sourceTaxAmount || 0) * (Number(item.quantity || 0) / Number(item.originalQuantity || item.quantity || 1))),
     irAmount: 0,
     total: roundMoney(acc.total + Number(item.total || 0)),
   }), { subtotal: 0, discountAmount: 0, taxAmount: 0, irAmount: 0, total: 0 });
@@ -362,11 +362,11 @@ export function DevolucionesView({ data, summaryData, summaryLoading, summaryErr
     if (!localDoc.invoiceId) { toast.error('Selecciona la factura de origen'); return; }
     if (!localDoc.reason.trim()) { toast.error('Ingresa la razón de la nota de crédito'); return; }
     if (!localDoc.items?.length) { toast.error('La factura no tiene líneas para devolver'); return; }
-    if (!(localDoc.items || []).some((item: any) => toWholeQuantity(item.quantity || 0) > 0)) { toast.error('Selecciona al menos un artículo y devuelve una cantidad mayor que 0'); return; }
+    if (!(localDoc.items || []).some((item: any) => toNonNegativeQuantity(item.quantity || 0) > 0)) { toast.error('Selecciona al menos un artículo y devuelve una cantidad mayor que 0'); return; }
     // Solo las líneas con cantidad positiva forman parte de la devolución.
     // Las demás se conservan en el editor para poder ajustar la selección,
     // pero no deben bloquear el guardado ni llegar como líneas devueltas.
-    const selectedItems = (localDoc.items || []).filter((item: any) => toWholeQuantity(item.quantity || 0) > 0);
+    const selectedItems = (localDoc.items || []).filter((item: any) => toNonNegativeQuantity(item.quantity || 0) > 0);
     const priceMessage = getMissingSalesPriceMessage(selectedItems);
     if (priceMessage) { toast.error(priceMessage); return; }
     const selectedCharges = Array.isArray(localDoc.selectedCharges) ? localDoc.selectedCharges : [];
@@ -379,12 +379,12 @@ export function DevolucionesView({ data, summaryData, summaryLoading, summaryErr
         date: new Date(localDoc.date).toISOString(),
         reason: localDoc.reason.trim(),
         items: selectedItems.map((item: any) => {
-          const quantity = toWholeQuantity(item.quantity || 0);
+          const quantity = toNonNegativeQuantity(item.quantity || 0);
           const itemType = resolveItemType(item);
           const quantityToInventory = itemType === 'SERVICE'
             ? 0
-            : Math.min(quantity, toWholeQuantity(item.quantityToInventory || 0));
-          const quantityDiscarded = Math.max(0, quantity - quantityToInventory);
+            : Math.min(quantity, toNonNegativeQuantity(item.quantityToInventory || 0));
+          const quantityDiscarded = toNonNegativeQuantity(quantity - quantityToInventory);
           return {
           invoiceItemId: item.invoiceItemId || undefined,
           productId: item.productId || undefined,
@@ -392,7 +392,7 @@ export function DevolucionesView({ data, summaryData, summaryLoading, summaryErr
           description: item.description || '',
           commercialNoteSnapshot: item.commercialNoteSnapshot || null,
           quantity,
-          originalQuantity: toWholeQuantity(item.originalQuantity || item.quantity || 1),
+          originalQuantity: toNonNegativeQuantity(item.originalQuantity || item.quantity || 1),
           quantityToInventory,
           quantityDiscarded,
           discardReason: item.discardReason || undefined,
@@ -684,19 +684,19 @@ export function DevolucionesView({ data, summaryData, summaryLoading, summaryErr
           <CardContent className="p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Detalle de la Nota de Crédito</p><p className="mt-1 text-[10px] text-muted-foreground">La factura seleccionada define las líneas; registra cantidades parciales y su destino.</p></div><Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">{localDoc.items?.length || 0} líneas</Badge></div>
             <div className="space-y-3">{(localDoc.items || []).map((item: any, idx: number) => {
-              const returned = toWholeQuantity(item.quantity || 0);
-              const toInventory = toWholeQuantity(item.quantityToInventory || 0, returned);
-              const discarded = Math.max(0, returned - toInventory);
+              const returned = toNonNegativeQuantity(item.quantity || 0);
+              const toInventory = toNonNegativeQuantity(item.quantityToInventory || 0, returned);
+              const discarded = toNonNegativeQuantity(returned - toInventory);
               const itemType = resolveItemType(item);
-              const quantityRatio = returned / Math.max(1, Number(item.originalQuantity || returned || 1));
+              const quantityRatio = returned / Number(item.originalQuantity || returned || 1);
               const lineDiscountAmount = roundMoney(Number(item.sourceDiscountAmount || 0) * quantityRatio);
               const lineTaxAmount = roundMoney(Number(item.sourceTaxAmount || 0) * quantityRatio);
               const product = item.productId ? products.find((candidate) => candidate.id === item.productId) : undefined;
               const sku = item.sku || item.productSku || product?.code || item.productCode || item.code;
               return <div key={item.id || idx} className="grid min-w-0 gap-3 rounded-xl border border-border/50 bg-muted/5 p-3 xl:grid-cols-[minmax(210px,1.5fr)_100px_110px_130px_110px_minmax(190px,1fr)_100px] xl:items-end">
                 <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">{itemType === 'SERVICE' ? 'Servicio' : 'Producto'}</p><p className="text-sm font-bold text-foreground">{item.description || 'Sin descripción'}</p>{itemType !== 'SERVICE' && <p className="mt-1 text-[10px] font-semibold text-muted-foreground">SKU: {sku || 'Sin SKU'}</p>}<p className="mt-1 text-[10px] text-muted-foreground">Facturado: {Number(item.originalQuantity || 0)}</p></div>
-                <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Devuelve</p><QuantityInput inputMode="numeric" min={1} max={Math.floor(Number(item.originalQuantity || returned))} step="1" value={returned || ''} stepperWrapperClassName="h-9" onChange={(event) => { const next = toWholeQuantity(event.target.value, Number(item.originalQuantity || returned)); const nextToInventory = itemType === 'SERVICE' ? 0 : Math.min(toInventory, next); const nextDiscarded = Math.max(0, next - nextToInventory); const sourceTotal = Number(item.sourceLineTotal ?? item.total ?? 0); const items = [...localDoc.items]; items[idx] = { ...items[idx], quantity: next, quantityToInventory: nextToInventory, quantityDiscarded: nextDiscarded, total: roundMoney(sourceTotal * next / Math.max(1, Number(item.originalQuantity || returned || 1))) }; setLocalDoc({ ...localDoc, items, total: recalcTotal(items) }); }} /></div>
-                <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">A inventario</p><Input type="number" inputMode="numeric" min="0" max={returned} step="1" showStepper value={itemType === 'SERVICE' ? 0 : toInventory} disabled={itemType === 'SERVICE'} onChange={(event) => { const next = toWholeQuantity(event.target.value, returned); const items = [...localDoc.items]; items[idx] = { ...items[idx], quantityToInventory: next, quantityDiscarded: Math.max(0, returned - next) }; setLocalDoc({ ...localDoc, items }); }} /></div>
+                <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Devuelve</p><QuantityInput aria-label="Cantidad devuelta" max={Number(item.originalQuantity || returned)} value={returned || ''} stepperWrapperClassName="h-9" onChange={(event) => { const next = toNonNegativeQuantity(event.target.value, Number(item.originalQuantity || returned)); const nextToInventory = itemType === 'SERVICE' ? 0 : Math.min(toInventory, next); const nextDiscarded = toNonNegativeQuantity(next - nextToInventory); const sourceTotal = Number(item.sourceLineTotal ?? item.total ?? 0); const items = [...localDoc.items]; items[idx] = { ...items[idx], quantity: next, quantityToInventory: nextToInventory, quantityDiscarded: nextDiscarded, total: roundMoney(sourceTotal * next / Number(item.originalQuantity || returned || 1)) }; setLocalDoc({ ...localDoc, items, total: recalcTotal(items) }); }} /></div>
+                <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">A inventario</p><Input type="number" aria-label="Cantidad que regresa a inventario" min="0" max={returned} step="any" showStepper value={itemType === 'SERVICE' ? 0 : toInventory} disabled={itemType === 'SERVICE'} onChange={(event) => { const next = toNonNegativeQuantity(event.target.value, returned); const items = [...localDoc.items]; items[idx] = { ...items[idx], quantityToInventory: next, quantityDiscarded: toNonNegativeQuantity(returned - next) }; setLocalDoc({ ...localDoc, items }); }} /></div>
                 <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Se descarta</p><div className="flex h-9 items-center rounded-md border border-input bg-background px-3 text-xs font-black text-amber-500">{discarded}</div></div>
                 <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Precio U.</p><div className="rounded-md border border-input bg-muted/20 px-3 py-1.5 text-right"><p className="text-xs font-bold">{formatConvertedAmount(Number(item.unitPrice || 0), localDoc?.currency || displayCurrency, localDoc?.exchangeRate)}</p><p className="mt-0.5 text-[9px] font-medium text-muted-foreground">Desc. -{formatConvertedAmount(lineDiscountAmount, localDoc?.currency || displayCurrency, localDoc?.exchangeRate)} · IVA {formatConvertedAmount(lineTaxAmount, localDoc?.currency || displayCurrency, localDoc?.exchangeRate)}</p></div></div>
                 <div><p className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground">Motivo de descarte {discarded > 0 ? '*' : ''}</p><Input value={item.discardReason || ''} disabled={itemType === 'SERVICE'} onChange={(event) => { const items = [...localDoc.items]; items[idx] = { ...items[idx], discardReason: event.target.value }; setLocalDoc({ ...localDoc, items }); }} placeholder={itemType === 'SERVICE' ? 'Servicio no inventariable' : 'Ej. Dañado, vencido...'} /></div>

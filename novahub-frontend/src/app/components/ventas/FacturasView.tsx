@@ -76,7 +76,6 @@ import { PoketAppToAppDialog } from './PoketAppToAppDialog';
 import { getAvailableSalesStock, getSingleSalesVariant } from '../../utils/sales-stock';
 import { SalesVariantSelect } from './SalesVariantSelect';
 import { SalesProductPicker, type SalesCatalogItem } from './SalesProductPicker';
-import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 import { SalesCustomerActionButton } from './SalesCustomerActionButton';
 import { getCustomerDebtAmount, getCustomerFavorAmount, getMaximumCustomerFavorToApply } from '../../utils/customerBalance';
 import { printThermalPaymentTicket } from '../../utils/thermalPaymentTicket';
@@ -231,7 +230,6 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     toBaseAmount,
   } = useCurrency();
   const { user, canPerform } = useAuth();
-  const { units: measureUnits } = useProductCatalogOptions();
   const cashAvailabilityQuery = useQuery({
     queryKey: ['sales', 'open-cash-availability', user?.clientTenantId || user?.tenantId],
     queryFn: async () => {
@@ -2063,7 +2061,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         : undefined;
       const itemType = getCatalogItemType(product);
       const unitPrice = dictatedPrice ?? getCatalogUnitPrice(product, localDoc.currency, Number(localDoc.exchangeRate || globalRate || 1));
-      const quantity = Math.max(1, Number(line.quantity || 1));
+      const quantity = Number(line.quantity) > 0 ? Number(line.quantity) : 1;
       return {
         id: `voice-${Date.now()}-${index}`,
         productId: product.id,
@@ -3527,14 +3525,15 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     </div>
                   )}
                   <div data-invoice-label="Cantidad" className="invoice-line-quantity min-w-0">
-                    <QuantityInput aria-label={`Cantidad de la línea ${idx + 1}`} max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="1" stepperWrapperClassName="h-8"
+                    <QuantityInput aria-label={`Cantidad de la línea ${idx + 1}`} max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} value={Number(item.quantity) || ''} placeholder="1" stepperWrapperClassName="h-8"
                       onChange={(e) => {
                         let newQty = Number(e.target.value);
                         const p = findProductForItem(item);
                         const availableStock = getItemStock(item, p);
                         if (p && resolveItemType(item) !== 'SERVICE' && availableStock !== null && newQty > availableStock) {
                           toast.warning(`Stock insuficiente en la bodega seleccionada. Disponible: ${availableStock}`, { id: `stock-warn-${idx}` });
-                          newQty = Math.max(1, availableStock);
+                          if (availableStock <= 0) return;
+                          newQty = availableStock;
                         }
                         const newItems = [...(localDoc.items || [])];
                         newItems[idx] = { ...newItems[idx], quantity: newQty, total: newQty * Number(newItems[idx].unitPrice || 0) };

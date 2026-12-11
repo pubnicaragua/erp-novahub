@@ -68,7 +68,6 @@ import { flotaService, type TripCostInput } from '../../services/flota.service';
 import { initialDocumentExchangeRate } from '../../utils/currency';
 import { roundDecimal } from '../../utils/currency';
 import { cajaService } from '../../services/caja.service';
-import { unitAllowsFractions, useProductCatalogOptions } from '../inventory/ProductCatalogOptions';
 
 interface OrdenesVentaViewProps {
   data: SalesOrder[];
@@ -131,7 +130,6 @@ const getOrderWorkflowIssues = (order: SalesOrder | null | undefined): string[] 
 };
 
 export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryError, loading, onRefresh, onGenerateInvoice, targetOrderId, onClearTargetOrderId, customers = [], products = [], productsLoading = false, productsError = false, warehouses = [], employees = [], pagination, onSearchChange, dateFrom = '', dateTo = '', onDateRangeChange, selectedBranchId = '', statusFilter: controlledStatusFilter, onStatusFilterChange, salesAlert }: OrdenesVentaViewProps) {
-  const { units: measureUnits } = useProductCatalogOptions();
   const { exchangeRate: globalRate, displayCurrency, baseCurrency, displayMode, formatConvertedAmount, formatExplicitAmount, toBaseAmount, formatAmount } = useCurrency();
   const { user, canPerform } = useAuth();
   const hideSeller = useEnabledTenantFeatures().has('SALES_ORDER_HIDE_SELLER');
@@ -1454,8 +1452,6 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                   )}
                   <div className="min-w-0 xl:col-span-1">
                     <QuantityInput data-testid={`sales-order-quantity-${idx}`}
-                      step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
-                      numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                        max={resolveItemType(item) === 'SERVICE' ? 1000000 : (products.find(x => x.id === item.productId) ? getProductStockForSalesWarehouse(products.find(x => x.id === item.productId), item.warehouseId || localDoc?.warehouseId, item.variantId) ?? 1000000 : 1000000)}
                       value={Number(item.quantity) || ''} 
                       placeholder="1"
