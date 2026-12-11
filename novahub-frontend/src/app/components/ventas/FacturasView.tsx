@@ -1473,7 +1473,16 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     setLocalRates({ dRate: 0, tRate: 15 });
   };
 
-  /** Copia una factura anulada como factura nueva, para corregirla y emitirla de nuevo. */
+  // Duplicar una factura anulada con numeración manual: la nueva sale ya emitida (pendiente de cobro) con el MISMO número.
+  const [autoIssueNumber, setAutoIssueNumber] = useState<string | null>(null);
+  useEffect(() => {
+    if (!autoIssueNumber || !localDoc) return;
+    if (String(localDoc.number || '').toUpperCase() !== autoIssueNumber || !localDoc.customerId || !(localDoc.items || []).length) return;
+    setAutoIssueNumber(null);
+    void handleSaveInvoice('SAVE');
+  }, [autoIssueNumber, localDoc]);
+
+  /** Copia una factura anulada como factura nueva. Con numeración manual conserva el consecutivo y la emite directo. */
   const duplicateInvoice = async (invoice: Invoice) => {
     let source: any = invoice;
     try {
@@ -1481,6 +1490,19 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     } catch {
       toast.error('No se pudo cargar la factura para duplicarla');
       return;
+    }
+    const originalNumber = String(source.number || '').toUpperCase();
+    const baseNumber = originalNumber.replace(/-ANUL\d*$/, '');
+    let keepNumber = false;
+    if (typeInvoiceNumber && baseNumber && /^[A-Z0-9][A-Z0-9/-]{0,29}$/.test(baseNumber)) {
+      try {
+        // La anulada deja su número libre (queda como «FAC-26008-ANUL», con todo su historial) para que la nueva lo use.
+        if (originalNumber === baseNumber) await api.put(`/sales/invoices/${source.id}/number`, { number: `${baseNumber}-ANUL` });
+        keepNumber = true;
+      } catch (error: any) {
+        toast.error(error?.response?.data?.message || error?.message || 'No se pudo liberar el número de la factura anulada.');
+        return;
+      }
     }
     setDetailInvoice(null);
     startNewInvoice();
@@ -1490,6 +1512,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     }));
     commitLocalDoc({
       ...localDocRef.current,
+      ...(keepNumber ? { number: baseNumber } : {}),
       customerId: source.customerId,
       customer: source.customer,
       ...(raisesCreditEnabled ? { dueDate: getCreditTermDeadline(localDocRef.current?.date, source.customer?.creditDays ?? 0) } : {}),
@@ -1518,7 +1541,10 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
       dRate: base > 0 ? roundDecimal((Number(source.discountAmount || 0) / base) * 100, 2) : 0,
       tRate: Number(source.taxAmount || 0) > 0 ? 15 : 0,
     });
-    toast.success(`Copia de ${source.number}. Revísela y guárdela.`);
+    if (keepNumber) {
+      setAutoIssueNumber(baseNumber);
+      toast.success(`Emitiendo de nuevo la ${baseNumber}…`);
+    } else toast.success(`Copia de ${source.number}. Revísela y guárdela.`);
   };
 
   const handleSaveInvoice = async (
