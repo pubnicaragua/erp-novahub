@@ -471,7 +471,12 @@ function createApiRequestError(
 }
 
 async function apiRequestInternal<T>(path: string, options: RequestOptions = {}, accountSelectionRound = 0): Promise<T> {
-  const { method = 'GET', body, rawBody, params, headers = {}, signal } = options;
+  const { method = 'GET', body, rawBody, params, signal } = options;
+  // Toda escritura lleva una clave única: el servidor exige Idempotency-Key en operaciones sensibles
+  // y así ninguna llamada nueva puede fallar por olvidarla. Una clave ya indicada se respeta.
+  const headers: Record<string, string> = { ...(options.headers || {}) };
+  const autoIdempotencyKey = method !== 'GET' && !headers['Idempotency-Key'];
+  if (autoIdempotencyKey) headers['Idempotency-Key'] = createIdempotencyKey(method.toLowerCase());
   const context = describeRequest(path, method);
   const auditTenantId = path.startsWith('/audit/v1/')
     ? localStorage.getItem('nova-audit-tenant-id') || ''
@@ -508,7 +513,8 @@ async function apiRequestInternal<T>(path: string, options: RequestOptions = {},
     }
     // A lost connection can happen after the server committed the operation.
     // Retrying with the same key safely replays the original response.
-    if (headers['Idempotency-Key']) {
+    // La clave automática no reintenta sola: solo las operaciones que pidieron la clave a propósito.
+    if (headers['Idempotency-Key'] && !autoIdempotencyKey) {
       try {
         response = await fetch(buildUrl(resolvedPath, params), requestInit);
       } catch {
