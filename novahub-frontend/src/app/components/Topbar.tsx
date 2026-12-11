@@ -712,7 +712,7 @@ export function Topbar({ onMenuClick, onNavigate, isCollapsed, onToggleCollapse 
             aria-controls="topbar-search-results"
             aria-expanded={searchResults.length > 0}
             title="Buscar módulos y secciones"
-            className="h-9 w-full min-w-0 border-border/40 bg-muted/20 pl-9 pr-2 text-xs placeholder:text-transparent focus:bg-background sm:pr-4 sm:placeholder:text-muted-foreground"
+            className="h-9 w-full min-w-0 border-border/40 bg-muted/20 pl-9 pr-2 text-xs text-[color:var(--contrast-text)] placeholder:text-transparent focus:bg-background sm:pr-4 sm:placeholder:text-[color:var(--contrast-text)]"
           />
           {searchResults.length > 0 && (
             <div id="topbar-search-results" role="listbox" className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover py-2 shadow-xl">

@@ -997,7 +997,7 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
                   <span className="max-w-full break-words text-sm font-black tracking-tight text-sidebar-foreground">
                     {workspaceName}
                   </span>
-                  <span className="mt-0.5 max-w-full truncate text-[10px] uppercase tracking-widest text-sidebar-foreground/50">
+                  <span className="mt-0.5 max-w-full truncate text-[10px] uppercase tracking-widest text-sidebar-foreground">
                     {user?.isPlatformAdmin ? 'NovaHub Platform' : user?.managerMode ? 'Modo supervisor' : 'NovaHub ERP'}
                   </span>
                 </div>
@@ -1005,7 +1005,7 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
             </div>
             <button
               onClick={onClose}
-              className="flex size-8 shrink-0 items-center justify-center text-sidebar-foreground/60 transition-colors hover:bg-primary/10 hover:text-primary lg:hidden"
+              className="flex size-8 shrink-0 items-center justify-center text-sidebar-foreground transition-colors hover:bg-primary/10 hover:text-primary lg:hidden"
               aria-label="Cerrar menú"
             >
               <X className="size-5" />
@@ -1041,7 +1041,7 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
                     ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-sm font-semibold'
                     : isActive && item.submenu
                       ? 'bg-sidebar-primary text-sidebar-primary-foreground ring-1 ring-sidebar-primary/30 shadow-sm font-semibold'
-                      : 'text-sidebar-foreground/70'
+                      : 'text-sidebar-foreground'
                 );
                 const itemHref = buildModuleHref(item.id as Module | 'overview');
                 const itemClickHandler = () => handleMenuClick(item);
@@ -1050,7 +1050,7 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
                   <React.Fragment key={item.id}>
                     {showSection && !sidebarCollapsed && (
                       <div className="px-3 pt-6 pb-2 flex">
-                        <span className="text-[11px] font-bold uppercase tracking-widest text-sidebar-foreground/60 border-b border-sidebar-border/50 pb-1 w-full">
+                        <span className="text-[11px] font-bold uppercase tracking-widest text-sidebar-foreground border-b border-sidebar-border/50 pb-1 w-full">
                           {item.section}
                         </span>
                       </div>
@@ -1135,7 +1135,7 @@ export function Sidebar({ activeModule, activeSubModule, onModuleChange, isOpen,
                                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                                     activeModule === item.id && activeSubModule === subItem.id
                                       ? 'bg-sidebar-primary text-sidebar-primary-foreground font-medium shadow-sm hover:bg-sidebar-primary hover:text-sidebar-primary-foreground'
-                                      : 'text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                                      : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
                                   )}
                                   aria-current={activeModule === item.id && activeSubModule === subItem.id ? 'page' : undefined}
                                 >
