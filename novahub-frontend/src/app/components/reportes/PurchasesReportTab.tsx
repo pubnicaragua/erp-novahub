@@ -23,6 +23,7 @@ import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
 import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, finalizeExcelKpiRows, fitExcelImageDimensions, getBase64Image, prepareExcelCanvasClone, prepareExcelKpiColumns, sanitizeHtml2CanvasOklch, shouldIgnoreExcelCanvasElement } from '../../utils/reportExportUtils';
 import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
+import { formatCompactChartValue } from '../../utils/chartFormatting';
 import { pdfStatusLabel } from '../../utils/pdfStatus';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -198,8 +199,8 @@ const DARK_TOOLTIP = {
   border: '1px solid var(--border)',
   background: 'var(--popover)',
   fontSize: 12,
-  color: 'var(--contrast-text)',
-  boxShadow: '0 10px 30px color-mix(in srgb, var(--contrast-text) 16%, transparent)',
+  color: 'var(--foreground)',
+  boxShadow: '0 10px 30px color-mix(in srgb, var(--foreground) 16%, transparent)',
   padding: '10px 12px',
 } as const;
 
@@ -253,6 +254,8 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
     const converted = convertDisplayAmount(num, baseCurrency);
     return `${currencySymbol} ${formatCurrencyNumber(converted)}`;
   };
+  const fmtChartAxis = (v: number) => formatCompactChartValue(convertDisplayAmount(Number(v), baseCurrency), currencySymbol);
+  const fmtChartLabel = (v: number) => formatCompactChartValue(convertDisplayAmount(Number(v), baseCurrency));
 
   useEffect(() => {
     if (!canViewPurchases) {
@@ -1359,7 +1362,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                 <BarChart data={serie.points} barGap={6} margin={{ top: 16, right: 8, bottom: 4, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11, fontWeight: 600 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={(v) => fmtShort(v)} domain={[0, 'auto']} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--foreground)', fontSize: 11 }} tickFormatter={fmtChartAxis} domain={[0, 'auto']} />
                   <Tooltip
                     contentStyle={DARK_TOOLTIP}
                     cursor={{ fill: 'rgba(255,255,255,0.04)' }}
@@ -1376,12 +1379,12 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                     }}
                     labelFormatter={() => `Período: ${rangeLabel}`}
                   />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--foreground)' }} />
                   <Bar dataKey="compras" name="Compras netas facturadas" fill="#f97316" radius={[6, 6, 0, 0]}>
-                    <LabelList dataKey="compras" position="top" formatter={(v: any) => Number(v) > 0 ? fmtShort(Number(v)) : ''} style={{ fontSize: 8, fill: '#f97316', fontWeight: 700 }} />
+                    <LabelList dataKey="compras" position="top" formatter={(v: any) => Number(v) > 0 ? fmtChartLabel(Number(v)) : ''} style={{ fontSize: 8, fill: '#f97316', fontWeight: 700, whiteSpace: 'nowrap' }} />
                   </Bar>
                   <Bar dataKey={payMode === 'todos' ? 'pagos' : 'pagosPeriodo'} name={payMode === 'todos' ? 'Pagos totales realizados' : 'Pagos de facturas del período'} fill={payMode === 'todos' ? '#10b981' : '#059669'} radius={[6, 6, 0, 0]}>
-                    <LabelList dataKey={payMode === 'todos' ? 'pagos' : 'pagosPeriodo'} position="top" formatter={(v: any) => Number(v) > 0 ? fmtShort(Number(v)) : ''} style={{ fontSize: 8, fill: payMode === 'todos' ? '#10b981' : '#059669', fontWeight: 700 }} />
+                    <LabelList dataKey={payMode === 'todos' ? 'pagos' : 'pagosPeriodo'} position="top" formatter={(v: any) => Number(v) > 0 ? fmtChartLabel(Number(v)) : ''} style={{ fontSize: 8, fill: payMode === 'todos' ? '#10b981' : '#059669', fontWeight: 700, whiteSpace: 'nowrap' }} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -1614,7 +1617,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                     <ComposedChart data={evolucionData} margin={{ top: 16, right: 8, bottom: 4, left: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
                       <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11, fontWeight: 600 }} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={(v) => fmtShort(v)} domain={[0, 'auto']} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--foreground)', fontSize: 11 }} tickFormatter={fmtChartAxis} domain={[0, 'auto']} />
                       <Tooltip
                         contentStyle={DARK_TOOLTIP}
                         cursor={{ fill: 'rgba(255,255,255,0.04)' }}
@@ -1624,7 +1627,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                         }}
                         labelFormatter={() => `Período: ${rangeLabel}`}
                       />
-                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--foreground)' }} />
                       <Bar dataKey="compras" name="Compra neta" fill="#f97316" radius={[4, 4, 0, 0]} maxBarSize={26} />
                       <Line type="monotone" dataKey="acumulado" name="Acumulado" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 3, fill: '#f59e0b', strokeWidth: 2, stroke: '#fff' }} />
                       {evolucionData.some(d => d.prev !== null) && (
@@ -1694,7 +1697,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={agingBuckets} layout="vertical" margin={{ top: 0, right: 34, bottom: 0, left: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.06)" />
-                      <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={(v) => fmtShort(v)} />
+                      <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: 'var(--foreground)', fontSize: 11 }} tickFormatter={fmtChartAxis} />
                       <YAxis type="category" dataKey="label" width={92} axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 10, fontWeight: 600 }} />
                       <Tooltip
                         contentStyle={DARK_TOOLTIP}
@@ -1788,7 +1791,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </div>
                         );
                       }} />
-                      <Legend formatter={(value: string) => <span data-report-export-text={value} style={{ color: 'var(--contrast-text)', fontSize: 11 }}>{value.length > 18 ? value.substring(0, 17) + '…' : value}</span>} />
+                      <Legend formatter={(value: string) => <span data-report-export-text={value} style={{ color: 'var(--foreground)', fontSize: 11 }}>{value.length > 18 ? value.substring(0, 17) + '…' : value}</span>} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>

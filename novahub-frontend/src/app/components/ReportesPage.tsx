@@ -178,10 +178,10 @@ export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarColl
         />
 
         <TabsContent value="reportes-ventas" className="m-0 mt-4 outline-none">
+          {activeTab === 'reportes-ventas' && <SalesReportTab ref={salesRef} dateRange={dateRange} />}
           {activeTab === 'reportes-ventas' && <FuelTraceReport />}
           {activeTab === 'reportes-ventas' && <ReferralCommissionsReport />}
           {activeTab === 'reportes-ventas' && <OrderEntryReport />}
-          {activeTab === 'reportes-ventas' && <SalesReportTab ref={salesRef} dateRange={dateRange} />}
         </TabsContent>
         <TabsContent value="reportes-compras" className="m-0 mt-4 outline-none">
           {activeTab === 'reportes-compras' && <PurchasesReportTab ref={purchasesRef} dateRange={dateRange} />}
@@ -190,8 +190,8 @@ export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarColl
           {activeTab === 'reportes-financieros' && <FinanceReportTab ref={financeRef} dateRange={dateRange} />}
         </TabsContent>
         <TabsContent value="reportes-inventario" className="m-0 mt-4 outline-none">
-          {activeTab === 'reportes-inventario' && <FuelLedgerReport />}
           {activeTab === 'reportes-inventario' && <InventoryReportTab ref={inventoryRef} dateRange={dateRange} />}
+          {activeTab === 'reportes-inventario' && <FuelLedgerReport />}
         </TabsContent>
         <TabsContent value="reportes-clientes" className="m-0 mt-4 outline-none">
           {activeTab === 'reportes-clientes' && <CustomersReportTab ref={customersRef} dateRange={dateRange} />}

@@ -1132,7 +1132,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                         <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 10, fontWeight: 600 }} interval={chartData.length > 14 ? Math.floor(chartData.length / 14) : 0} />
                         <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={(v) => fmtQty(v)} />
                         <Tooltip cursor={{ stroke: '#3b82f6', strokeWidth: 1, strokeDasharray: '4 4' }} contentStyle={{ borderRadius: 10, border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }} formatter={(v: any) => `${fmtQty(v)} ud`} />
-                        <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--contrast-text)' }} />
+                        <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', fontWeight: 700, color: 'var(--foreground)' }} />
                         <Bar dataKey="entradas" name="Entradas" fill="#10b981" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="salidas" name="Salidas" fill="#ef4444" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="ajustesPos" name="Ajustes +" fill="#8b5cf6" radius={[4, 4, 0, 0]} />

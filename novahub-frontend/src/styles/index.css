@@ -2725,7 +2725,7 @@ th .column-filter-menu .column-filter-icon,
 }
 
 :where(body) :is(.recharts-cartesian-axis-tick-value, .recharts-polar-angle-axis-tick-value):not([data-pdf-document-preview="true"] *) {
-  fill: var(--contrast-text) !important;
+  fill: var(--foreground) !important;
   font-size: 11px;
   font-weight: 500;
 }
@@ -2738,12 +2738,12 @@ th .column-filter-menu .column-filter-icon,
   background: var(--popover) !important;
   border: 1px solid var(--border) !important;
   border-radius: 0.75rem !important;
-  color: var(--contrast-text) !important;
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--contrast-text) 16%, transparent) !important;
+  color: var(--foreground) !important;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--foreground) 16%, transparent) !important;
 }
 
 :where(body) .recharts-curve.recharts-tooltip-cursor:not([data-pdf-document-preview="true"] *) {
-  stroke: color-mix(in srgb, var(--contrast-text) 38%, var(--border)) !important;
+  stroke: color-mix(in srgb, var(--foreground) 38%, var(--border)) !important;
   stroke-width: 1.5px;
 }
 
@@ -2754,6 +2754,11 @@ th .column-filter-menu .column-filter-icon,
 :where(body) .recharts-bar-rectangle path,
 :where(body) .recharts-sector {
   transition: filter 140ms ease, opacity 140ms ease;
+}
+
+:where(body) .recharts-pie .recharts-sector {
+  stroke: none !important;
+  stroke-width: 0 !important;
 }
 
 :where(body) .recharts-bar-rectangle:hover path,

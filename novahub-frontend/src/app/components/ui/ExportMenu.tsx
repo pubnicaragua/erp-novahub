@@ -1,7 +1,8 @@
-import { ChevronDown, Download, FileSpreadsheet, FileText, ReceiptText } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, ReceiptText } from 'lucide-react';
 import { Button } from './button';
 import { cn } from './utils';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from './dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
 import { PDF_DOWNLOAD_OPTIONS, type PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { beginPdfBrowserPreview } from '../../utils/pdfBrowserPreview';
 import type { ReportPdfContentMode } from '../../utils/reportPdfTypes';
@@ -25,6 +26,9 @@ export interface ExportMenuProps {
 /** Menú común para salidas lógicas de una vista. Los botones especializados
  * de tickets/rollos siguen usando su renderer físico separado. */
 export function ExportMenu({ onPdf, onExcel, disabled = false, className, label = 'Exportar', size = 'sm', pdfLabel = 'Exportar PDF', excelLabel = 'Exportar Excel', excelDescription = 'Todos los registros filtrados', showRollFormats = true, preopenPdfPreview = true, pdfContentModes }: ExportMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [menuPage, setMenuPage] = useState<'content' | 'paper'>('content');
+  const [selectedContentMode, setSelectedContentMode] = useState<ReportPdfContentMode>();
   const hasPdf = Boolean(onPdf);
   const hasExcel = Boolean(onExcel);
   if (!hasPdf && !hasExcel) return null;
@@ -47,8 +51,14 @@ export function ExportMenu({ onPdf, onExcel, disabled = false, className, label 
       </DropdownMenuItem>
     ));
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    setMenuPage('content');
+    setSelectedContentMode(undefined);
+  };
+
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size={size} disabled={disabled} className={cn('gap-1.5 rounded-xl', className)} aria-label={`${label} PDF o Excel`}>
           <Download className="size-4 shrink-0 text-primary" />
@@ -59,13 +69,17 @@ export function ExportMenu({ onPdf, onExcel, disabled = false, className, label 
       <DropdownMenuContent align="end" className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
         {hasPdf && <>
           <DropdownMenuLabel className="flex items-center gap-1.5 px-2 py-1.5 text-[9px] uppercase tracking-[0.16em] text-popover-foreground/75"><FileText className="size-3.5 text-rose-600" />{pdfLabel}</DropdownMenuLabel>
-          {pdfContentModes?.length ? pdfContentModes.map((mode) => (
-            <DropdownMenuSub key={mode.value}>
-              <DropdownMenuSubTrigger className="gap-2.5 rounded-xl py-2">{mode.label}</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="max-h-[min(70vh,30rem)] w-64 overflow-y-auto rounded-2xl p-1.5">
-                {standardPaperOptions(mode.value)}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+          {pdfContentModes?.length && menuPage === 'paper' ? <>
+            <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setMenuPage('content'); setSelectedContentMode(undefined); }} className="gap-2 rounded-xl py-2">
+              <ChevronLeft className="size-4" /> Volver a opciones de PDF
+            </DropdownMenuItem>
+            <DropdownMenuLabel className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider">{pdfContentModes.find((mode) => mode.value === selectedContentMode)?.label} · tamaño</DropdownMenuLabel>
+            {standardPaperOptions(selectedContentMode)}
+          </> : pdfContentModes?.length ? pdfContentModes.map((mode) => (
+            <DropdownMenuItem key={mode.value} onSelect={(event) => { event.preventDefault(); setSelectedContentMode(mode.value); setMenuPage('paper'); }} className="gap-2.5 rounded-xl py-2">
+              <span className="min-w-0 flex-1">{mode.label}</span>
+              <ChevronRight className="size-4 opacity-60" />
+            </DropdownMenuItem>
           )) : standardPaperOptions()}
           {!pdfContentModes?.length && showRollFormats && <>
             <DropdownMenuSeparator />
