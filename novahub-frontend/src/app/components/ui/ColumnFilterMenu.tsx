@@ -1,5 +1,6 @@
 "use client";
 
+import { formatQuantityNumber } from '../../utils/currency';
 import { useCallback, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { Checkbox } from './checkbox';
@@ -227,7 +228,7 @@ export function ColumnFilterMenu({ label, options = [], selected = [], onSelect,
                   >
                     <Checkbox checked={checked} onCheckedChange={() => toggleValue(option.value)} className="size-3.5" />
                     <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                    {typeof option.count === 'number' && <span className="text-[9px] text-muted-foreground/60">{option.count}</span>}
+                    {typeof option.count === 'number' && <span className="text-[9px] text-muted-foreground/60">{formatQuantityNumber(option.count)}</span>}
                   </label>
                 );
               })}

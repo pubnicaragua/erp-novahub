@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, RefreshCw, Upload } from 'lucide-react';
 import type { ForceSalesPortfolioImportResult } from '../../services/force-sales-portfolios.service';
@@ -274,7 +275,7 @@ export function ForceSalesPortfolioImportPreview({
 
         <Dialog open={result !== null} onOpenChange={(open) => { if (!open) onDone(); }}>
           <DialogContent className="max-w-md">
-            <DialogHeader><div className="flex flex-col items-center gap-3 py-3 text-center"><div className="flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500"><CheckCircle2 className="size-10" /></div><DialogTitle className="nh-section-title">{result?.idempotentReplay ? 'Carga recuperada' : 'Importación completada'}</DialogTitle><DialogDescription>{result?.idempotentReplay ? 'El servidor confirmó que este lote ya se había guardado. No se duplicaron los clientes.' : `Se registraron ${result?.created || 0} clientes en ${result?.portfolios?.length || 0} carteras.`}</DialogDescription></div></DialogHeader>
+            <DialogHeader><div className="flex flex-col items-center gap-3 py-3 text-center"><div className="flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500"><CheckCircle2 className="size-10" /></div><DialogTitle className="nh-section-title">{result?.idempotentReplay ? 'Carga recuperada' : 'Importación completada'}</DialogTitle><DialogDescription>{result?.idempotentReplay ? 'El servidor confirmó que este lote ya se había guardado. No se duplicaron los clientes.' : `Se registraron ${formatQuantityNumber(result?.created || 0)} clientes en ${formatQuantityNumber(result?.portfolios?.length || 0)} carteras.`}</DialogDescription></div></DialogHeader>
             <div className="max-h-48 space-y-2 overflow-auto rounded-xl border border-border p-3 text-xs">
               {(result?.portfolios || []).map((portfolio) => <div key={portfolio.id} className="flex min-w-0 items-center justify-between gap-3"><span className="min-w-0 break-words font-semibold">{portfolio.name}</span><Badge variant="secondary" className="shrink-0">{portfolio.memberCount} clientes</Badge></div>)}
               {(result?.warnings || []).slice(0, 8).map((warning, index) => <p key={`${index}-${warning}`} className="break-words text-amber-700 dark:text-amber-300">{warning}</p>)}

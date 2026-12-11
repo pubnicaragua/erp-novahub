@@ -29,7 +29,7 @@ import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { getCurrencyDecimalPlaces, formatQuantityNumber } from '../../utils/currency';
 
 interface SupplierOption { id: string; name: string; code: string; }
 interface OrderOption { id: string; number: string; status: string; }
@@ -225,7 +225,7 @@ export function Reconciliation() {
           <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold">
             {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} por página</option>)}
           </select>
-          <Badge variant="outline" className="rounded-lg text-[11px]">{data?.total ?? 0} disponibles</Badge>
+          <Badge variant="outline" className="rounded-lg text-[11px]">{formatQuantityNumber(data?.total ?? 0)} disponibles</Badge>
           {canPerform('TRACKING_RECONCILIATION', 'export') && <ExportMenu onPdf={(paperFormat) => void exportReconciliation('pdf', paperFormat)} onExcel={() => void exportReconciliation('xlsx')} pdfDescription="Reporte configurado de conciliación" excelDescription="Todos los paquetes filtrados" />}
         </div>
       </Card>

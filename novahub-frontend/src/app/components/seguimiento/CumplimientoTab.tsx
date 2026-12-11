@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState } from 'react';
 import { Skeleton } from '../ui/skeleton';
 import { cn } from '../ui/utils';
@@ -30,7 +31,7 @@ export function CumplimientoTab() {
           <>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               <Kpi label="Cumplimiento" value={percent(overall.compliance)} tone={complianceTone(overall.compliance)} hint="Calificaciones ÷ 5; sin respuesta vale 0" />
-              <Kpi label="Respondidas" value={`${overall.answered} de ${overall.total}`} hint={overall.responseRate === null ? undefined : `${percent(overall.responseRate)} de respuesta`} />
+              <Kpi label="Respondidas" value={`${formatQuantityNumber(overall.answered)} de ${formatQuantityNumber(overall.total)}`} hint={overall.responseRate === null ? undefined : `${percent(overall.responseRate)} de respuesta`} />
               <Kpi label="Sin respuesta" value={String(overall.missed)} tone={overall.missed ? 'text-red-700' : undefined} />
               <Kpi label="Calificación promedio" value={overall.averageRating === null ? '—' : `${overall.averageRating.toFixed(1)}/5`} hint={`${overall.rated} calificadas`} />
               <Kpi label="Por calificar" value={String(overall.awaitingRating)} tone={overall.awaitingRating ? 'text-amber-700' : undefined} hint="No entran al cumplimiento todavía" />

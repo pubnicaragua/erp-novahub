@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useMemo, useState } from 'react';
 import { ORGANIZACION_GUIDES } from './guides';
 import { useQueryClient } from '@tanstack/react-query';
@@ -261,7 +262,7 @@ export function CompartidoView({ preferences, users, onOpenAgenda, onOpenSetting
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold">
                     <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-900">{selected.rsvpCounts.confirmed} confirmados</span>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-900">{selected.rsvpCounts.pending} pendiente(s)</span>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-900">{formatQuantityNumber(selected.rsvpCounts.pending)} pendiente(s)</span>
                     <span className="rounded-full bg-rose-100 px-2.5 py-1 text-rose-900">{selected.rsvpCounts.declined} rechazado(s)</span>
                   </div>
                 </div>

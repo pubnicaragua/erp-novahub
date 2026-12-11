@@ -21,7 +21,7 @@ import type { SalesPaginationControls } from '../../types';
 import { InventoryViewTutorial } from './InventoryViewTutorial';
 import { useDetailOpeningFeedback } from '../../hooks/useDetailOpeningFeedback';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { getCurrencyDecimalPlaces, formatQuantityNumber } from '../../utils/currency';
 import { SalesProductPicker, type SalesCatalogItem } from '../ventas/SalesProductPicker';
 
 interface ControlStockViewProps {
@@ -764,7 +764,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
       <div className="flex min-w-0 flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="nh-module-title" data-tour="stock-title">Ajustes de Inventario</h3>
-          <p className="text-sm text-muted-foreground">{pagination?.total ?? filteredData.length} ajustes registrados</p>
+          <p className="text-sm text-muted-foreground">{formatQuantityNumber(pagination?.total ?? filteredData.length)} ajustes registrados</p>
         </div>
         <div className="erp-list-toolbar flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           {pagination && <>

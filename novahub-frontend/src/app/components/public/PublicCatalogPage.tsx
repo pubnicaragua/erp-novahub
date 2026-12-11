@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { MessageCircle, Search, ShoppingBag, X } from 'lucide-react';
 import { catalogStoreService, type StoreData, type StoreOrder, type StoreProduct } from '../../services/catalog-store.service';
@@ -88,8 +89,8 @@ export function PublicCatalogPage() {
           {store.logo && <img src={store.logo} alt="" />}
           <span>{store.name}</span>
         </button>
-        <button type="button" className="nvs-cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cart.count} productos`}>
-          <ShoppingBag aria-hidden="true" /><span>Carrito</span>{cart.count > 0 && <b key={cart.count}>{cart.count}</b>}
+        <button type="button" className="nvs-cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${formatQuantityNumber(cart.count, true)} productos`}>
+          <ShoppingBag aria-hidden="true" /><span>Carrito</span>{cart.count > 0 && <b key={cart.count}>{formatQuantityNumber(cart.count, true)}</b>}
         </button>
       </header>
 
@@ -140,7 +141,7 @@ export function PublicCatalogPage() {
       <footer className="nvs-foot"><span>{store.name}</span><span>Tienda creada con NovaHub</span></footer>
 
       {!token && cart.count > 0 && !cartOpen && !open && (
-        <button type="button" className="nvs-floating" onClick={() => setCartOpen(true)}>Ver pedido · {cart.count}</button>
+        <button type="button" className="nvs-floating" onClick={() => setCartOpen(true)}>Ver pedido · {formatQuantityNumber(cart.count, true)}</button>
       )}
       {store.whatsapp && !cartOpen && !open && (
         <a className="nvs-whatsapp" href={whatsappLink(store.whatsapp, `Hola ${store.name}, tengo una consulta.`)} target="_blank" rel="noreferrer" aria-label="Escribir por WhatsApp"><MessageCircle aria-hidden="true" /></a>

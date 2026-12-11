@@ -1,3 +1,4 @@
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 import { useEffect, useState } from 'react';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { Ticket, TicketAudit, TicketComment, TicketProductLink } from '../../types';
@@ -955,7 +956,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ data, customerCatalog 
                     <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
                       <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground/70"><Link2 className="size-3.5 text-primary" /> Factura relacionada</p>
                       <p className="mt-1 font-semibold">{detailTicket.invoice.number}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{detailTicket.invoice.date ? format(new Date(detailTicket.invoice.date), 'MMM dd, yyyy') : 'Fecha no disponible'} · {detailTicket.invoice.total ?? '—'} {detailTicket.invoice.currency || ''}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{detailTicket.invoice.date ? format(new Date(detailTicket.invoice.date), 'MMM dd, yyyy') : 'Fecha no disponible'} · {detailTicket.invoice.total == null ? '—' : formatCurrencyAmount(detailTicket.invoice.total, detailTicket.invoice.currency || 'NIO')}</p>
                     </div>
                   )}
                   {detailProductLinks.length > 0 && (
@@ -967,8 +968,8 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ data, customerCatalog 
                             <p className="truncate text-sm font-semibold">{firstReadable(relation.product?.name, relation.productId)}</p>
                             <p className="mt-1 truncate text-xs text-muted-foreground">
                               {relation.product?.code || 'Sin código'}
-                              {relation.invoiceItem?.quantity !== undefined ? ` · Cant. ${relation.invoiceItem.quantity}` : ''}
-                              {relation.invoiceItem?.total !== undefined ? ` · Total ${relation.invoiceItem.total}` : ''}
+                              {relation.invoiceItem?.quantity !== undefined ? ` · Cant. ${formatQuantityNumber(relation.invoiceItem.quantity, true)}` : ''}
+                              {relation.invoiceItem?.total !== undefined ? ` · Total ${formatCurrencyAmount(relation.invoiceItem.total, detailTicket?.invoice?.currency || 'NIO')}` : ''}
                             </p>
                           </div>
                         ))}

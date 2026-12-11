@@ -5120,7 +5120,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
           </select>
           <span>por página</span>
           <span className="ml-2 rounded-lg border border-border/40 px-2 py-1">
-            {filteredProducts.length === 0 ? 0 : `${((pagination?.page || page) - 1) * (pagination?.pageSize || pageSize) + 1}-${Math.min((pagination?.page || page) * (pagination?.pageSize || pageSize), pagination?.total || filteredProducts.length)}`} de {pagination?.total || filteredProducts.length}
+            {filteredProducts.length === 0 ? 0 : `${((pagination?.page || page) - 1) * (pagination?.pageSize || pageSize) + 1}-${Math.min((pagination?.page || page) * (pagination?.pageSize || pageSize), pagination?.total || filteredProducts.length)}`} de {formatQuantityNumber(pagination?.total || filteredProducts.length)}
           </span>
         </div>
         <div className="flex items-center justify-between gap-1 sm:justify-end">
@@ -5262,7 +5262,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                   </div>
                   <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
                     <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Unidades</p>
-                    <p className="mt-1 text-xl font-black tabular-nums">{stats.units}</p>
+                    <p className="mt-1 text-xl font-black tabular-nums">{formatQuantityNumber(stats.units)}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -5305,7 +5305,7 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
                   </div>
                   <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
                     <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Unidades</p>
-                    <p className="mt-1 text-xl font-black tabular-nums">{stats.units}</p>
+                    <p className="mt-1 text-xl font-black tabular-nums">{formatQuantityNumber(stats.units)}</p>
                   </div>
                 </div>
               </div>
@@ -5772,9 +5772,9 @@ export function ProductosView({ products, summaryProducts, summaryProductsLoaded
             </div>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-success">{importResults?.success || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Importados</p></div>
-            <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-warning">{importResults?.skipped || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Omitidos</p></div>
-            <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-destructive">{importResults?.failed || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Incidencias</p></div>
+            <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-success">{formatQuantityNumber(importResults?.success || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Importados</p></div>
+            <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-warning">{formatQuantityNumber(importResults?.skipped || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Omitidos</p></div>
+            <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-destructive">{formatQuantityNumber(importResults?.failed || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Incidencias</p></div>
           </div>
           {Boolean(importResults?.warnings?.length) && <p className="shrink-0 whitespace-pre-wrap break-words rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning dark:text-warning">{importResults?.warnings?.join('\n')}</p>}
           {Boolean(importResults?.errors?.length) && (

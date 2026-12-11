@@ -21,7 +21,7 @@ import { ViewConnectionsDialog, type ViewConnection } from './ViewConnectionsDia
 import { CashDepositDialog } from './CashDepositDialog';
 import { useAuth } from '../../contexts/AuthContext';
 import { todayIso } from '../../utils/dateFormat';
-import { formatCurrencyAmount } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   CHECKING: 'Cuenta corriente',
@@ -364,7 +364,7 @@ export function LibroBancosView({ onGoToSection }: { onGoToSection?: (sectionId:
                               {row.egresos > 0 ? formatAmount(row.egresos, baseCurrency) : '—'}
                             </TableCell>
                             <TableCell className="py-2.5 text-right text-xs font-black tabular-nums text-primary">{formatAmount(row.saldoFinal, baseCurrency)}</TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums">{row.count || '—'}</TableCell>
+                            <TableCell className="py-2.5 text-right text-xs tabular-nums">{row.count ? formatQuantityNumber(row.count) : '—'}</TableCell>
                           </TableRow>
                           {expanded && (
                             <TableRow key={`${dayKey}-detail`}>

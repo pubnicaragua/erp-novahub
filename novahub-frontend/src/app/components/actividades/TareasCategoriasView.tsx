@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Clock, LayoutGrid, List, Plus, Settings2, Star, UserX, Users } from 'lucide-react';
 import { format } from 'date-fns';
@@ -58,7 +59,7 @@ interface TareasCategoriasViewProps {
 function CountPill({ value, label, tone }: { value: number; label: string; tone?: 'alert' | 'muted' }) {
   return (
     <div className="min-w-0 rounded-xl border border-border/50 bg-background/60 px-3 py-2">
-      <p className={cn('text-xl font-black tabular-nums leading-none', tone === 'alert' && value > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground')}>{value}</p>
+      <p className={cn('text-xl font-black tabular-nums leading-none', tone === 'alert' && value > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground')}>{formatQuantityNumber(value)}</p>
       <p className="mt-1 truncate text-[10px] font-black uppercase tracking-widest text-muted-foreground">{label}</p>
     </div>
   );
@@ -296,7 +297,7 @@ export function TareasCategoriasView({
         </div>
         {selected !== ALL_KEY && (
           <p className="text-[11px] text-muted-foreground">
-            En toda la empresa hay {global.open} {global.open === 1 ? 'tarea abierta' : 'tareas abiertas'}, {global.unassigned} sin asignar y {global.notStarted} asignadas que nadie ha tomado todavía.
+            En toda la empresa hay {formatQuantityNumber(global.open)} {global.open === 1 ? 'tarea abierta' : 'tareas abiertas'}, {formatQuantityNumber(global.unassigned)} sin asignar y {formatQuantityNumber(global.notStarted)} asignadas que nadie ha tomado todavía.
           </p>
         )}
 
@@ -311,22 +312,22 @@ export function TareasCategoriasView({
               {scoped.unassigned > 0 && (
                 <div className="inline-flex min-w-0 items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-xs" title="Tareas abiertas sin responsable">
                   <span className="font-bold text-foreground">Sin asignar</span>
-                  <span className="rounded-md bg-amber-500/15 px-1.5 font-black tabular-nums text-amber-700 dark:text-amber-400">{scoped.unassigned}</span>
+                  <span className="rounded-md bg-amber-500/15 px-1.5 font-black tabular-nums text-amber-700 dark:text-amber-400">{formatQuantityNumber(scoped.unassigned)}</span>
                 </div>
               )}
               {[...busyPeople, ...(showFreePeople ? freePeople : [])].map((person) => (
                 <div
                   key={person.id}
                   className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-border/50 bg-card px-2.5 py-1.5 text-xs"
-                  title={`${person.name}: ${person.open} abiertas, ${person.inProgress} en progreso, ${person.paused} en pausa, ${person.notStarted} sin tomar, ${person.overdue} vencidas`}
+                  title={`${person.name}: ${formatQuantityNumber(person.open)} abiertas, ${formatQuantityNumber(person.inProgress)} en progreso, ${formatQuantityNumber(person.paused)} en pausa, ${formatQuantityNumber(person.notStarted)} sin tomar, ${formatQuantityNumber(person.overdue)} vencidas`}
                   data-testid="activities-team-kpi"
                 >
                   <span className="min-w-0 max-w-[10rem] truncate font-bold text-foreground">{person.name}</span>
-                  <span className="rounded-md bg-primary/10 px-1.5 font-black tabular-nums text-primary" aria-label={`${person.open} abiertas`}>{person.open}</span>
-                  {person.inProgress > 0 && <span className="text-[10px] text-muted-foreground">{person.inProgress} en progreso</span>}
-                  {person.paused > 0 && <span className="text-[10px] font-bold text-violet-700 dark:text-violet-300">{person.paused} en pausa</span>}
-                  {person.notStarted > 0 && <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">{person.notStarted} sin tomar</span>}
-                  {person.overdue > 0 && <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">{person.overdue} vencidas</span>}
+                  <span className="rounded-md bg-primary/10 px-1.5 font-black tabular-nums text-primary" aria-label={`${formatQuantityNumber(person.open)} abiertas`}>{formatQuantityNumber(person.open)}</span>
+                  {person.inProgress > 0 && <span className="text-[10px] text-muted-foreground">{formatQuantityNumber(person.inProgress)} en progreso</span>}
+                  {person.paused > 0 && <span className="text-[10px] font-bold text-violet-700 dark:text-violet-300">{formatQuantityNumber(person.paused)} en pausa</span>}
+                  {person.notStarted > 0 && <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">{formatQuantityNumber(person.notStarted)} sin tomar</span>}
+                  {person.overdue > 0 && <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">{formatQuantityNumber(person.overdue)} vencidas</span>}
                 </div>
               ))}
               {freePeople.length > 0 && (
@@ -395,7 +396,7 @@ export function TareasCategoriasView({
           </div>
         )}
         {scoped.overdue > 0 && (
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"><AlertTriangle className="size-3.5" />Hay {scoped.overdue} {scoped.overdue === 1 ? 'tarea vencida' : 'tareas vencidas'} en esta vista.</p>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"><AlertTriangle className="size-3.5" />Hay {formatQuantityNumber(scoped.overdue)} {scoped.overdue === 1 ? 'tarea vencida' : 'tareas vencidas'} en esta vista.</p>
         )}
       </section>
     </div>

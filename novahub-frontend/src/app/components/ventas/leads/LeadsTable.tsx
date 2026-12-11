@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../../utils/currency';
 import { useMemo, useState } from 'react';
 import { ClipboardPaste, Eye, Plus } from 'lucide-react';
 import { Button } from '../../ui/button';
@@ -35,7 +36,7 @@ function PasteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => v
     setBusy(true);
     try {
       const result = await businessLeadsService.bulkCreate(parsed.leads);
-      if (result.created) toast.success(`${result.created} lead${result.created === 1 ? '' : 's'} cargado${result.created === 1 ? '' : 's'}`);
+      if (result.created) toast.success(`${formatQuantityNumber(result.created)} lead${result.created === 1 ? '' : 's'} cargado${result.created === 1 ? '' : 's'}`);
       setErrors(result.errors);
       onDone();
       if (result.errors.length === 0) onClose();

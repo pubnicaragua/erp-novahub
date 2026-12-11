@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { formatDateOnly } from '../../utils/dateFormat';
 import { useEffect, useMemo, useState } from 'react';
 import { Truck, ArrowRight, Search, Plus, Check, X, CircleHelp, Settings2, AlertTriangle, Loader2 } from 'lucide-react';
@@ -768,7 +769,7 @@ export function TransferenciasView({ transfers, warehouses, products, series = [
       </div>
 
       <div className="mt-3 flex flex-col gap-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground sm:flex-row sm:items-center sm:justify-between" data-tour="transfer-pagination">
-        {pagination?.total ?? filteredTransfers.length} transferencias
+        {formatQuantityNumber(pagination?.total ?? filteredTransfers.length)} transferencias
         {pagination && (
           <span className="inline-flex flex-wrap items-center gap-2 normal-case tracking-normal sm:ml-4">
             <select value={pagination.pageSize} onChange={(event) => pagination.onPageSizeChange(Number(event.target.value) as 50 | 100 | 200)} className="h-7 rounded border bg-background px-1 font-bold text-foreground">

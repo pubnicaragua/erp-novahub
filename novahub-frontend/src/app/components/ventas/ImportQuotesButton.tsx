@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Download, FileUp, Loader2 } from 'lucide-react';
@@ -142,7 +143,7 @@ export function ImportQuotesButton({ onImported }: { onImported: () => void }) {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>Resultado de la importación</DialogTitle>
-            <DialogDescription>{report ? `${report.created} importada(s) · ${report.skipped} omitida(s) · ${report.errors} con error, de ${report.total}.` : ''}</DialogDescription>
+            <DialogDescription>{report ? `${formatQuantityNumber(report.created)} importada(s) · ${formatQuantityNumber(report.skipped)} omitida(s) · ${formatQuantityNumber(report.errors)} con error, de ${formatQuantityNumber(report.total)}.` : ''}</DialogDescription>
           </DialogHeader>
           <ul className="max-h-72 space-y-1.5 overflow-auto text-sm">
             {report?.results.filter((item) => item.result !== 'CREATED').map((item) => (

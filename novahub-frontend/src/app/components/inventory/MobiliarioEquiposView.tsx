@@ -29,7 +29,7 @@ import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import type { PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { ExportMenu } from '../ui/ExportMenu';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
-import { DEFAULT_EXCHANGE_RATE, getCurrencyDecimalPlaces } from '../../utils/currency';
+import { DEFAULT_EXCHANGE_RATE, getCurrencyDecimalPlaces, formatQuantityNumber } from '../../utils/currency';
 
 const CATEGORIES = [
   { value: 'BUILDING', label: 'Edificios' },
@@ -553,9 +553,9 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
       setImportProgress(90);
       setImportResult(res);
       if (res?.fixedAssetSyncPaused) {
-        toast.success(`Importación completada: ${res?.createdCount ?? 0} activos operativos. ${res?.fixedAssetPendingCount ?? 0} pendientes para Activos Fijos.`);
+        toast.success(`Importación completada: ${formatQuantityNumber(res?.createdCount ?? 0)} activos operativos. ${formatQuantityNumber(res?.fixedAssetPendingCount ?? 0)} pendientes para Activos Fijos.`);
       } else {
-        toast.success(`Importación completada: ${res?.createdCount ?? 0} activos y ${res?.fixedAssetCount ?? 0} registros en Activos Fijos`);
+        toast.success(`Importación completada: ${formatQuantityNumber(res?.createdCount ?? 0)} activos y ${formatQuantityNumber(res?.fixedAssetCount ?? 0)} registros en Activos Fijos`);
       }
       completeNotificationAction(actionToken);
       queryClient.invalidateQueries({ queryKey: ['accounting'] });
@@ -590,7 +590,7 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
         fixedAssetSkippedCount: result?.skippedCount ?? 0,
         fixedAssetSkipped: (result?.skipped || []).map((item: any) => ({ row: item.code, error: item.error })),
       }));
-      toast.success(`${result?.createdCount ?? 0} activo(s) sincronizado(s) con Activos Fijos`);
+      toast.success(`${formatQuantityNumber(result?.createdCount ?? 0)} activo(s) sincronizado(s) con Activos Fijos`);
       completeNotificationAction(actionToken);
       queryClient.invalidateQueries({ queryKey: ['accounting'] });
       listQuery.refetch();
@@ -1118,7 +1118,7 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
             <div className="space-y-3" data-tour="mobiliario-import-data">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-xl border border-success/20 bg-success/5 p-3 text-center">
-                  <p className="text-2xl font-black text-success">{importResult.createdCount ?? 0}</p>
+                  <p className="text-2xl font-black text-success">{formatQuantityNumber(importResult.createdCount ?? 0)}</p>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Activos creados</p>
                 </div>
                 <div className="rounded-xl border border-info/20 bg-info/5 p-3 text-center">
@@ -1126,7 +1126,7 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
                   <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{importResult.fixedAssetSyncPaused ? 'Pendientes para Activos Fijos' : 'En Activos Fijos'}</p>
                 </div>
                 <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-center">
-                  <p className="text-2xl font-black text-destructive">{importResult.skippedCount ?? 0}</p>
+                  <p className="text-2xl font-black text-destructive">{formatQuantityNumber(importResult.skippedCount ?? 0)}</p>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Omitidos</p>
                 </div>
                 {!importResult.fixedAssetSyncPaused && <div className="rounded-xl border border-warning/20 bg-warning/5 p-3 text-center">
@@ -1168,7 +1168,7 @@ export function MobiliarioEquiposView({ externalBranchId }: { externalBranchId?:
                 const row = importRowsData[i];
                 return <div className="flex items-center justify-between gap-2 border-b border-border/30 px-3 py-1.5 text-[11px] last:border-0">
                   <span className="min-w-0 truncate font-medium">{row.name || '—'}</span>
-                  <span className="shrink-0 text-muted-foreground">{row.category}{canViewInventoryCost ? ` · ${row.currency || 'USD'} · ${row.cost || '0'}` : ''}</span>
+                  <span className="shrink-0 text-muted-foreground">{row.category}{canViewInventoryCost ? ` · ${row.currency || 'USD'} · ${formatQuantityNumber(row.cost || '0', true, getCurrencyDecimalPlaces())}` : ''}</span>
                 </div>;
               }} />
             </div>

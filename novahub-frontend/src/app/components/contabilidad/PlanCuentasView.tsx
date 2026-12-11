@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState, useMemo, type ReactNode } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import {
@@ -1294,7 +1295,7 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
                   </div>
                   <div className="min-w-0 space-y-1">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Movimientos</p>
-                    <p className="text-sm font-semibold tabular-nums">{accountTransactionsMeta.total ?? selectedAccount._count?.transactions ?? 0}</p>
+                    <p className="text-sm font-semibold tabular-nums">{formatQuantityNumber(accountTransactionsMeta.total ?? selectedAccount._count?.transactions ?? 0)}</p>
                   </div>
                 </div>
 
@@ -1410,7 +1411,7 @@ export function PlanCuentasView({ isSidebarCollapsed = true, helpTrigger, onOpen
                       >
                         {[50, 100, 200].map((size) => <option key={size} value={size}>{size}</option>)}
                       </select>
-                      <span>por página · {accountTransactionsMeta.total ?? 0} total</span>
+                      <span>por página · {formatQuantityNumber(accountTransactionsMeta.total ?? 0)} total</span>
                     </div>
                     <div className="flex items-center justify-between gap-1 sm:justify-end">
                       <Button variant="outline" size="icon" className="size-7" onClick={() => setTransactionsPage(1)} disabled={transactionsPage <= 1} aria-label="Primera página de transacciones"><ChevronsLeft className="size-3.5" /></Button>

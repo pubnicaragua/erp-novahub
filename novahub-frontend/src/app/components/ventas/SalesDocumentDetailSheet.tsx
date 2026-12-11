@@ -16,7 +16,7 @@ import { EstimateImageGallery } from './EstimateImageGallery';
 import { CustomerCreditInstallmentSchedule } from './CustomerCreditInstallmentSchedule';
 import { SalesActionTooltip, SalesActionTooltips } from './SalesActionTooltip';
 import { formatDateOnly } from '../../utils/dateFormat';
-import { formatCurrencyAmount } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 
 export interface SalesDocumentPanelLine {
   id: string;
@@ -266,7 +266,7 @@ export function SalesDocumentDetailSheet({
                         <p className="break-words text-sm font-semibold text-foreground">{line.description || 'Artículo sin descripción'}</p>
                         {line.productCode && <p className="mt-1 break-words font-mono text-[10px] font-semibold text-primary">Código: {line.productCode}</p>}
                         {line.variantSku && <p className="mt-1 break-words font-mono text-[10px] text-muted-foreground">SKU variante: {line.variantSku}</p>}
-                        <p className="mt-1 break-words text-xs text-muted-foreground">{line.quantity ?? 0}{line.unitPriceLabel ? ` × ${line.unitPriceLabel}` : ''}</p>
+                        <p className="mt-1 break-words text-xs text-muted-foreground">{formatQuantityNumber(line.quantity ?? 0, true)}{line.unitPriceLabel ? ` × ${line.unitPriceLabel}` : ''}</p>
                         {line.secondaryLabel && <p className="mt-1 text-[11px] font-medium text-muted-foreground">{line.secondaryLabel}</p>}
                       </div>
                       {line.totalLabel && <p className="shrink-0 text-sm font-black tabular-nums">{line.totalLabel}</p>}

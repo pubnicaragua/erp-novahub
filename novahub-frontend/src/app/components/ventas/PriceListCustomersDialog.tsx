@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { priceListCustomersService, type PriceList, type PriceListItem, type PriceListMatrixProduct } from '../../services/price-lists.service';
-import { formatCurrencyAmount } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
 
 const ALL = 'all';
@@ -104,7 +104,7 @@ export function PriceListCustomersDialog({ open, onOpenChange, lists, initialLis
           </table>}
       </div>
       <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-        <span>{result?.total ?? 0} clientes{matching.length > columns.length ? ` · ${columns.length} de ${matching.length} productos (use el filtro)` : ''}</span>
+        <span>{formatQuantityNumber(result?.total ?? 0)} clientes{matching.length > columns.length ? ` · ${formatQuantityNumber(columns.length)} de ${formatQuantityNumber(matching.length)} productos (use el filtro)` : ''}</span>
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" size="icon" aria-label="Página anterior" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="size-4" /></Button>
           <span>Página {page} de {totalPages}</span>

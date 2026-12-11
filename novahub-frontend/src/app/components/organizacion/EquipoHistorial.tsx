@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, Star } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -93,7 +94,7 @@ export function EquipoHistorial({ members, initialUser }: { members: TeamMember[
                         <Button type="button" size="sm" variant="outline" onClick={() => setRating(t)}><Star className="size-3.5" aria-hidden="true" />Calificar</Button>
                       ) : '—'}
                     </td>
-                    <td className="px-3 py-2.5">{t.checklist ? `${t.checklist.done}/${t.checklist.total}` : '—'}</td>
+                    <td className="px-3 py-2.5">{t.checklist ? `${formatQuantityNumber(t.checklist.done)}/${formatQuantityNumber(t.checklist.total)}` : '—'}</td>
                     <td className="px-3 py-2.5 text-right">
                       {t.estimatedMinutes ? duration(t.estimatedMinutes) : '—'} / {duration(t.trackedMinutes)}
                       {t.deviationPct !== null && <span className={t.deviationPct > 25 ? 'ml-1 font-semibold text-red-700' : 'ml-1 text-muted-foreground'}>({t.deviationPct > 0 ? '+' : ''}{t.deviationPct}%)</span>}

@@ -37,7 +37,7 @@ import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
-import { getCurrencyDecimalPlaces } from '../../utils/currency';
+import { getCurrencyDecimalPlaces, formatQuantityNumber } from '../../utils/currency';
 
 interface GridRow extends BatchPackageRow {
   id: string;
@@ -655,7 +655,7 @@ export function BatchReception() {
           <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold">
             {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n} por página</option>)}
           </select>
-          <Badge variant="outline" className="rounded-lg text-[11px]">{data?.total ?? 0} referencias</Badge>
+          <Badge variant="outline" className="rounded-lg text-[11px]">{formatQuantityNumber(data?.total ?? 0)} referencias</Badge>
           {canPerform('TRACKING_BATCHES', 'export') && <ExportMenu onPdf={(paperFormat) => void exportBatches('pdf', paperFormat)} onExcel={() => void exportBatches('xlsx')} pdfDescription="Reporte configurado de referencias" excelDescription="Todas las referencias filtradas" />}
         </div>
       </Card>

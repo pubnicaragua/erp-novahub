@@ -337,7 +337,7 @@ export function ReceivedPackages() {
 }
 
 function KpiCard({ label, value, suffix }: { label: string; value?: number; icon?: React.ReactNode; suffix?: string }) {
-  return <SalesKpiCard title={label} value={<>{value ?? '—'}{suffix ? <span className="text-xs font-semibold text-muted-foreground"> {suffix}</span> : null}</>} />;
+  return <SalesKpiCard title={label} value={<>{value == null ? '—' : formatQuantityNumber(value, suffix === 'lb')}{suffix ? <span className="text-xs font-semibold text-muted-foreground"> {suffix}</span> : null}</>} />;
 }
 
 function DetailRow({ label, value }: { label: string; value?: string | number }) {

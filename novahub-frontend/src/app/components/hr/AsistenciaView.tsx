@@ -615,15 +615,15 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
               <label className="text-xs font-bold text-muted-foreground">Archivo Excel</label>
               <Input ref={importFileInputRef} type="file" accept=".xlsx,.xls" onChange={(e) => { void handleAttendanceFileChange(e.target.files?.[0]); e.target.value = ''; }} />
               {importFile && <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">Archivo: <b>{importFile.name}</b> ({Math.round(importFile.size / 1024)} KB)</p><Button type="button" variant="ghost" size="sm" className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={clearAttendanceImportFile} disabled={readingFile || importing}><X className="mr-1.5 size-3.5" />Quitar archivo</Button></div>}
-              {importFileStats && <p className="text-xs font-semibold text-muted-foreground">Prevalidación: <span className="text-success">{importFileStats.valid} válidos</span> · <span className={importFileStats.skipped ? 'text-destructive' : 'text-muted-foreground'}>{importFileStats.skipped} se omitirán</span></p>}
+              {importFileStats && <p className="text-xs font-semibold text-muted-foreground">Prevalidación: <span className="text-success">{formatQuantityNumber(importFileStats.valid)} válidos</span> · <span className={importFileStats.skipped ? 'text-destructive' : 'text-muted-foreground'}>{formatQuantityNumber(importFileStats.skipped)} se omitirán</span></p>}
               {importFileStats && <ImportReviewSummary total={importFileStats.total} valid={importFileStats.valid} skipped={importFileStats.skipped} entityLabel="registros de asistencia" />}
             </div>
             {importResult && (
               <div className="rounded-xl border border-border/60 p-4 bg-background">
                 <p className="text-xs font-black uppercase tracking-widest mb-2">Resultado</p>
                 <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-4 text-success" /> Creados: <b className="text-success">{importResult.created}</b></span>
-                  <span className="inline-flex items-center gap-1.5"><XCircle className="size-4 text-warning" /> Omitidos: <b className="text-warning">{importResult.skipped}</b></span>
+                  <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-4 text-success" /> Creados: <b className="text-success">{formatQuantityNumber(importResult.created)}</b></span>
+                  <span className="inline-flex items-center gap-1.5"><XCircle className="size-4 text-warning" /> Omitidos: <b className="text-warning">{formatQuantityNumber(importResult.skipped)}</b></span>
                   <span>Total: <b>{formatQuantityNumber(importResult.total)}</b></span>
                 </div>
                 {importResult.errors.length > 0 && (
@@ -638,7 +638,7 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
           <DialogFooter data-tour="hr-attendance-import-actions">
             <Button variant="outline" onClick={() => setImportOpen(false)} disabled={importing}>Cerrar</Button>
             <Button onClick={handleImportAttendance} disabled={importing || !importFile} className="gap-2">
-              <Upload className="size-4" /> {importing ? 'Importando...' : importFileStats ? `Importar ${importFileStats.valid} válidos · omitir ${importFileStats.skipped}` : 'Importar asistencia'}
+              <Upload className="size-4" /> {importing ? 'Importando...' : importFileStats ? `Importar ${formatQuantityNumber(importFileStats.valid)} válidos · omitir ${formatQuantityNumber(importFileStats.skipped)}` : 'Importar asistencia'}
             </Button>
           </DialogFooter>
         </DialogContent>

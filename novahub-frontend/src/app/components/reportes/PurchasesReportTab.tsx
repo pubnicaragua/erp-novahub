@@ -21,7 +21,7 @@ import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/r
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
 import { addExcelCanvasImage, appendDashboardExcelTable, downloadExcelWorkbook, finalizeExcelKpiRows, fitExcelImageDimensions, getBase64Image, prepareExcelCanvasClone, prepareExcelKpiColumns, sanitizeHtml2CanvasOklch, shouldIgnoreExcelCanvasElement } from '../../utils/reportExportUtils';
-import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency, formatQuantityNumber } from '../../utils/currency';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
 import { formatCompactChartValue } from '../../utils/chartFormatting';
 import { pdfStatusLabel } from '../../utils/pdfStatus';
@@ -1399,7 +1399,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   <p className="text-[9px] font-bold text-muted-foreground uppercase">Próximos 7 días</p>
                 </div>
                 <p className="text-base font-black text-amber-500">{formatConvertedAmount(compromisos.d7.monto, 'NIO')}</p>
-                <p className="text-[9px] text-muted-foreground">{compromisos.d7.count} factura(s) por vencer</p>
+                <p className="text-[9px] text-muted-foreground">{formatQuantityNumber(compromisos.d7.count)} factura(s) por vencer</p>
               </div>
               <div className="p-3 rounded-xl bg-orange-500/5 border border-orange-500/10 cursor-pointer hover:bg-orange-500/10 transition-all" onClick={() => setModal({ type: 'compromisos' })}>
                 <div className="flex items-center gap-1.5">
@@ -1407,7 +1407,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   <p className="text-[9px] font-bold text-muted-foreground uppercase">Próximos 15 días</p>
                 </div>
                 <p className="text-base font-black text-orange-500">{formatConvertedAmount(compromisos.d15.monto, 'NIO')}</p>
-                <p className="text-[9px] text-muted-foreground">{compromisos.d15.count} factura(s) por vencer</p>
+                <p className="text-[9px] text-muted-foreground">{formatQuantityNumber(compromisos.d15.count)} factura(s) por vencer</p>
               </div>
               <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/10 cursor-pointer hover:bg-blue-500/10 transition-all" onClick={() => setModal({ type: 'compromisos' })}>
                 <div className="flex items-center gap-1.5">
@@ -1415,7 +1415,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   <p className="text-[9px] font-bold text-muted-foreground uppercase">Próximos 30 días</p>
                 </div>
                 <p className="text-base font-black text-blue-500">{formatConvertedAmount(compromisos.d30.monto, 'NIO')}</p>
-                <p className="text-[9px] text-muted-foreground">{compromisos.d30.count} factura(s) por vencer</p>
+                <p className="text-[9px] text-muted-foreground">{formatQuantityNumber(compromisos.d30.count)} factura(s) por vencer</p>
               </div>
             </div>
           </CardContent>
@@ -1493,7 +1493,7 @@ export const PurchasesReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                       ].map(r => (
                         <div key={r.label} className="grid grid-cols-3 gap-2 px-3 py-1.5 border-t border-border/40 text-[10px]">
                           <span className="font-bold">{r.label}</span>
-                          <span className="text-center">{r.count}</span>
+                          <span className="text-center">{formatQuantityNumber(r.count)}</span>
                           <span className={`text-right font-black ${r.color}`}>{formatConvertedAmount(r.monto, 'NIO')}</span>
                         </div>
                       ))}

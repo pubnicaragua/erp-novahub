@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState } from 'react';
 import { Download, Loader2, Send, Trash2, UserPlus } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../ui/sheet';
@@ -69,7 +70,7 @@ export function InvitadosSheet({ event, users, dateLabel, onClose, onChanged }: 
             <div className="rounded-xl bg-accent/10 p-4">
               <p className="text-[18px] font-bold text-primary dark:text-foreground">{event.guests.length} invitados</p>
               <p className="text-[12px] text-muted-foreground">
-                {event.rsvpCounts.confirmed} confirmados · {event.rsvpCounts.pending} pendiente(s) · {event.rsvpCounts.declined} rechazado(s)
+                {event.rsvpCounts.confirmed} confirmados · {formatQuantityNumber(event.rsvpCounts.pending)} pendiente(s) · {event.rsvpCounts.declined} rechazado(s)
               </p>
             </div>
 

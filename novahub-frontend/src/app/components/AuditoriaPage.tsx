@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../utils/currency';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight, Eye, History, RefreshCw, Search, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -407,7 +408,7 @@ export function AuditoriaPage() {
         <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle className="text-lg font-black">Actividad registrada</CardTitle>
-            <CardDescription>{data ? `${data.total} registro(s)${failureTotal > 0 && !onlyFailures ? ` · ${failureTotal} fallido(s)` : ''}` : 'Cargando registros...'}</CardDescription>
+            <CardDescription>{data ? `${formatQuantityNumber(data.total)} registro(s)${failureTotal > 0 && !onlyFailures ? ` · ${formatQuantityNumber(failureTotal)} fallido(s)` : ''}` : 'Cargando registros...'}</CardDescription>
           </CardHeader>
           <CardContent className="min-w-0 p-0">
             <ul className="divide-y divide-border/50 border-t border-border/60">

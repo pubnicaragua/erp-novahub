@@ -6,7 +6,7 @@ import type { DayTimeline, TimelineHour } from '../../services/performance.servi
 import { RatingStars } from '../organizacion/TaskRating';
 import { formatMinutes } from '../organizacion/organizacion.utils';
 import { CHECKIN_STATUS_LABEL, CHECKIN_STATUS_TONE, clockLabel } from './seguimiento.utils';
-import { formatCurrencyAmount } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency';
 import { useCurrency } from '../../contexts/CurrencyContext';
 
 /** Horas que se muestran por omisión aunque no haya actividad: la jornada típica. */
@@ -59,7 +59,7 @@ function HourRow({ hour, timeZone, currency }: { hour: TimelineHour; timeZone: s
           {hour.opportunities.map((item) => <Chip key={`o-${item.id}`} icon={<Sparkles className="size-3" aria-hidden="true" />} tone="bg-violet-100 text-violet-900">Oportunidad: {item.name}</Chip>)}
           {hour.visits.map((item) => <Chip key={`v-${item.id}`} icon={<MapPin className="size-3" aria-hidden="true" />} tone="bg-amber-100 text-amber-900">Visita: {item.name}</Chip>)}
           {hour.messages > 0 && <Chip icon={<MessageCircle className="size-3" aria-hidden="true" />}>{hour.messages} mensaje{hour.messages === 1 ? '' : 's'} a clientes</Chip>}
-          {hour.invoices.count > 0 && <Chip icon={<FileText className="size-3" aria-hidden="true" />}>{hour.invoices.count} factura{hour.invoices.count === 1 ? '' : 's'} · {money(hour.invoices.amount, currency)}</Chip>}
+          {hour.invoices.count > 0 && <Chip icon={<FileText className="size-3" aria-hidden="true" />}>{formatQuantityNumber(hour.invoices.count)} factura{hour.invoices.count === 1 ? '' : 's'} · {money(hour.invoices.amount, currency)}</Chip>}
         </div>
       </div>
     </li>

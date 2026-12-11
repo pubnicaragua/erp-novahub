@@ -10,6 +10,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { toast } from '../../../services/toast';
 import { HEALTH_LABEL, OPEN_STAGE_IDS, STAGES, businessLeadsService, formatMoney, formatMoneyMap, type LeadRow, type LeadStage } from '../../../services/business-leads.service';
+import { formatQuantityNumber } from '../../../utils/currency';
 import { LeadDialog } from './LeadDialog';
 import { LeadsTable } from './LeadsTable';
 import { failure } from './leadUtils';
@@ -105,14 +106,14 @@ export function LeadsPanel() {
         <details className="rounded-xl border border-border/60 bg-card p-3 text-sm">
           <summary className="cursor-pointer text-xs font-black uppercase tracking-widest text-muted-foreground">Actividad del equipo</summary>
           <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[480px] text-sm"><thead className="text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="py-1">Persona</th><th className="py-1 text-right">Hoy</th><th className="py-1 text-right">7 días</th><th className="py-1 text-right">Abiertos</th><th className="py-1 text-right">Atrasados</th></tr></thead>
-            <tbody>{summary.team.map((row) => <tr key={row.userId} className="border-t border-border/40"><td className="py-1.5 font-semibold">{row.name}</td><td className="py-1.5 text-right tabular-nums">{row.addedToday}</td><td className="py-1.5 text-right tabular-nums">{row.added7d}</td><td className="py-1.5 text-right tabular-nums">{row.open}</td><td className={cn('py-1.5 text-right tabular-nums', row.overdue ? 'font-bold text-red-700' : '')}>{row.overdue}</td></tr>)}</tbody></table></div>
+            <tbody>{summary.team.map((row) => <tr key={row.userId} className="border-t border-border/40"><td className="py-1.5 font-semibold">{row.name}</td><td className="py-1.5 text-right tabular-nums">{row.addedToday}</td><td className="py-1.5 text-right tabular-nums">{row.added7d}</td><td className="py-1.5 text-right tabular-nums">{formatQuantityNumber(row.open)}</td><td className={cn('py-1.5 text-right tabular-nums', row.overdue ? 'font-bold text-red-700' : '')}>{formatQuantityNumber(row.overdue)}</td></tr>)}</tbody></table></div>
         </details>
       )}
 
       {LIST_VIEWS.includes(view) && countryRows.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Leads por país">
           <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Por país</span>
-          {countryRows.map((row) => <button key={row.name} type="button" disabled={row.name === 'Sin país'} onClick={() => setCountry(country === row.name ? '' : row.name)} className={cn('rounded-full border px-2.5 py-1 text-xs font-semibold', country === row.name ? 'border-primary bg-primary/10 text-primary' : 'border-border/60 text-muted-foreground hover:text-foreground')}>{row.name} · {row.count}{Object.keys(row.pipeline).length ? ' · ' + formatMoneyMap(row.pipeline) : ''}</button>)}
+          {countryRows.map((row) => <button key={row.name} type="button" disabled={row.name === 'Sin país'} onClick={() => setCountry(country === row.name ? '' : row.name)} className={cn('rounded-full border px-2.5 py-1 text-xs font-semibold', country === row.name ? 'border-primary bg-primary/10 text-primary' : 'border-border/60 text-muted-foreground hover:text-foreground')}>{row.name} · {formatQuantityNumber(row.count)}{Object.keys(row.pipeline).length ? ' · ' + formatMoneyMap(row.pipeline) : ''}</button>)}
         </div>
       )}
 
@@ -166,7 +167,7 @@ export function LeadsPanel() {
               );
             })}
             <section className="min-w-0 space-y-2 rounded-2xl bg-muted/30 p-2" aria-label="Cerrados">
-              <header className="px-1"><p className="text-xs font-black uppercase tracking-widest">Cerrados</p><p className="text-[10px] text-muted-foreground">{summary?.byStage.WON.count ?? 0} ganados · {summary?.byStage.LOST.count ?? 0} perdidos</p></header>
+              <header className="px-1"><p className="text-xs font-black uppercase tracking-widest">Cerrados</p><p className="text-[10px] text-muted-foreground">{formatQuantityNumber(summary?.byStage.WON.count ?? 0)} ganados · {formatQuantityNumber(summary?.byStage.LOST.count ?? 0)} perdidos</p></header>
               {items.filter((lead) => lead.stage === 'WON' || lead.stage === 'LOST').slice(0, 20).map((lead) => <LeadCard key={lead.id} lead={lead} canEdit={false} compact onOpen={() => setDialog({ id: lead.id })} />)}
             </section>
           </div>

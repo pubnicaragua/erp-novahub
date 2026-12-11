@@ -7,6 +7,7 @@ import { cn } from '../../ui/utils';
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
 import { toast } from '../../../services/toast';
 import { businessLeadsService, type LeadGoalSettings, type LeadOffer, type SellerProfile } from '../../../services/business-leads.service';
+import { formatQuantityNumber } from '../../../utils/currency';
 import { failure } from './leadUtils';
 
 const field = 'h-10 w-full rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary';
@@ -97,9 +98,9 @@ export function GoalsPanel({ isAdmin }: { isAdmin: boolean }) {
                   const pct = person.goal > 0 ? Math.min(100, Math.round((person.count / person.goal) * 100)) : 100;
                   return (
                     <li key={person.userId} className="space-y-1.5 rounded-xl border border-border/60 bg-card p-3">
-                      <div className="flex items-baseline justify-between gap-2"><p className="truncate text-sm font-bold">{person.name}</p><p className={cn('text-sm font-black tabular-nums', person.met ? 'text-emerald-700' : data.phase === 'BEFORE' ? '' : 'text-red-700')}>{person.count}/{person.goal}</p></div>
+                      <div className="flex items-baseline justify-between gap-2"><p className="truncate text-sm font-bold">{person.name}</p><p className={cn('text-sm font-black tabular-nums', person.met ? 'text-emerald-700' : data.phase === 'BEFORE' ? '' : 'text-red-700')}>{formatQuantityNumber(person.count)}/{formatQuantityNumber(person.goal)}</p></div>
                       <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Meta de ${person.name}`}><div className={cn('h-full rounded-full', person.met ? 'bg-emerald-600' : 'bg-primary')} style={{ width: `${pct}%` }} /></div>
-                      <p className="text-[11px] text-muted-foreground">{person.met ? 'Meta cumplida' : `Faltan ${person.goal - person.count}`}</p>
+                      <p className="text-[11px] text-muted-foreground">{person.met ? 'Meta cumplida' : `Faltan ${formatQuantityNumber(person.goal - person.count)}`}</p>
                     </li>
                   );
                 })}</ul>}

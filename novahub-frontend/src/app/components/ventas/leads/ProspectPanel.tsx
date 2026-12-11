@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../../utils/currency';
 import { useState } from 'react';
 import { Copy, ExternalLink, Inbox, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -64,7 +65,7 @@ function PasteSection({ onDone }: { onDone: () => void }) {
       </div>
       {result && (
         <div className="space-y-1 rounded-xl border border-border/60 bg-muted/20 p-3 text-xs" role="status">
-          <p className="font-bold">{result.created} enviado{result.created === 1 ? '' : 's'} a «Por revisar»{result.verified ? ` · ${result.verified} sitio${result.verified === 1 ? '' : 's'} verificado${result.verified === 1 ? '' : 's'}` : ''}{result.duplicates.length ? ` · ${result.duplicates.length} ya existía${result.duplicates.length === 1 ? '' : 'n'}` : ''}.</p>
+          <p className="font-bold">{formatQuantityNumber(result.created)} enviado{result.created === 1 ? '' : 's'} a «Por revisar»{result.verified ? ` · ${formatQuantityNumber(result.verified)} sitio${result.verified === 1 ? '' : 's'} verificado${result.verified === 1 ? '' : 's'}` : ''}{result.duplicates.length ? ` · ${result.duplicates.length} ya existía${result.duplicates.length === 1 ? '' : 'n'}` : ''}.</p>
           {result.duplicates.map((item) => <p key={`d${item.row}`} className="text-muted-foreground">«{item.company}» ya está como «{item.existingCompany}» ({item.why}).</p>)}
           {result.errors.map((item) => <p key={`e${item.row}`} className="text-destructive">Fila {item.row}: {item.message}</p>)}
         </div>

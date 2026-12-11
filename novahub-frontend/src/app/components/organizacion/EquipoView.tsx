@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, ListTodo, Star, Timer } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
@@ -80,10 +81,10 @@ function Resumen({ members, loading, error, onRetry, onOpen, canManage, onManage
               aria-label={`Ver historial de ${m.name}`}>
               <div className="min-w-0"><p className="break-words text-[14px] font-semibold">{m.name}</p><p className="break-words text-[11px] text-muted-foreground">{[m.role, m.department].filter(Boolean).join(' · ') || m.email}</p></div>
               <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-800">{m.pending} pendientes</span>
-                <span className={cn('rounded-full px-2 py-0.5', m.overdue ? 'bg-red-100 text-red-900' : 'bg-slate-100 text-slate-800')}>{m.overdue} vencidas</span>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">{m.completedRecently} completadas</span>
-                {Boolean(m.paused) && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-900">{m.paused} en pausa</span>}
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-800">{formatQuantityNumber(m.pending)} pendientes</span>
+                <span className={cn('rounded-full px-2 py-0.5', m.overdue ? 'bg-red-100 text-red-900' : 'bg-slate-100 text-slate-800')}>{formatQuantityNumber(m.overdue)} vencidas</span>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">{formatQuantityNumber(m.completedRecently)} completadas</span>
+                {Boolean(m.paused) && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-900">{formatQuantityNumber(m.paused)} en pausa</span>}
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Calidad: {m.quality.firstPassRate === null ? 'sin entregas evaluadas' : `${m.quality.firstPassRate}% aprobadas a la primera`}
@@ -111,7 +112,7 @@ function Stat({ icon, label, value, tone }: { icon: ReactNode; label: string; va
   return (
     <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground"><span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-primary dark:text-accent">{icon}</span>{label}</div>
-      <p className={cn('mt-2 text-2xl font-bold', tone === 'danger' ? 'text-red-700' : 'text-primary dark:text-foreground')}>{value}</p>
+      <p className={cn('mt-2 text-2xl font-bold', tone === 'danger' ? 'text-red-700' : 'text-primary dark:text-foreground')}>{typeof value === 'number' ? formatQuantityNumber(value) : value}</p>
     </div>
   );
 }

@@ -168,16 +168,16 @@ export function BulkImport({ defaults, onImported }: BulkImportProps) {
       {summary && !result && (
         <div className="flex flex-wrap gap-2 text-xs">
           <Badge variant="outline" className="rounded-lg">{formatQuantityNumber(summary.total)} analizadas</Badge>
-          <Badge variant="outline" className="rounded-lg text-emerald-600">{summary.valid} válidas</Badge>
-          <Badge variant="outline" className="rounded-lg text-amber-600">{summary.warnings} advertencias</Badge>
-          <Badge variant="outline" className="rounded-lg text-destructive">{summary.errors} errores</Badge>
+          <Badge variant="outline" className="rounded-lg text-emerald-600">{formatQuantityNumber(summary.valid)} válidas</Badge>
+          <Badge variant="outline" className="rounded-lg text-amber-600">{formatQuantityNumber(summary.warnings)} advertencias</Badge>
+          <Badge variant="outline" className="rounded-lg text-destructive">{formatQuantityNumber(summary.errors)} errores</Badge>
         </div>
       )}
 
       {result && (
         <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/5 p-4 text-center">
           <p className="text-sm font-black text-emerald-600">Importación completada</p>
-          <p className="mt-1 text-xs text-muted-foreground">{result.imported} importados · {result.skipped} duplicados omitidos</p>
+          <p className="mt-1 text-xs text-muted-foreground">{formatQuantityNumber(result.imported)} importados · {formatQuantityNumber(result.skipped)} duplicados omitidos</p>
         </Card>
       )}
 

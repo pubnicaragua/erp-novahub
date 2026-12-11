@@ -943,7 +943,7 @@ export function InventoryAuditsView({ audits, warehouses, products, onRefresh, o
     if (row.kind === 'category') {
       return <div key={`mobile-category-${row.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2">
         <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-widest text-primary">Categoría</p><p className="truncate text-xs font-bold">{row.name}</p></div>
-        <Badge variant="outline" className="shrink-0 text-[9px]">{row.count} productos</Badge>
+        <Badge variant="outline" className="shrink-0 text-[9px]">{formatQuantityNumber(row.count)} productos</Badge>
       </div>;
     }
     const item = row.item;
@@ -972,7 +972,7 @@ export function InventoryAuditsView({ audits, warehouses, products, onRefresh, o
 
   const renderAuditDesktopRow = (row: AuditRenderRow) => {
     if (row.kind === 'category') {
-      return <TableRow key={`desktop-category-${row.id}`} className="bg-primary/5 hover:bg-primary/5"><TableCell colSpan={6} className="py-2"><div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-primary">{row.name}</span><Badge variant="outline" className="text-[9px]">{row.count} productos</Badge></div></TableCell></TableRow>;
+      return <TableRow key={`desktop-category-${row.id}`} className="bg-primary/5 hover:bg-primary/5"><TableCell colSpan={6} className="py-2"><div className="flex items-center justify-between gap-3"><span className="text-[9px] font-black uppercase tracking-widest text-primary">{row.name}</span><Badge variant="outline" className="text-[9px]">{formatQuantityNumber(row.count)} productos</Badge></div></TableCell></TableRow>;
     }
     const item = row.item;
     return <TableRow key={item.key}>

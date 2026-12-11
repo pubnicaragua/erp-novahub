@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, ShieldAlert } from 'lucide-react';
 
 interface ImportReviewSummaryProps {
@@ -20,7 +21,7 @@ export function ImportReviewSummary({ total, valid, skipped, warnings = 0, entit
             <p className="text-[9px] font-black uppercase tracking-[0.14em] text-muted-foreground">Total revisado</p>
             <FileSpreadsheet className="size-4 text-primary" aria-hidden="true" />
           </div>
-          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums text-foreground`}>{total}</p>
+          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums text-foreground`}>{formatQuantityNumber(total)}</p>
           <p className={`${compact ? 'mt-1' : 'mt-1.5'} text-[11px] font-medium text-muted-foreground`}>{entityLabel}</p>
         </div>
 
@@ -29,7 +30,7 @@ export function ImportReviewSummary({ total, valid, skipped, warnings = 0, entit
             <p className="text-[9px] font-black uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">Se importarán</p>
             <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
           </div>
-          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums text-emerald-700 dark:text-emerald-300`}>{valid}</p>
+          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums text-emerald-700 dark:text-emerald-300`}>{formatQuantityNumber(valid)}</p>
           <p className={`${compact ? 'mt-1' : 'mt-1.5'} text-[11px] font-bold text-emerald-700/80 dark:text-emerald-300/80`}>válidos</p>
         </div>
 
@@ -38,7 +39,7 @@ export function ImportReviewSummary({ total, valid, skipped, warnings = 0, entit
             <p className={`text-[9px] font-black uppercase tracking-[0.14em] ${skipped > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}`}>Se omitirán</p>
             <ShieldAlert className={`size-4 ${skipped > 0 ? 'text-rose-600' : 'text-muted-foreground'}`} aria-hidden="true" />
           </div>
-          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums ${skipped > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}`}>{skipped}</p>
+          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums ${skipped > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}`}>{formatQuantityNumber(skipped)}</p>
           <p className={`${compact ? 'mt-1' : 'mt-1.5'} text-[11px] font-bold ${skipped > 0 ? 'text-rose-700/80 dark:text-rose-300/80' : 'text-muted-foreground'}`}>con errores</p>
         </div>
 
@@ -47,7 +48,7 @@ export function ImportReviewSummary({ total, valid, skipped, warnings = 0, entit
             <p className={`text-[9px] font-black uppercase tracking-[0.14em] ${warnings > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}>Avisos</p>
             <AlertTriangle className={`size-4 ${warnings > 0 ? 'text-amber-600' : 'text-muted-foreground'}`} aria-hidden="true" />
           </div>
-          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums ${warnings > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}>{warnings}</p>
+          <p className={`${compact ? 'mt-1' : 'mt-1.5'} ${numberSize} font-black leading-none tabular-nums ${warnings > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}>{formatQuantityNumber(warnings)}</p>
           <p className={`${compact ? 'mt-1' : 'mt-1.5'} text-[11px] font-bold ${warnings > 0 ? 'text-amber-700/80 dark:text-amber-300/80' : 'text-muted-foreground'}`}>no bloquean</p>
         </div>
       </div>

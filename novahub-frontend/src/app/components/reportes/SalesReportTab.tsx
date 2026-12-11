@@ -1399,7 +1399,7 @@ export const SalesReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRa
                 {plazoPromedioCobro.value === null ? 'N/D' : plazoPromedioCobro.value === 0 ? 'Mismo día' : `${plazoPromedioCobro.value.toFixed(1)} días`}
               </p>
               <p className="text-[9px] text-muted-foreground mt-0.5">
-                {plazoPromedioCobro.count === 0 ? 'Sin facturas pagadas para calcular el plazo' : `Basado en ${plazoPromedioCobro.count} factura(s) pagada(s)`}
+                {plazoPromedioCobro.count === 0 ? 'Sin facturas pagadas para calcular el plazo' : `Basado en ${formatQuantityNumber(plazoPromedioCobro.count)} factura(s) pagada(s)`}
               </p>
             </div>
           </div>

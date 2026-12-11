@@ -377,11 +377,11 @@ export function QaConsoleView({ activeSubModule, onSubModuleChange, isSidebarCol
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Total checks</p><p className="text-2xl font-bold">{formatQuantityNumber(summary.global.total)}</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-emerald-500">Funcionales</p><p className="text-2xl font-bold text-emerald-500">{summary.global.funcional}</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-amber-500">Parciales</p><p className="text-2xl font-bold text-amber-500">{summary.global.parcial}</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-red-500">Fallidos</p><p className="text-2xl font-bold text-red-500">{summary.global.fallido}</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">% avance global</p><p className="text-2xl font-bold">{summary.global.progressPct}%</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-red-500">Hallazgos abiertos</p><p className="text-2xl font-bold text-red-500">{summary.global.openFindings}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-emerald-500">Funcionales</p><p className="text-2xl font-bold text-emerald-500">{formatQuantityNumber(summary.global.funcional)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-amber-500">Parciales</p><p className="text-2xl font-bold text-amber-500">{formatQuantityNumber(summary.global.parcial)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-red-500">Fallidos</p><p className="text-2xl font-bold text-red-500">{formatQuantityNumber(summary.global.fallido)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">% avance global</p><p className="text-2xl font-bold">{formatQuantityNumber(summary.global.progressPct)}%</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-red-500">Hallazgos abiertos</p><p className="text-2xl font-bold text-red-500">{formatQuantityNumber(summary.global.openFindings)}</p></CardContent></Card>
         </div>
       )}
 

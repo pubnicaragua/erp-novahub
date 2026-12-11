@@ -50,7 +50,7 @@ import { CurrencyValuationAmount } from '../ui/CurrencyValuation';
 import { PurchaseAlertsButton, type PurchaseAlertDetail } from './PurchaseAlertsButton';
 import { ColumnFilterMenu, useColumnFilters } from '../ui/ColumnFilterMenu';
 import { formatDateEs } from '../../utils/dateFormat';
-import { formatCurrencyAmount, getCurrencySymbol as resolveCurrencySymbol } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol as resolveCurrencySymbol, formatQuantityNumber } from '../../utils/currency';
 import { getPurchaseOrderStatusOption, normalizePurchaseOrderStatus, PURCHASE_ORDER_ACTIONABLE_STATUSES, PURCHASE_ORDER_STATUS_OPTIONS } from '../../utils/purchaseOrderStatus';
 import { formatDecimalInput, normalizeDecimalInput } from '../../utils/decimalInput';
 import { PdfDownloadButton } from '../ui/PdfDownloadButton';
@@ -2896,8 +2896,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
               <DialogDescription>Los ítems ya están dentro de esta orden de compra, pero todavía debes guardarla.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-emerald-500">{importResults?.success || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Ítems agregados</p></div>
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-amber-500">{importResults?.skipped || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Filas omitidas</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-emerald-500">{formatQuantityNumber(importResults?.success || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Ítems agregados</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-amber-500">{formatQuantityNumber(importResults?.skipped || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Filas omitidas</p></div>
             </div>
             <DialogFooter><Button className="w-full" onClick={() => setImportResults(null)}>Volver a la orden</Button></DialogFooter>
           </DialogContent>
@@ -3511,8 +3511,8 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
               <DialogDescription>Los ítems ya están dentro de esta orden de compra, pero todavía debes guardarla.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-emerald-500">{importResults?.success || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Ítems agregados</p></div>
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-amber-500">{importResults?.skipped || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Filas omitidas</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-emerald-500">{formatQuantityNumber(importResults?.success || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Ítems agregados</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-amber-500">{formatQuantityNumber(importResults?.skipped || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Filas omitidas</p></div>
             </div>
             <DialogFooter><Button className="w-full" onClick={() => setImportResults(null)}>Volver a la orden</Button></DialogFooter>
           </DialogContent>
@@ -3791,9 +3791,9 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
               <DialogDescription>Resumen de la carga de órdenes de compra.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 gap-3 text-center sm:grid-cols-3">
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-emerald-500">{importResults?.success || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Órdenes creadas</p></div>
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-amber-500">{importResults?.skipped || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Filas omitidas</p></div>
-              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-rose-500">{importResults?.failed || 0}</p><p className="text-[10px] uppercase text-muted-foreground">Órdenes con error</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-emerald-500">{formatQuantityNumber(importResults?.success || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Órdenes creadas</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-amber-500">{formatQuantityNumber(importResults?.skipped || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Filas omitidas</p></div>
+              <div className="rounded-xl border bg-muted/20 p-3"><p className="text-2xl font-black text-rose-500">{formatQuantityNumber(importResults?.failed || 0)}</p><p className="text-[10px] uppercase text-muted-foreground">Órdenes con error</p></div>
             </div>
             {!!importResults?.errors.length && <div className="max-h-40 overflow-y-auto rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-500">{importResults.errors.map((error, index) => <p key={`${error}-${index}`}>{error}</p>)}</div>}
             <DialogFooter><Button className="w-full" onClick={() => setImportResults(null)}>Continuar a órdenes de compra</Button></DialogFooter>

@@ -551,7 +551,7 @@ export function MovimientosView({ movements, warehouses, pagination, onExportDat
       </div>
 
       <div className="mt-3 flex flex-col gap-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground sm:flex-row sm:items-center sm:justify-between" data-tour="movements-pagination">
-        {pagination?.total ?? filteredData.length} movimientos
+        {formatQuantityNumber(pagination?.total ?? filteredData.length)} movimientos
         {pagination && <span className="inline-flex flex-wrap items-center gap-2 normal-case tracking-normal sm:ml-4">
           <select value={pagination.pageSize} onChange={(event) => pagination.onPageSizeChange(Number(event.target.value) as 50 | 100 | 200)} className="h-7 rounded border bg-background px-1 font-bold text-foreground">
             {[50, 100, 200].map((size) => <option key={size} value={size}>{size}</option>)}

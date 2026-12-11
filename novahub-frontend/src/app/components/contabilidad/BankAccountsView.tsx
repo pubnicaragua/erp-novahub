@@ -18,7 +18,7 @@ import { cn } from '../ui/utils';
 import { paymentMethodLabel } from '../../utils/paymentMethods';
 import { formatDateOnly, formatInstant } from '../../utils/dateFormat';
 import { beginNotificationAction, completeNotificationAction, failNotificationAction } from '../../services/notification-action-coordinator';
-import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, formatQuantityNumber } from '../../utils/currency';
 import { useCurrency } from '../../contexts/CurrencyContext';
 
 const ACCOUNT_TYPES = [
@@ -397,7 +397,7 @@ export function BankAccountsView() {
             </div>
             <div className="rounded-xl border border-border/40 bg-muted/10 p-3">
               <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Movimientos consultados</p>
-              <p className="mt-1 text-xl font-black">{movementPayload.total || 0}</p>
+              <p className="mt-1 text-xl font-black">{formatQuantityNumber(movementPayload.total || 0)}</p>
             </div>
           </div>
           <div className="max-h-[50vh] overflow-auto rounded-xl border border-border/40">

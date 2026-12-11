@@ -5,7 +5,7 @@ import { Badge } from '../ui/badge';
 import { motion } from 'motion/react';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { HRViewTutorial } from './HRViewTutorial';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency, formatQuantityNumber } from '../../utils/currency';
 
 const DEPT_COLORS = [
   'from-primary to-accent',
@@ -150,7 +150,7 @@ export function DashboardHRView({ stats, employees, departments, leaveRequests, 
                       <span className="text-sm font-bold">{dept.name}</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted-foreground">{dept.count} empleados</span>
+                      <span className="text-xs text-muted-foreground">{formatQuantityNumber(dept.count)} empleados</span>
                       <span className="text-[10px] font-black text-muted-foreground/60 w-8 text-right">{pct.toFixed(0)}%</span>
                     </div>
                   </div>

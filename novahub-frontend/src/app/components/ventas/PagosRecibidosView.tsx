@@ -51,7 +51,7 @@ import { PurchaseAlertsButton, type PurchaseAlertDetail } from '../compras/Purch
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../ui/sheet';
 import { clearSalesEditorDraft, getSalesEditorDraftKey, readSalesEditorDraft, writeSalesEditorDraft } from '../../services/sales-draft-storage';
 import { getCustomerDebtAmount, getCustomerFavorAmount, getMaximumCustomerFavorToApply } from '../../utils/customerBalance';
-import { formatCurrencyAmount, getCurrencySymbol, summarizeAmountsByCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, getCurrencySymbol, summarizeAmountsByCurrency, formatQuantityNumber } from '../../utils/currency';
 import { cajaService, type CashRegister, type CashRegisterSession } from '../../services/caja.service';
 import { allocatePaymentLinesToBalance, cashCoversPaymentChange, getPaymentCashBase, getPaymentTotalBase, getPaymentTotalBaseForSettlement } from '../../utils/paymentSettlement';
 import { SalesPaymentReceiptDialog } from './SalesPaymentReceiptDialog';
@@ -927,7 +927,7 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
     setCancellingReceipt(true);
     try {
       const result = await paymentsService.cancelReceipt(receiptToCancelChildren.map((child) => child.id), receiptCancelReason.trim());
-      toast.success(`Recibo anulado: ${result?.count ?? receiptToCancelChildren.length} cobros.`);
+      toast.success(`Recibo anulado: ${formatQuantityNumber(result?.count ?? receiptToCancelChildren.length)} cobros.`);
       setReceiptToCancel(null);
       setDetailPayment(null);
       onRefresh();

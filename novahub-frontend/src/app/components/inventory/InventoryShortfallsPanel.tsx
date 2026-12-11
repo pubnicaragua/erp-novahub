@@ -156,7 +156,7 @@ export function InventoryShortfallsPanel({ active = true }: { active?: boolean }
                 {block.data.slice(0, 8).map((row: any) => (
                   <div key={row.key} className="flex items-center justify-between gap-3 text-xs">
                     <span className="min-w-0 truncate font-semibold">{row.label}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{row.count} · {Object.entries(row.quantityByUnit || {}).map(([unit, value]) => `${quantity(value, unit)} ${unit}`).join(' · ') || `${quantity(row.quantity, 'unidad')} unidad(es)`}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{formatQuantityNumber(row.count)} · {Object.entries(row.quantityByUnit || {}).map(([unit, value]) => `${quantity(value, unit)} ${unit}`).join(' · ') || `${quantity(row.quantity, 'unidad')} unidad(es)`}</span>
                     <span className="shrink-0 font-mono font-bold text-destructive">{money(row.amount)}</span>
                   </div>
                 ))}

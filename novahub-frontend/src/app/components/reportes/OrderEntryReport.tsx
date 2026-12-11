@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -86,7 +87,7 @@ function OrderEntryPanel() {
                     <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums">{day(row.entryDay)}</td>
                     <td className="whitespace-nowrap px-3 py-2">{row.user}</td>
                     <td className="whitespace-nowrap px-3 py-2">{kindLabel(row.kind)}</td>
-                    <td className="px-3 py-2 font-bold tabular-nums">{row.count}</td>
+                    <td className="px-3 py-2 font-bold tabular-nums">{formatQuantityNumber(row.count)}</td>
                     <td className={`px-3 py-2 tabular-nums ${row.ordersFromEarlierDays ? 'font-bold text-amber-600' : ''}`}>{row.ordersFromEarlierDays}</td>
                     <td className="px-3 py-2">{daysText(row)}</td>
                   </tr>

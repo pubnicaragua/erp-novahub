@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState } from 'react';
 import { History, Loader2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -63,7 +64,7 @@ export function HistoricalPayrollDialog({ employees, onClose, onDone }: { employ
         </div>
         {result && (
           <div className="space-y-1 rounded-xl border border-border/60 bg-muted/20 p-3 text-sm" role="status">
-            <p><b>{result.created}</b> cargadas · {result.alreadyExisted} ya existían · {result.outOfEmployment} fuera de su contratación · {result.notYetClosed} aún no cierran</p>
+            <p><b>{formatQuantityNumber(result.created)}</b> cargadas · {formatQuantityNumber(result.alreadyExisted)} ya existían · {formatQuantityNumber(result.outOfEmployment)} fuera de su contratación · {formatQuantityNumber(result.notYetClosed)} aún no cierran</p>
             {result.failed.length > 0 && <ul className="list-disc pl-5 text-xs text-destructive">{result.failed.slice(0, 8).map((item, index) => <li key={index}>{item.employee} · {item.period}: {item.reason}</li>)}</ul>}
           </div>
         )}

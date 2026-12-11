@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../../utils/currency';
 import { useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Copy, Download, FilePlus2, FileSpreadsheet, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Loader2, MoreVertical, Pencil, Search, Share2, Trash2, Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -126,7 +127,7 @@ export function DocumentosView({ initialOpenId, onOpenChange }: { initialOpenId?
         {[{ id: '', label: 'Todas las carpetas', count: null as number | null }, { id: 'none', label: 'Sin carpeta', count: folders.data?.withoutFolder ?? null }, ...(folders.data?.folders ?? []).map((item) => ({ id: item.id, label: item.name, count: item.count }))].map((item) => (
           <button key={item.id || 'all'} type="button" aria-pressed={folder === item.id} onClick={() => setFolder(item.id)}
             className={cn('inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition', folder === item.id ? 'border-primary bg-primary/10 text-primary dark:text-accent' : 'border-border hover:bg-muted/50')}>
-            <Folder className="size-3.5" aria-hidden="true" />{item.label}{item.count !== null && <span className="text-[10px] text-muted-foreground">{item.count}</span>}
+            <Folder className="size-3.5" aria-hidden="true" />{item.label}{item.count !== null && <span className="text-[10px] text-muted-foreground">{formatQuantityNumber(item.count)}</span>}
           </button>
         ))}
         {canEdit && <button type="button" onClick={() => setNewFolder(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-1.5 text-[12px] font-semibold text-muted-foreground hover:bg-muted/50"><FolderPlus className="size-3.5" aria-hidden="true" />Nueva carpeta</button>}

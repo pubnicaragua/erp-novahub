@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GripVertical, Plus, Settings2, Trash2, Pencil, X, Check, Eye, Clock, FileText } from 'lucide-react';
@@ -438,7 +439,7 @@ function KanbanCard({ estimate, column, formatConvertedAmount, onViewDetail, onD
           {estimate.items.slice(0, 2).map((item, i) => (
             <p key={i} className="text-[10px] text-muted-foreground/70 truncate">
               {item.description || 'Sin descripcion'}
-              {item.quantity > 1 && ` x${item.quantity}`}
+              {item.quantity > 1 && ` x${formatQuantityNumber(item.quantity, true)}`}
             </p>
           ))}
           {estimate.items.length > 2 && (

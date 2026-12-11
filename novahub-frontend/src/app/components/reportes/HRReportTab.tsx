@@ -22,7 +22,7 @@ import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfi
 import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency, formatQuantityNumber } from '../../utils/currency';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -1850,7 +1850,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
                         return (
                           <div className="rounded-xl border border-white/10 bg-[#18181b] px-3.5 py-2.5 shadow-2xl">
                             <p className="text-xs font-black uppercase tracking-wider text-white mb-1">{item?.name}</p>
-                            <p className="text-xs font-bold text-white">{item?.count} colaboradores · {item?.pctPlantilla?.toFixed(1)}% de plantilla · {item?.pctCosto?.toFixed(1)}% del costo</p>
+                            <p className="text-xs font-bold text-white">{formatQuantityNumber(item?.count)} colaboradores · {item?.pctPlantilla?.toFixed(1)}% de plantilla · {item?.pctCosto?.toFixed(1)}% del costo</p>
                           </div>
                         );
                       }} />
@@ -1868,7 +1868,7 @@ export const HRReportTab = forwardRef<ReportExportRef, ReportProps>(({ dateRange
                         </button>
                       </div>
                       <p className="text-xs text-muted-foreground font-bold">
-                        {d.count} · {d.pctPlantilla.toFixed(1)}% plantilla · {d.pctCosto.toFixed(1)}% costo
+                        {formatQuantityNumber(d.count)} · {d.pctPlantilla.toFixed(1)}% plantilla · {d.pctCosto.toFixed(1)}% costo
                       </p>
                     </div>
                   ))}

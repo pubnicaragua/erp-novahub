@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import React, { useState, useCallback, useRef } from 'react';
 import {
   Upload, Download, FileSpreadsheet, X, CheckCircle2, AlertCircle,
@@ -1012,12 +1013,12 @@ export function ImportDataModal({
               </div>
               <div className="flex items-center justify-center gap-6 pt-2">
                 <div className="text-center">
-                  <p className="text-3xl font-black text-primary">{importResult?.success || parsedData.length}</p>
+                  <p className="text-3xl font-black text-primary">{formatQuantityNumber(importResult?.success || parsedData.length)}</p>
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Exitosos</p>
                 </div>
                 {importResult?.failed > 0 && (
                   <div className="text-center">
-                    <p className="text-3xl font-black text-red-600">{importResult.failed}</p>
+                    <p className="text-3xl font-black text-red-600">{formatQuantityNumber(importResult.failed)}</p>
                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fallidos</p>
                   </div>
                 )}
@@ -1188,8 +1189,8 @@ export function ImportDataModal({
                   <CheckCircle2 className="size-8 mx-auto text-primary mb-2" />
                   <p className="text-sm font-bold">Nóminas Generadas</p>
                   <div className="flex items-center justify-center gap-4 mt-2">
-                    <span className="text-lg font-black text-primary">{payrollResult.success} exitosas</span>
-                    {payrollResult.failed > 0 && <span className="text-lg font-black text-red-600">{payrollResult.failed} fallidas</span>}
+                    <span className="text-lg font-black text-primary">{formatQuantityNumber(payrollResult.success)} exitosas</span>
+                    {payrollResult.failed > 0 && <span className="text-lg font-black text-red-600">{formatQuantityNumber(payrollResult.failed)} fallidas</span>}
                   </div>
                 </div>
               )}

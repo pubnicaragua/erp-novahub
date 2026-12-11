@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -252,7 +253,7 @@ export function ActivosFijosDepreciationTab() {
             </div>
           </CardTitle>
           <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            {totals.count} activos · Costo {fmt(totals.cost, displayCurrency)} · Dep. mensual {fmt(totals.monthly, displayCurrency)} · Dep. acumulada {fmt(totals.accumulated, displayCurrency)} · Valor en libros {fmt(totals.bookValue, displayCurrency)}
+            {formatQuantityNumber(totals.count)} activos · Costo {fmt(totals.cost, displayCurrency)} · Dep. mensual {fmt(totals.monthly, displayCurrency)} · Dep. acumulada {fmt(totals.accumulated, displayCurrency)} · Valor en libros {fmt(totals.bookValue, displayCurrency)}
           </p>
         </CardHeader>
         <CardContent className="p-0">

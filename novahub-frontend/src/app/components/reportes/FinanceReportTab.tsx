@@ -34,7 +34,7 @@ import { drawReportBrandMeta, drawReportKpiCards, drawReportTable, generateConfi
 import { captureReportPdfCharts, type ReportPdfContentMode } from '../../utils/reportPdfTypes';
 import { buildReportDownloadFileName } from '../../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../../utils/pdfBrowserPreview';
-import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency, formatQuantityNumber } from '../../utils/currency';
 import { buildReportDateFilters } from '../../utils/report-date-filters';
 import { formatCompactChartValue } from '../../utils/chartFormatting';
 import { roundDecimal } from '../../utils/currency';
@@ -897,7 +897,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
         <button onClick={() => setModal({ type: 'compromisos' })} className="p-3 rounded-xl bg-orange-500/5 border border-orange-500/10 hover:bg-orange-500/10 transition-all text-left">
           <p className="text-[9px] font-bold text-muted-foreground uppercase">Compromisos Próximos</p>
           <p className="text-base font-black text-orange-500">{formatConvertedAmount(position.compromisos.d30.monto, 'NIO')}</p>
-          <p className="text-[9px] text-muted-foreground">7d: {formatConvertedAmount(position.compromisos.d7.monto, 'NIO')} · 15d: {formatConvertedAmount(position.compromisos.d15.monto, 'NIO')} · 30d: {position.compromisos.d30.count} documento(s)</p>
+          <p className="text-[9px] text-muted-foreground">7d: {formatConvertedAmount(position.compromisos.d7.monto, 'NIO')} · 15d: {formatConvertedAmount(position.compromisos.d15.monto, 'NIO')} · 30d: {formatQuantityNumber(position.compromisos.d30.count)} documento(s)</p>
         </button>
       </div>
 
@@ -1584,7 +1584,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
                     <div className="h-full rounded-full bg-orange-500 transition-all" style={{ width: `${Math.max(2, budget.pct)}%` }} />
                   </div>
                   <button onClick={() => setModal({ type: 'presupuesto' })} className="mt-1 text-[9px] font-black uppercase tracking-wider text-orange-400 hover:text-orange-300 flex items-center gap-1">
-                    Ver partidas ({budget.count}) <ArrowUpRight className="size-3" />
+                    Ver partidas ({formatQuantityNumber(budget.count)}) <ArrowUpRight className="size-3" />
                   </button>
                 </>
               ) : (
@@ -1642,7 +1642,7 @@ export const FinanceReportTab = forwardRef<ReportExportRef, ReportProps>(({ date
               {modal?.type === 'cxp' && `Facturas de proveedor pendientes (${orderedCxp.length}).`}
               {modal?.type === 'compromisos' && `Pagos previstos en los próximos 30 días (${orderedCompromisos.length}).`}
               {modal?.type === 'caja' && 'Cajas abiertas, arqueos y conciliaciones bancarias.'}
-              {modal?.type === 'presupuesto' && (budget ? `${budget.count} partidas activas del período.` : 'No existen partidas presupuestarias activas.')}
+              {modal?.type === 'presupuesto' && (budget ? `${formatQuantityNumber(budget.count)} partidas activas del período.` : 'No existen partidas presupuestarias activas.')}
               {modal?.type === 'recurrentes' && 'Documentos recurrentes activos; no se consideran cobrados/pagados hasta ejecutarse.'}
               {modal?.type === 'liquidez' && 'Métricas de liquidez en versión operativa (clasificación contable disponible).'}
             </DialogDescription>

@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { keepPreviousData } from '@tanstack/react-query';
@@ -123,7 +124,7 @@ export function EnterpriseGroupsAdminView({ embedded = false, initialTab, onTabC
       <div className="flex min-w-0 justify-end">
         <div className="flex flex-wrap gap-2 md:justify-end">
           <Badge variant="outline" className="rounded-md px-3 py-1 text-xs">
-            {data?.pagination?.total || 0} grupos · {data?.unassignedBranches?.length || 0} pendientes
+            {formatQuantityNumber(data?.pagination?.total || 0)} grupos · {data?.unassignedBranches?.length || 0} pendientes
           </Badge>
           <Badge variant="outline" className="rounded-md px-3 py-1 text-xs">
             Métrica global en Master Console
@@ -201,7 +202,7 @@ export function EnterpriseGroupsAdminView({ embedded = false, initialTab, onTabC
           </div>
           {(data?.pagination?.totalPages || 1) > 1 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/60 p-3 text-xs text-muted-foreground">
-              <span>Página {data?.pagination?.page || groupsPage} de {data?.pagination?.totalPages || 1} · {data?.pagination?.total || 0} grupos</span>
+              <span>Página {data?.pagination?.page || groupsPage} de {data?.pagination?.totalPages || 1} · {formatQuantityNumber(data?.pagination?.total || 0)} grupos</span>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={groupsPage <= 1 || query.isFetching} onClick={() => setGroupsPage((current) => Math.max(1, current - 1))}>
                   <ChevronLeft className="mr-1 size-4" /> Anterior

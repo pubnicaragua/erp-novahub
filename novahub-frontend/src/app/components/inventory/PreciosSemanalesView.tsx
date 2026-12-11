@@ -141,7 +141,7 @@ function CostingSection() {
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-xs font-semibold">Desde<DateField value={range.from} onChange={(from) => setRange({ ...range, from })} maxDate={range.to || undefined} className="mt-1 h-9 w-44" /></label>
         <label className="text-xs font-semibold">Hasta<DateField value={range.to} onChange={(to) => setRange({ ...range, to })} minDate={range.from || undefined} className="mt-1 h-9 w-44" /></label>
-        {canEdit && <Button type="button" onClick={() => void apply()} disabled={applying || !summary?.pending}>{applying ? 'Aplicando…' : `Aplicar a ${summary?.pending ?? 0} pendiente${summary?.pending === 1 ? '' : 's'}`}</Button>}
+        {canEdit && <Button type="button" onClick={() => void apply()} disabled={applying || !summary?.pending}>{applying ? 'Aplicando…' : `Aplicar a ${formatQuantityNumber(summary?.pending ?? 0)} pendiente${summary?.pending === 1 ? '' : 's'}`}</Button>}
       </div>
       {summary && (
         <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">

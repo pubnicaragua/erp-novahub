@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DateField } from './ui/DateField';
 import { buildDatedDownloadFileName } from '../utils/exportFileNames';
 import { showPdfInBrowserPreview } from '../utils/pdfBrowserPreview';
-import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency } from '../utils/currency';
+import { normalizeCurrency, summarizeAmountsByCurrency, type SupportedCurrency, formatQuantityNumber } from '../utils/currency';
 import { useUserViewPreferences } from '../hooks/useUserViewPreferences';
 
 interface TenantOverviewProps {
@@ -860,7 +860,7 @@ export function TenantOverview({ onNavigate }: TenantOverviewProps) {
                           <p className="text-xs font-bold truncate">{p.name}</p>
                           <p className="text-[10px] text-foreground/70">{p.daysWithoutSale ? `${p.daysWithoutSale} días sin salida` : 'Sin salidas'}</p>
                         </div>
-                        <span className="text-[10px] font-black tabular-nums text-muted-foreground ml-3 shrink-0">{p.stock ?? p.currentStock ?? 0} stck</span>
+                        <span className="text-[10px] font-black tabular-nums text-muted-foreground ml-3 shrink-0">{formatQuantityNumber(p.stock ?? p.currentStock ?? 0)} stck</span>
                       </div>
                     ))}
                   </CardContent>

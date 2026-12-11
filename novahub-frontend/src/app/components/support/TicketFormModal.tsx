@@ -1,3 +1,4 @@
+import { formatQuantityNumber } from '../../utils/currency';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
 import { Button } from '../ui/button';
@@ -481,7 +482,7 @@ export function TicketFormModal({ open, onOpenChange, ticket, onRefresh, custome
                           />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-semibold">{product.code ? `${product.code} · ` : ''}{product.name}</span>
-                            <span className="block text-[10px] text-muted-foreground">Cantidad facturada: {product.quantity ?? '—'}</span>
+                            <span className="block text-[10px] text-muted-foreground">Cantidad facturada: {product.quantity == null ? '—' : formatQuantityNumber(product.quantity, true)}</span>
                           </span>
                           {checked && <Check className="size-4 shrink-0 text-primary" />}
                         </label>

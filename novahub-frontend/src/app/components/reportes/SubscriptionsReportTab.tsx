@@ -11,7 +11,7 @@ import { Layers, CheckCircle2, TrendingUp, DollarSign, Activity, ShoppingCart, A
 import type { ReportExportRef, ReportProps } from './types';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
-import { formatCurrencyNumber, getCurrencySymbol } from '../../utils/currency';
+import { formatCurrencyNumber, getCurrencySymbol, formatQuantityNumber } from '../../utils/currency';
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -339,7 +339,7 @@ export const SubscriptionsReportTab = forwardRef<ReportExportRef, ReportProps>((
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-black truncate">{m.name}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">{m.count} Suscripciones activas</p>
+                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">{formatQuantityNumber(m.count)} Suscripciones activas</p>
                   </div>
                 </div>
                 <div className="text-right ml-4">

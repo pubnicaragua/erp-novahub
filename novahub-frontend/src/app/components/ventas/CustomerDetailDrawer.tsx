@@ -90,7 +90,7 @@ import { PdfDownloadButton } from '../ui/PdfDownloadButton';
 import type { PdfDownloadFormat, PdfPaperFormat } from '../../utils/pdfDownloadFormats';
 import { getInvoicePaymentPresentation } from '../../utils/paymentMethods';
 import { getSalesAdditionalCharges, normalizeSalesExtraCharges } from '../../utils/salesCharges';
-import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
+import { formatCurrencyAmount, normalizeCurrency, formatQuantityNumber } from '../../utils/currency';
 import { getCustomerDebtAmount, getCustomerFavorAmount } from '../../utils/customerBalance';
 import { runWithReportRequestLimit } from '../../utils/report-request-limiter';
 import { getCustomerDisplayName, getCustomerDisplaySubtitle } from '../../utils/customer-display';
@@ -714,7 +714,7 @@ export function CustomerDetailDrawer({
                 <Bell className="size-3.5" /> Recordatorios
               </TabsTrigger>}
               <TabsTrigger value="movimientos" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
-                <Activity className="size-3.5" /> Movimientos ({movementQuery.data?.pages[0]?.total ?? '…'})
+                <Activity className="size-3.5" /> Movimientos ({movementQuery.data?.pages[0]?.total == null ? '…' : formatQuantityNumber(movementQuery.data.pages[0].total)})
               </TabsTrigger>
               <TabsTrigger value="resumen-historico" className="shrink-0 rounded-lg text-xs font-bold gap-1.5 px-3 py-1">
                 <Database className="size-3.5" /> Resumen importado

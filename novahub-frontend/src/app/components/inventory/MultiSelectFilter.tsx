@@ -1,5 +1,6 @@
 'use client';
 
+import { formatQuantityNumber } from '../../utils/currency';
 import * as React from 'react';
 import { Filter, Search, X, Check } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
@@ -202,7 +203,7 @@ export function MultiSelectFilter({
                     <span className="flex-1 truncate">{opt.label}</span>
                     {typeof opt.count === 'number' && (
                       <span className="text-[10px] tabular-nums text-muted-foreground">
-                        {opt.count}
+                        {formatQuantityNumber(opt.count)}
                       </span>
                     )}
                   </label>
