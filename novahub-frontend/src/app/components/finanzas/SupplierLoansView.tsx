@@ -1,9 +1,10 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, CircleDollarSign, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Banknote, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, CircleDollarSign, Plus, Search } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { getApiErrorMessage } from '../../services/api';
-import { customerCreditCalendarService, type CustomerCreditHoliday } from '../../services/ventas.service';
+import { CustomerCreditCalendarSelector } from '../ventas/CustomerCreditCalendarSelector';
+import { CustomerCreditSettingsButton } from '../ventas/CustomerCreditSettingsButton';
 import { supplierLoansService } from '../../services/finanzas.service';
 import { BankAccountSelect } from '../ui/BankAccountSelect';
 import { Badge } from '../ui/badge';
@@ -69,7 +70,6 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
   const activeBranchId = [branchId, selectedBranchId, user?.branchId, branches.length === 1 ? branches[0].id : undefined]
     .find((id) => Boolean(id) && id !== tenantId) || '';
-  const activeBranchName = branches.find((branch) => branch.id === activeBranchId)?.name || String(user?.branchName || user?.branch?.name || '');
   const canCreate = canPerform('FINANCIAL_SUPPLIER_LOANS', 'create');
   const canApprove = canPerform('FINANCIAL_SUPPLIER_LOANS', 'approve');
   const canDisburse = canPerform('FINANCIAL_SUPPLIER_LOANS', 'disburse');
@@ -85,7 +85,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
     principal: '', interestMode: 'NONE' as SupplierLoanInterestMode, interestValue: '', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
     scheduleEnabled: false, calculationMode: 'AMOUNT' as CustomerCreditPlanCalculationMode,
     frequency: 'WEEKLY' as CustomerCreditFrequency, firstInstallmentDate: '', finalDueDate: '', installmentAmount: '',
-    manualInstallments: [emptyManualInstallment()], excludedWeekdays: [] as number[], excludedDates: [] as string[],
+    manualInstallments: [emptyManualInstallment()], excludedWeekdays: [] as number[], excludedDates: [] as string[], holidayIds: [] as string[],
     paymentMethod: 'CASH' as 'CASH' | 'TRANSFER' | 'CHECK' | 'CARD', bankAccountId: '', notes: '',
   });
 
@@ -99,14 +99,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
     queryFn: ({ signal }) => supplierLoansService.getSuppliers(signal),
     enabled: Boolean(createOpen && canCreate && tenantId), staleTime: 5 * 60_000,
   });
-  const holidaysQuery = useQuery({
-    queryKey: ['finance', 'supplier-loan-holidays', tenantId],
-    queryFn: () => customerCreditCalendarService.listHolidays(),
-    enabled: Boolean(createOpen && canCreate && tenantId), staleTime: 5 * 60_000,
-  });
-
-  const holidayRows = Array.isArray(holidaysQuery.data) ? holidaysQuery.data as CustomerCreditHoliday[] : [];
-  const excludedDates = useMemo(() => holidayRows.filter((holiday) => form.excludedDates.includes(dateOnly(holiday.date))).map((holiday) => dateOnly(holiday.date)), [holidayRows, form.excludedDates]);
+  const { excludedDates } = form;
   const interestValue = asNumber(form.interestValue);
   const interest = form.interestMode === 'NONE' ? 0
     : form.interestMode === 'PERCENTAGE'
@@ -145,7 +138,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
     supplierId: '', loanDate: today(), singleDueDate: '',
     principal: '', interestMode: 'NONE', interestValue: '', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
     scheduleEnabled: false, calculationMode: 'AMOUNT', frequency: 'WEEKLY', firstInstallmentDate: '', finalDueDate: '', installmentAmount: '',
-    manualInstallments: [emptyManualInstallment()], excludedWeekdays: [], excludedDates: [], paymentMethod: 'CASH', bankAccountId: '', notes: '',
+    manualInstallments: [emptyManualInstallment()], excludedWeekdays: [], excludedDates: [], holidayIds: [], paymentMethod: 'CASH', bankAccountId: '', notes: '',
   });
 
   const updateManualInstallment = (index: number, field: keyof ManualDraft, value: string) => setForm((current) => ({
@@ -217,10 +210,10 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   const supplierOptions = (Array.isArray(suppliersQuery.data) ? suppliersQuery.data : []) as SupplierOption[];
   const supplierSearchOptions = supplierOptions.map((supplier) => ({ label: supplier.name, value: supplier.id, description: supplier.code }));
   const paymentPlanSummary = form.scheduleEnabled
-    ? form.calculationMode === 'MANUAL'
-      ? `${manualDrafts.length} abono(s) definidos manualmente`
-      : `${({ DAILY: 'Diaria', WEEKLY: 'Semanal', BIWEEKLY: 'Quincenal', MONTHLY: 'Mensual' } as const)[form.frequency]} · ${estimate?.schedule.length || 0} abonos`
-    : 'Una fecha de vencimiento';
+    ? estimate?.schedule.length
+      ? `${form.calculationMode === 'MANUAL' ? 'A medida' : ({ DAILY: 'Diaria', WEEKLY: 'Semanal', BIWEEKLY: 'Quincenal', MONTHLY: 'Mensual' } as const)[form.frequency]} · ${estimate.schedule.length} ${estimate.schedule.length === 1 ? 'abono' : 'abonos'}`
+      : 'Completa los datos para ver los abonos'
+    : form.singleDueDate ? formatDateEs(form.singleDueDate) : 'Selecciona una fecha de vencimiento';
 
   return (
     <div className="min-w-0 space-y-5">
@@ -231,7 +224,10 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
           <h2 className="text-xl font-black uppercase tracking-tight text-foreground sm:text-2xl">Préstamos de proveedores</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Registra el capital recibido, prepara el plan de pagos y controla cada abono en Cuentas por Pagar.</p>
         </div>
-        {canCreate && <Button onClick={() => { resetForm(); setCreateOpen(true); }} disabled={!activeBranchId} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
+        <div className="flex flex-wrap gap-2">
+          <CustomerCreditSettingsButton canEdit={canPerform('SALES_CREDIT_NOTES', 'edit')} />
+          {canCreate && <Button onClick={() => { resetForm(); setCreateOpen(true); }} disabled={!activeBranchId} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
+        </div>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
@@ -290,12 +286,11 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
             <div className="min-w-0">
               <h1 className="nh-module-title">Nuevo préstamo recibido</h1>
               <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Se guardará como borrador; la aprobación y el desembolso se registran por separado</p>
-              {activeBranchName && <Badge variant="outline" className="mt-2">Sucursal: {activeBranchName}</Badge>}
             </div>
           </div>
           <div className="sales-document-actions flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" className="w-full rounded-xl px-6 sm:w-auto" onClick={() => { setCreateOpen(false); resetForm(); }}>Cancelar</Button>
-            <Button type="submit" form="supplier-loan-create-form" disabled={!activeBranchId || suppliersQuery.isLoading || suppliersQuery.isError || loansQuery.isFetching} className="w-full rounded-xl px-6 sm:w-auto">Guardar borrador</Button>
+            <Button type="submit" form="supplier-loan-create-form" disabled={!activeBranchId || suppliersQuery.isLoading || suppliersQuery.isError || loansQuery.isFetching} className="w-full rounded-xl px-6 sm:w-auto">Guardar</Button>
           </div>
         </header>
         <form id="supplier-loan-create-form" onSubmit={saveLoan} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.75fr)]">
@@ -395,11 +390,10 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
                     onAddManualInstallment={() => setForm((current) => ({ ...current, manualInstallments: [...current.manualInstallments, emptyManualInstallment()] }))}
                     onRemoveManualInstallment={(index) => setForm((current) => ({ ...current, manualInstallments: current.manualInstallments.filter((_, rowIndex) => rowIndex !== index) }))}
                   />
-                  {form.calculationMode !== 'MANUAL' && <HolidayPicker
-                    holidays={holidayRows} loading={holidaysQuery.isLoading} error={holidaysQuery.isError}
-                    excludedWeekdays={form.excludedWeekdays} excludedDates={form.excludedDates}
-                    onWeekdaysChange={(excludedWeekdays) => setForm((current) => ({ ...current, excludedWeekdays }))}
-                    onDatesChange={(excludedDates) => setForm((current) => ({ ...current, excludedDates }))}
+                  {form.calculationMode !== 'MANUAL' && <CustomerCreditCalendarSelector
+                    excludedWeekdays={form.excludedWeekdays}
+                    holidayIds={form.holidayIds}
+                    onChange={(calendar) => setForm((current) => ({ ...current, ...calendar }))}
                   />}
                 </>}
                 {!form.scheduleEnabled && <CustomerCreditInstallmentSchedule
@@ -534,23 +528,6 @@ function PaymentDialog({ target, onOpenChange, onSaved }: { target: { installmen
       </form>
     </DialogContent>
   </Dialog>;
-}
-
-function HolidayPicker({ holidays, loading, error, excludedWeekdays, excludedDates, onWeekdaysChange, onDatesChange }: {
-  holidays: CustomerCreditHoliday[]; loading: boolean; error: boolean; excludedWeekdays: number[]; excludedDates: string[];
-  onWeekdaysChange: (value: number[]) => void; onDatesChange: (value: string[]) => void;
-}) {
-  const [customDate, setCustomDate] = useState('');
-  const toggle = (values: string[], value: string, setter: (next: string[]) => void) => setter(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
-  return <section className="min-w-0 space-y-3 rounded-2xl border border-border/50 bg-muted/10 p-3 sm:p-4">
-    <div className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" /><div><h3 className="text-xs font-black uppercase tracking-wide">Días no laborables</h3><p className="mt-1 text-xs text-muted-foreground">Las cuotas automáticas se mueven al siguiente día permitido. El plan manual conserva las fechas que indiques.</p></div></div>
-    <div className="flex flex-wrap gap-2">{WEEKDAYS.map((day) => <label key={day.value} className="flex items-center gap-1.5 rounded-lg border border-border/50 px-2.5 py-1.5 text-xs"><input type="checkbox" checked={excludedWeekdays.includes(day.value)} onChange={() => onWeekdaysChange(excludedWeekdays.includes(day.value) ? excludedWeekdays.filter((item) => item !== day.value) : [...excludedWeekdays, day.value])} className="size-3.5 accent-primary" />{day.label}</label>)}</div>
-    {loading ? <p className="text-xs text-muted-foreground">Cargando feriados…</p> : error ? <p role="alert" className="text-xs text-destructive">No se pudieron cargar los feriados registrados.</p> : holidays.length > 0 && <div className="grid gap-2 sm:grid-cols-2">{holidays.map((holiday) => {
-      const date = dateOnly(holiday.date);
-      return <label key={holiday.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-border/40 bg-card p-2 text-xs"><input type="checkbox" checked={excludedDates.includes(date)} onChange={() => toggle(excludedDates, date, onDatesChange)} className="size-3.5 shrink-0 accent-primary" /><span className="min-w-0 flex-1 truncate">{holiday.name}</span><span className="shrink-0 text-muted-foreground">{formatDateEs(date)}</span></label>;
-    })}</div>}
-    <div className="flex min-w-0 flex-col gap-2 sm:flex-row"><Input type="date" aria-label="Agregar otra fecha no laborable" value={customDate} onChange={(event) => setCustomDate(event.target.value)} className="sm:max-w-52" /><Button type="button" variant="outline" size="sm" disabled={!customDate} onClick={() => { if (customDate && !excludedDates.includes(customDate)) onDatesChange([...excludedDates, customDate]); setCustomDate(''); }}>Agregar fecha</Button><div className="flex flex-wrap gap-1">{excludedDates.filter((date) => !holidays.some((holiday) => dateOnly(holiday.date) === date)).map((date) => <button key={date} type="button" className="rounded-full border border-border/50 px-2 py-1 text-[10px] text-muted-foreground hover:text-foreground" onClick={() => onDatesChange(excludedDates.filter((item) => item !== date))}>{formatDateEs(date)} ×</button>)}</div></div>
-  </section>;
 }
 
 function SummaryCard({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
