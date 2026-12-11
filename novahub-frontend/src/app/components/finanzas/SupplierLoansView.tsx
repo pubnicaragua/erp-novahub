@@ -34,7 +34,7 @@ type LoanInstallment = {
 type SupplierLoan = {
   id: string; number: string; status: string; principal: number | string; interestAmount: number | string;
   interestMode?: SupplierLoanInterestMode; interestRate?: number | string | null;
-  currency: string; loanDate: string; branchId: string | null; supplier: SupplierOption; branch?: BranchOption;
+  currency: string; loanDate: string; branchId: string; supplier: SupplierOption; branch?: BranchOption;
   installments: LoanInstallment[]; notes?: string | null; financialIncome?: { number: string } | null;
 };
 type ManualDraft = CustomerCreditManualInstallmentDraft;
@@ -68,8 +68,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   const { baseCurrency, exchangeRate, formatExplicitAmount } = useCurrency();
   const queryClient = useQueryClient();
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
-  const activeBranchId = [branchId, selectedBranchId, user?.branchId, branches.length === 1 ? branches[0].id : undefined]
-    .find((id) => Boolean(id) && id !== tenantId) || '';
+  const activeBranchId = String(branchId || selectedBranchId || user?.branchId || (branches.length === 1 ? branches[0].id : branches.length === 0 ? tenantId : '') || '');
   const canCreate = canPerform('FINANCIAL_SUPPLIER_LOANS', 'create');
   const canApprove = canPerform('FINANCIAL_SUPPLIER_LOANS', 'approve');
   const canDisburse = canPerform('FINANCIAL_SUPPLIER_LOANS', 'disburse');
@@ -420,7 +419,7 @@ export function SupplierLoanPayablesPanel({ branchId }: { branchId?: string | nu
   const { formatExplicitAmount } = useCurrency();
   const queryClient = useQueryClient();
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
-  const scopedBranchId = branchId && branchId !== tenantId ? branchId : undefined;
+  const scopedBranchId = branchId || undefined;
   const canPay = canPerform('FINANCIAL_PAYABLES', 'pay') || canPerform('FINANCIAL_SUPPLIER_LOANS', 'pay');
   const query = useQuery({
     queryKey: ['finance', 'supplier-loan-payables', tenantId, scopedBranchId || 'scoped'],
