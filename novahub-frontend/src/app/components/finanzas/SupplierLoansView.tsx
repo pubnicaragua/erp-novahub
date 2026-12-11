@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, CalendarDays, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Banknote, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, CircleDollarSign, Plus, Search } from 'lucide-react';
 import { toast } from '@/app/services/toast';
 import { getApiErrorMessage } from '../../services/api';
 import { customerCreditCalendarService, type CustomerCreditHoliday } from '../../services/ventas.service';
@@ -10,6 +10,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Combobox } from '../ui/Combobox';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -59,10 +60,12 @@ function installmentBalances(installment: LoanInstallment) {
 }
 
 export function SupplierLoansView({ branchId, branches = [] }: { branchId?: string | null; branches?: BranchOption[] }) {
-  const { user, canPerform } = useAuth();
+  const { user, canPerform, selectedBranchId } = useAuth();
   const { baseCurrency, exchangeRate, formatExplicitAmount } = useCurrency();
   const queryClient = useQueryClient();
   const tenantId = String(user?.clientTenantId || user?.tenantId || '');
+  const activeBranchId = String(branchId || selectedBranchId || user?.branchId || (branches.length === 1 ? branches[0].id : '') || '');
+  const activeBranchName = branches.find((branch) => branch.id === activeBranchId)?.name || String(user?.branchName || user?.branch?.name || '');
   const canCreate = canPerform('FINANCIAL_SUPPLIER_LOANS', 'create');
   const canApprove = canPerform('FINANCIAL_SUPPLIER_LOANS', 'approve');
   const canDisburse = canPerform('FINANCIAL_SUPPLIER_LOANS', 'disburse');
@@ -74,7 +77,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   const [paymentTarget, setPaymentTarget] = useState<{ installment: LoanInstallment; currency: string; loanNumber: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [form, setForm] = useState({
-    branchId: String(branchId || user?.branchId || branches[0]?.id || ''), supplierId: '', loanDate: today(), singleDueDate: '',
+    supplierId: '', loanDate: today(), singleDueDate: '',
     principal: '', interestAmount: '0', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
     scheduleEnabled: false, calculationMode: 'AMOUNT' as CustomerCreditPlanCalculationMode,
     frequency: 'WEEKLY' as CustomerCreditFrequency, firstInstallmentDate: '', finalDueDate: '', installmentAmount: '',
@@ -83,8 +86,8 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   });
 
   const loansQuery = useQuery({
-    queryKey: ['finance', 'supplier-loans', tenantId, branchId || 'scoped'],
-    queryFn: ({ signal }) => supplierLoansService.getAll({ branchId: branchId || undefined }, signal),
+    queryKey: ['finance', 'supplier-loans', tenantId, activeBranchId || 'scoped'],
+    queryFn: ({ signal }) => supplierLoansService.getAll({ branchId: activeBranchId || undefined }, signal),
     enabled: Boolean(tenantId), staleTime: 30_000, refetchOnWindowFocus: false,
   });
   const suppliersQuery = useQuery({
@@ -131,7 +134,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
   ]);
 
   const resetForm = () => setForm({
-    branchId: String(branchId || user?.branchId || branches[0]?.id || ''), supplierId: '', loanDate: today(), singleDueDate: '',
+    supplierId: '', loanDate: today(), singleDueDate: '',
     principal: '', interestAmount: '0', currency: baseCurrency as 'NIO' | 'USD', exchangeRate: String(exchangeRate || 1),
     scheduleEnabled: false, calculationMode: 'AMOUNT', frequency: 'WEEKLY', firstInstallmentDate: '', finalDueDate: '', installmentAmount: '',
     manualInstallments: [emptyManualInstallment()], excludedWeekdays: [], excludedDates: [], paymentMethod: 'CASH', bankAccountId: '', notes: '',
@@ -144,7 +147,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
 
   const saveLoan = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.branchId) return toast.error('Selecciona la sucursal del préstamo.');
+    if (!activeBranchId) return toast.error('No se pudo determinar la sucursal activa. Selecciónala en el alcance del módulo.');
     if (!form.supplierId) return toast.error('Selecciona el proveedor acreedor.');
     if (asNumber(form.principal) <= 0) return toast.error('El monto del préstamo debe ser mayor que cero.');
     if (form.scheduleEnabled && (!estimate || !estimate.isValid)) return toast.error(estimate?.validationErrors[0] || 'Completa el plan de pagos.');
@@ -155,7 +158,7 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
       const scheduleMode = form.scheduleEnabled ? form.calculationMode : 'SINGLE';
       const schedule = form.scheduleEnabled ? estimate!.schedule : [{ dueDate: form.singleDueDate, principal: asNumber(form.principal), interest }];
       await supplierLoansService.create({
-        branchId: form.branchId, supplierId: form.supplierId, loanDate: form.loanDate,
+        branchId: activeBranchId, supplierId: form.supplierId, loanDate: form.loanDate,
         principal: asNumber(form.principal), interestAmount: interest, currency: form.currency,
         exchangeRate: Number(form.exchangeRate || 1), scheduleMode,
         ...(form.scheduleEnabled && form.calculationMode !== 'MANUAL' ? {
@@ -202,17 +205,18 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
     principalAmount: asNumber(form.principal), interestAmount: interest,
   }] : [];
   const supplierOptions = (Array.isArray(suppliersQuery.data) ? suppliersQuery.data : []) as SupplierOption[];
-  const branchOptions = branches.length ? branches : form.branchId ? [{ id: form.branchId, name: String(user?.branchName || user?.branch?.name || 'Sucursal actual') }] : [];
+  const supplierSearchOptions = supplierOptions.map((supplier) => ({ label: supplier.name, value: supplier.id, description: supplier.code }));
 
   return (
     <div className="min-w-0 space-y-5">
+      {!createOpen ? <>
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="mb-1 flex items-center gap-2"><CircleDollarSign className="size-5 text-primary" /><Badge variant="outline">Financiamiento recibido</Badge></div>
           <h2 className="text-xl font-black uppercase tracking-tight text-foreground sm:text-2xl">Préstamos de proveedores</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Registra el capital recibido, prepara el plan de pagos y controla cada abono en Cuentas por Pagar.</p>
         </div>
-        {canCreate && <Button onClick={() => setCreateOpen(true)} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
+        {canCreate && <Button onClick={() => { resetForm(); setCreateOpen(true); }} disabled={!activeBranchId} className="shrink-0 gap-2"><Plus className="size-4" />Nuevo préstamo</Button>}
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
@@ -264,14 +268,42 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
           })}
         </CardContent>
       </Card>
-
-      <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader><DialogTitle>Registrar préstamo de proveedor</DialogTitle><DialogDescription>El préstamo se guardará como borrador para revisión. El desembolso activará sus cuotas y el registro contable correspondiente.</DialogDescription></DialogHeader>
-          <form onSubmit={saveLoan} className="min-w-0 space-y-5">
+      </> : <section className="sales-document-editor min-w-0 max-w-full space-y-6 overflow-x-hidden animate-in slide-in-from-right duration-300" aria-label="Nuevo préstamo de proveedor">
+        <header className="sales-document-header flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+            <Button type="button" variant="ghost" size="icon" aria-label="Volver a préstamos de proveedores" onClick={() => { setCreateOpen(false); resetForm(); }} className="shrink-0 rounded-full"><ChevronLeft className="size-5" /></Button>
+            <div className="min-w-0">
+              <h1 className="nh-module-title">Nuevo préstamo recibido</h1>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Se guardará como borrador; la aprobación y el desembolso se registran por separado</p>
+              {activeBranchName && <Badge variant="outline" className="mt-2">Sucursal: {activeBranchName}</Badge>}
+            </div>
+          </div>
+          <div className="sales-document-actions flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" className="w-full rounded-xl px-6 sm:w-auto" onClick={() => { setCreateOpen(false); resetForm(); }}>Cancelar</Button>
+            <Button type="submit" form="supplier-loan-create-form" disabled={!activeBranchId || suppliersQuery.isLoading || suppliersQuery.isError || loansQuery.isFetching} className="w-full rounded-xl px-6 sm:w-auto">Guardar borrador</Button>
+          </div>
+        </header>
+        <form id="supplier-loan-create-form" onSubmit={saveLoan} className="min-w-0 space-y-5">
+          <Card className="min-w-0 rounded-2xl border-border/50 shadow-sm">
+            <CardHeader className="pb-3"><CardTitle className="text-sm font-black uppercase tracking-wide">Datos del préstamo</CardTitle><p className="text-xs text-muted-foreground">El desembolso activará las cuotas y el registro contable correspondiente.</p></CardHeader>
+            <CardContent className="space-y-5">
             <section className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Sucursal"><Select value={form.branchId} onValueChange={(value) => setForm((current) => ({ ...current, branchId: value }))}><SelectTrigger aria-label="Sucursal"><SelectValue placeholder="Seleccionar sucursal" /></SelectTrigger><SelectContent>{branchOptions.map((branch) => <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>)}</SelectContent></Select></Field>
-              <Field label="Proveedor acreedor"><Select value={form.supplierId} onValueChange={(value) => setForm((current) => ({ ...current, supplierId: value }))} disabled={suppliersQuery.isLoading}><SelectTrigger aria-label="Proveedor acreedor"><SelectValue placeholder={suppliersQuery.isLoading ? 'Cargando proveedores…' : 'Seleccionar proveedor'} /></SelectTrigger><SelectContent>{supplierOptions.map((supplier) => <SelectItem key={supplier.id} value={supplier.id}>{supplier.name} · {supplier.code}</SelectItem>)}</SelectContent></Select>{suppliersQuery.isError && <p className="text-xs text-destructive">No se pudieron cargar los proveedores.</p>}</Field>
+              <Field label="Proveedor acreedor">
+                <Combobox
+                  id="supplier-loan-supplier-selector"
+                  ariaLabel="Proveedor acreedor del préstamo"
+                  required
+                  options={supplierSearchOptions}
+                  value={form.supplierId}
+                  onChange={(supplierId) => setForm((current) => ({ ...current, supplierId }))}
+                  placeholder={suppliersQuery.isLoading ? 'Cargando proveedores…' : 'Seleccionar proveedor'}
+                  searchPlaceholder="Buscar por código o nombre…"
+                  emptyMessage={supplierOptions.length ? 'No hay proveedores que coincidan con la búsqueda.' : 'No hay proveedores acreedores disponibles.'}
+                  disabled={suppliersQuery.isLoading || suppliersQuery.isError}
+                  className="h-8 text-xs"
+                />
+                {suppliersQuery.isError && <p role="alert" className="text-xs text-destructive">No se pudieron cargar los proveedores.</p>}
+              </Field>
               <Field label="Fecha del préstamo"><Input type="date" value={form.loanDate} onChange={(event) => setForm((current) => ({ ...current, loanDate: event.target.value }))} required /></Field>
               <Field label="Monto recibido"><Input type="number" inputMode="decimal" min="0.01" step="0.01" currencyPrecision value={form.principal} onChange={(event) => setForm((current) => ({ ...current, principal: event.target.value }))} required /></Field>
               <Field label="Interés total"><Input type="number" inputMode="decimal" min="0" step="0.01" currencyPrecision value={form.interestAmount} onChange={(event) => setForm((current) => ({ ...current, interestAmount: event.target.value }))} /></Field>
@@ -279,7 +311,6 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
               {form.currency !== baseCurrency && <Field label="Tasa de cambio"><Input type="number" inputMode="decimal" min="0.000001" step="0.000001" value={form.exchangeRate} onChange={(event) => setForm((current) => ({ ...current, exchangeRate: event.target.value }))} required /></Field>}
               <Field label="Se recibe en"><Select value={form.paymentMethod} onValueChange={(value) => setForm((current) => ({ ...current, paymentMethod: value as typeof current.paymentMethod, bankAccountId: value === 'CASH' ? '' : current.bankAccountId }))}><SelectTrigger aria-label="Medio de desembolso"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CASH">Caja en efectivo</SelectItem><SelectItem value="TRANSFER">Transferencia bancaria</SelectItem><SelectItem value="CHECK">Cheque</SelectItem><SelectItem value="CARD">Tarjeta</SelectItem></SelectContent></Select></Field>
               {form.paymentMethod !== 'CASH' && <BankAccountSelect value={form.bankAccountId} onChange={(value) => setForm((current) => ({ ...current, bankAccountId: value }))} currency={form.currency} label="Cuenta bancaria de destino" />}
-              {branches.length > 1 && <p className="self-end text-xs text-muted-foreground">La sucursal se usa para limitar el acceso y asignar el asiento.</p>}
             </section>
 
             <section className="min-w-0 space-y-3 rounded-2xl border border-border/50 p-3 sm:p-4">
@@ -323,15 +354,13 @@ export function SupplierLoansView({ branchId, branches = [] }: { branchId?: stri
             </section>
 
             <Field label="Notas"><Input value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Condiciones u observaciones del préstamo" maxLength={2000} /></Field>
-            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={loansQuery.isFetching || suppliersQuery.isError}>Guardar borrador</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            </CardContent>
+          </Card>
+        </form>
+      </section>}
 
       <PaymentDialog
+        key={paymentTarget?.installment.id || 'closed'}
         target={paymentTarget}
         onOpenChange={(open) => { if (!open) setPaymentTarget(null); }}
         onSaved={invalidateLoans}
@@ -374,7 +403,7 @@ export function SupplierLoanPayablesPanel({ branchId }: { branchId?: string | nu
         </div>}
       </CardContent>
     </Card>
-    <PaymentDialog target={paymentTarget} onOpenChange={(open) => { if (!open) setPaymentTarget(null); }} onSaved={invalidate} />
+    <PaymentDialog key={paymentTarget?.installment.id || 'closed'} target={paymentTarget} onOpenChange={(open) => { if (!open) setPaymentTarget(null); }} onSaved={invalidate} />
   </>;
 }
 
@@ -400,19 +429,14 @@ function InstallmentList({ loan, canPay, onPay, format }: { loan: SupplierLoan; 
 
 function PaymentDialog({ target, onOpenChange, onSaved }: { target: { installment: any; currency: string; loanNumber: string } | null; onOpenChange: (open: boolean) => void; onSaved: () => Promise<unknown> }) {
   const { formatExplicitAmount } = useCurrency();
-  const [amount, setAmount] = useState('');
+  const installment = target?.installment;
+  const balance = installment ? installmentBalances(installment) : { principalDue: 0, interestDue: 0 };
+  const totalDue = balance.principalDue + balance.interestDue;
+  const [amount, setAmount] = useState(() => String(Number(totalDue.toFixed(2))));
   const [paidAt, setPaidAt] = useState(today());
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'TRANSFER' | 'CHECK' | 'CARD'>('CASH');
   const [bankAccountId, setBankAccountId] = useState('');
   const [saving, setSaving] = useState(false);
-  const installment = target?.installment;
-  const balance = installment ? installmentBalances(installment) : { principalDue: 0, interestDue: 0 };
-  const totalDue = balance.principalDue + balance.interestDue;
-
-  useEffect(() => {
-    if (!target) return;
-    setAmount(String(Number(totalDue.toFixed(2)))); setPaidAt(today()); setPaymentMethod('CASH'); setBankAccountId('');
-  }, [target?.installment?.id, totalDue]);
 
   const handleOpenChange = (open: boolean) => {
     onOpenChange(open);
