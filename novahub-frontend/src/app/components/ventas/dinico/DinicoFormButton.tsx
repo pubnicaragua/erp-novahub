@@ -11,12 +11,12 @@ import { useEnabledTenantFeatures } from '../../../hooks/useEnabledTenantFeature
 import logoUrl from './dinico-logo.png';
 import { CheckDragEditor } from '../../compras/dinico/CheckDragEditor';
 import {
-  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet, methodGroup,
+  DEFAULT_FORM_SETTINGS, DINICO_INVOICE_ADJUST, methodGroup, DINICO_RECEIPT_OFFSET_Y_MM, INVOICE_PARTS, buildInvoicePages, buildNotePages, buildPrintDocument, buildReceiptPages, buildTestSheet, methodGroup,
   type FormSettings, type InvoiceFormData, type InvoicePart, type NoteFormData, type ReceiptFormData,
 } from './officialForms';
 
 import { loadRemoteSetting, saveRemoteSetting } from './formSettingsStore';
-import { CONCEPT_TEMPLATE_KEY, FormSettingsHistory, recordConfigSnapshot } from './formSettingsHistory';
+import { CONCEPT_TEMPLATE_KEY, FavoriteSettingsBar, FormSettingsHistory, loadRemoteFavorite, readFavorite, recordConfigSnapshot } from './formSettingsHistory';
 
 /** Los números de factura de un concepto: lo que sigue a «FACTURA» o «FACTURAS» (25963 o 25963, 25970). */
 const invoiceList = (text: string) => /FACTURAS?\s+([\dA-Z][\dA-Z-]*(?:,\s*[\dA-Z][\dA-Z-]*)*)/i.exec(String(text || ''))?.[1] || '';
@@ -216,6 +216,19 @@ export function DinicoFormButton(props: Props) {
   }, [settings, edits]);
   if (!enabled) return null;
   const title = props.kind === 'invoice' ? 'Factura oficial de caja' : props.kind === 'receipt' ? 'Recibo oficial de caja' : props.data.kind === 'credit' ? 'Nota de crédito oficial' : 'Nota de débito oficial';
+  // Al abrir un recibo se aplica la configuración favorita de su forma de pago, si la hay.
+  const receiptGroup = props.kind === 'receipt' ? methodGroup(String((props.data.methods?.length ? props.data.methods : [props.data.method])[0] || '')) : '';
+  const openDialog = () => {
+    const favorite = receiptGroup ? readFavorite('receipt', receiptGroup) : null;
+    setSettings(favorite ? { ...defaultSettings(props.kind), ...favorite } as FormSettings : readSettings(props.kind));
+    setDrags((n) => n + 1);
+    setOpen(true);
+    if (receiptGroup && !favorite) {
+      void loadRemoteFavorite('receipt', receiptGroup).then((remote) => {
+        if (remote) { setSettings({ ...defaultSettings(props.kind), ...remote } as FormSettings); setDrags((n) => n + 1); }
+      });
+    }
+  };
   // Todo cambio queda guardado al momento: lo que se ve en pantalla es lo que sale al imprimir.
   const set = (change: Partial<FormSettings>) => setSettings((current) => {
     const next = { ...current, ...change };
@@ -285,7 +298,7 @@ export function DinicoFormButton(props: Props) {
         <Button type="button" variant="outline" size="sm" className={props.className} onClick={() => void print(false)} data-no-action-lock>
           <Printer className="mr-1 size-3.5" aria-hidden="true" /> Imprimir {title.toLowerCase()}
         </Button>
-        <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => { setSettings(readSettings(props.kind)); setDrags((n) => n + 1); setOpen(true); }} aria-label={`Ajustar impresión: ${title}`} title="Ajustar impresión" data-no-action-lock>
+        <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => { openDialog(); }} aria-label={`Ajustar impresión: ${title}`} title="Ajustar impresión" data-no-action-lock>
           <Settings2 className="size-4" aria-hidden="true" />
         </Button>
       </span>
@@ -385,6 +398,14 @@ export function DinicoFormButton(props: Props) {
                 <Textarea rows={4} value={settings.promissoryNote} onChange={(event) => set({ promissoryNote: event.target.value })} className="mt-1" />
               </label>
             </>
+          )}
+          {props.kind === 'receipt' && (
+            <FavoriteSettingsBar
+              kind="receipt"
+              currentGroup={receiptGroup}
+              currentSettings={settings}
+              onApply={(favorite) => { setSettings({ ...defaultSettings(props.kind), ...favorite } as FormSettings); setDrags((n) => n + 1); }}
+            />
           )}
           <FormSettingsHistory
             kind={props.kind}

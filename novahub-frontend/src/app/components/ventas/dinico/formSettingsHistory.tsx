@@ -13,6 +13,57 @@ import type { FormSettings } from './officialForms';
  */
 export const CONCEPT_TEMPLATE_KEY = 'nh-dinico-receipt-concept-template';
 const MAX_AUTOMATIC = 40;
+
+/** Configuración favorita por forma de pago (efectivo, transferencia, tarjeta, cheque): se aplica sola al abrir un recibo de ese método. */
+export const FAVORITE_METHODS: Array<{ key: string; label: string }> = [
+  { key: 'CASH', label: 'Efectivo' }, { key: 'TRANSFER', label: 'Transferencia' }, { key: 'CARD', label: 'Tarjeta' }, { key: 'CHECK', label: 'Cheque' },
+];
+const favoriteKey = (kind: string, group: string) => `nh-dinico-fav:${kind}:${group}`;
+export function readFavorite(kind: string, group: string): Partial<FormSettings> | null {
+  try { const saved = localStorage.getItem(favoriteKey(kind, group)); return saved ? JSON.parse(saved) : null; } catch { return null; }
+}
+export function saveFavorite(kind: string, group: string, settings: unknown) {
+  try { localStorage.setItem(favoriteKey(kind, group), JSON.stringify(settings)); } catch { /* sin almacenamiento */ }
+  saveRemoteSetting(`fav:${kind}:${group}`, { settings });
+}
+export function clearFavorite(kind: string, group: string) {
+  try { localStorage.removeItem(favoriteKey(kind, group)); } catch { /* sin almacenamiento */ }
+  saveRemoteSetting(`fav:${kind}:${group}`, { settings: null });
+}
+/** Trae del servidor el favorito de un método cuando este equipo todavía no lo tiene. */
+export async function loadRemoteFavorite(kind: string, group: string): Promise<Partial<FormSettings> | null> {
+  const remote = await loadRemoteSetting<{ settings?: Partial<FormSettings> | null }>(`fav:${kind}:${group}`);
+  if (remote?.settings) { try { localStorage.setItem(favoriteKey(kind, group), JSON.stringify(remote.settings)); } catch { /* sin almacenamiento */ } return remote.settings; }
+  return null;
+}
+
+/** Barra de favoritos por método de pago: guarda la configuración actual como favorita de cada uno. */
+export function FavoriteSettingsBar({ kind, currentGroup, currentSettings, onApply }: {
+  kind: string; currentGroup: string; currentSettings: unknown; onApply: (settings: Partial<FormSettings>) => void;
+}) {
+  const [, refresh] = useState(0);
+  return (
+    <div className="rounded-xl border p-3" data-testid="favorite-settings">
+      <p className="flex items-center gap-2 text-xs font-bold"><Star className="size-4" /> Configuración favorita por forma de pago</p>
+      <p className="mt-1 text-xs text-muted-foreground">Deja guardada la configuración actual como favorita de un método: al imprimir un recibo de ese método se aplica sola.</p>
+      <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+        {FAVORITE_METHODS.map((method) => {
+          const saved = readFavorite(kind, method.key);
+          return (
+            <div key={method.key} className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg border p-2 text-xs ${method.key === currentGroup ? 'border-primary/50 bg-primary/5' : ''}`}>
+              <span className="font-semibold">{saved ? '★ ' : ''}{method.label}{method.key === currentGroup ? ' · este recibo' : ''}</span>
+              <span className="flex gap-1">
+                <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => { saveFavorite(kind, method.key, currentSettings); refresh((n) => n + 1); toast.success(`Favorita de ${method.label} guardada.`); }}>{saved ? 'Actualizar' : 'Guardar actual'}</Button>
+                {saved && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => onApply(saved)}>Aplicar</Button>}
+                {saved && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-muted-foreground" onClick={() => { clearFavorite(kind, method.key); refresh((n) => n + 1); }}>Quitar</Button>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 const historyKey = (kind: string) => `nh-dinico-history:${kind}`;
 
 export type ConfigVersion = {

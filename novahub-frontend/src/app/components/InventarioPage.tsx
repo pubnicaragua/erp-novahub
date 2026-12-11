@@ -12,6 +12,7 @@ import {
   Settings2,
   AlertTriangle,
   ClipboardCheck,
+  ClipboardList,
   TrendingDown,
   Building2,
   Sparkles,
@@ -53,6 +54,7 @@ import { fetchAllReportPages } from '../hooks/useTenantQuery';
 
 const INVENTORY_SECTIONS = [
   { id: 'productos',       label: 'Productos',       icon: Package,   requiredModules: ['INVENTORY_PRODUCTS'] },
+  { id: 'ordenes-consumo',  label: 'Órdenes de Consumo', icon: ClipboardList, requiredModules: ['INVENTORY_ADJUSTMENTS'] },
   { id: 'reposicion',      label: 'Reposición',      icon: Sparkles,  requiredModules: ['INVENTORY_PRODUCTS'] },
   { id: 'marcas-clientes', label: 'Marcas por cliente', icon: Tags, requiredModules: ['INVENTORY_PRODUCTS'] },
   { id: 'servicios',       label: 'Servicios',       icon: BriefcaseBusiness, requiredModules: ['INVENTORY_SERVICES'] },
@@ -61,7 +63,6 @@ const INVENTORY_SECTIONS = [
   { id: 'transferencias',  label: 'Transferencias',  icon: Truck,     requiredModules: ['INVENTORY_TRANSFERS'] },
   { id: 'ajustes',         label: 'Ajustes',         icon: Scale,     requiredModules: ['INVENTORY_ADJUSTMENTS'] },
   { id: 'auditorias',      label: 'Auditorías',      icon: ClipboardCheck, requiredModules: ['INVENTORY_AUDITS'] },
-  { id: 'ordenes-consumo',  label: 'Órdenes de Consumo', icon: ClipboardCheck, requiredModules: ['INVENTORY_ADJUSTMENTS'] },
   { id: 'perdidas',        label: 'Pérdidas',        icon: TrendingDown, requiredModules: ['INVENTORY_LOSSES'] },
   { id: 'movimientos',     label: 'Movimientos',     icon: History,   requiredModules: ['INVENTORY_MOVEMENTS'] },
   { id: 'mobiliario-equipos', label: 'Mobiliario y Equipos', icon: Building2, requiredModules: ['INVENTORY_ASSETS'] },

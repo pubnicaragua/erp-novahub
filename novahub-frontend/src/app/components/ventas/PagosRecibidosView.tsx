@@ -141,8 +141,22 @@ function groupReceivedPayments(
     const list = receiptFamily.exec(String(row.notes || ''))?.[1];
     return list && Number(row.amount) > 0 ? `receipt:${String(row.reference || '').trim().toLowerCase()}|${list}|${row.currency || ''}|${String(row.date || '').slice(0, 10)}` : null;
   };
+  // Los cobros de una misma factura solo se juntan si se registraron en el mismo momento (un pago mixto);
+  // cada abono hecho en otro momento es su propio recibo y se ve por separado, con su número y su monto.
+  const SAME_REGISTRATION_MS = 5_000;
+  const stamp = (row: PaymentReceived) => new Date(row.createdAt || row.date).getTime() || 0;
+  const registrationOf = new Map<string, number>();
+  const byInvoice = new Map<string, PaymentReceived[]>();
+  rows.forEach((row) => { if (row.invoiceId && !receiptKeyOf(row)) byInvoice.set(row.invoiceId, [...(byInvoice.get(row.invoiceId) || []), row]); });
+  byInvoice.forEach((list) => {
+    let cluster = 0;
+    [...list].sort((a, b) => stamp(a) - stamp(b)).forEach((row, index, ordered) => {
+      if (index > 0 && stamp(row) - stamp(ordered[index - 1]) > SAME_REGISTRATION_MS) cluster += 1;
+      registrationOf.set(row.id, cluster);
+    });
+  });
   rows.forEach((row) => {
-    const key = receiptKeyOf(row) || (row.invoiceId ? `invoice:${row.invoiceId}` : row.creditNoteId ? `credit:${row.creditNoteId}` : `payment:${row.id}`);
+    const key = receiptKeyOf(row) || (row.invoiceId ? `invoice:${row.invoiceId}:${registrationOf.get(row.id) ?? 0}` : row.creditNoteId ? `credit:${row.creditNoteId}` : `payment:${row.id}`);
     groups.set(key, [...(groups.get(key) || []), row]);
   });
 
