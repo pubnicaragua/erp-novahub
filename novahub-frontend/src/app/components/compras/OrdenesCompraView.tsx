@@ -3328,7 +3328,7 @@ export function OrdenesCompraView({ data, summarySearch, loading, onRefresh, sup
                       <p className="text-[9px] font-black uppercase tracking-widest text-foreground mb-1">Stock actual</p>
                       <div className="h-8 flex items-center">
                         {item.currentStock !== undefined ? (
-                          <span className="text-xs font-black text-primary tabular-nums">{Number(item.currentStock).toLocaleString()}</span>
+                          <span className="flex h-8 items-center rounded-md border border-[var(--input-border)] bg-background px-3 text-xs font-black text-primary tabular-nums">{Number(item.currentStock).toLocaleString()}</span>
                         ) : (
                           <span className="text-xs text-muted-foreground/40">—</span>
                         )}

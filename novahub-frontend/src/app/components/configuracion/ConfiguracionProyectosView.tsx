@@ -1050,6 +1050,7 @@ export function ConfiguracionProyectosView({ canEdit = true }: { canEdit?: boole
                           id="paneles-repuesto"
                           type="number"
                           step="1"
+                          showStepper
                           disabled={!canEdit}
                           value={config.sparePanelsQty}
                           onChange={(e) => updateNumberField('sparePanelsQty', e.target.value)}

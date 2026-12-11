@@ -1353,6 +1353,7 @@ function ProjectCalculationMemoryEditor({
                             <Input
                               type="number"
                               min={1}
+                              showStepper
                               value={row.quantity}
                               onChange={(e) => handleUpdatePanelRow(row.id, 'quantity', e.target.value)}
                               className="h-8 text-center text-xs font-bold"
@@ -1726,6 +1727,7 @@ function ProjectCalculationMemoryEditor({
                             <Input
                               type="number"
                               min={1}
+                              showStepper
                               value={row.quantity}
                               onChange={(e) => handleUpdateSheetPieceRow(row.id, 'quantity', e.target.value)}
                               className="h-8 text-center text-xs font-bold"
@@ -2001,6 +2003,7 @@ function ProjectCalculationMemoryEditor({
                               <Input
                                 type="number"
                                 min={1}
+                                showStepper
                                 value={cut.quantity}
                                 onChange={(e) => handleUpdateBarCutRow(cut.id, 'quantity', e.target.value)}
                                 className="h-8 text-center text-xs font-bold"

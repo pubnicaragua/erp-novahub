@@ -565,8 +565,8 @@ const ProductImportPreviewRow = memo(function ProductImportPreviewRow({
         <TableCell className="p-1 text-center"><span className="text-[10px] text-muted-foreground">Por bodega</span></TableCell>
         <TableCell className="p-1" title={advancedWarehouseSummary}><span className="block min-w-0 whitespace-normal break-words text-[10px] leading-tight text-muted-foreground">{advancedWarehouseSummary}</span></TableCell>
       </> : <>
-        <TableCell className="p-1"><Input type="number" min={0} value={row.initialStock ?? ''} onChange={(event) => onRowUpdate(index, 'initialStock', Number(event.target.value) || 0)} aria-label="Stock inicial" title="Edita el stock inicial antes de confirmar la importación" className="h-8 text-right text-xs" /></TableCell>
-        <TableCell className="p-1"><Input type="number" min={0} value={row.minStock} onChange={(event) => onRowUpdate(index, 'minStock', Number(event.target.value) || 0)} className="h-8 text-right text-xs" /></TableCell>
+        <TableCell className="p-1"><Input type="number" min={0} showStepper value={row.initialStock ?? ''} onChange={(event) => onRowUpdate(index, 'initialStock', Number(event.target.value) || 0)} aria-label="Stock inicial" title="Edita el stock inicial antes de confirmar la importación" className="h-8 text-right text-xs" /></TableCell>
+        <TableCell className="p-1"><Input type="number" min={0} showStepper value={row.minStock} onChange={(event) => onRowUpdate(index, 'minStock', Number(event.target.value) || 0)} className="h-8 text-right text-xs" /></TableCell>
         <TableCell className="p-1">
           {warehouseExists ? (
             <Select value={row.warehouse || '__none__'} onValueChange={(value) => onRowUpdate(index, 'warehouse', value === '__none__' ? '' : value)}>
@@ -848,8 +848,8 @@ function ImportPreviewPage({
             <ImportPreviewField label="Stock mínimo"><div className={`${importPreviewFieldClass} flex items-center text-muted-foreground`}>{hasVariants ? 'Por SKU variante' : 'Por bodega'}</div></ImportPreviewField>
             <ImportPreviewField label="Bodega" className="sm:col-span-2"><div className={`${importPreviewFieldClass} flex items-center truncate text-muted-foreground`} title={advancedWarehouseSummary}>{advancedWarehouseSummary}</div></ImportPreviewField>
           </> : <>
-            <ImportPreviewField label="Stock inicial"><Input type="number" min={0} value={row.initialStock ?? ''} onChange={(event) => onRowUpdate(index, 'initialStock', Number(event.target.value) || 0)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
-            <ImportPreviewField label="Stock mínimo"><Input type="number" min={0} value={row.minStock} onChange={(event) => onRowUpdate(index, 'minStock', Number(event.target.value) || 0)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
+          <ImportPreviewField label="Stock inicial"><Input type="number" min={0} showStepper value={row.initialStock ?? ''} onChange={(event) => onRowUpdate(index, 'initialStock', Number(event.target.value) || 0)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
+          <ImportPreviewField label="Stock mínimo"><Input type="number" min={0} showStepper value={row.minStock} onChange={(event) => onRowUpdate(index, 'minStock', Number(event.target.value) || 0)} className={`${importPreviewFieldClass} text-right`} disabled={importing} /></ImportPreviewField>
             <ImportPreviewField label="Bodega" className="sm:col-span-2">
               <Select value={warehouseExists ? (row.warehouse || '__none__') : '__invalid__'} onValueChange={(value) => onRowUpdate(index, 'warehouse', value === '__none__' || value === '__invalid__' ? '' : value)} disabled={importing}>
                 <SelectTrigger className={`${importPreviewFieldClass} ${warehouseExists ? '' : 'border-warning/60 text-warning'}`}><SelectValue placeholder="Seleccionar bodega" /></SelectTrigger>

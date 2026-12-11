@@ -254,7 +254,7 @@ export function ReceptionWizard({ onDone, onOpenBatch }: { onDone?: (trackingCod
             </div>
             <div>
               <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Peso proveedor (opcional)</label>
-              <Input type="number" step="0.01" min="0" value={form.supplierWeight} onChange={(e) => setForm((f) => ({ ...f, supplierWeight: e.target.value }))} className="rounded-xl" />
+              <Input type="number" step="0.01" min="0" showStepper value={form.supplierWeight} onChange={(e) => setForm((f) => ({ ...f, supplierWeight: e.target.value }))} className="rounded-xl" />
             </div>
             <div>
               <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted-foreground">Unidad</label>

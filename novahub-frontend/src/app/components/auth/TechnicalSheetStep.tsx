@@ -13,7 +13,7 @@ export interface TechnicalSheetPrefill {
   industry: string;
 }
 
-interface FProps { label: string; value: any; onChange: (v: any) => void; placeholder?: string; type?: string; wide?: boolean }
+interface FProps { label: string; value: any; onChange: (v: any) => void; placeholder?: string; type?: string; wide?: boolean; showStepper?: boolean }
 interface RProps { options: { v: string; l: string }[]; value: string; onChange: (v: string) => void }
 interface PProps { options: string[]; value: string[]; onChange: (v: string[]) => void }
 interface TProps { value: string; onChange: (v: string) => void }
@@ -57,11 +57,11 @@ function Sec({ n, title, subtitle, open, onToggle, missing, children }: { n: str
   );
 }
 
-function F({ label, value, onChange, placeholder, type = 'text', wide }: FProps) {
+function F({ label, value, onChange, placeholder, type = 'text', wide, showStepper }: FProps) {
   return (
     <div className={cn(wide && 'sm:col-span-2')}>
       <label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1 block mb-1">{label}</label>
-      <Input value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} type={type}
+      <Input value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} type={type} showStepper={showStepper}
         className="h-9 rounded-lg bg-white/5 border-white/10 text-xs" />
     </div>
   );
@@ -479,7 +479,7 @@ export function TechnicalSheetStep({ prefill, onData }: { prefill: TechnicalShee
             <R options={[{ v: 'Interno', l: 'Interno' }, { v: 'Externo', l: 'Externo' }, { v: 'No definido', l: 'No definido' }]}
               value={sheet.contabilidad.tipoContador} onChange={(v) => set('contabilidad', 'tipoContador', v)} />
           </div>
-          <F label="Cantidad de empresas con contabilidad" value={sheet.contabilidad.empresasContabilidad} onChange={(v) => set('contabilidad', 'empresasContabilidad', v)} type="number" />
+          <F label="Cantidad de empresas con contabilidad" value={sheet.contabilidad.empresasContabilidad} onChange={(v) => set('contabilidad', 'empresasContabilidad', v)} type="number" showStepper />
           <div className="space-y-1">
             <label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1 block">¿Tiene plan de cuentas actual?</label>
             <T value={sheet.contabilidad.planCuentas} onChange={(v) => set('contabilidad', 'planCuentas', v)} />
@@ -567,7 +567,7 @@ export function TechnicalSheetStep({ prefill, onData }: { prefill: TechnicalShee
           rows={sheet.carga.rows} onRow={(i, k, v) => setRow('carga', i, k, v)}
           textKeys={['info']} numKeys={['cantidad']} boolKeys={['deseaCargar']} widths={['36%', '16%', '20%', '28%']} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <F label="Cantidad de años de historial solicitados" value={sheet.carga.añosHistorial} onChange={(v) => set('carga', 'añosHistorial', v)} type="number" />
+          <F label="Cantidad de años de historial solicitados" value={sheet.carga.añosHistorial} onChange={(v) => set('carga', 'añosHistorial', v)} type="number" showStepper />
           <div className="space-y-1">
             <label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1 block">¿El cliente puede exportar la información?</label>
             <R options={[{ v: 'Sí', l: 'Sí' }, { v: 'No', l: 'No' }, { v: 'Por validar', l: 'Por validar' }]}

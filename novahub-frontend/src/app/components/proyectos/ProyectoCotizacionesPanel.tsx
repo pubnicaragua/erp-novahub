@@ -463,10 +463,12 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
                         type="number"
                         min="0.0001"
                         step="0.0001"
+                        showStepper
                         placeholder="Cant."
                         value={row.quantity}
                         onChange={(e) => updateMaterialRow(idx, 'quantity', parseFloat(e.target.value) || 0)}
-                        className="h-7 text-xs w-20 text-right font-mono"
+                        className="h-7 text-xs text-right font-mono"
+                        stepperWrapperClassName="w-28"
                         required
                       />
                       <Input

@@ -1370,6 +1370,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                     <Input
                       type="number"
                       min="0"
+                      showStepper
                       step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
                       numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                       value={Number(item.quantity) || ''}

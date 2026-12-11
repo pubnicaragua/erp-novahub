@@ -1147,17 +1147,19 @@ function ProyectoParametrosForm({ projectId, project, initialData, canEditPricin
 
                 <div className="space-y-1.5 rounded-xl border border-border/50 bg-muted/15 p-3">
                   <Label htmlFor="spares" className="text-xs font-bold">Paneles de Repuesto / Stock</Label>
-                  <div className="relative">
+                  <div className="flex items-center gap-2">
                     <Input
                       id="spares"
                       type="number"
                       step="1"
                       min="0"
+                      showStepper
                       value={formData.spareParts}
                       onChange={(e) => updateNumberField('spareParts', e.target.value)}
-                      className="font-mono font-bold pr-16 text-sm"
+                      className="min-w-0 flex-1 font-mono font-bold text-sm"
+                      stepperWrapperClassName="flex-1"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">paneles</span>
+                    <span className="shrink-0 text-xs font-semibold text-muted-foreground">paneles</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">Piezas de recambio adicionales solicitadas por contrato.</p>
                 </div>

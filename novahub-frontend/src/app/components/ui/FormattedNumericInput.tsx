@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 
 import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import {
@@ -270,23 +270,26 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
           if (document.activeElement === event.currentTarget) event.currentTarget.blur();
           onWheel?.(event);
         }}
-        className={cn(inputBaseClassName, inputStateClassName, showStepper && 'pr-9', className)}
+        className={cn(
+          inputBaseClassName,
+          inputStateClassName,
+          className,
+          showStepper && 'h-full w-0 min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 py-0 text-center text-sm font-black tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
+        )}
       />
     );
 
     return (
       <>
         {showStepper ? (
-          <div data-slot="numeric-stepper" className={cn('relative min-w-0 max-w-full', stepperWrapperClassName)}>
+          <div data-slot="numeric-stepper" className={cn('flex h-9 w-full min-w-[5.5rem] max-w-full items-center gap-1 overflow-hidden rounded-full border border-primary/40 bg-background px-1 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20', stepperWrapperClassName)}>
+            <button data-quantity-stepper-button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-primary p-0 text-primary-foreground transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-foreground">
+              <Minus aria-hidden="true" className="size-4" />
+            </button>
             {inputElement}
-            <div className="absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-[inherit] border-l border-[var(--input-border)] bg-background">
-              <button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex min-h-0 flex-1 items-center justify-center border-0 bg-transparent p-0 text-foreground hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40">
-                <ChevronUp aria-hidden="true" className="size-3.5" />
-              </button>
-              <button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex min-h-0 flex-1 items-center justify-center border-0 border-t border-t-[var(--input-border)] bg-transparent p-0 text-foreground hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40">
-                <ChevronDown aria-hidden="true" className="size-3.5" />
-              </button>
-            </div>
+            <button data-quantity-stepper-button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-primary p-0 text-primary-foreground transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-foreground">
+              <Plus aria-hidden="true" className="size-4" />
+            </button>
           </div>
         ) : inputElement}
         {name && (

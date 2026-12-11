@@ -45,7 +45,7 @@
 /* Los controles principales de los módulos operativos siguen el estilo
    rectangular solicitado. Se limita a estas vistas para no alterar botones
    circulares o controles auxiliares del resto del ERP. */
-main[class*='module-'] :is(button, a[role='button'], [role='tab']) {
+main[class*='module-'] :is(button, a[role='button'], [role='tab']):not([data-quantity-stepper-button]) {
   border-radius: 0 !important;
 }
 

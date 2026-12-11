@@ -527,7 +527,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
                             <div className="flex-1">
                               <label className="text-[10px] font-bold text-muted-foreground uppercase mb-1 block">Cantidad</label>
                               <Input
-                                type="number" min="1"
+                                type="number" min="1" showStepper
                                 value={item.quantity}
                                 onChange={(e) => {
                                   const newItems = [...invoiceItems];

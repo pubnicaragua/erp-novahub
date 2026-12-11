@@ -902,6 +902,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                       type="number"
                       min={0}
                       step="any"
+                      showStepper
                       aria-label="Existencia física final"
                       value={newAdjustment.actualStock}
                       onChange={(e) => setNewAdjustment({ ...newAdjustment, actualStock: Math.max(0, Number(e.target.value) || 0) })}
@@ -1268,6 +1269,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                 <Input
                   type="number"
                   min={1}
+                  showStepper
                   value={newReception.totalQuantity || ''}
                   onChange={(e) => setNewReception({ ...newReception, totalQuantity: Math.max(0, parseInt(e.target.value, 10) || 0) })}
                   className="h-9 text-xs"
@@ -1318,6 +1320,7 @@ export function ControlStockView({ adjustments, warehouses, products, series = [
                   <Input
                     type="number"
                     min={0}
+                    showStepper
                     value={item.quantity || ''}
                     onChange={(e) => updateAllocation(item.id, { quantity: Math.max(0, parseInt(e.target.value, 10) || 0) })}
                     className="h-9 text-xs text-right"
