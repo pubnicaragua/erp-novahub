@@ -16,6 +16,22 @@ import {
 } from './officialForms';
 
 import { loadRemoteSetting, saveRemoteSetting } from './formSettingsStore';
+import { CONCEPT_TEMPLATE_KEY, FormSettingsHistory, recordConfigSnapshot } from './formSettingsHistory';
+
+const INVOICE_TOKEN = /FAC-[A-Z0-9-]*\d+/gi;
+/** Cambia el número de factura del concepto por {factura} para poder reutilizarlo en otros recibos. */
+function toConceptTemplate(typed: string, baseConcept: string) {
+  const numbers = [...String(baseConcept || '').matchAll(INVOICE_TOKEN)].map((match) => match[0]);
+  let template = typed;
+  for (const number of numbers) template = template.split(number).join('{factura}');
+  return template.replace(INVOICE_TOKEN, '{factura}');
+}
+/** Aplica la plantilla guardada al recibo: pone el número de factura de este recibo donde dice {factura}. */
+function applyConceptTemplate(template: string, baseConcept: string) {
+  const numbers = [...new Set([...String(baseConcept || '').matchAll(INVOICE_TOKEN)].map((match) => match[0]))];
+  if (!template || !template.includes('{factura}') || !numbers.length) return baseConcept;
+  return template.split('{factura}').join(numbers.join(', '));
+}
 
 export const DINICO_FORMS_FEATURE = 'SALES_DINICO_CASH_FORMS';
 
@@ -26,6 +42,7 @@ const storageKey = (kind: string) => `nh-dinico-form4:${kind}`;
 function persistSettings(kind: string, settings: unknown) {
   try { localStorage.setItem(storageKey(kind), JSON.stringify(settings)); } catch { /* sin almacenamiento */ }
   saveRemoteSetting(`settings:${kind}`, settings);
+  recordConfigSnapshot(kind, settings);
 }
 function defaultSettings(kind: string): FormSettings {
   if (kind === 'invoice') return { ...DEFAULT_FORM_SETTINGS, adjust: DINICO_INVOICE_ADJUST };
@@ -132,6 +149,19 @@ export function DinicoFormButton(props: Props) {
   const [drags, setDrags] = useState(0);
   // Datos del recibo corregidos a mano antes de imprimir; no cambian el pago registrado.
   const [edits, setEdits] = useState<Partial<ReceiptFormData>>({});
+  // El último concepto que se escribe queda como plantilla: «CANCELA FACTURA {factura}» sirve para los próximos recibos.
+  const [conceptTemplate, setConceptTemplate] = useState<string>(() => {
+    try { return localStorage.getItem(CONCEPT_TEMPLATE_KEY) || ''; } catch { return ''; }
+  });
+  useEffect(() => {
+    if (props.kind !== 'receipt') return;
+    let live = true;
+    void loadRemoteSetting<{ template?: string }>('concept-template').then((remote) => {
+      if (live && remote?.template) { setConceptTemplate(remote.template); try { localStorage.setItem(CONCEPT_TEMPLATE_KEY, remote.template); } catch { /* sin almacenamiento */ } }
+    });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.kind]);
   // Los datos corregidos a mano son de ese recibo: al cambiar de pago se vuelve a lo que registró el sistema (método, moneda, monto).
   // El banco y su número salen solos de la cuenta con que se pagó, aunque el pago no traiga su nombre.
   const [resolvedBank, setResolvedBank] = useState('');
@@ -148,7 +178,9 @@ export function DinicoFormButton(props: Props) {
     }).catch(() => undefined);
     return () => { live = false; };
   }, [missingBank, bankIds]);
-  const receiptBase = (props.kind === 'receipt' ? { ...props.data, bankName: props.data.bankName || resolvedBank } : null) as ReceiptFormData;
+  const receiptBase = (props.kind === 'receipt'
+    ? { ...props.data, bankName: props.data.bankName || resolvedBank, concept: applyConceptTemplate(conceptTemplate, props.data.concept) }
+    : null) as ReceiptFormData;
   const editsKey = `nh-dinico-receipt-edits:${props.data.number}`;
   useEffect(() => {
     if (props.kind !== 'receipt') return;
@@ -167,6 +199,14 @@ export function DinicoFormButton(props: Props) {
     setEdits(next);
     try { if (Object.keys(next).length) localStorage.setItem(editsKey, JSON.stringify(next)); else localStorage.removeItem(editsKey); } catch { /* sin almacenamiento */ }
     saveRemoteSetting(`edits:${props.data.number}`.slice(0, 80), next);
+  };
+  const saveConceptTemplate = (typed: string) => {
+    if (props.kind !== 'receipt') return;
+    const template = toConceptTemplate(typed, props.data.concept);
+    setConceptTemplate(template);
+    try { localStorage.setItem(CONCEPT_TEMPLATE_KEY, template); } catch { /* sin almacenamiento */ }
+    saveRemoteSetting('concept-template', { template });
+    recordConfigSnapshot(props.kind, settings);
   };
   // Con la vista previa abierta, cada ajuste se ve al momento.
   useEffect(() => {
@@ -274,7 +314,7 @@ export function DinicoFormButton(props: Props) {
                 <p className="text-xs font-bold">Datos del recibo (solo para esta impresión)</p>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="col-span-2 block text-xs font-semibold">Recibí de<Input value={current.customer} onChange={(event) => saveEdits({ ...edits, customer: event.target.value })} className="mt-1 h-9" /></label>
-                  <label className="col-span-2 block text-xs font-semibold">En concepto de<Input value={current.concept} onChange={(event) => saveEdits({ ...edits, concept: event.target.value })} className="mt-1 h-9" /></label>
+                  <label className="col-span-2 block text-xs font-semibold">En concepto de<Input value={current.concept} onChange={(event) => { saveEdits({ ...edits, concept: event.target.value }); saveConceptTemplate(event.target.value); }} className="mt-1 h-9" /></label>
                   <label className="block text-xs font-semibold">Monto<Input type="number" step="0.01" value={current.amount} onChange={(event) => saveEdits({ ...edits, amount: Number(event.target.value) })} className="mt-1 h-9"  currencyPrecision/></label>
                   <label className="block text-xs font-semibold">Moneda
                     <NativeSelect value={String(current.currency).toUpperCase() === 'USD' ? 'USD' : 'NIO'} onChange={(event) => saveEdits({ ...edits, currency: event.target.value })} className="mt-1 h-9"><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (U$)</option></NativeSelect>
@@ -345,6 +385,21 @@ export function DinicoFormButton(props: Props) {
               </label>
             </>
           )}
+          <FormSettingsHistory
+            kind={props.kind}
+            currentSettings={settings}
+            onRestore={(restored, template) => {
+              const next = { ...defaultSettings(props.kind), ...restored } as FormSettings;
+              setSettings(next);
+              persistSettings(props.kind, next);
+              setDrags((n) => n + 1);
+              if (props.kind === 'receipt') {
+                setConceptTemplate(template);
+                try { localStorage.setItem(CONCEPT_TEMPLATE_KEY, template); } catch { /* sin almacenamiento */ }
+                saveRemoteSetting('concept-template', { template });
+              }
+            }}
+          />
           {preview && <PrintPreview html={preview} settings={settings} />}
           <p className="text-xs text-muted-foreground">Cada cambio se guarda solo en esta computadora.</p>
           <DialogFooter>

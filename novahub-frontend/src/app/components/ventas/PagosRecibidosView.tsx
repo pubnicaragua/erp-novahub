@@ -978,7 +978,10 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           const isCashSale = String(row.invoice?.sourceType ?? row.sourceType ?? '').toUpperCase() === 'CASH_SALE'
             || Boolean(row.invoice?.cashSessionId ?? row.cashSessionId)
 
+          const invoiceCancelled = String(row.invoice?.status || '').toUpperCase() === 'CANCELLED';
+          const annulmentPending = (cancellations.data || []).some((request) => request.documentId === row.id && request.status === 'PENDING');
           return (
+          <div className="flex min-w-0 flex-col items-start gap-1">
           <Badge
             className={cn(
               'border-none px-2 py-0.5 text-[9px] font-black',
@@ -987,6 +990,9 @@ export function PagosRecibidosView({ data, summaryData, summaryLoading, summaryE
           >
             {isCashSale ? 'Facturación por caja' : 'Factura normal'}
           </Badge>
+          {invoiceCancelled && <Badge className="border-none bg-rose-500/10 px-2 py-0.5 text-[9px] font-black text-rose-700">Factura cancelada</Badge>}
+          {annulmentPending && <Badge className="border-none bg-amber-500/10 px-2 py-0.5 text-[9px] font-black text-amber-700">Anulación pendiente</Badge>}
+          </div>
         );
       }
     },
