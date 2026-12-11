@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Copy, KeyRound, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,14 +59,14 @@ export function AutomationPanel({ isAdmin }: { isAdmin: boolean }) {
       {keys.isLoading ? <Skeleton className="h-24 w-full rounded-2xl" aria-busy="true" />
         : (keys.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay llaves.</p>
         : (
-          <div className="overflow-x-auto rounded-xl border border-border/60"><table className="w-full min-w-[560px] text-sm"><thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Nombre</th><th className="px-3 py-2">Empieza con</th>{isAdmin && <th className="px-3 py-2">Persona</th>}<th className="px-3 py-2">Último uso</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2" /></tr></thead>
+          <div className="overflow-x-auto rounded-xl border border-border/60"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-sm"><thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Nombre</th><th className="px-3 py-2">Empieza con</th>{isAdmin && <th className="px-3 py-2">Persona</th>}<th className="px-3 py-2">Último uso</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2" /></tr></thead>
             <tbody>{(keys.data ?? []).map((key) => (
               <tr key={key.id} className="border-t border-border/40">
                 <td className="px-3 py-2 font-semibold">{key.name}</td><td className="px-3 py-2 font-mono text-xs">{key.prefix}…</td>{isAdmin && <td className="px-3 py-2">{key.userName ?? '—'}</td>}
                 <td className="px-3 py-2 text-xs">{when(key.lastUsedAt)}</td>
                 <td className="px-3 py-2"><span className={cn('rounded-full px-2 py-0.5 text-[10px] font-black uppercase', key.active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700')}>{key.active ? 'Activa' : 'Revocada'}</span></td>
                 <td className="px-3 py-2 text-right">{key.active && <Button type="button" variant="ghost" size="sm" aria-label={`Revocar ${key.name}`} onClick={() => void revoke(key.id)}><Trash2 className="size-4" /></Button>}</td>
-              </tr>))}</tbody></table></div>
+              </tr>))}</tbody></Table></div>
         )}
 
       <section className="space-y-2 rounded-xl border border-border/60 bg-card p-3" aria-label="Cómo conectarlo">

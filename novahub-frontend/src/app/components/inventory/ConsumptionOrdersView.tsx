@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, Loader2, Plus, Search, Ban, Play, Save } from 'lucide-react';
@@ -327,7 +328,7 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
         </div>
       </div>
       <div className="overflow-auto rounded-xl border bg-background" style={{ maxHeight: 'calc(100dvh - 15rem)' }}>
-        <table className="w-full min-w-[1100px] border-collapse text-sm">
+        <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1100px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-muted/80 text-left text-[11px] font-bold uppercase tracking-wide backdrop-blur">
             <tr>
               <th className="w-10 px-2 py-2">#</th><th className="w-28 px-2">N.° orden</th><th className="w-32 px-2">Fecha</th><th className="w-32 px-2">Equipo</th>
@@ -360,7 +361,7 @@ export function ConsumptionOrdersView({ warehouses, active = true }: { warehouse
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </div>
   );

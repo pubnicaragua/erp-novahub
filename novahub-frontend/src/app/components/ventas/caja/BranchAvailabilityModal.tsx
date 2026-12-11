@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Loader2, Search, Store, PackageSearch, ShoppingCart } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
@@ -114,7 +115,7 @@ export function BranchAvailabilityModal({
           ) : (
             <>
               <div className="overflow-x-auto rounded-xl border border-border/50">
-                <table className="w-full min-w-[640px] text-xs md:min-w-0">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-xs md:min-w-0">
                   <thead>
                     <tr className="border-b border-border/30 bg-muted/30">
                       <th className="px-3 py-2.5 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">Sucursal</th>
@@ -159,7 +160,7 @@ export function BranchAvailabilityModal({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
 
               <div className="rounded-xl border border-primary/15 bg-primary/5 p-3 text-[11px] text-muted-foreground">

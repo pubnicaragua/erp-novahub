@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState, type ReactNode } from 'react';
 import { Clock, Download, FileSpreadsheet, Loader2, MessageSquareReply, TrendingUp } from 'lucide-react';
 import { toast } from '@/app/services/toast';
@@ -217,7 +218,7 @@ export function WhatsAppReports({ overview }: { overview: WaOverview }) {
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card title="Por número">
-                <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs">
+                <div className="overflow-x-auto"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[420px] text-xs">
                   <thead><tr className="border-b border-border/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="py-2 pr-3">Número</th><th className="px-2 text-right">Conv. nuevas</th><th className="px-2 text-right">Sin responder</th><th className="pl-2 text-right">1.ª respuesta</th></tr></thead>
                   <tbody>{data.lines.map((l) => (
                     <tr key={l.lineId} className="border-b border-border/20 last:border-0">
@@ -227,10 +228,10 @@ export function WhatsAppReports({ overview }: { overview: WaOverview }) {
                       <td className="pl-2 text-right tabular-nums">{formatDuration(l.avgFirstResponseSec)}</td>
                     </tr>))}
                     {data.lines.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-muted-foreground">Sin números para este filtro.</td></tr>}
-                  </tbody></table></div>
+                  </tbody></Table></div>
               </Card>
               <Card title="Por vendedor">
-                <div className="overflow-x-auto"><table className="w-full min-w-[460px] text-xs">
+                <div className="overflow-x-auto"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[460px] text-xs">
                   <thead><tr className="border-b border-border/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="py-2 pr-3">Vendedor</th><th className="px-2 text-right">Mensajes enviados</th><th className="px-2 text-right">Resueltas</th><th className="px-2 text-right">Sin responder</th><th className="pl-2 text-right">1.ª respuesta</th></tr></thead>
                   <tbody>{data.agents.map((a) => (
                     <tr key={a.userId} className="border-b border-border/20 last:border-0">
@@ -241,7 +242,7 @@ export function WhatsAppReports({ overview }: { overview: WaOverview }) {
                       <td className="pl-2 text-right tabular-nums">{formatDuration(a.avgFirstResponseSec)}</td>
                     </tr>))}
                     {data.agents.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">Todavía no hay actividad de vendedores en este período.</td></tr>}
-                  </tbody></table></div>
+                  </tbody></Table></div>
               </Card>
             </div>
 

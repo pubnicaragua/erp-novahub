@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useMemo, useState } from 'react';
 import { Layers } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -188,7 +189,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
           {bankMethod && <BankAccountSelect currency={payCurrency} allowUnlinked={!accountingRequired} required={accountingRequired} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label={accountingRequired ? 'Banco global de destino' : 'Banco destino (opcional)'} />}
           <Input value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Buscar factura por número, cliente, fecha o monto…" aria-label="Buscar factura" className="h-9" />
           <div className="max-h-[calc(100dvh-26rem)] min-h-[16rem] max-w-full overflow-auto rounded-xl border border-border/60">
-            <table className="w-full text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
               <thead className="bg-muted/50"><tr>{['', 'Factura', 'Fecha', `Saldo (${payCurrency})`, 'Aplicar', 'Queda'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>{visibleInvoices.map((invoice) => {
                 const value = round(Number(amounts[invoice.id] || 0));
@@ -204,7 +205,7 @@ export function MultiInvoicePaymentDialog({ open, onOpenChange, customers, accou
                   </tr>
                 );
               })}</tbody>
-            </table>
+            </Table>
             {visibleInvoices.length === 0 && <p className="px-3 py-6 text-center text-xs text-muted-foreground">Ninguna factura coincide con «{invoiceSearch}».</p>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

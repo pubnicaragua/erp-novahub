@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useRef, useState } from 'react';
 import { Plus, Trash2, Paperclip, FileText, Users, MessageSquare, Send } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -85,7 +86,7 @@ export function ProyectoRecursosPanel({ projectId }: PanelsProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/60 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                 <th className="py-2">Miembro</th>
@@ -109,7 +110,7 @@ export function ProyectoRecursosPanel({ projectId }: PanelsProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </CardContent>
       <ConfirmDialog

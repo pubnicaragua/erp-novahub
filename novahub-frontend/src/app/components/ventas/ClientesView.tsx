@@ -1671,6 +1671,14 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     }
   ];
 
+  const customerColumnKeys = columns.map((column) => String(column.key));
+  const priorityCustomerColumnKeys = ['balance', 'createdAt', 'creditLimit'];
+  const customerDefaultColumnOrder = [
+    ...priorityCustomerColumnKeys.filter((key) => customerColumnKeys.includes(key)),
+    ...customerColumnKeys.filter((key) => ![...priorityCustomerColumnKeys, 'fiscalRegime'].includes(key)),
+    ...customerColumnKeys.filter((key) => key === 'fiscalRegime'),
+  ];
+
   const visibleColumns = columns.filter((column) => visibleColumnKeys.includes(String(column.key)));
   const totalDue = hasColumnValueFilters
     ? summaryFilteredData.reduce((acc, customer) => acc + getCustomerDebtAmount(customer), 0)
@@ -1911,7 +1919,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
 
         <Card className="min-w-0 overflow-hidden rounded-2xl border-border/50 bg-card/40 shadow-sm" data-tour="customers-table">
           <CardContent className="min-w-0 p-1.5 sm:p-3">
-            <EditableDataTable preferenceKey="sales.customers" showColumnVisibility={false}
+            <EditableDataTable preferenceKey="sales.customers" defaultColumnOrder={customerDefaultColumnOrder} showColumnVisibility={false}
               data={filteredData}
               columns={visibleColumns}
               preserveSelectionAcrossPages

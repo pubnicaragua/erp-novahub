@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatDateOnly } from '../../utils/dateFormat';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ClipboardList, Loader2, PackageSearch, Send, Warehouse } from 'lucide-react';
@@ -227,9 +228,9 @@ export function WarehouseSupplyPanel() {
                 <div className="flex items-center gap-2"><PackageSearch className="size-4 text-primary" /><h3 className="font-bold">Inventario visible del mismo rubro</h3><span className="text-xs text-muted-foreground">{levels.length} registro(s)</span></div>
                 {levels.length === 0 ? <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">No hay existencias catalogadas en el alcance visible.</p> : (
                   <div className="max-h-64 overflow-auto rounded-xl border">
-                    <table className="w-full min-w-[760px] text-sm"><thead className="sticky top-0 bg-muted/80 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Ubicación</th><th className="px-3 py-2">Sucursal</th><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Disponible</th></tr></thead><tbody>
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[760px] text-sm"><thead className="sticky top-0 bg-muted/80 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Ubicación</th><th className="px-3 py-2">Sucursal</th><th className="px-3 py-2">Producto</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2 text-right">Disponible</th></tr></thead><tbody>
                       {levels.slice(0, 100).map((level) => <tr key={level.id} className="border-t"><td className="px-3 py-2 font-medium">{level.warehouse?.name || 'Bodega'}</td><td className="px-3 py-2 text-muted-foreground">{level.warehouse?.clientTenant?.name || 'Almacén corporativo'}</td><td className="px-3 py-2">{level.product?.code || '—'} · {level.product?.name || 'Sin nombre'}{level.variant?.sku ? ` · ${level.variant.sku}` : ''}</td><td className="px-3 py-2"><Badge variant="outline">{level.warehouse?.scopeType === 'BUSINESS_UNIT' ? 'Almacén' : 'Bodega'}</Badge></td><td className="px-3 py-2 text-right font-bold tabular-nums">{formatQuantityNumber(level.available, true)}</td></tr>)}
-                    </tbody></table>
+                    </tbody></Table>
                   </div>
                 )}
               </div>
@@ -238,9 +239,9 @@ export function WarehouseSupplyPanel() {
                 <div className="flex items-center gap-2"><ClipboardList className="size-4 text-primary" /><h3 className="font-bold">Solicitudes de esta sucursal</h3></div>
                 {requests.length === 0 ? <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Aún no hay solicitudes.</p> : (
                   <div className="overflow-x-auto rounded-xl border">
-                    <table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Solicitud</th><th className="px-3 py-2">Origen</th><th className="px-3 py-2">Destino</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2">Fecha</th></tr></thead><tbody>
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Solicitud</th><th className="px-3 py-2">Origen</th><th className="px-3 py-2">Destino</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2">Fecha</th></tr></thead><tbody>
                       {requests.slice(0, 20).map((request) => <tr key={request.id} className="border-t"><td className="px-3 py-2 font-medium">{request.number}</td><td className="px-3 py-2">{request.sourceWarehouse?.name || '—'}</td><td className="px-3 py-2">{request.destinationWarehouse?.name || '—'}</td><td className="px-3 py-2"><Badge variant="outline">{statusLabel[request.status] || request.status}</Badge></td><td className="px-3 py-2 text-muted-foreground">{request.date ? formatDateOnly(request.date) : '—'}</td></tr>)}
-                    </tbody></table>
+                    </tbody></Table>
                   </div>
                 )}
               </div>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../ui/button';
@@ -247,7 +248,7 @@ function FundingForm({ onClose, onSaved, exchangeRate, accountingEnabled = true,
             </div>
             {preview.length > 0 && (
               <div className="max-h-48 overflow-auto rounded-lg border border-border/60">
-                <table className="w-full text-[11px]">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full text-[11px]">
                   <thead className="sticky top-0 bg-muted text-left"><tr><th className="p-2">#</th><th className="p-2">Vence</th><th className="p-2 text-right">Capital</th><th className="p-2 text-right">Interés</th><th className="p-2 text-right">Cuota</th></tr></thead>
                   <tbody>
                     {preview.map((row) => (
@@ -258,7 +259,7 @@ function FundingForm({ onClose, onSaved, exchangeRate, accountingEnabled = true,
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             )}
             {preview.length > 0 && <p className="text-[11px] text-muted-foreground">Intereses totales estimados: {formatCurrencyAmount(totalInterest, currency)}. El interés se registra como gasto financiero al pagar cada cuota.</p>}

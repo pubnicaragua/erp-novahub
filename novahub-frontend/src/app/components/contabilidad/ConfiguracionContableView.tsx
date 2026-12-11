@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { Fragment, useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react'
 import { motion } from 'motion/react'
 import {
@@ -2320,7 +2321,7 @@ const [mappingsSearch, setMappingsSearch] = useState('')
               </div>
               <div data-accounting-layout="table" className="relative hidden max-h-60 overflow-auto sm:block">
                 <HorizontalTableScroller className="w-full min-w-0 rounded-none border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                <table className="w-full min-w-[560px] text-[11px]">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-[11px]">
                   <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
                     <tr className="border-b border-border/20">
                       <th className="text-left px-3 py-1.5 font-bold text-muted-foreground">Código</th>
@@ -2341,7 +2342,7 @@ const [mappingsSearch, setMappingsSearch] = useState('')
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
                 </HorizontalTableScroller>
               </div>
               <div data-accounting-layout="cards" className="space-y-2 p-2 sm:hidden">
@@ -2393,7 +2394,7 @@ const [mappingsSearch, setMappingsSearch] = useState('')
           <div className="rounded-xl border border-border/30">
             <div data-accounting-layout="table" className="relative hidden max-h-[28rem] overflow-auto sm:block">
             <HorizontalTableScroller className="w-full min-w-0 rounded-none border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-            <table className="w-full min-w-[680px] text-[11px]">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-[11px]">
               <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
                 <tr className="border-b border-border/20">
                   <th className="text-left px-3 py-2 font-bold text-muted-foreground">Subtipo de cuenta</th>
@@ -2426,7 +2427,7 @@ const [mappingsSearch, setMappingsSearch] = useState('')
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
             </HorizontalTableScroller>
             </div>
             <div data-accounting-layout="cards" className="space-y-2 p-2 sm:hidden">

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { BellRing, Check, Clock3, ExternalLink } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -82,7 +83,7 @@ export function NotificationTable<T extends NotificationTableRow>({ data, loadin
   return (
     <>
       <div className="notifications-table hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[760px] text-sm">
+        <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-border/60 bg-muted/20 text-left text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">
             <tr>
               <th className="w-[38%] px-5 py-3">Aviso</th>
@@ -106,7 +107,7 @@ export function NotificationTable<T extends NotificationTableRow>({ data, loadin
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       <div className="notifications-table space-y-3 p-3 md:hidden">

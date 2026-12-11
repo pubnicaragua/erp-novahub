@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState, forwardRef, useImperativeHandle } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Input } from '../ui/input';
@@ -501,7 +502,7 @@ export const CustomersReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
               </ResponsiveContainer>
             </div>
             <div className="max-h-60 overflow-auto rounded-lg border border-border">
-              <table className="w-full text-sm"><caption className="sr-only">Altas de clientes por período</caption><thead className="bg-muted"><tr><th scope="col" className="p-2 text-left">Período</th><th scope="col" className="p-2 text-right">Clientes nuevos</th></tr></thead><tbody>{acquisitionSeries.map(point => <tr key={point.period} className="border-t border-border"><th scope="row" className="p-2 text-left font-normal">{point.period}</th><td className="p-2 text-right tabular-nums">{point.count.toLocaleString('es-NI')}</td></tr>)}</tbody></table>
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm"><caption className="sr-only">Altas de clientes por período</caption><thead className="bg-muted"><tr><th scope="col" className="p-2 text-left">Período</th><th scope="col" className="p-2 text-right">Clientes nuevos</th></tr></thead><tbody>{acquisitionSeries.map(point => <tr key={point.period} className="border-t border-border"><th scope="row" className="p-2 text-left font-normal">{point.period}</th><td className="p-2 text-right tabular-nums">{point.count.toLocaleString('es-NI')}</td></tr>)}</tbody></Table>
             </div>
           </> : <p className="py-8 text-center text-sm text-muted-foreground">{acquisitionRangeInvalid ? 'Corrige las fechas para consultar las altas.' : 'Sin altas de clientes para mostrar.'}</p>}
         </CardContent>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { FormattedNumericInput } from '../ui/FormattedNumericInput';
 import { useState } from 'react';
 import { Archive, Award, CheckCircle2, Loader2, Pencil, Plus, RotateCcw, Target, XCircle } from 'lucide-react';
@@ -131,7 +132,7 @@ function BonusesPanel({ awards, loading, error, onRetry, canDecide, onChanged }:
     <Panel title="Bonos ganados" icon={<Award className="size-4" />}>
       <p className="mb-3 text-[12px] text-muted-foreground">Los bonos aprobados se suman a la nómina cuando la generas con la opción «incluir bonos de desempeño». Quien procesa la nómina decide; nadie aprueba su propio bono.</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-[12px]">
+        <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[720px] text-left text-[12px]">
           <thead className="border-b border-border text-muted-foreground"><tr>{['Persona', 'Meta', 'Nivel', 'Bono', 'Estado', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
           <tbody>
             {awards.map((award) => (
@@ -152,7 +153,7 @@ function BonusesPanel({ awards, loading, error, onRetry, canDecide, onChanged }:
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {deciding && <DecisionDialog {...deciding} onClose={() => setDeciding(null)} onDone={() => { setDeciding(null); onChanged(); }} />}
     </Panel>

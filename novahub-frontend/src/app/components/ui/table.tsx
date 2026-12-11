@@ -9,6 +9,8 @@ import { Button } from "./button";
 import { toast } from "@/app/services/toast";
 import { getCopyTextFromNode, normalizeCopyText } from "../../utils/table-copy";
 import { formatQuantityNumber } from "../../utils/currency";
+import { useUserViewPreferences } from "../../hooks/useUserViewPreferences";
+import { applyColumnOrder, reorderColumnKeys } from "../../utils/table-column-order";
 
 /** Lo provee DataTableViewport: dentro de él las flechas de desplazamiento ya existen y no se duplican. */
 export const TableViewportContext = React.createContext(false);
@@ -67,13 +69,13 @@ function getResponsiveHeaderLabels(children: React.ReactNode): string[] {
   const visit = (nodes: React.ReactNode, insideHeader = false) => {
     React.Children.forEach(nodes, (node) => {
       if (!React.isValidElement(node)) return;
-      if (node.type === TableHeader) {
+      if (node.type === TableHeader || node.type === 'thead') {
         visit(node.props.children, true);
         return;
       }
-      if (insideHeader && node.type === TableRow) {
+      if (insideHeader && (node.type === TableRow || node.type === 'tr')) {
         React.Children.forEach(node.props.children, (cell) => {
-          if (React.isValidElement(cell) && cell.type === TableHead) {
+          if (React.isValidElement(cell) && (cell.type === TableHead || cell.type === 'th')) {
             labels.push(textFromNode(cell.props.children).replace(/\s+/g, " ").trim());
           }
         });
@@ -90,17 +92,17 @@ function getResponsiveHeaderLabels(children: React.ReactNode): string[] {
 function addResponsiveCellLabels(children: React.ReactNode, labels: string[]): React.ReactNode {
   return React.Children.map(children, (node) => {
     if (!React.isValidElement(node)) return node;
-    if (node.type === TableRow) {
+      if (node.type === TableRow || node.type === 'tr') {
       let cellIndex = 0;
       const rowChildren = React.Children.map(node.props.children, (cell) => {
-        if (!React.isValidElement(cell) || cell.type !== TableCell) return cell;
+        if (!React.isValidElement(cell) || (cell.type !== TableCell && cell.type !== 'td')) return cell;
         const label = cell.props["data-label"] ?? labels[cellIndex] ?? "";
         cellIndex += 1;
         return React.cloneElement(cell, { "data-label": label });
       });
       return React.cloneElement(node, { children: rowChildren });
     }
-    if (node.type === TableBody || node.type === TableFooter || node.type === React.Fragment) {
+    if (node.type === TableBody || node.type === 'tbody' || node.type === TableFooter || node.type === 'tfoot' || node.type === React.Fragment) {
       return React.cloneElement(node, { children: addResponsiveCellLabels(node.props.children, labels) });
     }
     return node;
@@ -111,10 +113,10 @@ function addCopyValuesToTableCells(children: React.ReactNode, labels: string[]):
   return React.Children.map(children, (node) => {
     if (!React.isValidElement(node)) return node;
 
-    if (node.type === TableRow) {
+    if (node.type === TableRow || node.type === 'tr') {
       let cellIndex = 0;
       const rowChildren = React.Children.map(node.props.children, (cell) => {
-        if (!React.isValidElement(cell) || cell.type !== TableCell) return cell;
+        if (!React.isValidElement(cell) || (cell.type !== TableCell && cell.type !== 'td')) return cell;
         const label = cell.props["data-copy-label"] ?? cell.props["data-label"] ?? labels[cellIndex] ?? "";
         cellIndex += 1;
 
@@ -140,11 +142,164 @@ function addCopyValuesToTableCells(children: React.ReactNode, labels: string[]):
       return React.cloneElement(node, { children: rowChildren });
     }
 
-    if (node.type === TableBody || node.type === TableFooter || node.type === React.Fragment) {
+    if (node.type === TableBody || node.type === 'tbody' || node.type === TableFooter || node.type === 'tfoot' || node.type === React.Fragment) {
       return React.cloneElement(node, { children: addCopyValuesToTableCells(node.props.children, labels) });
     }
     return node;
   });
+}
+
+function columnKeyForHeader(cell: React.ReactElement, index: number): string {
+  const explicitKey = cell.props['data-column-key'];
+  if (typeof explicitKey === 'string' && explicitKey.trim()) {
+    return explicitKey.trim().replace(/[^a-z0-9._:-]/gi, '-').slice(0, 128) || `columna-${index}`;
+  }
+  const label = textFromNode(cell.props.children).trim().toLocaleLowerCase('es-NI');
+  if (!label || cell.props['data-actions-column'] === true || cell.props['data-actions-column'] === 'true') return `fixed-${index}`;
+  const slug = label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${slug || 'columna'}-${index}`;
+}
+
+function isActionHeader(cell: React.ReactElement): boolean {
+  const label = textFromNode(cell.props.children).replace(/\s+/g, ' ').trim().toLocaleLowerCase('es-NI').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return cell.props['data-actions-column'] === true
+    || cell.props['data-actions-column'] === 'true'
+    || /^(acciones?|actions?|opciones?|options?|mas acciones|mas opciones|ver|detalle|abrir|gestionar|editar|eliminar|imprimir)$/.test(label);
+}
+
+function isMovableHeader(cell: React.ReactElement): boolean {
+  return Boolean(textFromNode(cell.props.children).trim()) && !isActionHeader(cell);
+}
+
+function getFirstHeaderCells(children: React.ReactNode): React.ReactElement[] {
+  let headerRow: React.ReactElement | null = null;
+  const findHeaderRow = (nodes: React.ReactNode) => React.Children.forEach(nodes, (node) => {
+    if (!React.isValidElement(node) || headerRow) return;
+    if (node.type === TableRow) headerRow = node;
+    else if (node.type === TableHeader || node.type === 'thead' || node.type === React.Fragment) findHeaderRow(node.props.children);
+  });
+  findHeaderRow(children);
+  if (!headerRow) return [];
+  return React.Children.toArray(headerRow.props.children).filter((node): node is React.ReactElement => React.isValidElement(node) && node.type === TableHead);
+}
+
+function getTableKeys(children: React.ReactNode): string[] {
+  return getFirstHeaderCells(children).map(columnKeyForHeader);
+}
+
+function getFirstBodyCells(children: React.ReactNode): React.ReactElement[] {
+  let bodyCells: React.ReactElement[] = [];
+  const findFirstRow = (nodes: React.ReactNode) => React.Children.forEach(nodes, (node) => {
+    if (!React.isValidElement(node) || bodyCells.length) return;
+    if (node.type === TableRow || node.type === 'tr') {
+      const cells = React.Children.toArray(node.props.children).filter((cell): cell is React.ReactElement => React.isValidElement(cell)
+        && (cell.type === TableCell || cell.type === 'td' || cell.type === 'th'));
+      if (cells.length && !cells.some((cell) => cell.props.colSpan)) bodyCells = cells;
+      return;
+    }
+    if (node.type === React.Fragment) findFirstRow(node.props.children);
+  });
+  const findBody = (nodes: React.ReactNode) => React.Children.forEach(nodes, (node) => {
+    if (!React.isValidElement(node) || bodyCells.length) return;
+    if (node.type === TableBody || node.type === 'tbody') findFirstRow(node.props.children);
+    else if (node.type === React.Fragment) findBody(node.props.children);
+  });
+  findBody(children);
+  return bodyCells;
+}
+
+function containsActionControl(node: React.ReactNode): boolean {
+  if (Array.isArray(node)) return node.some(containsActionControl);
+  if (!React.isValidElement(node)) return false;
+  if (node.props['data-actions-column'] === true || node.props['data-actions-column'] === 'true'
+    || node.type === 'button' || node.type === Button || node.type === 'a') return true;
+  return containsActionControl(node.props.children);
+}
+
+function getActionHeaderKeys(headers: React.ReactElement[], children: React.ReactNode): string[] {
+  const bodyCells = getFirstBodyCells(children);
+  return headers.flatMap((header, index) => {
+    const hasActionControl = bodyCells[index] ? containsActionControl(bodyCells[index]) : false;
+    return isActionHeader(header) || (!textFromNode(header.props.children).trim() && hasActionControl)
+      ? [columnKeyForHeader(header, index)]
+      : [];
+  });
+}
+
+function reorderTableCells(children: React.ReactNode, savedKeys: string[] | undefined, onDrop: (source: string, target: string) => void, onPointerStart: (key: string, event: React.PointerEvent<HTMLElement>) => void, onPointerEnd: (event: React.PointerEvent<HTMLElement>) => void, onHeaderClickCapture: (event: React.MouseEvent<HTMLElement>) => void): React.ReactNode {
+  const headerRows: React.ReactElement[] = [];
+  const collectHeaderRows = (nodes: React.ReactNode) => React.Children.forEach(nodes, (node) => {
+    if (!React.isValidElement(node)) return;
+    if (node.type === TableRow) headerRows.push(node);
+    else if (node.type === TableHeader || node.type === 'thead' || node.type === React.Fragment) collectHeaderRows(node.props.children);
+  });
+  collectHeaderRows(children);
+  if (headerRows.length !== 1) return children;
+
+  const headerCells = React.Children.toArray(headerRows[0].props.children).filter((node): node is React.ReactElement => React.isValidElement(node) && node.type === TableHead);
+  if (headerCells.length < 2 || headerCells.some((cell) => cell.props.colSpan)) return children;
+  const keys = headerCells.map((cell, index) => columnKeyForHeader(cell, index));
+  if (new Set(keys).size !== keys.length) return children;
+  const actionKeys = getActionHeaderKeys(headerCells, children);
+  const immovableKeys = keys.filter((key, index) => !isMovableHeader(headerCells[index]));
+  const orderedKeys = applyColumnOrder(keys, (key) => key, savedKeys, actionKeys);
+  const orderedMovablePositions = orderedKeys
+    .filter((key) => !immovableKeys.includes(key))
+    .map((key) => keys.indexOf(key));
+  const displayPositions = Array<number>(keys.length).fill(-1);
+  keys.forEach((key, index) => {
+    if (immovableKeys.includes(key) && !actionKeys.includes(key)) displayPositions[index] = index;
+  });
+  const actionPositions = [...keys.keys()].slice(keys.length - actionKeys.length);
+  actionPositions.forEach((position, index) => {
+    displayPositions[position] = keys.indexOf(actionKeys[index]);
+  });
+  const movablePositions = displayPositions.map((sourceIndex, index) => sourceIndex < 0 ? index : -1).filter((index) => index >= 0);
+  movablePositions.forEach((position, index) => { displayPositions[position] = orderedMovablePositions[index]; });
+
+  const transformRows = (nodes: React.ReactNode): React.ReactNode => React.Children.map(nodes, (node) => {
+    if (!React.isValidElement(node)) return node;
+    if (node.type === 'colgroup') {
+      const columns = React.Children.toArray(node.props.children);
+      if (columns.length !== keys.length) return node;
+      return React.cloneElement(node, { children: displayPositions.map((sourceIndex) => columns[sourceIndex]) });
+    }
+    if (node.type === TableRow || node.type === 'tr') {
+      const cells = React.Children.toArray(node.props.children);
+      const isHeader = headerRows.includes(node);
+      const typedCells = cells.filter((cell): cell is React.ReactElement => React.isValidElement(cell)
+        && (isHeader
+          ? cell.type === TableHead || cell.type === 'th'
+          : cell.type === TableCell || cell.type === 'td' || cell.type === 'th'));
+      if (typedCells.length !== keys.length || typedCells.some((cell) => cell.props.colSpan)) return node;
+      const orderedCells = displayPositions.map((sourceIndex) => typedCells[sourceIndex]);
+      if (isHeader) {
+        return React.cloneElement(node, { children: orderedCells.map((cell, index) => {
+          const sourceIndex = displayPositions[index];
+          const key = keys[sourceIndex];
+          const movable = isMovableHeader(headerCells[sourceIndex]);
+          return React.cloneElement(cell, {
+            key: cell.key ?? key,
+            'data-column-key': key,
+            onPointerDown: movable ? (event: React.PointerEvent<HTMLElement>) => onPointerStart(key, event) : undefined,
+            onPointerUp: movable ? onPointerEnd : undefined,
+            onPointerCancel: movable ? () => onDrop('', '') : undefined,
+            onClickCapture: movable ? onHeaderClickCapture : undefined,
+            title: movable ? (cell.props.title ?? 'Arrastra para cambiar el orden') : cell.props.title,
+            style: { ...cell.props.style, touchAction: movable ? 'none' : cell.props.style?.touchAction },
+            className: cn(cell.props.className, movable && 'cursor-grab active:cursor-grabbing'),
+          });
+        }) });
+      }
+      return React.cloneElement(node, { children: orderedCells.map((cell) => React.cloneElement(cell, { key: cell.key })) });
+    }
+    if (node.type === TableHeader || node.type === 'thead' || node.type === TableBody || node.type === 'tbody'
+      || node.type === TableFooter || node.type === 'tfoot' || node.type === React.Fragment) {
+      return React.cloneElement(node, { children: transformRows(node.props.children) });
+    }
+    return node;
+  });
+  return transformRows(children);
 }
 
 type TableProps = React.ComponentProps<"table"> & {
@@ -153,9 +308,65 @@ type TableProps = React.ComponentProps<"table"> & {
   responsiveCards?: boolean;
   viewport?: boolean;
   copyableCells?: boolean;
+  /** Keeps the original DOM structure when an existing native table opts in to column ordering. */
+  bare?: boolean;
+  columnOrderPreferenceKey?: string;
+  defaultColumnOrder?: string[];
 };
 
-function Table({ className, containerClassName, containerStyle, responsiveCards = true, viewport = false, copyableCells = true, ...props }: TableProps) {
+function Table({ className, containerClassName, containerStyle, responsiveCards = true, viewport = false, copyableCells = true, bare = false, columnOrderPreferenceKey, defaultColumnOrder, ...props }: TableProps) {
+  const tableId = React.useId();
+  const routeKey = typeof window === 'undefined' ? 'root' : window.location.pathname;
+  const safeRouteKey = routeKey.replace(/[^a-z0-9._:-]/gi, '.').replace(/\.{2,}/g, '.').slice(0, 84);
+  const safeTableId = tableId.replace(/[^a-z0-9._:-]/gi, '.').slice(-30);
+  const generatedTableKey = `table:${safeRouteKey}:${safeTableId}`;
+  const tableKey = (columnOrderPreferenceKey || generatedTableKey).replace(/[^a-z0-9._:-]/gi, '.').slice(0, 128);
+  const savedView = useUserViewPreferences(columnOrderPreferenceKey || 'ui.table-columns');
+  const pointerSource = React.useRef<string | null>(null);
+  const suppressHeaderClick = React.useRef(false);
+  const onColumnDrop = (source: string, target: string) => {
+    if (!source || !target) { pointerSource.current = null; return; }
+    const current = savedView.preferences.columnOrders?.[tableKey] || [];
+    const keys = current.length ? current : getTableKeys(props.children);
+    const headers = getFirstHeaderCells(props.children);
+    const keyedHeaders = headers.map((header, index) => ({ header, key: columnKeyForHeader(header, index) }));
+    const fixedKeys = keyedHeaders.filter(({ header }) => !isMovableHeader(header)).map(({ key }) => key);
+    const actionKeys = getActionHeaderKeys(headers, props.children);
+    const next = applyColumnOrder(keys, (key) => key, current.length ? current : defaultColumnOrder, actionKeys);
+    const reordered = reorderColumnKeys(next, source, target, fixedKeys);
+    if (reordered.some((key, index) => key !== next[index])) {
+      void savedView.save({ columnOrders: { [tableKey]: reordered } }).then((saved) => {
+        if (!saved) toast.error('No se pudo guardar el orden de las columnas.');
+      });
+    }
+    pointerSource.current = null;
+  };
+  const headerKeys = getTableKeys(props.children);
+  const savedKeys = savedView.preferences.columnOrders?.[tableKey] || defaultColumnOrder || headerKeys;
+  const onPointerStart = (key: string, event: React.PointerEvent<HTMLElement>) => {
+    if (savedView.isLoading || savedView.loadError || (event.target as HTMLElement).closest('input, select, textarea, [role="checkbox"]')) return;
+    suppressHeaderClick.current = false;
+    pointerSource.current = key;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onPointerEnd = (event: React.PointerEvent<HTMLElement>) => {
+    const source = pointerSource.current;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('th[data-column-key]')?.dataset.columnKey;
+    if (source && target) {
+      suppressHeaderClick.current = source !== target;
+      onColumnDrop(source, target);
+    }
+    else pointerSource.current = null;
+  };
+  const onHeaderClickCapture = (event: React.MouseEvent<HTMLElement>) => {
+    if (!suppressHeaderClick.current) return;
+    suppressHeaderClick.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const orderedTableChildren = savedView.canPersist
+    ? reorderTableCells(props.children, savedKeys, onColumnDrop, onPointerStart, onPointerEnd, onHeaderClickCapture)
+    : props.children;
   const insideViewport = React.useContext(TableViewportContext);
   const navigationOverride = React.useContext(TableNavigationContext);
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -182,11 +393,21 @@ function Table({ className, containerClassName, containerStyle, responsiveCards 
     }
     element.scrollBy({ left: (direction === "right" ? 1 : -1) * Math.max(240, Math.floor(element.clientWidth * 0.78)), behavior: "smooth" });
   };
-  const headerLabels = getResponsiveHeaderLabels(props.children);
+  const headerLabels = getResponsiveHeaderLabels(orderedTableChildren);
   const responsiveChildren = responsiveCards
-    ? addResponsiveCellLabels(props.children, headerLabels)
-    : props.children;
+    ? addResponsiveCellLabels(orderedTableChildren, headerLabels)
+    : orderedTableChildren;
   const tableChildren = copyableCells ? addCopyValuesToTableCells(responsiveChildren, headerLabels) : responsiveChildren;
+
+  const tableElement = (
+    <table
+      data-slot="table"
+      data-responsive-cards={responsiveCards ? "true" : undefined}
+      className={cn("w-full caption-bottom text-sm", className)}
+      {...props}
+    >{tableChildren}</table>
+  );
+  if (bare) return tableElement;
 
   const container = (
     <div
@@ -203,12 +424,7 @@ function Table({ className, containerClassName, containerStyle, responsiveCards 
         viewport && "min-h-[36rem] max-h-[44rem] overflow-y-auto overscroll-y-auto scrollbar-overlay",
       )}
     >
-      <table
-        data-slot="table"
-        data-responsive-cards={responsiveCards ? "true" : undefined}
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-       >{tableChildren}</table>
+      {tableElement}
     </div>
   );
 

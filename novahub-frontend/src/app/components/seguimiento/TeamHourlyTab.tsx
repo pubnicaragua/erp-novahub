@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -76,7 +77,7 @@ export function TeamHourlyTab() {
                 : attendance.isError ? <ErrorState message={errorMessage(attendance.error, 'No se pudo cargar la asistencia')} onRetry={() => void attendance.refetch()} />
                 : !attendance.data || attendance.data.members.length === 0 ? <EmptyState title="Sin marcas" description="Nadie ha marcado entrada en este día." /> : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-left text-[12px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[520px] text-left text-[12px]">
                       <thead className="text-muted-foreground"><tr>{['Persona', 'Entrada', 'Salió a almorzar', 'Regresó', 'Salida', 'Horas'].map((h) => <th key={h} scope="col" className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
                       <tbody>
                         {attendance.data.members.map((m) => (
@@ -88,7 +89,7 @@ export function TeamHourlyTab() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
             </Panel>
@@ -97,7 +98,7 @@ export function TeamHourlyTab() {
               <Panel title="Por hora">
                 {activeHours.length === 0 ? <EmptyState title="Sin actividad" description="Aún no hay actividad registrada en este día." /> : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-left text-[12px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[520px] text-left text-[12px]">
                       <thead className="text-muted-foreground"><tr>{['Hora', 'Oportunidades', 'Visitas', 'Mensajes', 'Facturas', 'Respuestas'].map((h) => <th key={h} scope="col" className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
                       <tbody>
                         {activeHours.map((hour) => (
@@ -109,7 +110,7 @@ export function TeamHourlyTab() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </Panel>

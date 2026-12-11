@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui/card';
 import { Button } from '../ui/button';
@@ -313,7 +314,7 @@ export function ConfigNominaView() {
                       <Scale className="size-4" /> Tabla Progresiva del IR (Rentas del Trabajo)
                     </p>
                     <div className="rounded-xl border border-border/40 overflow-x-auto">
-                      <table className="w-full text-sm min-w-[550px]">
+                      <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm min-w-[550px]">
                         <thead>
                           <tr className="bg-muted/30 border-b border-border/40">
                             <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Renta Neta Anual (C$)</th>
@@ -348,7 +349,7 @@ export function ConfigNominaView() {
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </Table>
                     </div>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1">
                       <Info className="size-3" /> Fuente: Art. 23 Ley 822, Dirección General de Ingresos (DGI) de Nicaragua

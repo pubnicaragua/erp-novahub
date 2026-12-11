@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from '@/app/services/toast';
@@ -951,12 +952,12 @@ function PreviewPanel({
     </div>
 
     <div ref={tableScrollerRef} id="manager-inventory-import-preview-table" data-import-preview-horizontal-scroller="true" className="hidden min-w-0 max-w-full overflow-x-auto overflow-y-hidden rounded-xl border border-border/60 scrollbar-overlay lg:block">
-      <table className="w-full min-w-[2340px] table-fixed text-left text-xs">
+      <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[2340px] table-fixed text-left text-xs">
         <thead className="bg-muted/40 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
           <tr><th className="w-14 px-2 py-2">Fila</th><th className="w-32 px-2 py-2">Código producto</th><th className="w-36 px-2 py-2">SKU variante</th><th className="w-56 px-2 py-2">Nombre</th><th className="w-44 px-2 py-2">Categoría</th><th className="w-28 px-2 py-2">Unidad</th><th className="w-32 px-2 py-2">Costo</th><th className="w-56 px-2 py-2">Ubicación destino</th><th className="w-28 px-2 py-2">Stock</th><th className="w-28 px-2 py-2">Mínimo</th><th className="w-32 px-2 py-2">Catálogo</th><th className="w-28 px-2 py-2">Actual</th><th className="w-28 px-2 py-2">Resultado</th><th className="w-60 px-2 py-2">Imagen por SKU</th><th className="w-80 px-2 py-2">Estado / observación</th></tr>
         </thead>
         <tbody />
-      </table>
+      </Table>
       <VirtualizedImportList count={visiblePreviewEntries.length} estimateSize={104} className="h-[min(60vh,42rem)] min-w-[2340px]" renderItem={(entryIndex) => { const entry = visiblePreviewEntries[entryIndex]; return entry.kind === 'parent' ? renderDesktopParent(entry) : renderDesktopRow(entry.rowIndex, Boolean(entry.parentKey)); }} />
       <p className="px-3 py-2 text-xs text-muted-foreground">Mostrando las {preview.rows.length} filas; solo se dibujan las visibles para mantener fluida la previsualización.</p>
     </div>

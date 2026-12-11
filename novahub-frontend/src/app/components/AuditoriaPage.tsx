@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatQuantityNumber } from '../utils/currency';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight, Eye, History, RefreshCw, Search, X } from 'lucide-react';
@@ -196,7 +197,7 @@ function AuditDetail({ log, platformScope, showTechnicalDetails }: { log: AuditL
         {changes.note && <p className="text-sm text-muted-foreground">{changes.note}</p>}
         {changes.rows.length > 0 && (
           <div className="overflow-x-auto rounded-lg border border-border/60">
-            <table className="w-full text-left text-sm">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full text-left text-sm">
               <thead className="bg-muted/30 text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="p-2.5">Campo</th>
@@ -213,7 +214,7 @@ function AuditDetail({ log, platformScope, showTechnicalDetails }: { log: AuditL
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>

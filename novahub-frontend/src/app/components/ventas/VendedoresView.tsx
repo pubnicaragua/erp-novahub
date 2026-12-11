@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState, type SetStateAction } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, CircleDollarSign, Eye, Loader2, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
@@ -87,17 +88,17 @@ function InvoiceDetailContent({ invoice }: { invoice?: SalesSellerSale | null })
     <div className="min-w-0 space-y-2">
       <h3 className="font-semibold">Productos y servicios</h3>
       <div className="max-h-64 overflow-auto rounded-xl border border-border">
-        <table className="w-full min-w-[520px] text-sm"><thead><tr><th className={stickyHeaderCell}>Descripción</th><th className={`${stickyHeaderCell} text-right`}>Cantidad</th><th className={`${stickyHeaderCell} text-right`}>Precio</th><th className={`${stickyHeaderCell} text-right`}>Total</th></tr></thead>
+        <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[520px] text-sm"><thead><tr><th className={stickyHeaderCell}>Descripción</th><th className={`${stickyHeaderCell} text-right`}>Cantidad</th><th className={`${stickyHeaderCell} text-right`}>Precio</th><th className={`${stickyHeaderCell} text-right`}>Total</th></tr></thead>
           <tbody>{invoice.items.map((item) => <tr key={item.id} className="border-t border-border/60"><td className="max-w-sm whitespace-normal break-words px-3 py-2">{item.description}</td><td className="px-3 py-2 text-right">{Number(item.quantity).toLocaleString('es-NI')}</td><td className="px-3 py-2 text-right">{money(Number(item.unitPrice), invoice.currency)}</td><td className="px-3 py-2 text-right font-medium">{money(Number(item.total), invoice.currency)}</td></tr>)}
             {invoice.items.length === 0 && <tr><td colSpan={4} className="px-3 py-4 text-center text-muted-foreground">La factura no tiene líneas registradas.</td></tr>}</tbody>
-        </table>
+        </Table>
       </div>
     </div>
     <div className="min-w-0 space-y-2">
       <h3 className="font-semibold">Pagos recibidos</h3>
-      {invoice.payments.length === 0 ? <p className="rounded-xl border border-border p-3 text-sm text-muted-foreground">Sin pagos registrados.</p> : <div className="max-h-48 overflow-auto rounded-xl border border-border"><table className="w-full min-w-[480px] text-sm"><thead><tr><th className={stickyHeaderCell}>Fecha</th><th className={stickyHeaderCell}>Referencia</th><th className={stickyHeaderCell}>Método</th><th className={`${stickyHeaderCell} text-right`}>Importe</th></tr></thead><tbody>
+      {invoice.payments.length === 0 ? <p className="rounded-xl border border-border p-3 text-sm text-muted-foreground">Sin pagos registrados.</p> : <div className="max-h-48 overflow-auto rounded-xl border border-border"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[480px] text-sm"><thead><tr><th className={stickyHeaderCell}>Fecha</th><th className={stickyHeaderCell}>Referencia</th><th className={stickyHeaderCell}>Método</th><th className={`${stickyHeaderCell} text-right`}>Importe</th></tr></thead><tbody>
         {invoice.payments.map((payment) => <tr key={payment.id} className="border-t border-border/60"><td className="whitespace-nowrap px-3 py-2">{formatCivilDateTime(payment.date, payment.createdAt)}</td><td className="px-3 py-2">{payment.reference || payment.number}</td><td className="px-3 py-2">{paymentMethod(payment.method)}</td><td className="px-3 py-2 text-right font-medium">{money(Number(payment.amount), payment.currency)}</td></tr>)}
-      </tbody></table></div>}
+      </tbody></Table></div>}
     </div>
   </div>;
 }
@@ -445,7 +446,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
           </div>
           <p className="text-xs text-muted-foreground">{commissionScope === 'GLOBAL' ? 'La escala general aplica a los vendedores de esta sucursal que no tengan una particular.' : 'La escala particular reemplaza la escala general completa para el vendedor seleccionado.'} {commissionBasis === 'MONTHLY_TOTAL' ? 'El tramo usa el total vendido en el mes y recalcula las comisiones mientras no estén en nómina ni pagadas.' : 'Cada venta se compara con los tramos. Las comisiones se habilitan después del cobro completo, también en ventas a crédito.'} La modalidad del vendedor permite comisiones, bonos de metas o ambos.</p>
           <div className="overflow-x-auto rounded-xl border border-border/60">
-            <table className="w-full min-w-[560px] text-sm">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-sm">
               <thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-wider text-muted-foreground"><tr><th className="px-3 py-3">Desde</th><th className="px-3 py-3">Hasta (inclusive)</th><th className="px-3 py-3">Porcentaje</th><th className="w-14 px-3 py-3 text-right">Quitar</th></tr></thead>
               <tbody>{commissionRules.map((rule, index) => <tr key={`sales-commission-rule-${index}`} className="border-t border-border/50">
                 <td className="p-2"><Input type="number" min="0" step="0.01" value={rule.minAmount} onChange={(event) => setCommissionRules((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, minAmount: event.target.value } : row))} aria-label={`Mínimo del tramo ${index + 1}`}  currencyPrecision/></td>
@@ -453,7 +454,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
                 <td className="p-2"><Input type="number" min="0" max="100" step="0.01" value={rule.rate} onChange={(event) => setCommissionRules((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, rate: event.target.value } : row))} aria-label={`Porcentaje del tramo ${index + 1}`} /></td>
                 <td className="p-2 text-right"><Button type="button" size="icon" variant="ghost" aria-label={`Eliminar tramo ${index + 1}`} disabled={commissionRules.length === 1 || savePlan.isPending} onClick={() => setCommissionRules((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></td>
               </tr>)}</tbody>
-            </table>
+            </Table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">El primer tramo inicia en 0 y el último queda abierto.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addCommissionRule} disabled={savePlan.isPending || resetPlan.isPending}><Plus className="mr-2 size-4" />Agregar tramo</Button>{commissionPlan && <Button type="button" variant="outline" onClick={() => resetPlan.mutate()} disabled={(commissionScope === 'SELLER' && !selectedSellerId) || resetPlan.isPending}><RefreshCw className="mr-2 size-4" />Restablecer {commissionScope === 'GLOBAL' ? 'escala general' : 'escala del vendedor'}</Button>}<Button disabled={(commissionScope === 'SELLER' && !selectedSellerId) || (commissionScope === 'SELLER' && selectedSellerId && !allowsSellerCommissions) || savePlan.isPending || resetPlan.isPending || commissionRules.some((rule) => rule.rate === '')} onClick={() => savePlan.mutate()}><CircleDollarSign className="mr-2 size-4" />Guardar escala</Button></div></div>
         </CardContent>
@@ -478,7 +479,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
             ? <p className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">Selecciona un empleado vendedor para consultar o editar su escala particular.</p>
             : <>
               <div className="overflow-x-auto rounded-xl border border-border/60">
-                <table className="w-full min-w-[560px] text-sm">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-sm">
                   <thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-wider text-muted-foreground"><tr><th className="px-3 py-3">Desde</th><th className="px-3 py-3">Hasta (inclusive)</th><th className="px-3 py-3">Porcentaje</th><th className="w-14 px-3 py-3 text-right">Quitar</th></tr></thead>
                   <tbody>{commissionRules.map((rule, index) => <tr key={`hr-seller-commission-rule-${index}`} className="border-t border-border/50">
                     <td className="p-2"><Input type="number" min="0" step="0.01" value={rule.minAmount} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching} onChange={(event) => setCommissionRules((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, minAmount: event.target.value } : row))} aria-label={`Mínimo del tramo ${index + 1}`}  currencyPrecision/></td>
@@ -486,7 +487,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
                     <td className="p-2"><Input type="number" min="0" max="100" step="0.01" value={rule.rate} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching} onChange={(event) => setCommissionRules((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, rate: event.target.value } : row))} aria-label={`Porcentaje del tramo ${index + 1}`} /></td>
                     <td className="p-2 text-right"><Button type="button" size="icon" variant="ghost" aria-label={`Eliminar tramo ${index + 1}`} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || commissionRules.length === 1 || savePlan.isPending} onClick={() => setCommissionRules((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></td>
                   </tr>)}</tbody>
-                </table>
+                </Table>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">El primer tramo inicia en 0 y el último queda abierto.</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addCommissionRule} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || savePlan.isPending || resetPlan.isPending}><Plus className="mr-2 size-4" />Agregar tramo</Button>{commissionPlan && <Button type="button" variant="outline" onClick={() => resetPlan.mutate()} disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || resetPlan.isPending}><RefreshCw className="mr-2 size-4" />Restablecer comisión</Button>}<Button disabled={!canEditEmployeeCommissionConfig || configurationQuery.isFetching || (selectedSellerId && !allowsSellerCommissions) || savePlan.isPending || resetPlan.isPending || commissionRules.some((rule) => rule.rate === '')} onClick={() => savePlan.mutate()}><CircleDollarSign className="mr-2 size-4" />Guardar escala</Button></div></div>
             </>}
@@ -550,7 +551,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
             {canPayEmployeeIncentives && bankMethod && bankMethodsAvailable && <BankAccountSelect currency={selectedCurrency} allowUnlinked={Boolean(integrationPolicy?.financeEnabled && !integrationPolicy?.accountingEnabled)} required={Boolean(integrationPolicy?.accountingEnabled)} endpoint="/bank-accounts/payment-options" value={bankAccountId} onChange={setBankAccountId} label="Cuenta bancaria de salida" showCommissionPercent={false} />}
             {canPayEmployeeIncentives && <div className="space-y-2"><Label htmlFor="seller-payout-reference">Referencia de pago{referenceRequired ? ' *' : ' (opcional)'}</Label><Input id="seller-payout-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} required={referenceRequired} placeholder="Voucher, cheque o transferencia" /></div>}
             <div className="max-h-[440px] overflow-auto rounded-xl border border-border">
-              <table className="w-full min-w-[680px] text-sm"><thead><tr><th className={stickyHeaderCell}>Pagar</th><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Origen</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Importe</th></tr></thead>
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-sm"><thead><tr><th className={stickyHeaderCell}>Pagar</th><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Origen</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Importe</th></tr></thead>
                 <tbody>{payableItems.map((item) => {
                   const selected = item.type === 'commission' ? selectedCommissionIds.includes(item.id) : selectedAwardIds.includes(item.id);
                   return <tr key={`${item.type}:${item.id}`} className="border-t border-border/60">
@@ -562,7 +563,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
                 })}
                   {!payableItems.length && <tr><td colSpan={5} className="px-3 py-5 text-center text-muted-foreground">No hay incentivos disponibles para este filtro.</td></tr>}
                 </tbody>
-              </table>
+              </Table>
             </div>
             {payable.adjustments?.some((item) => !selectedSellerId || selectedSellerId === 'all' || item.seller?.id === selectedSellerId) && <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">Las devoluciones generaron ajustes pendientes. Se descontarán automáticamente de la próxima liquidación de comisiones del mismo vendedor y moneda.</p>}
             {canPayEmployeeIncentives && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"><div><span className="text-sm">Neto estimado {money(selectedPayoutTotal, selectedCurrency)}</span>{selectedReturnAdjustment > 0 && <p className="text-xs text-muted-foreground">Incluye {money(selectedReturnAdjustment, selectedCurrency)} de ajustes por devolución.</p>}</div><Button disabled={!selectedSellerId || selectedSellerId === 'all' || (!selectedCommissionIds.length && !selectedAwardIds.length) || mixedCurrency || (selectedPayoutTotal > 0 && bankMethod && !bankAccountId) || (selectedPayoutTotal > 0 && referenceRequired && !paymentReference.trim()) || pay.isPending} onClick={() => pay.mutate()}>{pay.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}{selectedPayoutTotal > 0 ? 'Registrar pago' : 'Aplicar ajuste'}</Button></div>}
@@ -572,28 +573,28 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
         <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
           <CardHeader className="flex flex-wrap items-center justify-between gap-3"><CardTitle>Historial de liquidaciones</CardTitle><div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Pagado neto histórico:</span>{Object.keys(paidByCurrency).length ? Object.entries(paidByCurrency).map(([currency, amount]) => <Badge key={currency} variant="secondary">{money(amount, currency)}</Badge>) : <Badge variant="secondary">{money(0, baseCurrency || 'NIO')}</Badge>}</div></CardHeader>
           <CardContent>
-            <div className="max-h-[440px] overflow-auto rounded-xl border border-border"><table className="w-full min-w-[760px] text-sm"><thead><tr><th className={stickyHeaderCell}>Fecha</th><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Método / referencia</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Importe</th><th className={stickyHeaderCell}>Acciones</th></tr></thead>
+            <div className="max-h-[440px] overflow-auto rounded-xl border border-border"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[760px] text-sm"><thead><tr><th className={stickyHeaderCell}>Fecha</th><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Método / referencia</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Importe</th><th className={stickyHeaderCell}>Acciones</th></tr></thead>
               <tbody>{(payoutsQuery.data || []).map((payout) => <tr key={payout.id} className="border-t border-border/60">
                 <td className="whitespace-nowrap px-3 py-2">{formatDateEs(payout.paidAt, true)}</td><td className="px-3 py-2">{payout.seller?.name || (employeeMode ? 'Empleado vendedor' : 'Vendedor')}</td><td className="max-w-xs whitespace-normal break-words px-3 py-2">{paymentMethod(payout.method)}{payout.reference ? ` · ${payout.reference}` : ''}</td><td className="px-3 py-2">{payoutStatus(payout.status)}</td><td className="px-3 py-2 text-right font-semibold">{money(Number(payout.amount), payout.currency)}</td>
                 <td className="px-3 py-2"><Button type="button" size="icon" variant="ghost" aria-label={`Ver detalle de liquidación ${payout.id}`} onClick={() => setSelectedPayoutDetailId(payout.id)}><Eye className="size-4" /></Button></td>
               </tr>)}
                 {(payoutsQuery.data || []).length === 0 && <tr><td colSpan={6} className="px-3 py-5 text-center text-muted-foreground">No hay pagos registrados.</td></tr>}
               </tbody>
-            </table></div>
+            </Table></div>
           </CardContent>
         </Card>
         <Card className="min-w-0 rounded-2xl border-border bg-card shadow-sm">
           <CardHeader><CardTitle>Historial de comisiones</CardTitle></CardHeader>
           <CardContent>
             {commissionsHistoryQuery.isPending ? <p className="mb-3 text-sm text-muted-foreground">Cargando comisiones…</p> : commissionsHistoryQuery.isError ? <p className="mb-3 text-sm text-destructive">No se pudo cargar el historial de comisiones.</p> : null}
-            <div className="max-h-[440px] overflow-auto rounded-xl border border-border"><table className="w-full min-w-[720px] text-sm"><thead><tr><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Documento</th><th className={stickyHeaderCell}>Generada</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Comisión</th><th className={stickyHeaderCell}>Detalle</th></tr></thead>
+            <div className="max-h-[440px] overflow-auto rounded-xl border border-border"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[720px] text-sm"><thead><tr><th className={stickyHeaderCell}>{employeeMode ? 'Empleado' : 'Vendedor'}</th><th className={stickyHeaderCell}>Documento</th><th className={stickyHeaderCell}>Generada</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Comisión</th><th className={stickyHeaderCell}>Detalle</th></tr></thead>
               <tbody>{(commissionsHistoryQuery.data || []).map((commission) => <tr key={commission.id} className="border-t border-border/60">
                 <td className="px-3 py-2">{commission.seller?.name || (employeeMode ? 'Empleado vendedor' : 'Vendedor')}</td><td className="px-3 py-2">{commission.invoice?.number || commission.creditNote?.number || (commission.salesReturnId ? 'Ajuste por devolución' : 'Venta')}</td><td className="whitespace-nowrap px-3 py-2">{commission.earnedAt ? formatDateEs(commission.earnedAt, true) : '—'}</td><td className="px-3 py-2">{commissionStatus(commission.status)}</td><td className="px-3 py-2 text-right font-semibold">{money(Number(commission.amount), commission.currency)}</td>
                 <td className="px-3 py-2"><Button size="sm" variant="outline" onClick={() => setSelectedCommissionDetailId(commission.id)}><Eye className="mr-2 size-4" />Ver detalle</Button></td>
               </tr>)}
                 {!commissionsHistoryQuery.isPending && !commissionsHistoryQuery.isError && !(commissionsHistoryQuery.data || []).length && <tr><td colSpan={6} className="px-3 py-5 text-center text-muted-foreground">Todavía no hay comisiones registradas.</td></tr>}
               </tbody>
-            </table></div>
+            </Table></div>
           </CardContent>
         </Card>
       </div>}
@@ -613,11 +614,11 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Ventas del periodo</h3>{sellerSalesQuery.data && <Badge variant="secondary">{sellerSalesQuery.data.length} facturas</Badge>}</div>
             {sellerSalesQuery.isPending ? <div className="rounded-xl border border-border p-6 text-center text-sm text-muted-foreground">Cargando ventas…</div>
               : sellerSalesQuery.isError ? <div className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive">No se pudieron cargar las ventas del vendedor.</div>
-              : <div className="max-h-[calc(100dvh-19rem)] overflow-auto rounded-xl border border-border"><table className="w-full min-w-[820px] text-sm"><thead><tr><th className={stickyHeaderCell}>Factura</th><th className={stickyHeaderCell}>Cliente</th><th className={stickyHeaderCell}>Fecha</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Total</th><th className={`${stickyHeaderCell} text-right`}>Abonado</th><th className={`${stickyHeaderCell} text-right`}>Saldo</th></tr></thead>
+              : <div className="max-h-[calc(100dvh-19rem)] overflow-auto rounded-xl border border-border"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[820px] text-sm"><thead><tr><th className={stickyHeaderCell}>Factura</th><th className={stickyHeaderCell}>Cliente</th><th className={stickyHeaderCell}>Fecha</th><th className={stickyHeaderCell}>Estado</th><th className={`${stickyHeaderCell} text-right`}>Total</th><th className={`${stickyHeaderCell} text-right`}>Abonado</th><th className={`${stickyHeaderCell} text-right`}>Saldo</th></tr></thead>
                   <tbody>{(sellerSalesQuery.data || []).map((sale) => <tr key={sale.id} className="border-t border-border/60"><td className="px-3 py-2 font-medium">{sale.number}</td><td className="max-w-xs whitespace-normal break-words px-3 py-2">{sale.customer?.name || sale.customCustomerName || 'Cliente general'}</td><td className="whitespace-nowrap px-3 py-2">{formatCivilDateTime(sale.date, sale.createdAt)}</td><td className="px-3 py-2">{documentStatus(sale.status)}</td><td className="px-3 py-2 text-right">{money(Number(sale.total), sale.currency)}</td><td className="px-3 py-2 text-right">{money(Number(sale.amountPaid), sale.currency)}</td><td className="px-3 py-2 text-right">{money(Number(sale.balance), sale.currency)}</td></tr>)}
                     {!(sellerSalesQuery.data || []).length && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">No se encontraron ventas para las fechas seleccionadas.</td></tr>}
                   </tbody>
-                </table></div>}
+                </Table></div>}
           </div>
         </SheetContent>
       </Sheet>
@@ -656,7 +657,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
               <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Total</p><p className="font-semibold">{money(Number(payoutForDetail.amount), payoutForDetail.currency)}</p></div>
             </div>
             {payoutForDetail.reversalReason && <p className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm">Motivo de reversión: {payoutForDetail.reversalReason}</p>}
-            <div className="space-y-2"><h3 className="font-semibold">Incentivos liquidados</h3><div className="max-h-72 overflow-auto rounded-xl border border-border"><table className="w-full min-w-[560px] text-sm"><thead><tr><th className={stickyHeaderCell}>Tipo</th><th className={stickyHeaderCell}>Documento / meta</th><th className={stickyHeaderCell}>Fecha</th><th className={`${stickyHeaderCell} text-right`}>Importe</th></tr></thead><tbody>
+            <div className="space-y-2"><h3 className="font-semibold">Incentivos liquidados</h3><div className="max-h-72 overflow-auto rounded-xl border border-border"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-sm"><thead><tr><th className={stickyHeaderCell}>Tipo</th><th className={stickyHeaderCell}>Documento / meta</th><th className={stickyHeaderCell}>Fecha</th><th className={`${stickyHeaderCell} text-right`}>Importe</th></tr></thead><tbody>
               {(payoutForDetail.lines || []).map((line) => {
                 const invoice = line.commission?.invoice;
                 const creditNote = line.commission?.creditNote;
@@ -668,7 +669,7 @@ export function VendedoresView({ historicalOnly = false, employeeMode = false, o
                 return <tr key={line.id} className="border-t border-border/60"><td className="px-3 py-2">{type}</td><td className="px-3 py-2">{source}</td><td className="whitespace-nowrap px-3 py-2">{date ? formatCivilDateTime(date, createdAt) : '—'}</td><td className="px-3 py-2 text-right font-semibold">{money(Number(line.amount), line.currency || payoutForDetail.currency)}</td></tr>;
               })}
               {!(payoutForDetail.lines || []).length && <tr><td colSpan={4} className="px-3 py-5 text-center text-muted-foreground">Este pago no tiene líneas de detalle disponibles.</td></tr>}
-            </tbody></table></div></div>
+            </tbody></Table></div></div>
           </div>}
           <DialogFooter className="flex-row flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setSelectedPayoutDetailId('')}>Cerrar</Button>

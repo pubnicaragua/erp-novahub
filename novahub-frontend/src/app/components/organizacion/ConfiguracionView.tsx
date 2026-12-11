@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { ORGANIZACION_GUIDES } from './guides';
 import { useQueryClient } from '@tanstack/react-query';
@@ -146,7 +147,7 @@ export function ConfiguracionView({ preferences, users }: Props) {
           <Panel title="Horario laboral" icon={<Clock className="size-4" />}>
             <p className="mb-2 text-[12px] text-muted-foreground">Define las horas que se muestran como disponibles en tu calendario de trabajo.</p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-[13px]">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[420px] text-[13px]">
                 <thead><tr className="text-left text-[11px] text-muted-foreground"><th className="py-1 font-semibold">Día</th><th className="py-1 font-semibold">Inicio</th><th className="py-1 font-semibold">Fin</th><th className="py-1 text-right font-semibold">Laboral</th></tr></thead>
                 <tbody>
                   {WEEK_DAY_KEYS.map((key) => {
@@ -164,7 +165,7 @@ export function ConfiguracionView({ preferences, users }: Props) {
                     );
                   })}
                 </tbody>
-              </table>
+              </Table>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">El horario laboral sirve de referencia visual: no activa un sistema de reservas ni impide crear eventos fuera de jornada.</p>
           </Panel>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, FileText, Info, CheckCircle2 } from 'lucide-react';
 import { cn } from '../ui/utils';
@@ -116,7 +117,7 @@ function P({ options, value, onChange }: PProps) {
 function Grid({ headers, rows, onRow, widths, textKeys = [], numKeys = [], boolKeys = [] }: GridProps) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border/40">
-      <table className="w-full text-xs min-w-[560px]">
+      <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs min-w-[560px]">
         <thead>
           <tr className="bg-muted/40">
             {headers.map((h, i) => (
@@ -148,7 +149,7 @@ function Grid({ headers, rows, onRow, widths, textKeys = [], numKeys = [], boolK
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -415,7 +416,7 @@ export function TechnicalSheetStep({ prefill, onData }: { prefill: TechnicalShee
 
       <Sec n="5" title="Módulos y necesidades funcionales" open={open === 'modulos'} onToggle={() => toggleSec('modulos')}>
         <div className="rounded-xl border border-border/40 overflow-x-auto">
-          <table className="w-full text-xs min-w-[560px]">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs min-w-[560px]">
             <thead>
               <tr className="bg-muted/40">
                 <th className="text-left p-2 text-[10px] uppercase font-black tracking-widest text-muted-foreground w-1/2">Módulo / capacidad</th>
@@ -440,7 +441,7 @@ export function TechnicalSheetStep({ prefill, onData }: { prefill: TechnicalShee
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <F label="Procesos indispensables para comenzar" value={sheet.modulos.procesosInicio} onChange={(v) => set('modulos', 'procesosInicio', v)} wide={false} />

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { ExtraSupplierOrders, type SupplierOrderRow } from './ExtraSupplierOrders';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Loader2, Save, Trash2, Truck, TriangleAlert, Wand2 } from 'lucide-react';
@@ -467,7 +468,7 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                   {error && <p className="flex items-center gap-1.5 text-[13px] text-destructive" role="alert"><TriangleAlert className="size-4" aria-hidden="true" />{error}</p>}
                   {result && (
                     <div className="overflow-x-auto rounded-xl border border-border">
-                      <table className="w-full min-w-[520px] text-[13px]">
+                      <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[520px] text-[13px]">
                         <caption className="sr-only">Desglose del costo del viaje</caption>
                         <thead className="bg-muted/30 text-left text-[11px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">Concepto</th><th className="px-3 py-2">Cómo se calculó</th><th className="px-3 py-2 text-right">Monto</th></tr></thead>
                         <tbody>
@@ -478,7 +479,7 @@ export function TripCostBlock({ sourceType, sourceId, lineId = '', revenue, quan
                           <tr className="border-t bg-muted/20 font-semibold"><td className="px-3 py-2">Costo total</td><td /><td className="px-3 py-2 text-right tabular-nums">{money(result.totalCost)}</td></tr>
                           <tr className="border-t font-bold"><td className="px-3 py-2">Ganancia ({formatNumber(result.marginPercent, 1)} %)</td><td /><td className={`px-3 py-2 text-right tabular-nums ${result.profit < 0 ? 'text-destructive' : ''}`}>{money(result.profit)}</td></tr>
                         </tbody>
-                      </table>
+                      </Table>
                     </div>
                   )}
                   {result && result.warnings.length > 0 && <ul className="space-y-1 text-[12px] text-muted-foreground">{result.warnings.map((warning) => <li key={warning} className="flex items-center gap-1.5"><TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />{warning}</li>)}</ul>}

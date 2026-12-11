@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { forwardRef, useImperativeHandle, useMemo } from 'react';
 import { Skeleton } from '../ui/skeleton';
 import { useTenantQuery } from '../../hooks/useTenantQuery';
@@ -50,14 +51,14 @@ export const MarketingReportTab = forwardRef<ReportExportRef, ReportProps>(funct
       <Panel title="Rendimiento por campaña">
         {d.campaigns.length === 0 ? <EmptyState title="Sin campañas" description="No hay campañas con actividad en este periodo." /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-[13px]">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-[13px]">
               <thead className="text-left text-[11px] uppercase text-muted-foreground"><tr><th className="py-1">Campaña</th><th>Estado</th><th className="text-right">Presupuesto</th><th className="text-right">Ejecutado</th><th className="text-right">ROAS</th></tr></thead>
               <tbody className="divide-y divide-border">
                 {d.campaigns.map((c) => (
                   <tr key={c.id}><td className="py-2 font-semibold">{c.name}</td><td><StatusBadge status={c.status} label={CAMPAIGN_STATUS_LABEL[c.status]} /></td><td className="text-right">{money(c.budget, currency)}</td><td className="text-right">{money(c.spent, currency)}</td><td className="text-right">{c.roas === null ? '—' : `${c.roas.toFixed(2)}×`}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </Panel>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatDateOnly } from '../../utils/dateFormat';
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -154,7 +155,7 @@ export function FinanceReceivablesView() {
           ) : (
             <div className="space-y-3">
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-xs">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                 <thead><tr className="border-b border-border text-muted-foreground">
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Cliente</th>
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Documento</th>
@@ -188,7 +189,7 @@ export function FinanceReceivablesView() {
                     )
                   })}
                 </tbody>
-              </table>
+              </Table>
             </div>
             <div className="space-y-2 md:hidden">
               {pending.map((inv: any) => {

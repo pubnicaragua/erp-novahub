@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useEffect, useState } from 'react';
 import { Smartphone } from 'lucide-react';
 import { toast } from '@/app/services/toast';
@@ -182,7 +183,7 @@ function ResponseTimes() {
       {workers && !workers.length && <p className="py-4 text-center text-sm text-muted-foreground">No hay cambios de estado en esas fechas.</p>}
       {workers && workers.length > 0 && (
         <div className="w-full min-w-0 max-w-full overflow-x-auto focus-visible:outline-primary" tabIndex={0} role="region" aria-label="Partidas del pedido">
-          <table className="w-full min-w-[32rem] text-sm">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[32rem] text-sm">
             <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Persona</th><th>Cambios</th><th>Pedidos</th><th>Promedio</th><th>Más lento</th></tr></thead>
             <tbody>
               {workers.map((worker) => (
@@ -191,7 +192,7 @@ function ResponseTimes() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useState } from 'react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
@@ -574,7 +575,7 @@ export function KpiView({ employees = [], departments = [], onRefresh }: KpiView
           {resultsQuery.isError && <div className="flex flex-col items-center gap-3 rounded-xl border border-border/50 bg-card p-6"><KpiSummaryNotice error /><Button variant="outline" onClick={() => void resultsQuery.refetch()}>Reintentar</Button></div>}
           <div className={cn('border rounded-lg overflow-hidden', (resultsQuery.isLoading || resultsQuery.isError) && 'hidden')} data-tour="hr-kpi-results-items">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px]">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[900px]">
                 <thead className="bg-muted/50">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-semibold">Empleado</th>
@@ -637,7 +638,7 @@ export function KpiView({ employees = [], departments = [], onRefresh }: KpiView
                     );
                   })}
                 </tbody>
-              </table>
+              </Table>
             </div>
             {!resultsQuery.isLoading && !resultsQuery.isError && filteredResults.length === 0 && (
               <div className="text-center py-12">

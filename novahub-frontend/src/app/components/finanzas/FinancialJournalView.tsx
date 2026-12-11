@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatDateOnly } from '../../utils/dateFormat';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, FileText, Loader2 } from 'lucide-react';
@@ -45,7 +46,7 @@ export function FinancialJournalView({ kind }: FinancialJournalViewProps) {
           <p className="py-16 text-center text-sm text-muted-foreground">No hay registros financieros para mostrar.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-xs">
               <thead><tr className="border-b border-border/50 text-left text-[10px] uppercase tracking-widest text-muted-foreground">
                 <th className="px-5 py-3">Fecha</th><th className="px-5 py-3">Referencia</th><th className="px-5 py-3">Descripción</th><th className="px-5 py-3 text-right">Monto</th>
               </tr></thead>
@@ -57,7 +58,7 @@ export function FinancialJournalView({ kind }: FinancialJournalViewProps) {
                   <td className="px-5 py-3 text-right font-black">{formatCurrencyAmount(Number(row.amount || row.total || row.debit || 0), row.currency || baseCurrency)}</td>
                 </tr>
               ))}</tbody>
-            </table>
+            </Table>
           </div>
         )}
       </CardContent>

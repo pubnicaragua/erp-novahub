@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { BarChart3, Boxes, Building2, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, DollarSign, Download, FileSpreadsheet, FileText, Loader2, LogOut, Package, RefreshCw, ShieldCheck, Store, WalletCards } from 'lucide-react';
 import { Badge } from '../ui/badge';
@@ -271,7 +272,7 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
               <SummaryCard icon={WalletCards} label="Valor disponible" value={formatCost(totals.availableInventoryValue)} detail={`Después de reservas · ${getCurrencySymbol(currency)}`} accent />
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1080px] text-left text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1080px] text-left text-sm">
                 <thead className="bg-muted/30 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                   <tr>
                     <th className="w-12 px-3 py-4" aria-label="Detalles" />
@@ -336,7 +337,7 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
                                   <Badge variant="secondary" className="rounded-full">{variants.length} variante{variants.length === 1 ? '' : 's'}</Badge>
                                 </div>
                                 <div className="overflow-x-auto rounded-2xl border border-border/50 bg-background/60">
-                                  <table className="w-full min-w-[940px] text-xs">
+                                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[940px] text-xs">
                                     <thead className="bg-muted/40 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                                       <tr>
                                         <th className="px-3 py-3">Variante / SKU</th>
@@ -379,7 +380,7 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
                                         );
                                       })}
                                     </tbody>
-                                  </table>
+                                  </Table>
                                 </div>
                               </div>
                             </td>
@@ -402,7 +403,7 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
                     <td className="px-4 py-3 text-right font-black tabular-nums">{formatCost(totals.availableInventoryValue)}</td>
                   </tr>
                 </tfoot>
-              </table>
+              </Table>
             </div>
           </>
         ) : <EmptyState text="No hay productos asignados a tu cuenta." />}
@@ -412,5 +413,5 @@ function PortalInventory({ inventory, currency, money }: { inventory: CustomerPo
 }
 
 function PortalSales({ sales, money }: { sales: any[]; money: (value: number, sourceCurrency?: string, sourceExchangeRate?: number) => string }) {
-  return <Card className="rounded-3xl border-border/60 shadow-sm"><CardHeader className="flex flex-col gap-2 border-b border-border/50 sm:flex-row sm:items-center sm:justify-between"><div><CardTitle className="text-sm font-black uppercase tracking-widest">Mis ventas y facturas</CardTitle><p className="mt-1 text-xs text-muted-foreground">Aquí ves las líneas asociadas a tus productos.</p></div><Badge variant="outline" className="w-fit rounded-full">{sales.length} documentos</Badge></CardHeader><CardContent className="p-0">{sales.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-muted/30 text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-5 py-4">Fecha</th><th className="px-5 py-4">Factura</th><th className="px-5 py-4">Mis productos</th><th className="px-5 py-4">Estado</th><th className="px-5 py-4 text-right">Total de mis productos</th></tr></thead><tbody className="divide-y divide-border/50">{sales.map((invoice) => <tr key={invoice.id} className="hover:bg-muted/20"><td className="px-5 py-4 text-muted-foreground">{dateLabel(invoice.date)}</td><td className="px-5 py-4 font-bold">{invoice.number}</td><td className="max-w-[280px] px-5 py-4"><p className="truncate font-medium">{(invoice.items || []).map((item: any) => item.description).join(', ') || '—'}</p><p className="mt-1 text-xs text-muted-foreground">{(invoice.items || []).length} línea{(invoice.items || []).length === 1 ? '' : 's'}</p></td><td className="px-5 py-4"><Badge variant={String(invoice.status).toUpperCase() === 'PAID' ? 'default' : 'secondary'} className="gap-1 rounded-full"><CheckCircle2 className="size-3" />{salesStatusLabel(invoice.status)}</Badge></td><td className="px-5 py-4 text-right font-black">{money(invoice.total, invoice.currency, invoice.exchangeRate)}</td></tr>)}</tbody></table></div> : <EmptyState text="Todavía no tienes ventas asociadas a tus productos." />}</CardContent></Card>;
+  return <Card className="rounded-3xl border-border/60 shadow-sm"><CardHeader className="flex flex-col gap-2 border-b border-border/50 sm:flex-row sm:items-center sm:justify-between"><div><CardTitle className="text-sm font-black uppercase tracking-widest">Mis ventas y facturas</CardTitle><p className="mt-1 text-xs text-muted-foreground">Aquí ves las líneas asociadas a tus productos.</p></div><Badge variant="outline" className="w-fit rounded-full">{sales.length} documentos</Badge></CardHeader><CardContent className="p-0">{sales.length ? <div className="overflow-x-auto"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-left text-sm"><thead className="bg-muted/30 text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-5 py-4">Fecha</th><th className="px-5 py-4">Factura</th><th className="px-5 py-4">Mis productos</th><th className="px-5 py-4">Estado</th><th className="px-5 py-4 text-right">Total de mis productos</th></tr></thead><tbody className="divide-y divide-border/50">{sales.map((invoice) => <tr key={invoice.id} className="hover:bg-muted/20"><td className="px-5 py-4 text-muted-foreground">{dateLabel(invoice.date)}</td><td className="px-5 py-4 font-bold">{invoice.number}</td><td className="max-w-[280px] px-5 py-4"><p className="truncate font-medium">{(invoice.items || []).map((item: any) => item.description).join(', ') || '—'}</p><p className="mt-1 text-xs text-muted-foreground">{(invoice.items || []).length} línea{(invoice.items || []).length === 1 ? '' : 's'}</p></td><td className="px-5 py-4"><Badge variant={String(invoice.status).toUpperCase() === 'PAID' ? 'default' : 'secondary'} className="gap-1 rounded-full"><CheckCircle2 className="size-3" />{salesStatusLabel(invoice.status)}</Badge></td><td className="px-5 py-4 text-right font-black">{money(invoice.total, invoice.currency, invoice.exchangeRate)}</td></tr>)}</tbody></Table></div> : <EmptyState text="Todavía no tienes ventas asociadas a tus productos." />}</CardContent></Card>;
 }

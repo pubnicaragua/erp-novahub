@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, History, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, FileText, MapPinned, RefreshCw, Route, Search, Users, XCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -290,7 +291,7 @@ export function ForceSalesReportsView({ activeSubModule, onSubModuleChange, isSi
           <CardContent className="p-0">
             {history.entries.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">Aún no has descargado reportes. Cada Excel o PDF que descargues quedará registrado aquí con sus filtros.</p> : (
               <div className="max-h-72 overflow-auto">
-                <table className="w-full min-w-[760px] text-left text-xs">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[760px] text-left text-xs">
                   <thead className="sticky top-0 bg-muted/60 text-[10px] uppercase tracking-wider text-muted-foreground"><tr>{['Descargado', 'Formato', 'Período', 'Gestor', 'Ruta', 'Registros', ''].map((header) => <th key={header} className="px-4 py-2 font-black">{header}</th>)}</tr></thead>
                   <tbody className="divide-y divide-border/60">
                     {history.entries.map((entry) => (
@@ -308,7 +309,7 @@ export function ForceSalesReportsView({ activeSubModule, onSubModuleChange, isSi
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             )}
           </CardContent>
@@ -324,7 +325,7 @@ export function ForceSalesReportsView({ activeSubModule, onSubModuleChange, isSi
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1050px] text-left text-xs">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1050px] text-left text-xs">
                   <thead className="bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground">
                     <tr>{['Fecha y hora', 'Actividad', 'Gestor', 'Ruta', 'Cliente', 'Ubicación', 'Estado', 'Evidencia'].map((header) => <th key={header} className="px-4 py-3 font-black">{header}</th>)}</tr>
                   </thead>
@@ -344,7 +345,7 @@ export function ForceSalesReportsView({ activeSubModule, onSubModuleChange, isSi
                       ))
                       : <tr><td colSpan={8} className="p-12 text-center"><XCircle className="mx-auto mb-2 size-6 text-muted-foreground" /><p className="font-semibold">No hay actividad para los filtros seleccionados.</p><p className="mt-1 text-muted-foreground">Amplía el rango o revisa el gestor y la ruta.</p></td></tr>}
                   </tbody>
-                </table>
+                </Table>
               </div>
               {report.rows.length > 0 && <div className="flex flex-col gap-3 border-t border-border/50 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2 text-muted-foreground">

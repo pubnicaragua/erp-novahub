@@ -7,6 +7,7 @@ export interface UserViewPreferenceValues {
   layoutMode?: SavedLayoutMode;
   visibleColumnKeys?: string[];
   visibleKpiKeys?: string[];
+  columnOrders?: Record<string, string[]>;
   accountOrders?: Record<string, string[]>;
   itemPositions?: Record<string, string>;
 }

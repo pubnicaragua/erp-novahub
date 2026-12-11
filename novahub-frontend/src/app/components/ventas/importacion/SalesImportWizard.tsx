@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -385,7 +386,7 @@ function InvoiceImportDocumentCard({
           {isBankPaymentMethod(method, true) && !accountingEnabled && <p className="text-[10px] text-muted-foreground">Contabilidad está desconectada; no se requiere cuenta bancaria. Se conserva el método y la referencia{financeEnabled ? ' y Finanzas recibe el registro sin una cuenta bancaria asociada' : ' sin movimiento bancario'}.</p>}
           {invoicePaymentIssues(document, accountingEnabled).map((issue, index) => <p key={`payment-issue-${index}`} role="alert" className="rounded-lg bg-destructive/5 p-2 text-xs text-destructive">{issue}</p>)}
           <div className="overflow-x-auto rounded-xl border border-border/50">
-            <table className="w-full min-w-[1120px] text-left text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1120px] text-left text-xs">
               <thead className="bg-muted/40 text-[10px] uppercase text-muted-foreground">
                 <tr><th className="p-2">Producto / SKU</th><th className="p-2">Lista de precios</th><th className="p-2">Cantidad</th><th className="p-2">Precio</th><th className="p-2">Desc.</th><th className="p-2">IVA</th><th className="p-2">Bodega</th><th className="p-2">Disponible al prever</th></tr>
               </thead>
@@ -439,7 +440,7 @@ function InvoiceImportDocumentCard({
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
           <section className="min-w-0 space-y-2 rounded-xl border border-border/50 p-3" aria-label={`Cargos de la factura ${document.reference}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1467,7 +1468,7 @@ export function SalesImportWizard({
                             </span>
                           </div>
                           <div className="overflow-x-auto rounded-xl border border-border/50">
-                            <table className="w-full min-w-[840px] text-left text-xs">
+                            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[840px] text-left text-xs">
                               <thead className="bg-muted/40 text-[10px] uppercase text-muted-foreground">
                                 <tr>
                                   <th className="p-2">Producto / SKU</th>
@@ -1524,7 +1525,7 @@ export function SalesImportWizard({
                                   </tr>
                                 ))}
                               </tbody>
-                            </table>
+                            </Table>
                           </div>
                         </div>
                         <div className="min-w-0 space-y-2">

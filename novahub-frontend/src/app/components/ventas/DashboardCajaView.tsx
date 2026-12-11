@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, useEffect, useCallback } from 'react';
 import {
   Loader2, TrendingUp, TrendingDown, ShoppingCart, AlertTriangle,
@@ -323,7 +324,7 @@ export function DashboardCajaView({ onNavigateToFacturacion, registerId }: { onN
             <p className="text-xs text-muted-foreground text-center py-8">No hay transacciones recientes</p>
           ) : (
             <div className="border border-border/50 rounded-xl overflow-x-auto">
-              <table className="w-full min-w-[620px] text-xs md:min-w-0">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[620px] text-xs md:min-w-0">
                 <thead>
                   <tr className="bg-muted/30 border-b border-border/30">
                     <th className="px-4 py-3 text-left font-black uppercase tracking-widest text-[10px] text-muted-foreground">Factura</th>
@@ -352,7 +353,7 @@ export function DashboardCajaView({ onNavigateToFacturacion, registerId }: { onN
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </CardContent>

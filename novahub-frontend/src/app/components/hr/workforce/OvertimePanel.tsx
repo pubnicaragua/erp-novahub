@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ function Heatmap({ heatmap, currency }: { heatmap: number[][]; currency: string 
   const max = Math.max(1, ...heatmap.flat());
   return (
     <div className="overflow-x-auto" role="img" aria-label="Ventas promedio por día de la semana y hora">
-      <table className="w-full min-w-[640px] border-separate border-spacing-0.5 text-[10px]">
+      <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] border-separate border-spacing-0.5 text-[10px]">
         <thead><tr><th />{HOURS_SHOWN.map((hour) => <th key={hour} className="font-semibold text-muted-foreground">{hour}h</th>)}</tr></thead>
         <tbody>
           {[1, 2, 3, 4, 5, 6, 7].map((weekday) => (
@@ -35,7 +36,7 @@ function Heatmap({ heatmap, currency }: { heatmap: number[][]; currency: string 
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

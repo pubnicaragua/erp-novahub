@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import * as XLSX from 'xlsx';
@@ -310,7 +311,7 @@ export function ActivosFijosImportTab() {
                 </p>
                 <div data-accounting-layout="table" className="hidden max-h-56 overflow-y-auto rounded-xl border border-border/40 scrollbar-overlay sm:block">
                   <HorizontalTableScroller className="w-full min-w-0 rounded-none border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                  <table className="w-full min-w-[900px] text-xs">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[900px] text-xs">
                     <thead className="sticky top-0 bg-muted/50 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Fila</th>
@@ -325,7 +326,7 @@ export function ActivosFijosImportTab() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                   </HorizontalTableScroller>
                 </div>
                 <section data-accounting-layout="cards" className="space-y-3 sm:hidden" aria-label="Errores de activos fijos para revisar">

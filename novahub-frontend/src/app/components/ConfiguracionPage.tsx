@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { NextInvoiceNumberCard } from './configuracion/NextInvoiceNumberCard';
 import React from 'react';
 import { useState, useCallback, useEffect, useRef } from 'react';
@@ -1894,7 +1895,7 @@ export function ConfiguracionPage({ initialTab = 'branding', onTabChange, isSide
                 
                 <div className="flex-1 rounded-2xl border border-border/40 overflow-hidden flex flex-col min-h-0 relative">
                   <div className="min-w-0 flex-1 overflow-auto" style={{ contain: 'paint' }}>
-                    <table className="w-max min-w-[1200px] text-sm">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-[1200px] text-sm">
                       <thead className="bg-muted/95 backdrop-blur-md sticky top-0 z-[50] shadow-sm border-b border-border/50">
                         <tr>
                           <th className="text-left px-4 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider text-muted-foreground">Módulo</th>
@@ -1938,7 +1939,7 @@ export function ConfiguracionPage({ initialTab = 'branding', onTabChange, isSide
                           );
                         })}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 </div>
               </div>

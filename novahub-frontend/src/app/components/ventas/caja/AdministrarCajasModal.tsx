@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { Button } from '../../ui/button';
@@ -130,7 +131,7 @@ export function AdministrarCajasModal({ open, onOpenChange, onRegistersChanged, 
             ) : (
               <div className="py-4">
                 <div className="sales-responsive-table rounded-lg border border-border focus-visible:outline-primary" tabIndex={0} role="region" aria-label="Cajas registradas">
-                  <table className="w-full min-w-[34rem] text-sm">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[34rem] text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/20">
                         <th className="px-4 py-3 text-left font-semibold">Código</th>
@@ -191,7 +192,7 @@ export function AdministrarCajasModal({ open, onOpenChange, onRegistersChanged, 
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               </div>
             )}

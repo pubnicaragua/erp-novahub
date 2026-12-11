@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Bot, CalendarCheck, Compass, Gauge, Inbox, Network, Plug, Plus, Search, Table2, Tags, Target } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -105,8 +106,8 @@ export function LeadsPanel() {
       {LIST_VIEWS.includes(view) && summary?.team && summary.team.length > 0 && (
         <details className="rounded-xl border border-border/60 bg-card p-3 text-sm">
           <summary className="cursor-pointer text-xs font-black uppercase tracking-widest text-muted-foreground">Actividad del equipo</summary>
-          <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[480px] text-sm"><thead className="text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="py-1">Persona</th><th className="py-1 text-right">Hoy</th><th className="py-1 text-right">7 días</th><th className="py-1 text-right">Abiertos</th><th className="py-1 text-right">Atrasados</th></tr></thead>
-            <tbody>{summary.team.map((row) => <tr key={row.userId} className="border-t border-border/40"><td className="py-1.5 font-semibold">{row.name}</td><td className="py-1.5 text-right tabular-nums">{row.addedToday}</td><td className="py-1.5 text-right tabular-nums">{row.added7d}</td><td className="py-1.5 text-right tabular-nums">{formatQuantityNumber(row.open)}</td><td className={cn('py-1.5 text-right tabular-nums', row.overdue ? 'font-bold text-red-700' : '')}>{formatQuantityNumber(row.overdue)}</td></tr>)}</tbody></table></div>
+          <div className="mt-2 overflow-x-auto"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[480px] text-sm"><thead className="text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="py-1">Persona</th><th className="py-1 text-right">Hoy</th><th className="py-1 text-right">7 días</th><th className="py-1 text-right">Abiertos</th><th className="py-1 text-right">Atrasados</th></tr></thead>
+            <tbody>{summary.team.map((row) => <tr key={row.userId} className="border-t border-border/40"><td className="py-1.5 font-semibold">{row.name}</td><td className="py-1.5 text-right tabular-nums">{row.addedToday}</td><td className="py-1.5 text-right tabular-nums">{row.added7d}</td><td className="py-1.5 text-right tabular-nums">{formatQuantityNumber(row.open)}</td><td className={cn('py-1.5 text-right tabular-nums', row.overdue ? 'font-bold text-red-700' : '')}>{formatQuantityNumber(row.overdue)}</td></tr>)}</tbody></Table></div>
         </details>
       )}
 

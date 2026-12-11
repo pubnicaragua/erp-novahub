@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { FileText, Loader2, Plus, Search } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -116,7 +117,7 @@ export function ClientContractsPanel() {
         : !list.data?.items.length ? <Card className="rounded-2xl border-dashed p-8 text-center text-sm text-muted-foreground">{summary?.total ? 'Ningún contrato coincide con los filtros.' : 'Todavía no hay contratos. Cuando una propuesta sea aceptada, formalízala desde «Nuevo contrato».'}</Card>
         : (
           <div className="overflow-x-auto rounded-2xl border border-border/60">
-            <table className="w-full min-w-[860px] text-sm">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[860px] text-sm">
               <thead className="bg-muted/40 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Contrato</th><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">Vigencia</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2 text-right">Monto</th><th className="px-3 py-2">Hitos</th></tr></thead>
               <tbody>
                 {list.data.items.map((row) => {
@@ -133,7 +134,7 @@ export function ClientContractsPanel() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
 

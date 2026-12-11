@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, BarChart3, Bold, WrapText, Eraser, Filter, Grid3x3, Italic, Merge, MoreHorizontal, PaintBucket, Plus, Redo2, Trash2, Type, Underline, Undo2 } from 'lucide-react';
 import { cn } from '../../ui/utils';
@@ -613,7 +614,7 @@ export const SheetEditor = forwardRef<SheetEditorHandle, Props>(function SheetEd
         className="min-w-0 rounded-xl border border-border bg-card outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
         <div ref={scroller} onScroll={(e) => { const box = e.currentTarget; if (scrollFrame.current) return; scrollFrame.current = window.requestAnimationFrame(() => { scrollFrame.current = 0; setScroll((prev) => (Math.abs(prev.top - box.scrollTop) < 24 && prev.height === box.clientHeight ? prev : { top: box.scrollTop, height: box.clientHeight })); }); }}
           className="overflow-auto" style={{ height: fullscreen ? 'calc(100vh - 230px)' : 'min(62vh, 640px)', scrollPaddingTop: ROW_H, scrollPaddingLeft: HEADER_W }}>
-          <table className={cn('org-sheet-grid', sheet.hideGrid && 'org-sheet-nogrid')} style={{ width: tableWidth }}>
+          <Table bare responsiveCards={false} copyableCells={false} className={cn('org-sheet-grid', sheet.hideGrid && 'org-sheet-nogrid')} style={{ width: tableWidth }}>
             <colgroup><col style={{ width: HEADER_W }} />{cols.map((c) => <col key={c} style={{ width: widthOf(c) }} />)}</colgroup>
             <thead>
               <tr>
@@ -675,7 +676,7 @@ export const SheetEditor = forwardRef<SheetEditorHandle, Props>(function SheetEd
               ))}
               {bottomSpacer > 0 && <tr aria-hidden="true" style={{ height: bottomSpacer }}><td colSpan={sheet.colCount + 1} style={{ padding: 0, border: 0 }} /></tr>}
             </tbody>
-          </table>
+          </Table>
         </div>
       </div>
 

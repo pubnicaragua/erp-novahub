@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Banknote, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, CircleDollarSign, Plus, Search, Settings2 } from 'lucide-react';
@@ -552,7 +553,7 @@ export function SupplierLoanPayablesPanel({ branchId, readOnly = false }: { bran
 function InstallmentList({ loan, canPay, onPay, format }: { loan: SupplierLoan; canPay: boolean; onPay: (installment: LoanInstallment) => void; format: (amount: number, currency: any) => string }) {
   if (!loan.installments?.length) return <p className="text-xs text-muted-foreground">No hay cuotas en este préstamo.</p>;
   return <div className="max-h-[420px] min-w-0 overflow-auto rounded-xl border border-border/50">
-    <table className="w-full min-w-[680px] text-xs">
+    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-xs">
       <thead className="sticky top-0 z-10 bg-muted/95 text-left"><tr><th className="p-2.5">Cuota</th><th className="p-2.5">Vence</th><th className="p-2.5 text-right">Capital</th><th className="p-2.5 text-right">Interés</th><th className="p-2.5 text-right">Pendiente</th><th className="p-2.5">Estado</th><th className="p-2.5" /></tr></thead>
       <tbody>{loan.installments.map((installment) => {
         const balance = installmentBalances(installment);
@@ -565,7 +566,7 @@ function InstallmentList({ loan, canPay, onPay, format }: { loan: SupplierLoan; 
           <td className="p-2.5 text-right">{canPay && loan.status === 'ACTIVE' && outstanding > 0.01 && <Button size="sm" variant="outline" className="h-7" onClick={() => onPay(installment)}>Abonar</Button>}</td>
         </tr>;
       })}</tbody>
-    </table>
+    </Table>
   </div>;
 }
 

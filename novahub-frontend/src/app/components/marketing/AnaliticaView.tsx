@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { MARKETING_GUIDES } from './guides';
 import { Download, Plus } from 'lucide-react';
@@ -80,11 +81,11 @@ function KpiTab() {
       )}
       <Panel title="Presupuesto por campaña">
         {(report.data?.campaigns.length ?? 0) === 0 ? <EmptyState title="Sin campañas" description="Las campañas con presupuesto aparecerán aquí." /> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-[13px]">
+          <div className="overflow-x-auto"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-[13px]">
             <thead className="text-left text-[11px] uppercase text-muted-foreground"><tr><th className="py-1">Campaña</th><th>Estado</th><th className="text-right">Presupuesto</th><th className="text-right">Ejecutado</th><th className="text-right">ROAS</th></tr></thead>
             <tbody className="divide-y divide-border">{report.data!.campaigns.map((c) => (
               <tr key={c.id}><td className="py-2 font-semibold">{c.name}</td><td><StatusBadge status={c.status} label={CAMPAIGN_STATUS_LABEL[c.status]} /></td><td className="text-right">{money(c.budget, currency)}</td><td className="text-right">{money(c.spent, currency)}</td><td className="text-right">{c.roas === null ? '—' : `${c.roas.toFixed(2)}×`}</td></tr>
-            ))}</tbody></table></div>
+            ))}</tbody></Table></div>
         )}
       </Panel>
       <ResourceTable<MktKpi> id="kpis" fetcher={mktResources.kpis.list} columns={columns} searchPlaceholder="Buscar por canal o métrica…" emptyTitle="Sin resultados registrados" emptyDescription="Registra manualmente inversión, alcance, leads o ingresos por campaña y canal."

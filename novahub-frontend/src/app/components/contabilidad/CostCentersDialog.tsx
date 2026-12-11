@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Pencil, Plus } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -161,7 +162,7 @@ export function CostCentersDialog({ open, onOpenChange, canEdit }: { open: boole
               ) : (
                 <div className="min-w-0 rounded-xl border">
                   <HorizontalTableScroller className="w-full min-w-0 rounded-xl border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                  <table className="w-full min-w-[720px] text-sm">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[720px] text-sm">
                     <thead className="bg-muted/50 text-left text-xs"><tr><th className="p-2">Código</th><th className="p-2">Nombre</th><th className="p-2">Tipo</th><th className="p-2">Activo</th><th className="p-2" /></tr></thead>
                     <tbody>
                       {centers.map((center) => (
@@ -174,7 +175,7 @@ export function CostCentersDialog({ open, onOpenChange, canEdit }: { open: boole
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                   </HorizontalTableScroller>
                 </div>
               )}
@@ -189,14 +190,14 @@ export function CostCentersDialog({ open, onOpenChange, canEdit }: { open: boole
               {report && (
                 <div className="min-w-0 rounded-xl border">
                   <HorizontalTableScroller className="w-full min-w-0 rounded-xl border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                  <table className="w-full min-w-[640px] text-sm">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-sm">
                     <thead className="bg-muted/50 text-left text-xs"><tr><th className="p-2">Área</th><th className="p-2 text-right">Ingresos</th><th className="p-2 text-right">Gastos</th><th className="p-2 text-right">Resultado</th></tr></thead>
                     <tbody>
                       {report.centros.map((c) => <tr key={c.centroId} className="border-t"><td className="p-2">{c.codigo} · {c.nombre}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(c.ingresos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(c.gastos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(c.resultado, baseCurrency)}</td></tr>)}
                       <tr className="border-t text-muted-foreground"><td className="p-2">Sin centro de costo</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.sinCentro.ingresos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.sinCentro.gastos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.sinCentro.resultado, baseCurrency)}</td></tr>
                       <tr className="border-t font-semibold"><td className="p-2">Total (igual al Estado de Resultados)</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.totalIngresos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.totalGastos, baseCurrency)}</td><td className="p-2 text-right tabular-nums">{formatCurrencyAmount(report.resultado, baseCurrency)}</td></tr>
                     </tbody>
-                  </table>
+                  </Table>
                   </HorizontalTableScroller>
                 </div>
               )}

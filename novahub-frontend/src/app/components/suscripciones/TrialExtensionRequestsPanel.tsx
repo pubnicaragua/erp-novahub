@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
 import { Button } from '../ui/button'
@@ -52,7 +53,7 @@ export function TrialExtensionRequestsPanel() {
           <div className="text-center py-8 text-sm text-muted-foreground">No hay solicitudes de extensión pendientes</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
               <thead>
                 <tr className="border-b text-muted-foreground">
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Empresa</th>
@@ -103,7 +104,7 @@ export function TrialExtensionRequestsPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </CardContent>

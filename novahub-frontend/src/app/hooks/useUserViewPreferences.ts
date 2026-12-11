@@ -24,6 +24,9 @@ function mergePreferences(base: UserViewPreferenceValues, patch: UserViewPrefere
     ...(patch.itemPositions
       ? { itemPositions: { ...(base.itemPositions || {}), ...patch.itemPositions } }
       : {}),
+    ...(patch.columnOrders
+      ? { columnOrders: { ...(base.columnOrders || {}), ...patch.columnOrders } }
+      : {}),
   };
 }
 
@@ -180,6 +183,7 @@ export function useUserViewPreferences(
   }, [currentHasSavedPreferences, currentIsLoading, currentLoadError, identityKey, resolvedScope, scope, viewKey]);
 
   return useMemo(() => ({
+    canPersist: Boolean(identityKey && viewKey),
     preferences: currentPreferences,
     hasSavedPreferences: currentHasSavedPreferences,
     isLoading: currentIsLoading,

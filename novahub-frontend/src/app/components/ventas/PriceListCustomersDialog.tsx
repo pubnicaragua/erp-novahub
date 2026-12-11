@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
@@ -84,7 +85,7 @@ export function PriceListCustomersDialog({ open, onOpenChange, lists, initialLis
         {query.isLoading ? <p className="p-6 text-center text-sm text-muted-foreground">Cargando clientes…</p>
           : query.isError ? <p className="p-6 text-center text-sm text-destructive">No se pudieron cargar los clientes. Intenta de nuevo.</p>
           : !result?.data.length ? <p className="p-6 text-center text-sm text-muted-foreground">No hay clientes con ese filtro.</p>
-          : <table className="w-full min-w-max border-collapse text-sm">
+          : <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-max border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-muted">
               <tr>
                 <th className="sticky left-0 bg-muted px-3 py-2 text-left font-bold">Cliente</th>
@@ -101,7 +102,7 @@ export function PriceListCustomersDialog({ open, onOpenChange, lists, initialLis
                 {columns.map((product) => <td key={product.id} className="whitespace-nowrap border-l px-3 py-1.5 text-right tabular-nums">{priceOf(customer.priceList?.id, product.id)}</td>)}
               </tr>)}
             </tbody>
-          </table>}
+          </Table>}
       </div>
       <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
         <span>{formatQuantityNumber(result?.total ?? 0)} clientes{matching.length > columns.length ? ` · ${formatQuantityNumber(columns.length)} de ${formatQuantityNumber(matching.length)} productos (use el filtro)` : ''}</span>

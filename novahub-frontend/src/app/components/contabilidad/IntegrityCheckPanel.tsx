@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -132,7 +133,7 @@ export function IntegrityCheckPanel() {
                       {check.details && check.details.length > 0 && (
                         <div data-table-content-sized="true" className="max-w-full rounded-lg border border-border/50 bg-background/60">
                           <HorizontalTableScroller className="w-full min-w-0 rounded-lg border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                          <table className="w-full min-w-[420px] text-xs">
+                          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[420px] text-xs">
                             <thead><tr className="text-left text-muted-foreground">{columns.map((column) => <th key={column} className="px-2 py-1.5 font-semibold">{COLUMN_LABEL[column] || column}</th>)}</tr></thead>
                             <tbody>
                               {check.details.map((row, index) => (
@@ -141,7 +142,7 @@ export function IntegrityCheckPanel() {
                                 </tr>
                               ))}
                             </tbody>
-                          </table>
+                          </Table>
                           </HorizontalTableScroller>
                         </div>
                       )}

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { Download, Gauge, Receipt, TrendingUp, Truck, Wallet } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -84,7 +85,7 @@ export function RentabilidadView() {
             <p className="rounded-xl border border-dashed p-6 text-center text-[13px] text-muted-foreground">No hay viajes con costo registrado en este rango. El costo se registra en el bloque «Costo interno del viaje» de cada factura, orden o cotización.</p>
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full min-w-[720px] text-[13px]">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[720px] text-[13px]">
                 <caption className="sr-only">Rentabilidad de flota</caption>
                 <thead className="bg-muted/30 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -118,7 +119,7 @@ export function RentabilidadView() {
                     {lineCodes.map((code) => <td key={code} className="px-3 py-2 text-right tabular-nums">{formatNumber(totals.lines[code] ?? 0, 2)}</td>)}
                   </tr>
                 </tfoot>
-              </table>
+              </Table>
             </div>
           )}
         </>

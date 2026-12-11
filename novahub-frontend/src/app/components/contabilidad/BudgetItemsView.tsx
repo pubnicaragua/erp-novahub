@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, useMemo } from 'react';
 import { CostCenterSelect } from './CostCenterSelect';
 import { useQueryClient } from '@tanstack/react-query';
@@ -182,7 +183,7 @@ export function BudgetItemsView() {
         <CardContent className="p-0">
           <div data-accounting-layout="table" className="hidden min-w-0 md:block">
           <HorizontalTableScroller className="w-full min-w-0 rounded-none border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-          <table className="w-full min-w-[900px] text-sm">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[900px] text-sm">
             <thead>
               <tr className="border-b border-border/40 bg-muted/20">
                 <th className="text-left px-4 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Código</th>
@@ -246,7 +247,7 @@ export function BudgetItemsView() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
           </HorizontalTableScroller>
           </div>
           <div data-accounting-layout="cards" className="space-y-2 p-3 md:hidden">

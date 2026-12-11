@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -162,7 +163,7 @@ function NovaFormattedMessage({ content }: { content: string }) {
       while (index < lines.length && lines[index].trim().includes('|')) { rows.push(tableCells(lines[index])); index += 1; }
       blocks.push(
         <div key={`table-${index}`} className="overflow-x-auto rounded-xl border border-border/60">
-          <table className="min-w-full text-left text-xs"><thead className="bg-muted/60"><tr>{headers.map((header, cellIndex) => <th key={cellIndex} className="px-3 py-2 font-bold">{renderNovaInline(header)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-border/50">{headers.map((_, cellIndex) => <td key={cellIndex} className="px-3 py-2 align-top">{renderNovaInline(row[cellIndex] || '')}</td>)}</tr>)}</tbody></table>
+          <Table bare responsiveCards={false} copyableCells={false} className="min-w-full text-left text-xs"><thead className="bg-muted/60"><tr>{headers.map((header, cellIndex) => <th key={cellIndex} className="px-3 py-2 font-bold">{renderNovaInline(header)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-border/50">{headers.map((_, cellIndex) => <td key={cellIndex} className="px-3 py-2 align-top">{renderNovaInline(row[cellIndex] || '')}</td>)}</tr>)}</tbody></Table>
         </div>,
       );
       continue;

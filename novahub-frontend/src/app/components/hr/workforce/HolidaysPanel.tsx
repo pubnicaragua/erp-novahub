@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -54,7 +55,7 @@ export function HolidaysPanel() {
               <div className="rounded-xl border border-border/60 bg-card p-3"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Costo extra de trabajarlos</p><p className="mt-1 text-xl font-black tabular-nums">{formatCurrencyAmount(totalExtra, data.currency)}</p><p className="text-[10px] text-muted-foreground">Un día de planilla vale {formatCurrencyAmount(data.dailyPayroll, data.currency)}</p></div>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-border/60">
-              <table className="w-full min-w-[760px] text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[760px] text-sm">
                 <thead className="bg-muted/40 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Feriado</th><th className="px-3 py-2">Respeta</th><th className="px-3 py-2">La empresa trabaja</th><th className="px-3 py-2">Pago (veces)</th><th className="px-3 py-2 text-right">Costo extra</th><th className="px-3 py-2"><span className="sr-only">Acciones</span></th></tr></thead>
                 <tbody>
                   {data.items.map((item) => (
@@ -69,7 +70,7 @@ export function HolidaysPanel() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
             {canEdit && (
               <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-border p-3">

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '../ui/badge';
@@ -107,7 +108,7 @@ export function MarcasClienteView() {
           <div className="flex h-40 items-center justify-center px-5 text-center text-sm text-muted-foreground">No hay marcas registradas para este alcance.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-sm">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-sm">
               <thead className="bg-muted/40 text-left">
                 <tr className="border-b border-border/40">
                   <th className="px-5 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Marca</th>
@@ -148,7 +149,7 @@ export function MarcasClienteView() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </CardContent>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import React, { useState, useCallback, useRef } from 'react';
 import {
   Upload, Download, FileSpreadsheet, X, CheckCircle2, AlertCircle,
@@ -452,7 +453,7 @@ export function FinanceImportModal({
                     </span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                       <thead className="bg-muted/20">
                         <tr>
                           {columns.slice(0, 6).map(col => (
@@ -475,7 +476,7 @@ export function FinanceImportModal({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                   {parsedData.length > 5 && (
                     <div className="px-3 py-2 bg-muted/10 border-t border-border/20 text-center text-xs text-muted-foreground">

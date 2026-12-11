@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarRange } from 'lucide-react';
@@ -82,7 +83,7 @@ function Panel() {
           {prices.error && <ErrorState message={errorMessage(prices.error)} onRetry={() => void prices.refetch()} />}
           {prices.data && (
             <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
-              <table className="w-full text-xs">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                 <thead className="bg-muted/50"><tr>{['Producto', 'Origen', 'Proveedor', 'Del', 'Al', 'Costo C$/gal', ''].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
                 <tbody>
                   {prices.data.map((row) => (
@@ -94,7 +95,7 @@ function Panel() {
                   ))}
                   {!prices.data.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Todavía no hay precios semanales.</td></tr>}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </div>
@@ -167,7 +168,7 @@ function CostingSection() {
       {result.error && <ErrorState message={errorMessage(result.error)} onRetry={() => void result.refetch()} />}
       {result.data && (
         <div className="mt-3 max-w-full overflow-x-auto rounded-xl border border-border/60">
-          <table className="w-full text-xs">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
             <thead className="bg-muted/50"><tr>{['Fecha', 'Tipo', 'Documento', 'Producto', 'Proveedor', 'Origen', 'BOLT', 'Fact. proveedor', 'Galones', 'Costo actual', 'Costo semanal', 'Estado'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
             <tbody>
               {rows.map((row) => (
@@ -182,7 +183,7 @@ function CostingSection() {
               ))}
               {!rows.length && <tr><td colSpan={12} className="px-3 py-6 text-center text-muted-foreground">No hay compras ni ventas de combustible con esos filtros.</td></tr>}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>

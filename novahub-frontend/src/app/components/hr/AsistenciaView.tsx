@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useRef, useState } from 'react';
 import { Clock, LogIn, LogOut, Calendar, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Upload, FileDown, Info, UserCheck, UserX, CheckCircle2, XCircle, X } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -413,7 +414,7 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
           <h3 className="font-semibold">Registros de Asistencia</h3>
         </div>
         <div className="overflow-x-auto hidden md:block">
-          <table className="w-full min-w-[900px]">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[900px]">
             <thead className="bg-muted/30">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold"><span className="inline-flex items-center gap-1">Fecha<ColumnFilterMenu label="Fecha" sort={colFilters.state.date?.sort || null} onSort={(sort) => colFilters.setSort('date', sort)} sortOptions={[{ value: 'desc', label: 'Más recientes' }, { value: 'asc', label: 'Más antiguas' }]} /></span></th>
@@ -471,7 +472,7 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
 
         {/* Mobile View */}
@@ -588,7 +589,7 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
                 </Button>
               </div>
               <div className="overflow-x-auto scrollbar-overlay" data-import-preview-horizontal-scroller="true">
-                <table className="w-full min-w-[560px] text-left">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[560px] text-left">
                   <thead>
                     <tr className="border-b border-border/40 bg-muted/40">
                       <th className="px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Columna</th>
@@ -605,7 +606,7 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
               <div className="px-4 py-2.5 border-t border-border/40 text-[11px] text-muted-foreground">
                 Valores de <span className="font-mono font-bold text-foreground">ESTADO</span>: PRESENTE · AUSENTE · TARDANZA · REMOTO · MEDIO_DIA. Se aceptan también encabezados en inglés (employeeNumber, date, checkIn, checkOut, status, hoursWorked, overtimeHours, location).

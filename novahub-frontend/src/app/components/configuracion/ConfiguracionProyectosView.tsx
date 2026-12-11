@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -642,7 +643,7 @@ export function ConfiguracionProyectosView({ canEdit = true }: { canEdit?: boole
                   </CardHeader>
                   <CardContent className="pt-4">
                     <div className="overflow-x-auto rounded-lg border border-border/40">
-                      <table className="w-full text-left text-xs">
+                      <Table bare responsiveCards={false} copyableCells={false} className="w-full text-left text-xs">
                         <thead className="bg-muted/40 font-bold uppercase text-[10px] tracking-wider text-muted-foreground border-b border-border/40">
                           <tr>
                             <th className="p-3">Categoría</th>
@@ -704,7 +705,7 @@ export function ConfiguracionProyectosView({ canEdit = true }: { canEdit?: boole
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </Table>
                     </div>
                   </CardContent>
                 </Card>

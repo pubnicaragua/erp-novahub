@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import React from 'react';
 import { EMPLOYEE_STATUS_SUFFIX, sortEmployees } from './employeeOrder';
 import { useState } from 'react';
@@ -1085,7 +1086,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
       {/* Payroll Table */}
       <div data-tour="hr-payroll-data" className={`${viewMode === 'table' ? '' : 'hidden'} flex min-w-0 max-w-full flex-col overflow-hidden rounded-lg border`}>
         <div className="overflow-x-auto hidden md:block">
-          <table className="w-full min-w-[1100px]">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1100px]">
             <thead className="bg-muted/50">
               <tr>
                 {canPerform('HR_PAYROLL', 'delete') && <th className="w-12 px-3 py-3 text-center"><Checkbox checked={allEligiblePayrollsSelected ? true : someEligiblePayrollsSelected ? 'indeterminate' : false} disabled={eligiblePayrollIds.length === 0 || deleteLoading} aria-label="Seleccionar todas las nóminas elegibles" onCheckedChange={toggleAllEligiblePayrolls} /></th>}
@@ -1259,7 +1260,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
 
         {/* Mobile View */}
@@ -1781,7 +1782,7 @@ export function NominasView({ payrolls, employees, onRefresh, scopeControl }: an
             </> : <div className="space-y-2">
               <div className="flex flex-wrap justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><span>{previewPayrollRows.length} cálculos listos · {previewPayrollFailures.length} con errores</span><span className="font-bold">Neto total {formatExplicitAmount(previewPayrollRows.reduce((sum, payroll) => sum + convertCurrentAmount(Number(payroll.netPay || 0), payroll.currency || baseCurrency), 0), displayCurrency)}</span></div>
               <div className="max-h-[45vh] overflow-auto rounded-xl border border-border/60">
-                <table className="w-full min-w-[650px] text-left text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-2">Empleado</th><th className="p-2">Frecuencia · período</th><th className="p-2 text-right">Bruto</th><th className="p-2 text-right">Neto</th><th className="p-2 text-right">Aportes</th></tr></thead><tbody className="divide-y divide-border/50">{previewPayrollRows.map((row) => { const employee=employees.find((item: any)=>item.id===row.employeeId); return <tr key={`${row.employeeId}-${row.periodStart}`}><td className="p-2 font-medium">{employee ? `${employee.firstName} ${employee.lastName}` : 'Empleado'}</td><td className="p-2">{payrollFrequencyLabel(row.frequency)} · {formatDateEs(row.periodStart)}–{formatDateEs(row.periodEnd)}</td><td className="p-2 text-right">{formatExplicitAmount(Number(row.grossPay || 0), row.currency || baseCurrency)}</td><td className="p-2 text-right font-bold">{formatExplicitAmount(Number(row.netPay || 0), row.currency || baseCurrency)}</td><td className="p-2 text-right">{formatExplicitAmount(Number(row.inssPatronal || 0) + Number(row.inatec || 0), row.currency || baseCurrency)}</td></tr>; })}</tbody></table>
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[650px] text-left text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-2">Empleado</th><th className="p-2">Frecuencia · período</th><th className="p-2 text-right">Bruto</th><th className="p-2 text-right">Neto</th><th className="p-2 text-right">Aportes</th></tr></thead><tbody className="divide-y divide-border/50">{previewPayrollRows.map((row) => { const employee=employees.find((item: any)=>item.id===row.employeeId); return <tr key={`${row.employeeId}-${row.periodStart}`}><td className="p-2 font-medium">{employee ? `${employee.firstName} ${employee.lastName}` : 'Empleado'}</td><td className="p-2">{payrollFrequencyLabel(row.frequency)} · {formatDateEs(row.periodStart)}–{formatDateEs(row.periodEnd)}</td><td className="p-2 text-right">{formatExplicitAmount(Number(row.grossPay || 0), row.currency || baseCurrency)}</td><td className="p-2 text-right font-bold">{formatExplicitAmount(Number(row.netPay || 0), row.currency || baseCurrency)}</td><td className="p-2 text-right">{formatExplicitAmount(Number(row.inssPatronal || 0) + Number(row.inatec || 0), row.currency || baseCurrency)}</td></tr>; })}</tbody></Table>
               </div>
               {previewPayrollFailures.length > 0 && <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-destructive/30 p-3 text-xs text-destructive">{previewPayrollFailures.map((failure: any, index: number) => { const employee = processCandidates.find((item) => item.id === failure.employeeId); return <p key={`${failure.employeeId}-${failure.periodStart}-${index}`}>{employee ? `${employee.firstName} ${employee.lastName}` : 'Empleado'} · {formatDateEs(failure.periodStart)}: {failure.message}</p>; })}</div>}
             </div>}

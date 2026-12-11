@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatDateOnly } from '../../utils/dateFormat';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -249,7 +250,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
           </div>
           {data.invoices?.length > 0 && (
             <div className="border border-border/50 rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
                 <thead><tr className="bg-muted/30 border-b border-border/40">
                   <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Número</th>
                   <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha</th>
@@ -277,7 +278,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
                     </td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </Table>
             </div>
           )}
         </CardContent>
@@ -289,7 +290,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
           <CardHeader className="pb-3"><CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2"><Banknote className="size-4 text-emerald-500" /> Historial de Pagos ({data.payments.length})</CardTitle></CardHeader>
           <CardContent>
             <div className="border border-border/50 rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
                 <thead><tr className="bg-muted/30 border-b border-border/40">
                   <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Fecha</th>
                   <th className="text-right p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Monto</th>
@@ -306,7 +307,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
                     <td className="p-3 text-muted-foreground text-xs max-w-[200px] truncate">{p.notes || '—'}</td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </Table>
             </div>
           </CardContent>
         </Card>
@@ -433,7 +434,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
           <CardHeader className="pb-3"><CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2"><Inbox className="size-4" /> Solicitudes de Módulos ({data.subscriptionRequests.length})</CardTitle></CardHeader>
           <CardContent>
             <div className="border border-border/50 rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
                 <thead><tr className="bg-muted/30 border-b border-border/40">
                   <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Módulo</th>
                   <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Notas</th>
@@ -452,7 +453,7 @@ export function ClientDetailPanel({ data, onBack, onRefresh }: Props) {
                     </td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </Table>
             </div>
           </CardContent>
         </Card>

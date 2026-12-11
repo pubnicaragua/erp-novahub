@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, TrendingDown } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
@@ -98,7 +99,7 @@ export function CashOutlookCard() {
 
       {rows.length > 0 && (
         <div className="executive-outlook-table">
-          <table>
+          <Table bare responsiveCards={false} copyableCells={false}>
             <thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Saldo proyectado</th></tr></thead>
             <tbody>{rows.map((event, index) => (
               <tr key={`${event.date}-${index}`}>
@@ -108,7 +109,7 @@ export function CashOutlookCard() {
                 <td className={event.balanceAfter < 0 ? 'is-negative' : undefined}>{money(event.balanceAfter)}</td>
               </tr>
             ))}</tbody>
-          </table>
+          </Table>
         </div>
       )}
       <div className="executive-panel-footer"><span>La nómina por procesar es una estimación (salario por pago, bonos e INSS laboral); el IR y otras retenciones se ajustan al procesarla.</span></div>

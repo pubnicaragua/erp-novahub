@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { Download } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { api } from '../../../services/api';
@@ -47,13 +48,13 @@ export function DinicoIncomeStatement({ dateFrom, dateTo, income, expenses, canE
     </div>
     {query.isError ? <p className="mt-2 text-destructive">No se pudieron consultar las cifras del período.</p> : <details className="mt-2">
       <summary className="cursor-pointer font-medium">Ver en pantalla · Utilidad antes de impuestos: {amount(totals[70])}</summary>
-      <table className="mt-2 w-full">
+      <Table bare responsiveCards={false} copyableCells={false} className="mt-2 w-full">
         <tbody>{STATEMENT_ROWS.map((row) => <tr key={row.row} className={row.kind === 'detail' ? '' : 'font-bold'}>
           <td className={row.kind === 'detail' ? 'py-0.5 pl-4' : 'py-0.5'}>{row.label}</td>
           <td className="text-right tabular-nums">{row.kind === 'detail' ? amount(Number(values[row.row]) || 0) : ''}</td>
           <td className="text-right tabular-nums">{row.kind !== 'detail' && totals[row.row] !== undefined ? amount(totals[row.row]) : ''}</td>
         </tr>)}</tbody>
-      </table>
+      </Table>
     </details>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import React from 'react';
 import { useRef, useState } from 'react';
 import { sortEmployees } from './employeeOrder';
@@ -1252,7 +1253,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
       {/* Table View - Desktop Only */}
       <div data-tour="empleados-table" className={`border rounded-lg overflow-hidden ${viewMode === 'table' ? 'hidden md:block' : 'hidden'}`}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px]">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1000px]">
               <thead className="bg-muted/50">
                 <tr>
                   {isColumnVisible('number') && <th className="px-4 py-3 text-left text-xs font-semibold">Número</th>}
@@ -1317,7 +1318,7 @@ export function EmpleadosView({ employees, departments, positions, onRefresh, is
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
       

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { Download, Printer, Settings2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -100,18 +101,18 @@ function ReferralCommissionsPanel() {
             ))}
           </dl>
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
-            <table className="w-max min-w-full text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-full text-xs">
               <thead className="bg-muted/50"><tr>{['Quien recibe', 'Cantidad', 'Comisión', 'Retención', 'Neto a pagar'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>
                 {summary.map((item) => <tr key={item.referrer} className="border-t border-border/40"><td className="px-3 py-2 font-semibold">{item.referrer}</td><td className="px-3 py-2 tabular-nums">{quantity(item.quantity)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(item.commission)}</td><td className="px-3 py-2 tabular-nums">{commissionMoney(item.retention)}</td><td className="px-3 py-2 font-bold tabular-nums">{commissionMoney(item.net)}</td></tr>)}
                 {!summary.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted-foreground">Sin comisiones en esas fechas.</td></tr>}
               </tbody>
-            </table>
+            </Table>
           </div>
           <details className="rounded-xl border border-border/60" open={Boolean(referrer)}>
             <summary className="cursor-pointer px-3 py-2 text-xs font-bold">Detalle por factura ({rows.length})</summary>
             <div className="max-w-full overflow-x-auto">
-              <table className="w-max min-w-full text-xs">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-full text-xs">
                 <thead className="bg-muted/50"><tr>{['Quien recibe', 'Cliente', 'Producto', 'Fecha', 'Factura', 'Cantidad', 'Tarifa', 'Comisión', '% Ret', 'Retención', 'Neto'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
                 <tbody>
                   {rows.map((row: ReferralRow, index) => (
@@ -121,7 +122,7 @@ function ReferralCommissionsPanel() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </details>
         </>
@@ -170,7 +171,7 @@ function RulesDialog({ onClose }: { onClose: () => void }) {
         <div><Button type="button" onClick={() => void add()} disabled={saving || !draft.referrerName.trim() || !draft.customerId || !draft.productKey.trim() || draft.ratePerUnit === ''}>Agregar tarifa</Button></div>
         {rules.isLoading ? <Skeleton className="h-24 w-full" /> : (
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
-            <table className="w-full text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
               <thead className="bg-muted/50"><tr>{['Quien recibe', 'Cliente', 'Producto', 'Tarifa', '% Ret', 'Estado'].map((label) => <th key={label} className="px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>
                 {(rules.data || []).map((rule) => (
@@ -181,7 +182,7 @@ function RulesDialog({ onClose }: { onClose: () => void }) {
                 ))}
                 {!(rules.data || []).length && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Todavía no hay tarifas.</td></tr>}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </DialogContent>

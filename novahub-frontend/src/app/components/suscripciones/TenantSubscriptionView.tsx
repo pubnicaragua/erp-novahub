@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
@@ -1030,7 +1031,7 @@ export function TenantSubscriptionView({ tenant, activeSubModule, onSubModuleCha
           
           <div className="py-4">
             <div className="max-h-[60vh] overflow-auto rounded-xl border border-border">
-              <table className="w-full text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
                 <thead className="bg-muted/50 border-b border-border sticky top-0">
                   <tr>
                     <th className="text-left p-3 font-black uppercase text-[10px] tracking-widest">Módulo</th>
@@ -1099,7 +1100,7 @@ export function TenantSubscriptionView({ tenant, activeSubModule, onSubModuleCha
                     });
                   })()}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </div>
 

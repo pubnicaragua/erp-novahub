@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/app/services/toast';
@@ -33,7 +34,7 @@ function ScopePanel({ data }: { data: AuditPlanningData }) {
 }
 
 function AreasPanel({ data }: { data: AuditPlanningData }) {
-  return <Panel><Heading title="Matriz de áreas significativas (resumen)" action="Ver matriz completa" /><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-[10px]"><thead className="bg-[#f7faf8] text-[9px] uppercase tracking-[0.08em] text-[#98a69f]"><tr><th className="px-2 py-2">Área contable</th><th className="py-2">Saldo 2025</th><th className="py-2">% del total</th><th className="py-2">Riesgo</th><th className="py-2">Significativa</th></tr></thead><tbody className="divide-y divide-[#eff3f0]">{data.areas.map(item => <tr key={item.area}><td className="px-2 py-2.5 font-semibold text-[#5c7267]">{item.area}</td><td className="py-2.5 text-[#778980]">{item.balance}</td><td className="py-2.5 text-[#778980]">{item.percent}</td><td className="py-2.5"><RiskPill risk={item.risk} /></td><td className="py-2.5"><span className={cn('inline-flex h-5 w-9 items-center rounded-full p-0.5', item.significant ? 'justify-end bg-[#168351]' : 'justify-start bg-[#dce5df]')}><span className="size-4 rounded-full bg-white shadow-sm" /></span></td></tr>)}</tbody></table></div></Panel>;
+  return <Panel><Heading title="Matriz de áreas significativas (resumen)" action="Ver matriz completa" /><div className="overflow-x-auto"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[600px] text-left text-[10px]"><thead className="bg-[#f7faf8] text-[9px] uppercase tracking-[0.08em] text-[#98a69f]"><tr><th className="px-2 py-2">Área contable</th><th className="py-2">Saldo 2025</th><th className="py-2">% del total</th><th className="py-2">Riesgo</th><th className="py-2">Significativa</th></tr></thead><tbody className="divide-y divide-[#eff3f0]">{data.areas.map(item => <tr key={item.area}><td className="px-2 py-2.5 font-semibold text-[#5c7267]">{item.area}</td><td className="py-2.5 text-[#778980]">{item.balance}</td><td className="py-2.5 text-[#778980]">{item.percent}</td><td className="py-2.5"><RiskPill risk={item.risk} /></td><td className="py-2.5"><span className={cn('inline-flex h-5 w-9 items-center rounded-full p-0.5', item.significant ? 'justify-end bg-[#168351]' : 'justify-start bg-[#dce5df]')}><span className="size-4 rounded-full bg-white shadow-sm" /></span></td></tr>)}</tbody></Table></div></Panel>;
 }
 
 function TimelinePanel({ data }: { data: AuditPlanningData }) {

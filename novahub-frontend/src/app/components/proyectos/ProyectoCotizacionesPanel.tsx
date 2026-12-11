@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import {
   AlertCircle,
@@ -782,7 +783,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
 
           <Card className="border-border/60 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-border/60 bg-muted/20 text-muted-foreground text-[11px] uppercase tracking-wider">
                     <th className="p-3 pl-4">Material</th>
@@ -859,7 +860,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </Card>
         </TabsContent>
@@ -976,7 +977,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
 
               <div className="space-y-3">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-border/50 text-muted-foreground uppercase text-[10px]">
                         <th className="p-2">Material</th>
@@ -1026,7 +1027,7 @@ export function ProyectoCotizacionesPanel({ projectId, project: _project }: Proy
                         );
                       })}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
 
                 <div className="flex justify-between items-center pt-2 border-t border-border/50 text-xs">

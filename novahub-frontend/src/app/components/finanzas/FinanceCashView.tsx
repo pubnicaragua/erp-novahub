@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useQuery } from '@tanstack/react-query'
 import { Wallet } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
@@ -185,7 +186,7 @@ export function FinanceCashView() {
           ) : (
             <div className="space-y-3">
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-xs">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                 <thead><tr className="border-b border-border text-muted-foreground">
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Cuenta</th>
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Tipo</th>
@@ -202,7 +203,7 @@ export function FinanceCashView() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
             <div className="space-y-2 md:hidden">
               {bankAccounts.map((acc: any) => (

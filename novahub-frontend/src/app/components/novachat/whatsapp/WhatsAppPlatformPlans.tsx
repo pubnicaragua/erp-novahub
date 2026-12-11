@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, Search } from 'lucide-react';
@@ -59,7 +60,7 @@ export function WhatsAppPlatformPlans() {
         {data.isError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">No se pudieron cargar las empresas.</p>}
         {data.data && (
           <div className="overflow-x-auto rounded-2xl border border-border/50 bg-card">
-            <table className="w-full min-w-[640px] text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-xs">
               <thead><tr className="border-b border-border/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-3">Empresa</th><th className="px-3 py-3">Plan</th><th className="px-4 py-3 text-right">Números en uso</th><th className="px-4 py-3 text-center">Ve Chatwoot</th></tr></thead>
               <tbody>
                 {data.data.tenants.map((row) => {
@@ -87,7 +88,7 @@ export function WhatsAppPlatformPlans() {
                 })}
                 {data.data.tenants.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">No se encontraron empresas.</td></tr>}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </div>

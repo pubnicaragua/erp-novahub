@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, useMemo, forwardRef, useImperativeHandle } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
@@ -1155,7 +1156,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   <div className="h-[200px] flex items-center justify-center text-[10px] text-muted-foreground uppercase font-black tracking-widest">Sin ajustes registrados en el período</div>
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[640px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px]">
                       <thead className="bg-muted/40">
                         <tr>
                           <th className={TH}>Número</th>
@@ -1185,7 +1186,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           );
                         })}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1195,7 +1196,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   <div className="h-[200px] flex items-center justify-center text-[10px] text-muted-foreground uppercase font-black tracking-widest">Sin transferencias en el período</div>
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[640px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px]">
                       <thead className="bg-muted/40">
                         <tr>
                           <th className={TH}>Número</th>
@@ -1222,7 +1223,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1320,7 +1321,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
               <TabsContent value="mayor-valor" className="mt-0">
                 {topValued.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-emerald-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1348,14 +1349,14 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
               <TabsContent value="antiguedad" className="mt-0">
                 {topAging.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-orange-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1383,14 +1384,14 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
               <TabsContent value="sin-movimiento" className="mt-0">
                 {topNeverMoved.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-slate-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1414,14 +1415,14 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
               <TabsContent value="sobrestock" className="mt-0">
                 {topOverstock.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-purple-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1448,7 +1449,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           );
                         })}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1475,7 +1476,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
               <TabsContent value="mayor-rotacion" className="mt-0">
                 {topRotated.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-blue-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1501,7 +1502,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1509,7 +1510,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
               <TabsContent value="menor-rotacion" className="mt-0">
                 {leastRotated.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-orange-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1535,7 +1536,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1543,7 +1544,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
               <TabsContent value="menor-cobertura" className="mt-0">
                 {leastCoverage.length === 0 ? <EmptyTable /> : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-rose-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1570,7 +1571,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           );
                         })}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1582,7 +1583,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-border/40">
-                    <table className="w-full min-w-[680px]">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px]">
                       <thead className="bg-amber-500/5">
                         <tr>
                           <th className={TH}>Producto</th>
@@ -1614,7 +1615,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 )}
               </TabsContent>
@@ -1649,7 +1650,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
             <div className="h-40 flex items-center justify-center text-[10px] text-muted-foreground uppercase font-black tracking-widest">Nada que reportar aquí</div>
           ) : activeRisk ? (
             <div className="overflow-y-auto overflow-x-auto rounded-xl border border-border/40">
-              <table className="w-full min-w-[640px]">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px]">
                 <thead className="bg-rose-500/5 sticky top-0">
                   <tr>
                     <th className={TH}>Producto</th>
@@ -1676,7 +1677,7 @@ export const InventoryReportTab = forwardRef<ReportExportRef, ReportProps>(({ da
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           ) : null}
         </DialogContent>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatQuantityNumber } from '../../utils/currency';
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
@@ -79,7 +80,7 @@ function OrderEntryPanel() {
             ))}
           </dl>
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
-            <table className="w-max min-w-full text-xs">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-full text-xs">
               <thead className="bg-muted/50"><tr>{['Día que se ingresó', 'Usuario', 'Tipo', 'Ingresadas', 'De días anteriores', 'Días a los que corresponden'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>
                 {rows.map((row) => (
@@ -94,12 +95,12 @@ function OrderEntryPanel() {
                 ))}
                 {!rows.length && <tr><td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">No se ingresaron órdenes en esas fechas.</td></tr>}
               </tbody>
-            </table>
+            </Table>
           </div>
           <details className="rounded-xl border border-border/60">
             <summary className="cursor-pointer px-3 py-2 text-xs font-bold">Detalle por orden ({detail.length})</summary>
             <div className="max-w-full overflow-x-auto">
-              <table className="w-max min-w-full text-xs">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-full text-xs">
                 <thead className="bg-muted/50"><tr>{['Día que se ingresó', 'Usuario', 'Tipo', 'Orden', 'Fecha de la orden', 'Estado'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
                 <tbody>
                   {detail.map((row) => (
@@ -109,7 +110,7 @@ function OrderEntryPanel() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </details>
         </>

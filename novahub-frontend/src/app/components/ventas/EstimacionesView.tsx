@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
@@ -1535,7 +1536,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
             {/* Lista / Vista previa de la tabla de campos adicionales */}
             {getEstimateCustomFields(localDocRef.current || localDoc).length > 0 && (
               <div className="overflow-hidden rounded-xl border border-border/60 bg-background">
-                <table className="w-full text-xs">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                   <thead className="bg-muted/40 text-[10px] font-black uppercase tracking-wider text-muted-foreground border-b border-border/40">
                     <tr>
                       <th className="py-2 px-3 text-left w-1/3">Campo / Título</th>
@@ -1567,7 +1568,7 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             )}
           </CardContent>

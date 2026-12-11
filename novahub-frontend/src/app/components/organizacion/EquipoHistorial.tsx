@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatQuantityNumber } from '../../utils/currency';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, Star } from 'lucide-react';
@@ -63,7 +64,7 @@ export function EquipoHistorial({ members, initialUser }: { members: TeamMember[
         : (query.data?.data.length ?? 0) === 0 ? <EmptyState title="Sin tareas" description="No hay tareas con esos filtros." />
         : (
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[1080px] text-[13px]">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[1080px] text-[13px]">
               <thead className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr><th scope="col" className="px-3 py-2">Tarea</th><th scope="col" className="px-3 py-2">Responsable</th><th scope="col" className="px-3 py-2">Límite</th><th scope="col" className="px-3 py-2">Estado</th><th scope="col" className="px-3 py-2">Entrega</th><th scope="col" className="px-3 py-2">Calificación</th><th scope="col" className="px-3 py-2">Lista</th><th scope="col" className="px-3 py-2 text-right">Estimado / real</th></tr>
               </thead>
@@ -102,7 +103,7 @@ export function EquipoHistorial({ members, initialUser }: { members: TeamMember[
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
 

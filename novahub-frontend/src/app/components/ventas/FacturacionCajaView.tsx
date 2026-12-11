@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   Calculator, Plus, Trash2, Loader2, Receipt, Search,
@@ -2710,7 +2711,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                     </div>
 
                     {/* Vista tabla para pantallas medianas y grandes */}
-                    <table data-responsive-cards="false" className="hidden sm:table w-full min-w-[520px] table-fixed text-xs">
+                    <Table bare responsiveCards={false} copyableCells={false} data-responsive-cards="false" className="hidden sm:table w-full min-w-[520px] table-fixed text-xs">
                       <colgroup>
                         <col className="w-[18%]" />
                         <col className="w-[38%]" />
@@ -2797,7 +2798,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                           <tr><td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">No hay productos ni servicios disponibles</td></tr>
                         )}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                 ) : (
                   <div className="max-h-[42rem] overflow-y-auto pr-1">

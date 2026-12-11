@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { FileText, Plus, Check, X, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, Umbrella, Search, CalendarRange, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -510,7 +511,7 @@ export function AusenciasView({ leaveRequests, employees, onRefresh }: any) {
       {/* Leave Requests Table */}
       <div className={cn('border rounded-lg overflow-hidden flex flex-col', showNewForm && 'hidden')} data-tour="hr-leaves-data">
         <div className="overflow-x-auto hidden md:block">
-          <table className="w-full min-w-[900px]">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[900px]">
             <thead className="bg-muted/50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold"><span className="inline-flex items-center gap-1">Empleado<ColumnFilterMenu label="Empleado" options={employeeOptions} selected={colFilters.state.employee?.values || []} onSelect={(values) => colFilters.setValues('employee', values)} sort={colFilters.state.employee?.sort || null} onSort={(sort) => colFilters.setSort('employee', sort)} /></span></th>
@@ -608,7 +609,7 @@ export function AusenciasView({ leaveRequests, employees, onRefresh }: any) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
 
         {/* Mobile View */}

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Loader2, Printer } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -41,7 +42,7 @@ export function CustomerStatementTab({ customerId, customerName, customerDoc }: 
       {groups.map(([currency, list]) => (
         <div key={currency} className="mb-5 overflow-x-auto">
           <p className="mb-1 text-sm font-black">{currencyName(currency)}</p>
-          <table className="w-full min-w-[720px] border-collapse text-xs">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[720px] border-collapse text-xs">
             <thead>
               <tr className="border-b border-foreground/70 text-left font-black">
                 <th className="px-2 py-1.5">Fecha</th><th className="px-2 py-1.5">Factura</th><th className="px-2 py-1.5">Pedido</th><th className="px-2 py-1.5">Plazo</th><th className="px-2 py-1.5">Vencimiento</th>
@@ -63,7 +64,7 @@ export function CustomerStatementTab({ customerId, customerName, customerDoc }: 
                 <td className="px-2 py-1.5 text-right">{money(sum(list, 'total'), currency)}</td><td className="px-2 py-1.5 text-right">{money(sum(list, 'paid'), currency)}</td><td className="px-2 py-1.5 text-right">{money(sum(list, 'balance'), currency)}</td><td />
               </tr>
             </tfoot>
-          </table>
+          </Table>
         </div>
       ))}
     </Card>

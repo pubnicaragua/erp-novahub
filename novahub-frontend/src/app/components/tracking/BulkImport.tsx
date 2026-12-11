@@ -1,4 +1,5 @@
-﻿import { useRef, useState } from 'react';
+﻿import { Table } from "@/app/components/ui/table";
+import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Download, FileSpreadsheet, Loader2, Upload, X } from 'lucide-react';
 import { toast } from '@/app/services/toast';
@@ -183,7 +184,7 @@ export function BulkImport({ defaults, onImported }: BulkImportProps) {
 
       {preview && preview.length > 0 && (
         <div className="max-h-80 overflow-auto rounded-xl border border-border/50">
-          <table className="w-full text-xs">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
             <thead className="sticky top-0 bg-muted/60">
               <tr>
                 <th className="px-3 py-2 text-left font-black uppercase tracking-widest">Fila</th>
@@ -204,7 +205,7 @@ export function BulkImport({ defaults, onImported }: BulkImportProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </div>

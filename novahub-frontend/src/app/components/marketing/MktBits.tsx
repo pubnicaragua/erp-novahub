@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Search } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -84,7 +85,7 @@ export function ResourceTable<T extends { id: string }>({
         <EmptyState title={emptyTitle} description={emptyDescription} />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[640px] text-[13px]">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-[13px]">
             <thead className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
               <tr>{columns.map((c) => <th key={c.key} scope="col" className={cn('px-3 py-2 font-semibold', c.className)}>{c.header}</th>)}</tr>
             </thead>
@@ -97,7 +98,7 @@ export function ResourceTable<T extends { id: string }>({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
 

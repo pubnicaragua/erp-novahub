@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatQuantityNumber } from '../../utils/currency';
 import { useState } from 'react';
 import { Skeleton } from '../ui/skeleton';
@@ -37,7 +38,7 @@ export function CumplimientoTab() {
               <Kpi label="Por calificar" value={String(overall.awaitingRating)} tone={overall.awaitingRating ? 'text-amber-700' : undefined} hint="No entran al cumplimiento todavía" />
             </div>
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full min-w-[640px] text-left text-[12px]">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-left text-[12px]">
                 <thead className="border-b border-border text-muted-foreground">
                   <tr>{['Persona', 'Cumplimiento', 'Calificación', 'Respondidas', 'Sin respuesta', 'Tarde', 'Por calificar'].map((h) => <th key={h} scope="col" className="px-3 py-2 font-semibold">{h}</th>)}</tr>
                 </thead>
@@ -54,7 +55,7 @@ export function CumplimientoTab() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </>
         )}

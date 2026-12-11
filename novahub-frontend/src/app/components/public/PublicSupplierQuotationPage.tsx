@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useState, useMemo } from 'react';
 import {
   AlertCircle,
@@ -364,7 +365,7 @@ export function PublicSupplierQuotationPage() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-border/60 bg-muted/30 text-muted-foreground uppercase tracking-wider text-[11px]">
                       <th className="p-3 pl-5">#</th>
@@ -432,7 +433,7 @@ export function PublicSupplierQuotationPage() {
                       );
                     })}
                   </tbody>
-                </table>
+                </Table>
               </div>
             </CardContent>
           </Card>

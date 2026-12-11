@@ -29,6 +29,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { ViewLayoutSelect } from './ViewLayoutSelect';
 import { useUserViewPreferences } from '../../hooks/useUserViewPreferences';
 import { formatQuantityNumber } from '../../utils/currency';
+import { applyColumnOrder } from '../../utils/table-column-order';
 
 const EMPTY_SELECT_VALUE = '__erp_empty_select_value__';
 const toRadixSelectValue = (value: unknown) => value === '' || value === null || value === undefined ? EMPTY_SELECT_VALUE : String(value);
@@ -126,6 +127,8 @@ interface EditableDataTableProps<T> {
   canDeleteRow?: (row: T) => boolean;
   /** Stable id for this record list's cross-device presentation preferences. */
   preferenceKey?: string;
+  /** Initial order applied only before the user saves a custom order. */
+  defaultColumnOrder?: string[];
   /** Add a list/cards selector inside the table when no outer selector exists. */
   showViewLayoutControl?: boolean;
   /** Set false when the parent already renders a column selector. */
@@ -169,6 +172,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   canEditRow,
   canDeleteRow,
   preferenceKey,
+  defaultColumnOrder,
   showViewLayoutControl = false,
   showColumnVisibility = true,
   applySavedColumnVisibility = showColumnVisibility,
@@ -177,11 +181,16 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const [internalLayoutMode, setInternalLayoutMode] = useState<'table' | 'cards'>('table');
   const primaryColumnKey = columns.length ? String(columns[0].key) : '';
   const savedColumnKeys = savedView.preferences.visibleColumnKeys;
-  const displayColumns = applySavedColumnVisibility && savedColumnKeys
+  const visibleColumns = applySavedColumnVisibility && savedColumnKeys
     ? columns.filter((column) => savedColumnKeys.includes(String(column.key)))
     : showColumnVisibility && savedColumnKeys
       ? columns.filter((column) => String(column.key) === primaryColumnKey || savedColumnKeys.includes(String(column.key)))
     : columns;
+  const displayColumns = applyColumnOrder(
+    visibleColumns,
+    (column) => String(column.key),
+    preferenceKey ? savedView.preferences.columnOrders?.[preferenceKey] ?? defaultColumnOrder : defaultColumnOrder,
+  );
   const isBulkCancel = bulkAction === 'cancel';
   const isBulkReject = bulkAction === 'reject';
   const defaultBulkActionLabel = isBulkCancel ? 'Cancelar' : isBulkReject ? 'Rechazar' : 'Eliminar';
@@ -850,6 +859,8 @@ export function EditableDataTable<T extends { [key: string]: any }>({
           )}
         >
         <ViewportManagedTable
+          columnOrderPreferenceKey={preferenceKey}
+          defaultColumnOrder={defaultColumnOrder}
           responsiveCards={!isSalesTable}
           containerClassName={
             verticalScroll

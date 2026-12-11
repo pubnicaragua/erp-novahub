@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
@@ -96,7 +97,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ data, tickets, loading, 
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
             <thead className="bg-muted/20">
               <tr>
                 <th className="text-left p-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Agente</th>
@@ -152,7 +153,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ data, tickets, loading, 
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       </Card>
     </div>

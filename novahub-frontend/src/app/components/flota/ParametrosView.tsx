@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Check, Loader2, Plus, Trash2, Wand2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -136,7 +137,7 @@ function CostFields() {
       <p className="mb-3 text-[12px] text-muted-foreground">Costos que la empresa quiere ver predefinidos en cada viaje (viático, comisión, depreciación…). El cliente final nunca los ve, salvo que marques «Visible al cliente».</p>
       {query.isError && <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />}
       <div className="min-w-0 overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[680px] text-left text-[13px]">
+        <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[680px] text-left text-[13px]">
           <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <tr><th className="px-3 py-2">Código</th><th className="px-3 py-2">Nombre</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Fórmula</th><th className="px-3 py-2">Visible al cliente</th><th className="px-3 py-2">Activo</th><th className="px-3 py-2" /></tr>
           </thead>
@@ -154,7 +155,7 @@ function CostFields() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {canCreate && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

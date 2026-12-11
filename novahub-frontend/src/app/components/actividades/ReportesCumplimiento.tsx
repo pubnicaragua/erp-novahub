@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { Fragment, useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Download, Info, ListTodo, Target, Users, XCircle } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -232,7 +233,7 @@ export function ReportesCumplimiento({ users, startWithMine = false }: { users: 
           <Card className="min-w-0 overflow-hidden rounded-2xl border-border/60">
             {/* Sin esta marca, una regla global le fija un alto y corta el detalle que se despliega. */}
             <div className="overflow-x-auto" data-table-content-sized="true">
-              <table className="w-full min-w-[920px] text-left text-[13px]" data-testid="activities-compliance-table">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[920px] text-left text-[13px]" data-testid="activities-compliance-table">
                 <thead className="bg-muted/30 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                   <tr>{['Persona', 'Cumplimiento', 'En tiempo y forma', 'Cuentan', 'Con devoluciones', 'Tarde', 'Sin entregar', 'Arrastradas', 'Sin fecha'].map((header) => <th key={header} scope="col" className="px-3 py-2.5">{header}</th>)}</tr>
                 </thead>
@@ -262,7 +263,7 @@ export function ReportesCumplimiento({ users, startWithMine = false }: { users: 
                     </Fragment>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </Card>
         )}

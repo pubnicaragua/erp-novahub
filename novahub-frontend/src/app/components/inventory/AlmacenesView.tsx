@@ -663,7 +663,7 @@ export function AlmacenesView({ warehouses, onRefresh, accountingConnectionEnabl
             <div className="flex items-center justify-center py-10"><Loader2 className="size-6 animate-spin text-primary" /></div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full text-sm">
+              <Table bare responsiveCards={false} copyableCells={false} className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/20">
                     <th className="px-4 py-3 text-left font-semibold">Código</th>
@@ -712,7 +712,7 @@ export function AlmacenesView({ warehouses, onRefresh, accountingConnectionEnabl
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </div>

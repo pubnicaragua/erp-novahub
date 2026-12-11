@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTenantQuery } from '../../../hooks/useTenantQuery';
@@ -58,7 +59,7 @@ export function WhatsAppTeam() {
             <section>
               <p className="mb-2 text-xs font-black uppercase tracking-widest text-muted-foreground">Por número</p>
               <div className="overflow-x-auto rounded-2xl border border-border/50 bg-card">
-                <table className="w-full min-w-[640px] text-xs">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[640px] text-xs">
                   <thead><tr className="border-b border-border/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-3">Número</th><th className="px-3 py-3 text-right">Nuevas</th><th className="px-3 py-3 text-right">Mensajes recibidos</th><th className="px-3 py-3 text-right">Mensajes enviados</th><th className="px-3 py-3 text-right">Sin responder</th><th className="px-3 py-3 text-right">Sin asignar</th><th className="px-4 py-3 text-right">1.ª respuesta</th></tr></thead>
                   <tbody>
                     {data.lines.map((l) => (
@@ -74,14 +75,14 @@ export function WhatsAppTeam() {
                     ))}
                     {data.lines.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">Aún no hay números conectados.</td></tr>}
                   </tbody>
-                </table>
+                </Table>
               </div>
             </section>
 
             <section>
               <p className="mb-2 text-xs font-black uppercase tracking-widest text-muted-foreground">Por vendedor</p>
               <div className="overflow-x-auto rounded-2xl border border-border/50 bg-card">
-                <table className="w-full min-w-[480px] text-xs">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[480px] text-xs">
                   <thead><tr className="border-b border-border/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-3">Vendedor</th><th className="px-3 py-3 text-right">Conversaciones</th><th className="px-3 py-3 text-right">Sin responder</th><th className="px-4 py-3 text-right">1.ª respuesta</th></tr></thead>
                   <tbody>
                     {data.agents.map((a) => (
@@ -94,7 +95,7 @@ export function WhatsAppTeam() {
                     ))}
                     {data.agents.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">Todavía no hay conversaciones asignadas en este período.</td></tr>}
                   </tbody>
-                </table>
+                </Table>
               </div>
             </section>
             <p className="text-[11px] text-muted-foreground">Los tiempos de respuesta cuentan desde el primer mensaje del cliente hasta la primera respuesta, ya sea enviada desde NovaHub o desde el teléfono del vendedor.</p>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatQuantityNumber } from '../../utils/currency';
 import React, { useState, useCallback, useRef } from 'react';
 import {
@@ -960,7 +961,7 @@ export function ImportDataModal({
                     </span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                       <thead className="bg-muted/20">
                         <tr>
                           <th className="px-3 py-2 text-left font-semibold text-muted-foreground">#</th>
@@ -989,7 +990,7 @@ export function ImportDataModal({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </div>
                   {parsedData.length > 5 && (
                     <div className="px-3 py-2 bg-muted/10 border-t border-border/20 text-center text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { useBrowserPrint } from '../../hooks/useBrowserPrint';
@@ -192,7 +193,7 @@ function FuelTraceTable() {
           ))}
           <p className="text-[11px] text-muted-foreground">La ganancia es la venta sin IVA menos la compra de lo vendido{showTripCost ? ' y, en la última cifra, menos el flete' : ''}. No descuenta notas de crédito, devoluciones ni otros gastos.</p>
           <div className="max-w-full overflow-x-auto rounded-xl border border-border/60">
-            <table className="w-max min-w-full text-xs" data-table-content-sized="true">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-full text-xs" data-table-content-sized="true">
               <thead className="bg-muted/50"><tr>{columns.map(([label]) => <th key={label} className="whitespace-nowrap px-3 py-2 text-left font-bold">{label}</th>)}</tr></thead>
               <tbody>
                 {rows.map((row) => (
@@ -206,7 +207,7 @@ function FuelTraceTable() {
                 ))}
                 {!rows.length && <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-muted-foreground">No hay ventas facturadas con esos filtros.</td></tr>}
               </tbody>
-            </table>
+            </Table>
           </div>
         </>
       )}

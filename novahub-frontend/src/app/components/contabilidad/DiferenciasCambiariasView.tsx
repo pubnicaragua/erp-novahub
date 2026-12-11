@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { AlertTriangle, ArrowLeftRight, BookOpenCheck, CheckCircle2, FileCheck2, Info, Loader2, RefreshCw, RotateCcw, Save, Settings, TrendingDown, TrendingUp } from 'lucide-react';
@@ -301,7 +302,7 @@ export function DiferenciasCambiariasView() {
               </CardHeader>
               <CardContent className="min-w-0 p-0">
                 <HorizontalTableScroller className="w-full min-w-0 rounded-none border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                  <table className="w-full min-w-[920px] text-sm">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[920px] text-sm">
                     <thead className="border-y border-border/40 bg-muted/30 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-4 py-3">Corte</th>
@@ -329,7 +330,7 @@ export function DiferenciasCambiariasView() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </HorizontalTableScroller>
               </CardContent>
             </Card>
@@ -353,7 +354,7 @@ export function DiferenciasCambiariasView() {
                 <div className="p-8 text-center text-sm text-muted-foreground">No hay cuentas por cobrar o pagar en moneda extranjera pendientes de valoración.</div>
               ) : (
                 <HorizontalTableScroller className="w-full min-w-0 rounded-none border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                  <table className="w-full min-w-[980px] text-sm">
+                  <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[980px] text-sm">
                     <thead className="border-y border-border/40 bg-muted/30 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-4 py-3">Tipo / documento</th>
@@ -389,7 +390,7 @@ export function DiferenciasCambiariasView() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </HorizontalTableScroller>
               )}
             </CardContent>

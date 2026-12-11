@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { formatDateOnly } from '../../utils/dateFormat';
 import { useState } from 'react';
 import {
@@ -417,7 +418,7 @@ export function ProyectoAvancePanel({ projectId, project }: ProyectoAvancePanelP
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <Table bare responsiveCards={false} copyableCells={false} className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-border/60 bg-muted/20 text-muted-foreground text-[11px] uppercase tracking-wider">
                   <th className="p-3 pl-4">#</th>
@@ -497,7 +498,7 @@ export function ProyectoAvancePanel({ projectId, project }: ProyectoAvancePanelP
                   })
                 )}
               </tbody>
-            </table>
+            </Table>
           </div>
         </CardContent>
       </Card>}

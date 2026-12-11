@@ -555,7 +555,7 @@ export function ReportesFiscalesView() {
               <div className="rounded-xl border border-border/30">
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-4 pt-3 pb-2">Detalles del cálculo</p>
                 <HorizontalTableScroller className="w-full min-w-0 rounded-xl border-0 bg-transparent shadow-none" label="Desplazamiento horizontal · columna por columna">
-                <table className="w-full min-w-[520px] text-[11px]">
+                <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[520px] text-[11px]">
                   <thead className="bg-muted/20">
                     <tr>
                       <th className="text-left px-4 py-2 font-bold text-muted-foreground">Campo</th>
@@ -581,7 +581,7 @@ export function ReportesFiscalesView() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
                 </HorizontalTableScroller>
               </div>
             )}

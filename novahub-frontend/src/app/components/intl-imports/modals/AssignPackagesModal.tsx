@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useEffect, useState, useMemo } from 'react';
 import { PackageCheck, Search, CheckSquare, Square } from 'lucide-react';
 import { toast } from '@/app/services/toast';
@@ -277,7 +278,7 @@ export function AssignPackagesModal({
                 </div>
 
                 {/* Vista tabla (>= 640px) */}
-                <table data-responsive-cards="false" className="hidden sm:table w-full text-xs text-left">
+                <Table bare responsiveCards={false} copyableCells={false} data-responsive-cards="false" className="hidden sm:table w-full text-xs text-left">
                   <thead className="bg-muted/60 border-b border-border text-muted-foreground font-semibold sticky top-0 bg-background z-10">
                     <tr>
                       <th className="p-2 w-10 text-center">
@@ -330,7 +331,7 @@ export function AssignPackagesModal({
                       );
                     })}
                   </tbody>
-                </table>
+                </Table>
               </>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { History, Loader2, Search } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -62,7 +63,7 @@ export function PriceListRowsTable({ lists, products, items, canEdit, baseCurren
     </div>
     <p className="text-sm text-foreground">{rows.length} de {lists.length} listas.{canEdit ? ' Toque un precio para cambiarlo; se guarda con Enter o al salir de la casilla. Escape cancela.' : ''}</p>
     <div className="max-h-[70vh] min-w-0 max-w-full overflow-auto rounded-xl border bg-card focus-visible:outline-primary" tabIndex={0} role="region" aria-label="Precios por cliente y producto">
-      <table className="w-max min-w-full border-collapse text-sm text-foreground">
+      <Table bare responsiveCards={false} copyableCells={false} className="w-max min-w-full border-collapse text-sm text-foreground">
         <thead className="sticky top-0 z-20 bg-muted">
           <tr>
             <th className="sticky left-0 z-10 w-32 min-w-32 border-b border-r bg-muted px-3 py-2 text-left font-bold sm:w-[22rem] sm:min-w-[14rem]">Cliente / lista</th>
@@ -99,7 +100,7 @@ export function PriceListRowsTable({ lists, products, items, canEdit, baseCurren
           </tr>)}
           {!rows.length && <tr><td colSpan={columns.length + 1} className="p-6 text-center">No hay listas con ese nombre.</td></tr>}
         </tbody>
-      </table>
+      </Table>
     </div>
   </div>;
 }

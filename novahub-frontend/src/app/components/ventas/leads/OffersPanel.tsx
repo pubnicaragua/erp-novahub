@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -90,7 +91,7 @@ export function OffersPanel({ isAdmin }: { isAdmin: boolean }) {
         {offers.isLoading ? <Skeleton className="h-32 w-full rounded-2xl" aria-busy="true" />
           : (offers.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{isAdmin ? 'Aún no hay ofertas. Agrega página web, tienda en línea, sistema a la medida… con su precio mínimo y de lista.' : 'Un administrador aún no ha cargado el catálogo.'}</p>
           : (
-            <div className="overflow-x-auto rounded-xl border border-border/60"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Oferta</th><th className="px-3 py-2 text-right">Mínimo</th><th className="px-3 py-2 text-right">Lista</th><th className="px-3 py-2">Conviene cuando</th><th className="px-3 py-2" /></tr></thead>
+            <div className="overflow-x-auto rounded-xl border border-border/60"><Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[620px] text-sm"><thead className="bg-muted/30 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground"><tr><th className="px-3 py-2">Oferta</th><th className="px-3 py-2 text-right">Mínimo</th><th className="px-3 py-2 text-right">Lista</th><th className="px-3 py-2">Conviene cuando</th><th className="px-3 py-2" /></tr></thead>
               <tbody>{(offers.data ?? []).map((offer) => (
                 <tr key={offer.id} className={cn('border-t border-border/40', !offer.active && 'opacity-60')}>
                   <td className="px-3 py-2 font-semibold">{offer.name}{!offer.active && <span className="ml-2 text-[10px] font-black uppercase text-muted-foreground">Inactiva</span>}</td>
@@ -98,7 +99,7 @@ export function OffersPanel({ isAdmin }: { isAdmin: boolean }) {
                   <td className="px-3 py-2 text-right tabular-nums">{formatMoney(offer.maxPrice, offer.currency)}</td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{[...offer.industries, ...offer.signals.map((signal) => SIGNAL_LABEL[signal] ?? signal)].join(' · ') || 'Cualquiera'}</td>
                   <td className="px-3 py-2 text-right">{isAdmin && <Button type="button" variant="ghost" size="sm" aria-label={`Editar ${offer.name}`} onClick={() => setEditing(offer)}><Pencil className="size-4" /></Button>}</td>
-                </tr>))}</tbody></table></div>
+                </tr>))}</tbody></Table></div>
           )}
       </section>
 

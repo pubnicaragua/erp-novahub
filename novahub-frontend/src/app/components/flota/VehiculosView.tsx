@@ -1,3 +1,4 @@
+import { Table } from "@/app/components/ui/table";
 import { useState } from 'react';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -82,7 +83,7 @@ export function VehiculosView() {
       {query.isError && <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />}
       {!query.isLoading && !query.isError && (
         <div className="min-w-0 overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full min-w-[760px] text-left text-[13px]">
+          <Table bare responsiveCards={false} copyableCells={false} className="w-full min-w-[760px] text-left text-[13px]">
             <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Código</th><th className="px-3 py-2">Placa</th><th className="px-3 py-2">Nombre</th><th className="px-3 py-2">Tipo</th>
@@ -111,7 +112,7 @@ export function VehiculosView() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
 
