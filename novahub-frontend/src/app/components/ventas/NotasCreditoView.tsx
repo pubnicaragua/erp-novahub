@@ -10,7 +10,7 @@ import { Card, CardContent } from '../ui/card';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { Button } from '../ui/button';
 import { SalesActionTooltip, SalesActionTooltips } from './SalesActionTooltip';
-import { Input } from '../ui/input';
+import { Input, QuantityInput } from '../ui/input';
 import { DateField } from '../ui/DateField';
 import { Label } from '../ui/label';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
@@ -1438,7 +1438,7 @@ export function NotasCreditoView({ data, summaryData, summaryLoading, summaryErr
                       </label>
                     </div>
                     <div className="min-w-0 xl:col-span-1">
-                      <Input aria-label={`Cantidad de la línea ${index + 1}`} type="number" inputMode="numeric" min="1" step="1" showStepper required aria-invalid={creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)} aria-describedby={creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) ? `credit-quantity-${index}-error` : undefined} value={Number(item.quantity) || ''} onChange={(event) => updateItem(index, { quantity: toWholeQuantity(event.target.value) })} placeholder="1" />{creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) && <p id={`credit-quantity-${index}-error`} role="alert" className="mt-1 text-[10px] text-destructive">Ingresa una cantidad entera mayor que cero.</p>}
+                      <QuantityInput aria-label={`Cantidad de la línea ${index + 1}`} inputMode="numeric" min={1} step="1" required aria-invalid={creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)} aria-describedby={creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) ? `credit-quantity-${index}-error` : undefined} value={Number(item.quantity) || ''} onChange={(event) => updateItem(index, { quantity: toWholeQuantity(event.target.value) })} placeholder="1" />{creditReasonAttempted && (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) && <p id={`credit-quantity-${index}-error`} role="alert" className="mt-1 text-[10px] text-destructive">Ingresa una cantidad entera mayor que cero.</p>}
                     </div>
                     <div className="min-w-0 xl:col-span-1">
                       <Input type="text" inputMode="decimal" min="0" value={item.unitPrice === undefined || item.unitPrice === null ? '' : item.unitPrice} readOnly={Boolean(item.productId)} title={item.productId ? 'Precio definido por la lista de precios' : 'Precio personalizado'} onChange={(event) => updateItem(index, { unitPrice: Number(String(event.target.value).replace(/,/g, '')) || 0 })} placeholder="0" currencyPrecision />

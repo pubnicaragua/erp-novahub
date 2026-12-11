@@ -21,6 +21,7 @@ type FormattedNumericInputProps = Omit<React.ComponentProps<'input'>, 'type' | '
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
   step?: string | number;
   showStepper?: boolean;
+  clampToMin?: boolean;
   stepperWrapperClassName?: string;
 };
 
@@ -107,6 +108,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     inputMode,
     className,
     showStepper,
+    clampToMin,
     stepperWrapperClassName,
     'aria-invalid': ariaInvalid,
     ...props
@@ -134,6 +136,15 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
       : formatGroupedNumericInput(canonicalValue, maxFractionDigits, minimumFractionDigits);
     const parsedValue = parseGroupedNumericInput(formattedValue, maxFractionDigits);
     const canonicalFormValue = parsedValue ?? '';
+    const minimum = min === undefined ? undefined : Number(min);
+
+    const clampValueToMinimum = (candidate: string | null): string | null => {
+      if (!clampToMin || !Number.isFinite(minimum)) return candidate;
+      if (candidate === null) return candidate;
+      if (candidate.trim() === '') return String(minimum);
+      const numericValue = Number(candidate);
+      return Number.isFinite(numericValue) && numericValue < minimum! ? String(minimum) : candidate;
+    };
 
     React.useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
 
@@ -158,15 +169,16 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
       const { inputType, data } = event.nativeEvent as InputEvent;
       const isKeystroke = (inputType === 'insertText' && data?.length === 1)
         || inputType?.startsWith('delete');
-      const parsed = parseGroupedNumericEdit(input.value, maxFractionDigits, Boolean(isKeystroke && parsedValue !== null));
+      const parsedInput = parseGroupedNumericEdit(input.value, maxFractionDigits, Boolean(isKeystroke && parsedValue !== null));
 
-      if (parsed === null) {
+      if (parsedInput === null) {
         setInputError('Use coma para separar miles y punto para los decimales.');
         input.setCustomValidity('Use coma para separar miles y punto para los decimales.');
         setDraft(input.value);
         return;
       }
 
+      const parsed = clampValueToMinimum(parsedInput) ?? parsedInput;
       input.setCustomValidity('');
       setInputError('');
       const formatted = formatGroupedNumericInput(parsed, maxFractionDigits);
@@ -186,7 +198,8 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
 
     const handleFocus = (event: React.FocusEvent<HTMLInputElement>) => {
       focusedRef.current = true;
-      const parsed = parseGroupedNumericInput(event.currentTarget.value, maxFractionDigits);
+      const parsedInput = parseGroupedNumericInput(event.currentTarget.value, maxFractionDigits);
+      const parsed = parsedInput === null ? null : clampValueToMinimum(parsedInput);
       const nextValue = parsed === null
         ? event.currentTarget.value
         : formatGroupedNumericInput(parsed, maxFractionDigits);
@@ -196,7 +209,8 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
 
     const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {
       focusedRef.current = false;
-      const parsed = parseGroupedNumericInput(event.currentTarget.value, maxFractionDigits);
+      const parsedInput = parseGroupedNumericInput(event.currentTarget.value, maxFractionDigits);
+      const parsed = parsedInput === null ? null : clampValueToMinimum(parsedInput);
 
       if (parsed !== null) {
         const message = validateNumericValue(parsed, kind, min, max, resolvedStep);
@@ -220,7 +234,6 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     const spinValue = canonicalFormValue && canonicalFormValue !== '-' && Number.isFinite(Number(canonicalFormValue))
       ? Number(canonicalFormValue)
       : undefined;
-    const minimum = min === undefined ? undefined : Number(min);
     const maximum = max === undefined ? undefined : Number(max);
     const stepNumber = step === undefined || String(step) === 'any' ? 1 : Number(step);
     const stepAmount = Number.isFinite(stepNumber) && stepNumber > 0 ? stepNumber : 1;
@@ -274,7 +287,7 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
           inputBaseClassName,
           inputStateClassName,
           className,
-          showStepper && 'h-full w-0 min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 py-0 text-center text-sm font-black tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
+          showStepper && 'h-full w-0 min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 py-0 text-center text-lg font-black tabular-nums text-foreground shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100',
         )}
       />
     );
@@ -282,12 +295,12 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     return (
       <>
         {showStepper ? (
-          <div data-slot="numeric-stepper" className={cn('flex h-9 w-full min-w-[5.5rem] max-w-full items-center gap-1 overflow-hidden rounded-full border border-primary/40 bg-background px-1 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20', stepperWrapperClassName)}>
-            <button data-quantity-stepper-button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-primary p-0 text-primary-foreground transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-foreground">
+          <div data-slot="numeric-stepper" className={cn('grid h-10 w-full min-w-[5.5rem] max-w-full grid-cols-[2rem_minmax(1.5rem,1fr)_2rem] items-stretch gap-0 overflow-hidden rounded-xl border border-primary/60 bg-primary/5 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20', stepperWrapperClassName)}>
+            <button data-quantity-stepper-button type="button" aria-label="Disminuir cantidad" title="Disminuir cantidad" onClick={() => adjustValue(-1)} disabled={decreaseDisabled} className="flex h-full w-8 shrink-0 items-center justify-center rounded-none border-0 border-r border-primary/40 bg-primary/10 p-0 text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted/60 disabled:text-muted-foreground">
               <Minus aria-hidden="true" className="size-4" />
             </button>
             {inputElement}
-            <button data-quantity-stepper-button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-primary p-0 text-primary-foreground transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-foreground">
+            <button data-quantity-stepper-button type="button" aria-label="Aumentar cantidad" title="Aumentar cantidad" onClick={() => adjustValue(1)} disabled={increaseDisabled} className="flex h-full w-8 shrink-0 items-center justify-center rounded-none border-0 border-l border-primary/40 bg-primary/10 p-0 text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted/60 disabled:text-muted-foreground">
               <Plus aria-hidden="true" className="size-4" />
             </button>
           </div>

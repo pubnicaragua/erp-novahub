@@ -9,7 +9,7 @@ import {
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { SalesActionTooltip, SalesActionTooltips } from './SalesActionTooltip';
-import { Input } from '../ui/input';
+import { Input, QuantityInput } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
@@ -1453,15 +1453,12 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                     </div>
                   )}
                   <div className="min-w-0 xl:col-span-1">
-                    <Input data-testid={`sales-order-quantity-${idx}`}
-                      type="number" 
-                      min="0"
-                      showStepper
+                    <QuantityInput data-testid={`sales-order-quantity-${idx}`}
                       step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
                       numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                        max={resolveItemType(item) === 'SERVICE' ? 1000000 : (products.find(x => x.id === item.productId) ? getProductStockForSalesWarehouse(products.find(x => x.id === item.productId), item.warehouseId || localDoc?.warehouseId, item.variantId) ?? 1000000 : 1000000)}
                       value={Number(item.quantity) || ''} 
-                      placeholder="0"
+                      placeholder="1"
                       onChange={(e) => {
                         let newQty = Number(e.target.value);
                         const p = products.find(x => x.id === item.productId);
@@ -1470,7 +1467,7 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                           : undefined;
                         if (availableStock !== null && availableStock !== undefined && newQty > availableStock) {
                           toast.warning(`Stock insuficiente en la bodega seleccionada. Disponible: ${availableStock}`, { id: `stock-warn-${idx}` });
-                          newQty = availableStock;
+                          newQty = Math.max(1, availableStock);
                         }
                         const newItems = [...(localDoc.items || [])] as any[];
                         newItems[idx].quantity = newQty;
@@ -1486,7 +1483,8 @@ export function OrdenesVentaView({ data, summaryData, summaryLoading, summaryErr
                       onBlur={() => {
                         handleUpdate(localDoc!.id, { items: localDoc.items, subtotal: localDoc.subtotal, discountAmount: localDoc.discountAmount, taxAmount: localDoc.taxAmount, total: localDoc.total });
                       }}
-                      className="h-8 text-xs text-right" 
+                      className="text-xs"
+                      stepperWrapperClassName="h-8"
                     />
                   </div>
                   <div className={cn('col-span-2 min-w-0', pricingMode === 'individual' && 'xl:col-span-1')}>

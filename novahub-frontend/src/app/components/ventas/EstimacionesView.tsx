@@ -7,7 +7,7 @@ import {
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { SalesActionTooltip, SalesActionTooltips } from './SalesActionTooltip';
-import { Input } from '../ui/input';
+import { Input, QuantityInput } from '../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect, type ViewLayoutMode } from '../ui/ViewLayoutSelect';
@@ -1367,14 +1367,12 @@ export function EstimacionesView({ data, summaryData, summaryLoading, summaryErr
                     </div>
                   )}
                   <div className="min-w-0 xl:col-span-1">
-                    <Input
-                      type="number"
-                      min="0"
-                      showStepper
+                    <QuantityInput
                       step={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'any' : '1'}
                       numericKind={unitAllowsFractions((item as any).unit || products.find((product) => product.id === item.productId)?.unit, measureUnits) ? 'decimal' : 'integer'}
                       value={Number(item.quantity) || ''}
-                      placeholder="0"
+                      placeholder="1"
+                      stepperWrapperClassName="h-8"
                       onChange={(e) => {
                         const newItems = [...(localDoc.items || [])] as any[];
                         newItems[idx].quantity = Number(e.target.value);

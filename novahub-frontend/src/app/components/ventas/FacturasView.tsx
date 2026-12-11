@@ -17,7 +17,7 @@ import { Card, CardContent } from '../ui/card';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { Button } from '../ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { Input } from '../ui/input';
+import { Input, QuantityInput } from '../ui/input';
 import { Label } from '../ui/label';
 import { EditableDataTable, ColumnDef } from '../ui/EditableDataTable';
 import { ViewLayoutSelect } from '../ui/ViewLayoutSelect';
@@ -3475,14 +3475,14 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                     </div>
                   )}
                   <div className="min-w-0 xl:col-span-1">
-                    <Input type="number" min="0" showStepper max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="0"
+                    <QuantityInput max={resolveItemType(item) === 'SERVICE' || getItemStock(item) === null ? 1000000 : Math.max(0, getItemStock(item) ?? 0)} step={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'any' : '1'} numericKind={unitAllowsFractions(findProductForItem(item)?.unit || item.unit, measureUnits) ? 'decimal' : 'integer'} value={Number(item.quantity) || ''} placeholder="1" stepperWrapperClassName="h-8"
                       onChange={(e) => {
                         let newQty = Number(e.target.value);
                         const p = findProductForItem(item);
                         const availableStock = getItemStock(item, p);
                         if (p && resolveItemType(item) !== 'SERVICE' && availableStock !== null && newQty > availableStock) {
                           toast.warning(`Stock insuficiente en la bodega seleccionada. Disponible: ${availableStock}`, { id: `stock-warn-${idx}` });
-                          newQty = availableStock;
+                          newQty = Math.max(1, availableStock);
                         }
                         const newItems = [...(localDoc.items || [])];
                         newItems[idx] = { ...newItems[idx], quantity: newQty, total: newQty * Number(newItems[idx].unitPrice || 0) };
@@ -3493,7 +3493,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
                           const calc = recalcTotals(localDoc.items || [], localRates.dRate, localRates.tRate);
                           handleUpdate(localDoc!.id, { items: localDoc.items, ...calc });
                         }
-                       }} className="h-8 w-full rounded-md border border-input bg-background text-xs text-right" disabled={Boolean(item.productId && isSerialTracked(findProductForItem(item))) || isInvoiceLocked} />
+                       }} className="text-xs" disabled={Boolean(item.productId && isSerialTracked(findProductForItem(item))) || isInvoiceLocked} />
                   </div>
                   <div className={cn("col-span-2", pricingMode === 'individual' && "xl:col-span-1")}>
                     <Input type="number" inputMode="decimal" min="0" step="any" currencyPrecision value={item.unitPrice === undefined || item.unitPrice === null ? '' : item.unitPrice} placeholder="0"

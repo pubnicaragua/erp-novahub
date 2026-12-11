@@ -13,6 +13,7 @@ type InputProps = React.ComponentProps<"input"> & {
   clearable?: boolean;
   numericKind?: NumericFieldKind;
   showStepper?: boolean;
+  clampToMin?: boolean;
   stepperWrapperClassName?: string;
 };
 
@@ -169,7 +170,7 @@ function SharedDateInput({ props, type, forwardedRef }: SharedDateInputProps) {
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, showStepper, stepperWrapperClassName, step, ...props }, ref) => {
+  ({ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, showStepper, clampToMin, stepperWrapperClassName, step, ...props }, ref) => {
     if (type === 'date' || type === 'datetime-local' || type === 'month') {
       return <SharedDateInput type={type} props={{ className, type, onClick, onWheel, currencyPrecision, numericKind, clearable, step, ...props }} forwardedRef={ref} />;
     }
@@ -183,6 +184,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           currencyPrecision={currencyPrecision}
           numericKind={numericKind ?? (props.inputMode === 'decimal' ? 'decimal' : undefined)}
           showStepper={showStepper}
+          clampToMin={clampToMin}
           stepperWrapperClassName={stepperWrapperClassName}
           step={step}
           onClick={onClick}
@@ -233,5 +235,29 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 );
 
 Input.displayName = "Input";
+
+type QuantityInputProps = Omit<InputProps, 'type' | 'min' | 'showStepper' | 'clampToMin'> & {
+  min?: number | string;
+};
+
+export const QuantityInput = React.forwardRef<HTMLInputElement, QuantityInputProps>(
+  ({ min = 1, ...props }, ref) => {
+    const requestedMinimum = Number(min);
+    const resolvedMinimum = Number.isFinite(requestedMinimum) ? Math.max(1, requestedMinimum) : 1;
+
+    return (
+      <Input
+        {...props}
+        ref={ref}
+        type="number"
+        min={resolvedMinimum}
+        showStepper
+        clampToMin
+      />
+    );
+  },
+);
+
+QuantityInput.displayName = 'QuantityInput';
 
 export { Input };

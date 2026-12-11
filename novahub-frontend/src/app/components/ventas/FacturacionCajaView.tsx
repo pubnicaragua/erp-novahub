@@ -8,7 +8,7 @@ import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { safeGetItem, safeSetItem } from '../../services/safe-storage';
 import { Badge } from '../ui/badge';
-import { Input } from '../ui/input';
+import { Input, QuantityInput } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { toast } from '@/app/services/toast';
@@ -2948,7 +2948,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
                     {cart.map((item) => {
                       const product = productsById.get(item.productId);
                       const allowsQuantityFractions = unitAllowsFractions((product as any)?.unit || (product as any)?.details?.unit, measureUnits);
-                      const quantityMinimum = allowsQuantityFractions ? 0.0000001 : MIN_QUANTITY;
+                      const quantityMinimum = MIN_QUANTITY;
                       const itemTotal = pricingMode === 'individual' ? calculateIndividualLineTotal(item) : item.lineTotal;
                       return (
                         <article
@@ -3046,7 +3046,7 @@ export function FacturacionCajaView({ onNavigateToControlCaja, branchId, employe
 
                             <div className="min-w-0 space-y-1.5">
                               <Label className="block text-[10px] font-black uppercase leading-4 tracking-widest text-muted-foreground">Cantidad</Label>
-                              <Input type="number" step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity, quantityMinimum), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="h-9 w-full rounded-lg pr-9 text-center text-xs font-mono" min={quantityMinimum} showStepper />
+                              <QuantityInput step={allowsQuantityFractions ? 'any' : '1'} numericKind={allowsQuantityFractions ? 'decimal' : 'integer'} value={item.quantity} onChange={(event) => updateQty(item.productId, normalizeQuantity(event.target.value, item.quantity, quantityMinimum), item.variantId, item.warehouseId)} disabled={isRegisterDisabled} className="text-xs font-mono" min={quantityMinimum} stepperWrapperClassName="h-9" />
                             </div>
 
                             <div className="min-w-0 space-y-1.5">
