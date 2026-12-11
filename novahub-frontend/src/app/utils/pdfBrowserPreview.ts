@@ -87,3 +87,11 @@ export function closePdfBrowserPreview(session: PdfBrowserPreviewSession | null)
   if (pendingPreview === session) pendingPreview = null;
   if (!session.window.closed) session.window.close();
 }
+
+export function showPdfBrowserPreviewFailure(session: PdfBrowserPreviewSession | null) {
+  if (!session || pendingPreview !== session) return;
+  pendingPreview = null;
+  if (session.window.closed) return;
+  const message = session.window.document.querySelector('p');
+  if (message) message.textContent = 'No se pudo generar el PDF. Cierra esta ventana y vuelve a exportar.';
+}

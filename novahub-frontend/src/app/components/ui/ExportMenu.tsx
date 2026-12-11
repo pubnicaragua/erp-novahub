@@ -4,11 +4,11 @@ import { Button } from './button';
 import { cn } from './utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
 import { PDF_DOWNLOAD_OPTIONS, type PdfPaperFormat } from '../../utils/pdfDownloadFormats';
-import { beginPdfBrowserPreview } from '../../utils/pdfBrowserPreview';
+import { beginPdfBrowserPreview, showPdfBrowserPreviewFailure } from '../../utils/pdfBrowserPreview';
 import type { ReportPdfContentMode } from '../../utils/reportPdfTypes';
 
 export interface ExportMenuProps {
-  onPdf?: (format: PdfPaperFormat, contentMode?: ReportPdfContentMode) => void;
+  onPdf?: (format: PdfPaperFormat, contentMode?: ReportPdfContentMode) => void | Promise<void>;
   onExcel?: () => void;
   disabled?: boolean;
   className?: string;
@@ -34,11 +34,15 @@ export function ExportMenu({ onPdf, onExcel, disabled = false, className, label 
   if (!hasPdf && !hasExcel) return null;
 
   const exportPdf = (format: PdfPaperFormat, contentMode?: ReportPdfContentMode) => {
-    if (preopenPdfPreview) {
-      const contentLabel = pdfContentModes?.find((mode) => mode.value === contentMode)?.label;
-      beginPdfBrowserPreview(contentLabel ? `Reporte PDF · ${contentLabel}` : `Reporte PDF · ${format}`);
+    const contentLabel = pdfContentModes?.find((mode) => mode.value === contentMode)?.label;
+    const preview = preopenPdfPreview
+      ? beginPdfBrowserPreview(contentLabel ? `Reporte PDF · ${contentLabel}` : `Reporte PDF · ${format}`)
+      : null;
+    const exportTask = onPdf?.(format, contentMode);
+    if (pdfContentModes && exportTask) {
+      const finishPreview = () => showPdfBrowserPreviewFailure(preview);
+      void exportTask.then(finishPreview, finishPreview);
     }
-    onPdf?.(format, contentMode);
   };
 
   const standardPaperOptions = (contentMode?: ReportPdfContentMode) => PDF_DOWNLOAD_OPTIONS

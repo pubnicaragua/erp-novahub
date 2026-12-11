@@ -254,6 +254,11 @@ export async function capturePdfChartSnapshot(element: HTMLElement, scale = 2.5)
   if (typeof document === 'undefined') throw new Error('La captura de gráficas requiere un navegador.');
   await document.fonts?.ready;
   await yieldToBrowser();
+  const bounds = element.getBoundingClientRect();
+  const capturePath = new Set<Element>();
+  for (let parent: Element | null = element; parent; parent = parent.parentElement) {
+    capturePath.add(parent);
+  }
   const snapshotId = `pdf-chart-${Math.random().toString(36).slice(2)}`;
   element.dataset.pdfChartSnapshot = snapshotId;
   let canvas: HTMLCanvasElement;
@@ -263,6 +268,10 @@ export async function capturePdfChartSnapshot(element: HTMLElement, scale = 2.5)
       backgroundColor: null,
       useCORS: true,
       logging: false,
+      imageTimeout: 5000,
+      ignoreElements: node => !capturePath.has(node)
+        && !element.contains(node)
+        && !document.head.contains(node),
       scrollX: 0,
       scrollY: 0,
       onclone: clonedDocument => {
@@ -271,6 +280,8 @@ export async function capturePdfChartSnapshot(element: HTMLElement, scale = 2.5)
         clonedDocument.body.style.setProperty('background-color', 'transparent', 'important');
         const clonedRoot = clonedDocument.querySelector<HTMLElement>(`[data-pdf-chart-snapshot="${snapshotId}"]`);
         if (!clonedRoot) return;
+        clonedRoot.style.setProperty('width', `${bounds.width}px`, 'important');
+        clonedRoot.style.setProperty('max-width', 'none', 'important');
         const sourceNodes = [element, ...Array.from(element.querySelectorAll<HTMLElement | SVGElement>('*'))];
         const clonedNodes = [clonedRoot, ...Array.from(clonedRoot.querySelectorAll<HTMLElement | SVGElement>('*'))];
         const colorContext = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

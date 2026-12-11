@@ -114,14 +114,14 @@ export function ReportesPage({ activeSubModule, onSubModuleChange, isSidebarColl
   const handleExportPDF = (paperFormat: PdfPaperFormat, contentMode: ReportPdfContentMode = 'tables') => {
     if (!canExportActiveReport) return;
     switch (activeTab) {
-      case 'reportes-financieros': financeRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-ventas': salesRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-compras': purchasesRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-proveedores': providersRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-clientes': customersRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-inventario': inventoryRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-rrhh': hrRef.current?.exportPDF(paperFormat, contentMode); break;
-      case 'reportes-marketing': marketingRef.current?.exportPDF(paperFormat); break;
+      case 'reportes-financieros': return financeRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-ventas': return salesRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-compras': return purchasesRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-proveedores': return providersRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-clientes': return customersRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-inventario': return inventoryRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-rrhh': return hrRef.current?.exportPDF(paperFormat, contentMode);
+      case 'reportes-marketing': return marketingRef.current?.exportPDF(paperFormat);
     }
   };
 
