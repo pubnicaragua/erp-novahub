@@ -81,6 +81,14 @@ interface EditableDataTableProps<T> {
   /** Nouns used to describe the selected records in bulk action confirmations. */
   bulkItemSingularLabel?: string;
   bulkItemPluralLabel?: string;
+  /** Customize bulk action wording for domain-specific selections. */
+  getBulkActionLabel?: (selectedIds: (string | number)[]) => string;
+  getBulkConfirmationCopy?: (selectedIds: (string | number)[]) => {
+    title?: string;
+    description?: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+  };
   /** Disable selection for rows whose workflow is already approved/applied. */
   isRowSelectable?: (row: T) => boolean;
   /** Keep selected row IDs when paginated data changes, within the same selection scope. */
@@ -135,6 +143,8 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   bulkAction = 'delete',
   bulkItemSingularLabel = 'registro',
   bulkItemPluralLabel = 'registros',
+  getBulkActionLabel,
+  getBulkConfirmationCopy,
   isRowSelectable,
   preserveSelectionAcrossPages = false,
   selectionScopeKey,
@@ -174,7 +184,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
     : columns;
   const isBulkCancel = bulkAction === 'cancel';
   const isBulkReject = bulkAction === 'reject';
-  const bulkActionLabel = isBulkCancel ? 'Cancelar' : isBulkReject ? 'Rechazar' : 'Eliminar';
+  const defaultBulkActionLabel = isBulkCancel ? 'Cancelar' : isBulkReject ? 'Rechazar' : 'Eliminar';
   const isEditingAllowed = canEdit ?? Boolean(onRowUpdate);
   const isColumnEditable = (row: T, column: ColumnDef<T>) => Boolean(
     (typeof column.editable === 'function' ? column.editable(row) : column.editable)
@@ -222,6 +232,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const cardFilterColumns = useSalesCards ? displayColumns.filter((column) => column.headerExtra) : [];
   const [data, setData] = useState<T[]>(initialData);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
+  const bulkActionLabel = getBulkActionLabel?.(Array.from(selectedIds)) ?? defaultBulkActionLabel;
   const [editingCell, setEditingCell] = useState<{ rowId: string | number; colKey: string } | null>(null);
   const [editValue, setEditValue] = useState<any>(null);
   const [editingRecord, setEditingRecord] = useState<T | null>(null);
@@ -232,6 +243,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [confirmBulkDeleteIds, setConfirmBulkDeleteIds] = useState<(string | number)[]>([]);
+  const bulkConfirmationCopy = getBulkConfirmationCopy?.(confirmBulkDeleteIds);
   const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
   const [bulkDuplicateLoading, setBulkDuplicateLoading] = useState(false);
   const [mobileActionsRow, setMobileActionsRow] = useState<T | null>(null);
@@ -1330,18 +1342,18 @@ export function EditableDataTable<T extends { [key: string]: any }>({
       <ConfirmDialog
         open={confirmBulkDeleteIds.length > 0}
         onOpenChange={(open) => { if (!open) setConfirmBulkDeleteIds([]); }}
-        title={isBulkCancel
+        title={bulkConfirmationCopy?.title ?? (isBulkCancel
           ? `¿Cancelar ${confirmBulkDeleteIds.length} ${confirmBulkDeleteIds.length === 1 ? bulkItemSingularLabel : bulkItemPluralLabel}?`
-          : isBulkReject ? '¿Rechazar registros seleccionados?' : '¿Eliminar registros seleccionados?'}
-        description={isBulkCancel || isBulkReject
+          : isBulkReject ? '¿Rechazar registros seleccionados?' : '¿Eliminar registros seleccionados?')}
+        description={bulkConfirmationCopy?.description ?? (isBulkCancel || isBulkReject
           ? isBulkCancel
             ? `Se cancelará${confirmBulkDeleteIds.length === 1 ? '' : 'n'} ${confirmBulkDeleteIds.length} ${confirmBulkDeleteIds.length === 1 ? bulkItemSingularLabel : bulkItemPluralLabel}. Se conservarán sus datos y esta acción no se puede deshacer.`
             : `${confirmBulkDeleteIds.length} registros quedarán rechazados. No se borrará ningún dato y esta acción no se puede deshacer.`
-          : `Se eliminarán ${confirmBulkDeleteIds.length} registros. Esta acción no se puede deshacer.`}
-        cancelLabel={isBulkCancel ? 'Volver' : 'Cancelar'}
-        confirmLabel={isBulkCancel
+          : `Se eliminarán ${confirmBulkDeleteIds.length} registros. Esta acción no se puede deshacer.`)}
+        cancelLabel={bulkConfirmationCopy?.cancelLabel ?? (isBulkCancel ? 'Volver' : 'Cancelar')}
+        confirmLabel={bulkConfirmationCopy?.confirmLabel ?? (isBulkCancel
           ? `Sí, cancelar ${confirmBulkDeleteIds.length} ${confirmBulkDeleteIds.length === 1 ? bulkItemSingularLabel : bulkItemPluralLabel}`
-          : bulkActionLabel}
+          : bulkActionLabel)}
         variant="destructive"
         loading={bulkDeleteLoading}
         onConfirm={async () => {
