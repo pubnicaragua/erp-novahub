@@ -16,8 +16,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Skeleton } from '../ui/skeleton';
 import { projectsService } from '../../services/projects.service';
-import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
-import { formatQuantityNumber } from '../../utils/currency';
+import { formatCurrencyAmount, formatQuantityNumber, getCurrencySymbol } from '../../utils/currency';
 
 interface MaterialOfferRow {
   materialId: string;

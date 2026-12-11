@@ -25,6 +25,7 @@ import {
 import { Checkbox } from '../ui/checkbox';
 import { qaService, QaCheck, QaFinding, QaModuleSummary, QaStepResult, QaSummary } from '../../services/qa.service';
 import { firstReadable } from '../../utils/displayText';
+import { formatQuantityNumber } from '../../utils/currency';
 
 const STATUS_META: Record<string, { label: string; className: string; icon: any }> = {
   FUNCIONAL: { label: 'Funcional', className: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30', icon: CheckCircle2 },
@@ -261,7 +262,7 @@ function ModuleCard({ mod }: { mod: QaModuleSummary }) {
         <div className="mb-2 flex items-start justify-between gap-2">
           <div>
             <p className="font-semibold leading-tight">{mod.moduleLabel}</p>
-            <p className="text-xs text-muted-foreground">{mod.total} checks · {mod.openFindings > 0 ? `${mod.openFindings} hallazgos abiertos` : 'sin hallazgos'}</p>
+            <p className="text-xs text-muted-foreground">{formatQuantityNumber(mod.total)} checks · {mod.openFindings > 0 ? `${formatQuantityNumber(mod.openFindings)} hallazgos abiertos` : 'sin hallazgos'}</p>
           </div>
           <span className="text-2xl font-bold tabular-nums">{mod.progressPct}%</span>
         </div>
@@ -375,7 +376,7 @@ export function QaConsoleView({ activeSubModule, onSubModuleChange, isSidebarCol
 
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Total checks</p><p className="text-2xl font-bold">{summary.global.total}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Total checks</p><p className="text-2xl font-bold">{formatQuantityNumber(summary.global.total)}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-emerald-500">Funcionales</p><p className="text-2xl font-bold text-emerald-500">{summary.global.funcional}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-amber-500">Parciales</p><p className="text-2xl font-bold text-amber-500">{summary.global.parcial}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-red-500">Fallidos</p><p className="text-2xl font-bold text-red-500">{summary.global.fallido}</p></CardContent></Card>

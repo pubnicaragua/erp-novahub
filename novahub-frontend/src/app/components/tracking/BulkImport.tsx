@@ -2,6 +2,7 @@
 import * as XLSX from 'xlsx';
 import { Download, FileSpreadsheet, Loader2, Upload, X } from 'lucide-react';
 import { toast } from '@/app/services/toast';
+import { formatQuantityNumber } from '../../utils/currency';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Card } from '../ui/card';
@@ -166,7 +167,7 @@ export function BulkImport({ defaults, onImported }: BulkImportProps) {
 
       {summary && !result && (
         <div className="flex flex-wrap gap-2 text-xs">
-          <Badge variant="outline" className="rounded-lg">{summary.total} analizadas</Badge>
+          <Badge variant="outline" className="rounded-lg">{formatQuantityNumber(summary.total)} analizadas</Badge>
           <Badge variant="outline" className="rounded-lg text-emerald-600">{summary.valid} válidas</Badge>
           <Badge variant="outline" className="rounded-lg text-amber-600">{summary.warnings} advertencias</Badge>
           <Badge variant="outline" className="rounded-lg text-destructive">{summary.errors} errores</Badge>

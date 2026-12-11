@@ -12,6 +12,7 @@ import { ImportReviewSummary } from '../ui/ImportReviewSummary';
 import * as XLSX from 'xlsx';
 import { ColumnFilterMenu, useColumnFilters } from '../ui/ColumnFilterMenu';
 import { formatDateEs } from '../../utils/dateFormat';
+import { formatQuantityNumber } from '../../utils/currency';
 import { cn } from '../ui/utils';
 import { HRViewTutorial } from './HRViewTutorial';
 import { parseSpreadsheetInWorker } from '../../utils/import-spreadsheet';
@@ -623,7 +624,7 @@ export function AsistenciaView({ attendance, employees, onRefresh }: any) {
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-4 text-success" /> Creados: <b className="text-success">{importResult.created}</b></span>
                   <span className="inline-flex items-center gap-1.5"><XCircle className="size-4 text-warning" /> Omitidos: <b className="text-warning">{importResult.skipped}</b></span>
-                  <span>Total: <b>{importResult.total}</b></span>
+                  <span>Total: <b>{formatQuantityNumber(importResult.total)}</b></span>
                 </div>
                 {importResult.errors.length > 0 && (
                   <div className="mt-2 text-xs text-warning space-y-1">

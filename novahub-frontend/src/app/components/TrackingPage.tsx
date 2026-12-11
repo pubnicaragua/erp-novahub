@@ -57,6 +57,7 @@ import { ModuleSubnavigation } from './ui/ModuleSubnavigation';
 import { generateConfiguredReportSectionsPDF } from '../utils/pdfGenerator';
 import { createReportWorkbook } from '../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../utils/exportFileNames';
+import { formatQuantityNumber } from '../utils/currency';
 import type { PdfDownloadFormat } from '../utils/pdfDownloadFormats';
 
 type TrackingTab = 'transit' | 'reception' | 'batches' | 'packages' | 'reconciliation' | 'billing' | 'config';
@@ -449,7 +450,7 @@ export function TrackingPage({ activeSubModule, onSubModuleChange, isSidebarColl
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card className="rounded-2xl border-border/60 bg-card p-4 shadow-sm">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><PackageSearch className="size-4 text-primary" /> Tickets totales</div>
-            <p className="mt-2 text-2xl font-black">{counts.total}</p>
+            <p className="mt-2 text-2xl font-black">{formatQuantityNumber(counts.total)}</p>
           </Card>
           <Card className="rounded-2xl border-border/60 bg-card p-4 shadow-sm">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground"><Ship className="size-4 text-sky-500" /> En tránsito / aduana</div>

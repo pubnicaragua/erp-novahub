@@ -45,6 +45,7 @@ import { ExportMenu } from '../ui/ExportMenu';
 import { generateConfiguredReportSectionsPDF } from '../../utils/pdfGenerator';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
+import { formatQuantityNumber } from '../../utils/currency';
 import type { PdfDownloadFormat } from '../../utils/pdfDownloadFormats';
 import { SalesKpiCard } from '../ventas/SalesKpiCard';
 
@@ -312,7 +313,7 @@ export function ReceivedPackages() {
       {result && result.total > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <p className="text-muted-foreground">
-            Mostrando {(result.page - 1) * result.pageSize + 1}–{Math.min(result.page * result.pageSize, result.total)} de {result.total}
+            Mostrando {formatQuantityNumber((result.page - 1) * result.pageSize + 1)}–{formatQuantityNumber(Math.min(result.page * result.pageSize, result.total))} de {formatQuantityNumber(result.total)}
           </p>
           <div className="flex items-center gap-2">
             <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-xl border border-input bg-background px-2 py-1.5 text-xs">

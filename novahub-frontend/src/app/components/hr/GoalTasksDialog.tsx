@@ -7,6 +7,7 @@ import { Label } from '../ui/label';
 import { Skeleton } from '../ui/skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { cn } from '../ui/utils';
+import { formatQuantityNumber } from '../../utils/currency';
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { toast } from '../../services/toast';
 import { performanceService, type Goal } from '../../services/performance.service';
@@ -45,7 +46,7 @@ export function GoalTasksDialog({ goal, people, canEdit, onClose, onChanged }: {
         <DialogHeader><DialogTitle className="flex items-center gap-2"><ListChecks className="size-5" aria-hidden /> Tareas de la meta</DialogTitle><DialogDescription>{goal.title}</DialogDescription></DialogHeader>
 
         {goal.metric !== 'LINKED_TASKS' && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Esta meta mide «{goal.metricLabel}». Las tareas sirven de plan de trabajo; para que el avance de la meta salga de ellas, edita la meta y elige «Avance de las tareas de la meta».</p>}
-        {summary && <p className="text-sm"><strong>{summary.done}</strong> de {summary.total} tarea(s) terminada(s) · avance ponderado <strong>{summary.percent} %</strong></p>}
+        {summary && <p className="text-sm"><strong>{formatQuantityNumber(summary.done)}</strong> de {formatQuantityNumber(summary.total)} tarea(s) terminada(s) · avance ponderado <strong>{formatQuantityNumber(summary.percent)} %</strong></p>}
 
         {query.isLoading ? <Skeleton className="h-24 w-full" aria-busy="true" />
           : query.isError ? <p className="text-sm text-destructive" role="alert">No se pudieron cargar las tareas.</p>

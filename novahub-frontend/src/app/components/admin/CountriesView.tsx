@@ -17,6 +17,7 @@ import { Badge } from '../ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
+import { formatCurrencyNumber } from '../../utils/currency';
 import { toast } from '@/app/services/toast';
 import {
   countryConfigService, COUNTRY_FLAGS, getImpactByCountry,
@@ -410,7 +411,7 @@ function CountryDetail({ country, onRefresh, canEdit }: { country: CountryConfig
                     </div>
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-black">${plan.price}</span>
+                    <span className="text-3xl font-black">${formatCurrencyNumber(plan.price)}</span>
                     <span className="text-xs text-muted-foreground">/año</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">{plan.desc}</p>

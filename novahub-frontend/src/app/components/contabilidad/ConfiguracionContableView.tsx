@@ -36,7 +36,7 @@ import { CHART_ACCOUNT_CSV_HEADERS, csvRowsToText, downloadXlsx, templateRows } 
 import { accountingList, useAccountingQuery } from '../../hooks/useAccountingQuery'
 import { useAuth } from '../../contexts/AuthContext'
 import { todayIso } from '../../utils/dateFormat'
-import { formatCurrencyAmount } from '../../utils/currency'
+import { formatCurrencyAmount, formatQuantityNumber } from '../../utils/currency'
 import { isEnterpriseModuleInFamily } from '../../constants/enterpriseModules'
 
 const INDUSTRIES = [
@@ -570,7 +570,7 @@ function ModuleStatusBadge({ status }: { status: { total: number; defined: numbe
       </span>
       {status.total > 0 && (
         <span className="whitespace-nowrap text-[10px] font-semibold text-muted-foreground">
-          {status.defined}/{status.total} configuradas
+          {formatQuantityNumber(status.defined)}/{formatQuantityNumber(status.total)} configuradas
         </span>
       )}
     </div>
@@ -2056,7 +2056,7 @@ const [mappingsSearch, setMappingsSearch] = useState('')
                 {allModuleDefs.length} módulos
               </Badge>
               <Badge className="w-fit shrink-0 border-amber-500/30 bg-amber-500/10 text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">
-                {configuredCounts.defined} de {configuredCounts.total} campos configurados
+                {formatQuantityNumber(configuredCounts.defined)} de {formatQuantityNumber(configuredCounts.total)} campos configurados
               </Badge>
               <Button
                 type="button"
@@ -2081,7 +2081,7 @@ const [mappingsSearch, setMappingsSearch] = useState('')
                   <CheckCircle2 className="size-4 text-primary shrink-0" />
                   <p className="text-xs font-black uppercase tracking-tight text-foreground">Completitud de la configuración</p>
                   <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-black text-primary">
-                    {configuredCounts.defined} de {configuredCounts.total} campos configurados
+                    {formatQuantityNumber(configuredCounts.defined)} de {formatQuantityNumber(configuredCounts.total)} campos configurados
                   </span>
                 </div>
                 <div className="mt-2 flex items-center gap-3">

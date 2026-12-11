@@ -1,5 +1,6 @@
 import { PauseCircle, Undo2 } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { formatQuantityNumber } from '../../utils/currency';
 import { countReboundsByCategory, openPauseOf, pauseSummary, type ComplianceTaskLike } from './taskCompliance';
 import { truncateText } from './taskTrace';
 
@@ -38,7 +39,7 @@ export function ComplianceChips({ task, showPauseReason = false, hidePauseBadge 
             data-testid="activities-chip-rebounds"
           >
             <Undo2 className="size-3" aria-hidden="true" />
-            Devuelta ×{rebounds.total}
+            Devuelta ×{formatQuantityNumber(rebounds.total)}
           </span>
         )}
       </div>

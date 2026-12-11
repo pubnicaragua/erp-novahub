@@ -9,6 +9,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
 import { Textarea } from '../ui/textarea';
 import { cn } from '../ui/utils';
+import { formatCurrencyNumber } from '../../utils/currency';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { hrService } from '../../services/hr.service';
@@ -138,7 +139,7 @@ function BonusesPanel({ awards, loading, error, onRetry, canDecide, onChanged }:
                 <th scope="row" className="px-3 py-2 font-semibold">{award.userName}</th>
                 <td className="px-3 py-2">{award.goalTitle}<span className="block text-[11px] text-muted-foreground">{day(award.periodStart)}</span></td>
                 <td className="px-3 py-2">{GOAL_LEVEL_LABEL[award.level]}</td>
-                <td className="px-3 py-2 font-semibold">{award.amount} {award.currency}</td>
+                <td className="px-3 py-2 font-semibold">{formatCurrencyNumber(award.amount)} {award.currency}</td>
                 <td className="px-3 py-2">{BONUS_STATUS_LABEL[award.status]}{award.decisionNote && <span className="block text-[11px] text-muted-foreground">«{award.decisionNote}»</span>}</td>
                 <td className="px-3 py-2">
                   {canDecide && award.status === 'PENDING_APPROVAL' && (
@@ -174,7 +175,7 @@ function DecisionDialog({ award, decision, onClose, onDone }: { award: BonusAwar
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{decision === 'APPROVE' ? 'Aprobar bono' : 'Rechazar bono'}</DialogTitle>
-          <DialogDescription>{award.userName} · {award.goalTitle} · nivel {GOAL_LEVEL_LABEL[award.level]} · {award.amount} {award.currency}</DialogDescription>
+          <DialogDescription>{award.userName} · {award.goalTitle} · nivel {GOAL_LEVEL_LABEL[award.level]} · {formatCurrencyNumber(award.amount)} {award.currency}</DialogDescription>
         </DialogHeader>
         <Field label={decision === 'REJECT' ? 'Motivo (obligatorio)' : 'Nota (opcional)'} htmlFor="decision-note"><Textarea id="decision-note" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         <div className="flex justify-end gap-2">

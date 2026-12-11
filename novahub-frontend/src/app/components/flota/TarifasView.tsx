@@ -12,6 +12,7 @@ import { toast } from '../../services/toast';
 import { ErrorState, Field, PageTitle } from '../organizacion/OrgBits';
 import { errorMessage } from '../organizacion/organizacion.utils';
 import { useFleetRefresh } from './flota.helpers';
+import { formatQuantityNumber } from '../../utils/currency';
 
 const EMPTY = { origin: '', destination: '', zone: '', distanceKm: '', rate: '' };
 
@@ -197,8 +198,8 @@ export function TarifasView() {
           {importError && <ErrorState message={importError} />}
           {importPreview && (
             <ul className="space-y-1 text-[13px]">
-              <li>Tarifas leídas: <strong>{importPreview.total}</strong></li>
-              <li>Nuevas: <strong>{importPreview.toCreate ?? 0}</strong> · Se actualizan: <strong>{importPreview.toUpdate ?? 0}</strong></li>
+              <li>Tarifas leídas: <strong>{formatQuantityNumber(importPreview.total)}</strong></li>
+              <li>Nuevas: <strong>{formatQuantityNumber(importPreview.toCreate ?? 0)}</strong> · Se actualizan: <strong>{formatQuantityNumber(importPreview.toUpdate ?? 0)}</strong></li>
             </ul>
           )}
           {importWarnings.length > 0 && <p className="max-h-24 overflow-y-auto rounded-lg bg-muted/50 p-2 text-[12px] text-muted-foreground">{importWarnings.slice(0, 8).join(' · ')}{importWarnings.length > 8 ? ` y ${importWarnings.length - 8} más` : ''}</p>}

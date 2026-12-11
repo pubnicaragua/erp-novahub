@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTenantQuery } from '../../hooks/useTenantQuery';
 import { useEnabledTenantFeatures } from '../../hooks/useEnabledTenantFeatures';
 import { flotaService } from '../../services/flota.service';
+import { formatQuantityNumber } from '../../utils/currency';
 
 /** Aviso en Facturas: qué facturas esperan el costo del viaje. Solo para quien puede ver ese costo. */
 export function PendingTripCostsPanel({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string) => void }) {
@@ -24,7 +25,7 @@ function PendingList({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string) => 
       <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
         <span className="flex min-w-0 items-center gap-2 text-sm font-bold">
           <Truck className="size-4 shrink-0 text-amber-600" aria-hidden="true" />
-          {data.total === 1 ? '1 factura sin costo del viaje' : `${data.total} facturas sin costo del viaje`}
+          {data.total === 1 ? '1 factura sin costo del viaje' : `${formatQuantityNumber(data.total)} facturas sin costo del viaje`}
           <span className="truncate text-xs font-normal text-muted-foreground">Últimos {data.days} días, de la más antigua a la más nueva</span>
         </span>
         <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -40,7 +41,7 @@ function PendingList({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string) => 
               <Button type="button" size="sm" variant="outline" onClick={() => onOpenInvoice(row.invoiceId)}>Llenar costo</Button>
             </li>
           ))}
-          {data.total > data.rows.length && <li className="px-4 py-2 text-xs text-muted-foreground">Se muestran {data.rows.length} de {data.total}.</li>}
+          {data.total > data.rows.length && <li className="px-4 py-2 text-xs text-muted-foreground">Se muestran {formatQuantityNumber(data.rows.length)} de {formatQuantityNumber(data.total)}.</li>}
         </ul>
       )}
     </section>
