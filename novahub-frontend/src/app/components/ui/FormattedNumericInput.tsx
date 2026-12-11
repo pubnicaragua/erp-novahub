@@ -4,6 +4,7 @@ import { getCurrencyDecimalPlaces } from '../../utils/currency';
 import {
   formatGroupedNumericInput,
   getGroupedNumericCaretPosition,
+  parseGroupedNumericEdit,
   parseGroupedNumericInput,
 } from '../../utils/numericInput';
 import { resolveNumberInputStep } from '../../utils/inputStep';
@@ -29,7 +30,7 @@ function createCanonicalInputEvent<T extends React.SyntheticEvent<HTMLInputEleme
 ): T {
   const input = event.currentTarget;
   const canonicalInput = new Proxy(input, {
-    get(target, property, receiver) {
+    get(target, property) {
       if (property === 'value') return value;
       if (property === 'name') return name || '';
       const result = Reflect.get(target, property, target);
@@ -146,7 +147,10 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const input = event.currentTarget;
       const selectionStart = input.selectionStart ?? input.value.length;
-      const parsed = parseGroupedNumericInput(input.value, maxFractionDigits);
+      const { inputType, data } = event.nativeEvent as InputEvent;
+      const isKeystroke = (inputType === 'insertText' && data?.length === 1)
+        || inputType?.startsWith('delete');
+      const parsed = parseGroupedNumericEdit(input.value, maxFractionDigits, Boolean(isKeystroke && parsedValue !== null));
 
       if (parsed === null) {
         setInputError('Use coma para separar miles y punto para los decimales.');
@@ -159,8 +163,15 @@ export const FormattedNumericInput = React.forwardRef<HTMLInputElement, Formatte
       setInputError('');
       const formatted = formatGroupedNumericInput(parsed, maxFractionDigits);
       const meaningfulCharacters = countMeaningfulCharacters(input.value.slice(0, selectionStart));
-      pendingCaretRef.current = getGroupedNumericCaretPosition(formatted, meaningfulCharacters);
-      setDraft(formatted);
+      const caret = getGroupedNumericCaretPosition(formatted, meaningfulCharacters);
+      if (formatted === draft) {
+        input.value = formatted;
+        const nextCaret = inputType === 'deleteContentForward' && formatted[caret] === ',' ? caret + 1 : caret;
+        input.setSelectionRange(nextCaret, nextCaret);
+      } else {
+        pendingCaretRef.current = caret;
+        setDraft(formatted);
+      }
       if (!controlled) setUncontrolledValue(parsed);
       onChange?.(createCanonicalInputEvent(event, parsed, name) as React.ChangeEvent<HTMLInputElement>);
     };

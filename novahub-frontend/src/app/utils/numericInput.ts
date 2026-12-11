@@ -37,6 +37,20 @@ export function parseGroupedNumericInput(
   return `${sign}${integerPart}${hasDecimal ? `.${normalizedFraction}` : ''}`;
 }
 
+/** Regroups the integer after a keystroke moves the commas already on screen. */
+export function parseGroupedNumericEdit(
+  value: string,
+  maxFractionDigits: number,
+  regroup: boolean,
+): string | null {
+  if (!regroup) return parseGroupedNumericInput(value, maxFractionDigits);
+
+  const decimalPoint = value.indexOf('.');
+  const integerEnd = decimalPoint === -1 ? value.length : decimalPoint;
+  const integer = value.slice(0, integerEnd).replace(/,/g, '');
+  return parseGroupedNumericInput(integer + value.slice(integerEnd), maxFractionDigits);
+}
+
 /** Adds grouping separators while preserving an unfinished decimal point during editing. */
 export function formatGroupedNumericInput(
   value: unknown,
