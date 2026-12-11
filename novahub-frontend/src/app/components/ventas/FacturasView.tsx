@@ -366,6 +366,16 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const raisesCreditEnabled = useEnabledTenantFeatures().has('SALES_DINICO_CASH_FORMS');
   // Con «fijar numeración» el número de la factura impresa se escribe al crearla, en vez de corregirlo después.
   const typeInvoiceNumber = useEnabledTenantFeatures().has('SALES_EDIT_NEXT_INVOICE');
+  // Al crear una factura se sugiere el siguiente número de la serie configurada (editable por quien factura).
+  const needsSuggestedNumber = isCreating && typeInvoiceNumber && !String(localDoc?.number || '').trim();
+  useEffect(() => {
+    if (!needsSuggestedNumber) return;
+    let alive = true;
+    void invoicesService.getNextNumber().then((next) => {
+      if (alive && next) setLocalDoc((doc: any) => (doc && !String(doc.number || '').trim() ? { ...doc, number: String(next).toUpperCase() } : doc));
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [needsSuggestedNumber]);
   // Con formatos oficiales, una factura emitida sigue «pendiente de facturar» hasta que se imprime.
   const awaitingPrint = (invoice: Partial<Invoice>) => raisesCreditEnabled && !invoice.printedAt && !['DRAFT', 'CANCELLED'].includes(String(invoice.status || '').toUpperCase());
   const [creditLoading, setCreditLoading] = useState(false);
