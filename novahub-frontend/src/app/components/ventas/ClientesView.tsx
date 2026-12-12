@@ -1019,6 +1019,11 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
           ...(favor > 0.005 ? [`A favor: ${formatCurrentAmount(favor, baseCurrency)}`] : []),
         ].join(' · ') || 'Saldo al día';
       }
+      case 'unsupportedBalance': {
+        const info = (customer as any).unsupportedBalance;
+        if (!info) return '—';
+        return Math.abs(Number(info.unsupportedBalance || 0)) <= 1 ? 'Cuadrado' : formatCurrentAmount(Number(info.unsupportedBalance), baseCurrency);
+      }
       case 'customerLoans': {
         const loans = customer.customerLoansSummary;
         return loans?.totalCount ? `${loans.activeCount} vigente(s) · ${formatCurrentAmount(Number(loans.outstandingBalance || 0), normalizeCurrency(loans.currency, baseCurrency))}` : 'Sin préstamos';
@@ -1639,6 +1644,24 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
         );
       },
     },
+    {
+      key: 'unsupportedBalance',
+      header: 'Saldo por soportar',
+      width: '190px',
+      render: (_val, row) => {
+        const info = (row as any).unsupportedBalance as { asOf: string; legacyBalance: number; erpBalance: number; unsupportedBalance: number } | null | undefined;
+        if (!info) return <span className="block w-full text-center text-xs text-muted-foreground">—</span>;
+        const diff = Number(info.unsupportedBalance || 0);
+        const title = `Corte ${formatDateEs(info.asOf)} · Sistema anterior: ${formatCurrentAmount(info.legacyBalance)} · Soportado en el ERP: ${formatCurrentAmount(info.erpBalance)}`;
+        if (Math.abs(diff) <= 1) return <span title={title} className="block w-full text-center text-[11px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Cuadrado</span>;
+        return (
+          <div title={title} className="flex flex-col items-center leading-tight">
+            <span className={`text-[12px] font-black tabular-nums ${diff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`}>{formatCurrentAmount(diff)}</span>
+            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{diff > 0 ? 'Falta soportar' : 'Sobra en ERP'}</span>
+          </div>
+        );
+      },
+    },
     ...(customerLoansEnabled ? [{
       key: 'customerLoans',
       header: 'Préstamos vigentes',
@@ -1713,6 +1736,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
     { key: 'creditLimit', label: 'Límite de crédito' },
     { key: 'creditDays', label: 'Plazo crédito' },
     { key: 'balance', label: 'Saldos del cliente' },
+    { key: 'unsupportedBalance', label: 'Saldo por soportar' },
     ...(customerLoansEnabled ? [{ key: 'customerLoans', label: 'Préstamos vigentes' }] : []),
     { key: 'createdAt', label: 'Fecha de ingreso' },
     { key: 'status', label: 'Estado' },
