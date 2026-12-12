@@ -8,7 +8,6 @@ import { useCurrency } from '../../contexts/CurrencyContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { useBranchScope } from '../../hooks/useBranchScope'
 import { sourceDocumentsService, supplierLoansService } from '../../services/finanzas.service'
-import { SupplierLoanPayablesPanel } from './SupplierLoansView'
 import { toast } from '@/app/services/toast'
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell,
@@ -39,11 +38,11 @@ export function FinancePayablesView() {
     refetchOnWindowFocus: false,
     retry: 1,
   })
-  const canReadLoanPayables = canPerform('FINANCIAL_SUPPLIER_LOANS', 'read') || canPerform('FINANCIAL_PAYABLES', 'read')
+  const canReadLoanPayables = canPerform('FINANCIAL_SUPPLIER_LOANS', 'view') || canPerform('FINANCIAL_PAYABLES', 'view')
   const loanPayablesQuery = useQuery({
     queryKey: ['finance', 'supplier-loan-payables', tenantKey, selectedBranchId || 'scoped'],
     queryFn: ({ signal }) => supplierLoansService.getPayables({ branchId: selectedBranchId || undefined }, signal),
-    enabled: Boolean(canReadPurchases && canReadLoanPayables),
+    enabled: canReadLoanPayables,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -65,6 +64,40 @@ export function FinancePayablesView() {
   const toDisplayAmount = (amount: number, currency?: string, rate?: number) => valuationMode === 'CURRENT'
     ? convertCurrentAmount(amount, currency)
     : convertAmount(amount, currency, rate)
+  const payablesRows = [
+    ...pending.map((invoice: any) => ({
+      id: `invoice-${invoice.id}`,
+      supplier: invoice.supplier?.name || invoice.supplierName || invoice.supplier?.businessName || '—',
+      reference: invoice.documentType === 'PURCHASE_RECEIPT'
+        ? `Recepción ${invoice.number || invoice.code || '—'}`
+        : invoice.number || invoice.code || '—',
+      dueDate: invoice.dueDate,
+      total: toDisplayAmount(Number(invoice.total || 0), invoice.currency, invoice.exchangeRate),
+      withholding: toDisplayAmount(Number(invoice.withholdingTotal || 0), invoice.currency, invoice.exchangeRate),
+      balance: balanceOf(invoice),
+      isReceipt: invoice.documentType === 'PURCHASE_RECEIPT',
+      isSupplierLoan: false,
+    })),
+    ...loanPayables.map((installment: any) => ({
+      id: `supplier-loan-${installment.id}`,
+      supplier: installment.loan?.supplier?.name || '—',
+      reference: `${installment.loan?.number || 'Préstamo'} · Cuota ${installment.sequence ?? '—'}`,
+      dueDate: installment.dueDate,
+      total: toDisplayAmount(
+        Number(installment.principal || 0) + Number(installment.interest || 0),
+        installment.loan?.currency,
+        installment.loan?.exchangeRate,
+      ),
+      withholding: 0,
+      balance: loanBalanceInDisplay(installment),
+      isReceipt: false,
+      isSupplierLoan: true,
+    })),
+  ].sort((left, right) => {
+    const leftDue = left.dueDate ? new Date(left.dueDate).getTime() : Number.POSITIVE_INFINITY
+    const rightDue = right.dueDate ? new Date(right.dueDate).getTime() : Number.POSITIVE_INFINITY
+    return leftDue - rightDue
+  })
   const overdue = pending.filter((inv: any) => { const due = inv.dueDate ? new Date(inv.dueDate) : null; return due && due < new Date() })
   const overdueLoanPayables = loanPayables.filter((row: any) => { const due = row.dueDate ? new Date(row.dueDate) : null; return due && due < new Date() })
   const totalPending = pending.reduce((a: number, inv: any) => a + balanceOf(inv), 0) + loanPayables.reduce((a: number, row: any) => a + loanBalanceInDisplay(row), 0)
@@ -181,17 +214,18 @@ export function FinancePayablesView() {
           <CardTitle className="text-sm font-black uppercase tracking-tight text-foreground">Documentos pendientes con proveedores</CardTitle>
         </CardHeader>
         <CardContent className="px-5 pb-4">
+          {(invoicesQuery.isError || loanPayablesQuery.isError) && <p role="alert" className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">No se pudieron cargar todos los saldos pendientes. Reintenta la consulta para ver los datos faltantes.</p>}
           {loading ? (
             <div className="text-center py-8 text-sm text-muted-foreground">Cargando...</div>
-          ) : pending.length === 0 ? (
-            <div className="text-center py-8 text-sm text-muted-foreground"><CheckCircle2 className="size-8 mx-auto mb-2 text-emerald-500/50" /><p>No hay facturas pendientes de pago.</p></div>
+          ) : payablesRows.length === 0 ? (
+            <div className="text-center py-8 text-sm text-muted-foreground"><CheckCircle2 className="size-8 mx-auto mb-2 text-emerald-500/50" /><p>{invoicesQuery.isError || loanPayablesQuery.isError ? 'No se pudo confirmar si hay obligaciones pendientes.' : 'No hay obligaciones pendientes de pago.'}</p></div>
           ) : (
             <div className="space-y-3">
             <div className="hidden overflow-x-auto md:block">
               <Table bare responsiveCards={false} copyableCells={false} className="w-full text-xs">
                 <thead><tr className="border-b border-border text-muted-foreground">
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Proveedor</th>
-                  <th className="text-left py-2 font-bold uppercase tracking-wider">Factura</th>
+                  <th className="text-left py-2 font-bold uppercase tracking-wider">Documento</th>
                   <th className="text-left py-2 font-bold uppercase tracking-wider">Vencimiento</th>
                   <th className="text-right py-2 font-bold uppercase tracking-wider">Total</th>
                   <th className="text-right py-2 font-bold uppercase tracking-wider">Retenciones</th>
@@ -199,20 +233,21 @@ export function FinancePayablesView() {
                   <th className="text-center py-2 font-bold uppercase tracking-wider">Estado</th>
                 </tr></thead>
                 <tbody>
-                  {pending.map((inv: any) => {
-                    const due = inv.dueDate ? new Date(inv.dueDate) : null
+                  {payablesRows.map((row) => {
+                    const due = row.dueDate ? new Date(row.dueDate) : null
                     const daysOverdue = due ? Math.floor((new Date().getTime() - due.getTime()) / (1000 * 60 * 60 * 24)) : 0
                     return (
-                      <tr key={inv.id} className="border-b border-border/20">
-                        <td className="py-2 font-medium text-foreground">{inv.supplier?.name || inv.supplierName || inv.supplier?.businessName || '—'}</td>
+                      <tr key={row.id} className="border-b border-border/20">
+                        <td className="py-2 font-medium text-foreground">{row.supplier}</td>
                         <td className="py-2 font-mono text-primary">
-                          {inv.documentType === 'PURCHASE_RECEIPT' ? `Recepción ${inv.number || inv.code || '—'}` : inv.number || inv.code || '—'}
-                          {inv.documentType === 'PURCHASE_RECEIPT' && <Badge variant="outline" className="ml-2 border-amber-500/30 text-[9px] text-amber-600">Factura pendiente</Badge>}
+                          {row.reference}
+                          {row.isReceipt && <Badge variant="outline" className="ml-2 border-amber-500/30 text-[9px] text-amber-600">Factura pendiente</Badge>}
+                          {row.isSupplierLoan && <Badge variant="outline" className="ml-2 border-primary/30 text-[9px] text-primary">Préstamo recibido</Badge>}
                         </td>
                         <td className="py-2 text-muted-foreground">{due ? due.toLocaleDateString('es-NI') : '—'}</td>
-                        <td className="py-2 text-right font-mono text-foreground">{fmt(toDisplayAmount(Number(inv.total || 0), inv.currency, inv.exchangeRate))}</td>
-                        <td className="py-2 text-right font-mono text-amber-500">{fmt(toDisplayAmount(Number(inv.withholdingTotal || 0), inv.currency, inv.exchangeRate))}</td>
-                        <td className="py-2 text-right font-black text-foreground">{fmt(balanceOf(inv))}</td>
+                        <td className="py-2 text-right font-mono text-foreground">{fmt(row.total)}</td>
+                        <td className="py-2 text-right font-mono text-amber-500">{fmt(row.withholding)}</td>
+                        <td className="py-2 text-right font-black text-foreground">{fmt(row.balance)}</td>
                         <td className="py-2 text-center">
                           {daysOverdue > 0 ? <Badge variant="destructive" className="text-[9px]">{daysOverdue}d vencido</Badge> : <Badge variant="secondary" className="text-[9px]">Al día</Badge>}
                         </td>
@@ -223,24 +258,25 @@ export function FinancePayablesView() {
               </Table>
             </div>
             <div className="space-y-2 md:hidden">
-              {pending.map((inv: any) => {
-                const due = inv.dueDate ? new Date(inv.dueDate) : null
+              {payablesRows.map((row) => {
+                const due = row.dueDate ? new Date(row.dueDate) : null
                 const daysOverdue = due ? Math.floor((new Date().getTime() - due.getTime()) / (1000 * 60 * 60 * 24)) : 0
                 return (
-                  <div key={inv.id} className="min-w-0 rounded-xl border border-border/40 bg-muted/20 p-3">
+                  <div key={row.id} className="min-w-0 rounded-xl border border-border/40 bg-muted/20 p-3">
                     <div className="flex min-w-0 items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="break-words text-xs font-bold text-foreground">{inv.supplier?.name || inv.supplierName || inv.supplier?.businessName || '—'}</p>
-                        <p className="mt-1 break-words text-[10px] font-mono text-primary">{inv.documentType === 'PURCHASE_RECEIPT' ? `Recepción ${inv.number || inv.code || '—'}` : inv.number || inv.code || '—'}</p>
-                        {inv.documentType === 'PURCHASE_RECEIPT' && <Badge variant="outline" className="mt-1 border-amber-500/30 text-[9px] text-amber-600">Factura pendiente</Badge>}
+                        <p className="break-words text-xs font-bold text-foreground">{row.supplier}</p>
+                        <p className="mt-1 break-words text-[10px] font-mono text-primary">{row.reference}</p>
+                        {row.isReceipt && <Badge variant="outline" className="mt-1 border-amber-500/30 text-[9px] text-amber-600">Factura pendiente</Badge>}
+                        {row.isSupplierLoan && <Badge variant="outline" className="mt-1 border-primary/30 text-[9px] text-primary">Préstamo recibido</Badge>}
                       </div>
                       {daysOverdue > 0 ? <Badge variant="destructive" className="shrink-0 text-[9px]">{daysOverdue}d vencido</Badge> : <Badge variant="secondary" className="shrink-0 text-[9px]">Al día</Badge>}
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/30 pt-3 text-[10px]">
                       <div><span className="block text-muted-foreground">Vencimiento</span><span>{due ? due.toLocaleDateString('es-NI') : '—'}</span></div>
-                      <div><span className="block text-muted-foreground">Total</span><span className="font-mono">{fmt(toDisplayAmount(Number(inv.total || 0), inv.currency, inv.exchangeRate))}</span></div>
-                      <div><span className="block text-muted-foreground">Retenciones</span><span className="font-mono text-amber-500">{fmt(toDisplayAmount(Number(inv.withholdingTotal || 0), inv.currency, inv.exchangeRate))}</span></div>
-                      <div><span className="block text-muted-foreground">Saldo</span><span className="font-black">{fmt(balanceOf(inv))}</span></div>
+                      <div><span className="block text-muted-foreground">Total</span><span className="font-mono">{fmt(row.total)}</span></div>
+                      <div><span className="block text-muted-foreground">Retenciones</span><span className="font-mono text-amber-500">{fmt(row.withholding)}</span></div>
+                      <div><span className="block text-muted-foreground">Saldo</span><span className="font-black">{fmt(row.balance)}</span></div>
                     </div>
                   </div>
                 )
@@ -250,7 +286,6 @@ export function FinancePayablesView() {
           )}
         </CardContent>
       </Card>
-      <SupplierLoanPayablesPanel branchId={selectedBranchId} readOnly />
     </div>
   )
 }
