@@ -58,7 +58,7 @@ export function NicaraguanRucInput({
         const caret = Math.min(next.length, normalizeNicaraguanRuc(prefix).length);
         window.requestAnimationFrame(() => input.setSelectionRange(caret, caret));
       }}
-      placeholder="J0310000007669"
+      placeholder=""
       maxLength={14}
       aria-invalid={Boolean(error)}
       aria-describedby={describedBy}

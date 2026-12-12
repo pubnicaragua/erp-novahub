@@ -1125,6 +1125,23 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
       setExportingCustomers(false);
     }
   };
+  const [allReceivablesBusy, setAllReceivablesBusy] = useState(false);
+  /** Un solo PDF 16:9 con las cuentas por cobrar de todos los clientes (factura, remisión y recibos aplicados). */
+  const downloadAllReceivables = async () => {
+    if (allReceivablesBusy) return;
+    setAllReceivablesBusy(true);
+    const toastId = toast.loading('Preparando las cuentas por cobrar de todos los clientes…');
+    try {
+      const { downloadAllReceivablesPdf } = await import('../../utils/receivablesLandscapePdf');
+      const done = await downloadAllReceivablesPdf({ tenantName: user?.tenantName || 'Mi Empresa', onProgress: (message) => toast.loading(message, { id: toastId }) });
+      if (!done) toast.info('No hay facturas con saldo pendiente.');
+    } catch {
+      toast.error('No se pudo generar el PDF de cuentas por cobrar.');
+    } finally {
+      toast.dismiss(toastId);
+      setAllReceivablesBusy(false);
+    }
+  };
   const [statementBusyId, setStatementBusyId] = useState<string | null>(null);
   /** Cuentas por cobrar en PDF (facturado, pagado, pendiente, factura y remisión) de uno o varios clientes. */
   const downloadCustomerReceivables = async (customerIds: string[]) => {
@@ -1844,6 +1861,9 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
                 <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">Opciones de clientes</DropdownMenuLabel>
+                <DropdownMenuItem disabled={allReceivablesBusy} onSelect={() => void downloadAllReceivables()}>
+                  <Download className="size-4" /> Cuentas por cobrar de todos (PDF 16:9)
+                </DropdownMenuItem>
                 {canPerform('SALES_CLIENTS', 'import') && <>
                   <DropdownMenuItem onSelect={() => { setBalanceImportCustomerIds([]); setBalanceImportOpen(true); }}>
                     <CreditCard className="size-4" /> Importar saldos

@@ -76,7 +76,7 @@ export function CustomerIdentifierInput({ value, onChange, countryCode, kind, la
   }
   return <div className="min-w-0 space-y-1.5">
     <Label htmlFor={id} className={labelClassName || 'text-[10px] font-black uppercase tracking-widest text-muted-foreground'}>{resolvedLabel} {required && <span className="text-destructive">*</span>}</Label>
-    <Input id={id} disabled={disabled} value={formatCustomerIdentifierInput(value, kind, countryCode)} onChange={(event) => onChange(formatCustomerIdentifierInput(event.target.value, kind, countryCode))} placeholder={countryCode === 'NI' ? (kind === 'taxId' ? '001-010190-1000A' : 'J0310000000000') : 'Identificación opcional'} required={required} className={className || 'h-11 rounded-xl'} />
+    <Input id={id} disabled={disabled} value={formatCustomerIdentifierInput(value, kind, countryCode)} onChange={(event) => onChange(formatCustomerIdentifierInput(event.target.value, kind, countryCode))} placeholder="" required={required} className={className || 'h-11 rounded-xl'} />
     {showHint && hint && <p className="text-[10px] text-muted-foreground" aria-live="polite">{hint}</p>}
   </div>;
 }

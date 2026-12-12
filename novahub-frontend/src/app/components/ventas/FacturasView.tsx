@@ -258,7 +258,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
     }
   });
   const [layoutMode, setLayoutMode] = useState<'table' | 'cards'>('table');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'RECEIVABLE' | 'OVERDUE' | 'DRAFT' | 'PENDING' | 'CASH_QUEUE' | 'CREDIT' | 'PAID' | 'PAID_CREDIT' | 'CANCELLATION_REQUESTED' | 'VOIDED' | 'CANCELLED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'BILLED' | 'RECEIVABLE' | 'OVERDUE' | 'DRAFT' | 'PENDING' | 'CASH_QUEUE' | 'CREDIT' | 'PAID' | 'PAID_CREDIT' | 'CANCELLATION_REQUESTED' | 'VOIDED' | 'CANCELLED'>('ALL');
   useEffect(() => { try { sessionStorage.removeItem('global-search-term') } catch {} }, [])
   const [pendingCancelIds, setPendingCancelIds] = useState<string[] | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -372,7 +372,8 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   // Con «fijar numeración» el número de la factura impresa se escribe al crearla, en vez de corregirlo después.
   const typeInvoiceNumber = useEnabledTenantFeatures().has('SALES_EDIT_NEXT_INVOICE');
   // Al crear una factura se sugiere el siguiente número de la serie configurada (editable por quien factura).
-  const needsSuggestedNumber = isCreating && typeInvoiceNumber && !String(localDoc?.number || '').trim();
+  // El número ya no se reserva al abrir la factura: se asigna al facturar o imprimir (ver handleSaveInvoice).
+  const needsSuggestedNumber = false as boolean;
   useEffect(() => {
     if (!needsSuggestedNumber) return;
     let alive = true;
@@ -706,6 +707,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const matchesInvoiceStatus = (invoice: Invoice) => {
     const key = invoiceStatusFilterKey(invoice);
     if (statusFilter === 'ALL') return true;
+    if (statusFilter === 'BILLED') return !['DRAFT', 'CANCELLED', 'VOIDED'].includes(key);
     if (statusFilter === 'RECEIVABLE') return ['PENDING', 'CASH_QUEUE', 'CREDIT'].includes(key);
     if (statusFilter === 'OVERDUE') return invoiceIsOverdue(invoice);
     if (statusFilter === 'PAID') return ['PAID', 'PAID_CREDIT'].includes(key);
@@ -758,6 +760,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const summaryAvailable = hasColumnValueFilters ? fallbackSummaryRows !== undefined : summaryData !== undefined;
   const selectedSummaryGroups = hasColumnValueFilters ? [] : summaryGroups.filter((group) =>
     statusFilter === 'ALL'
+      || (statusFilter === 'BILLED' && !['DRAFT', 'CANCELLED', 'VOIDED'].includes(group.status))
       || (statusFilter === 'RECEIVABLE' && ['PENDING', 'OVERDUE', 'PARTIAL', 'CREDIT'].includes(group.status))
       || (statusFilter === 'PAID' && group.status === 'PAID')
       || group.status === statusFilter,
@@ -1636,10 +1639,16 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         }).join('\n')}`
       : '';
 
-    const typedInvoiceNumber = isCreating && typeInvoiceNumber ? String(localDoc.number || '').trim().toUpperCase() : '';
+    let typedInvoiceNumber = isCreating && typeInvoiceNumber ? String(localDoc.number || '').trim().toUpperCase() : '';
     if (isCreating && typeInvoiceNumber && action !== 'DRAFT' && (!typedInvoiceNumber || /^[A-Z]*-?$/.test(typedInvoiceNumber))) {
-      toast.error('Escriba el número de la factura (el que lleva la factura impresa) antes de guardar.');
-      return;
+      // El número se asigna recién al facturar (no al abrir el formulario): se toma el siguiente de la serie, salvo que se haya escrito otro.
+      const next = await invoicesService.getNextNumber().catch(() => null);
+      if (!next) {
+        toast.error('No se pudo obtener el siguiente número. Escriba el número de la factura antes de guardar.');
+        return;
+      }
+      typedInvoiceNumber = String(next).toUpperCase();
+      setLocalDoc((doc: any) => (doc ? { ...doc, number: typedInvoiceNumber } : doc));
     }
 
     const baseNotes = String(localDoc.notes || '').split('\n[SERIALES]\n')[0];
@@ -2482,6 +2491,11 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
   const paidInDisplayCurrency = hasColumnValueFilters
     ? summaryPaidRows.reduce((acc, invoice) => acc + displayInvoiceAmount(Number(invoice.amountPaid || 0), invoice.currency, invoice.exchangeRate), 0)
     : paidSummaryGroups.reduce((acc, group) => acc + displayInvoiceAmount(group.amountPaid, group.currency, group.exchangeRate), 0);
+  const sumGroupCount = (groups: Array<{ count?: number }>) => groups.reduce((total, group) => total + Number(group.count || 0), 0);
+  const billedCount = hasColumnValueFilters ? summaryFilteredData.length : sumGroupCount(selectedSummaryGroups as any);
+  const receivableCount = hasColumnValueFilters ? summaryReceivableRows.length : sumGroupCount(receivableSummaryGroups as any);
+  const paidCount = hasColumnValueFilters ? summaryPaidRows.length : sumGroupCount(paidSummaryGroups as any);
+  const countText = (count: number, one: string, many: string) => `${count.toLocaleString('es-NI')} ${count === 1 ? one : many}`;
   const originalBilled = summarizeAmountsByCurrency(
     hasColumnValueFilters ? summaryFilteredData : selectedSummaryGroups,
     (invoice: any) => Number(invoice.total ?? invoice.baseTotal ?? 0),
@@ -3667,15 +3681,15 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
         {!summaryAvailable
           ? <SalesKpiCard title="Facturado Total" value="—" icon={FileText} color="text-primary" bg="bg-primary/10" />
           : displayMode === 'ORIGINAL'
-          ? originalBilled.map((summary) => <SalesKpiCard key={`billed-${summary.currency}`} title={`Facturado Total (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} icon={FileText} color="text-primary" bg="bg-primary/10" />)
-          : <SalesKpiCard title={`Facturado Total (${displayCurrency}${valuationModeSuffix})`} value={formatExplicitAmount(totalBilledInDisplayCurrency, displayCurrency)} icon={FileText} color="text-primary" bg="bg-primary/10" />}
+          ? originalBilled.map((summary) => <SalesKpiCard key={`billed-${summary.currency}`} title={`Facturado Total (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} sub={countText(billedCount, 'factura', 'facturas')} icon={FileText} color="text-primary" bg="bg-primary/10" active={statusFilter === 'BILLED'} onClick={() => setStatusFilter(statusFilter === 'BILLED' ? 'ALL' : 'BILLED')} />)
+          : <SalesKpiCard title={`Facturado Total (${displayCurrency}${valuationModeSuffix})`} value={formatExplicitAmount(totalBilledInDisplayCurrency, displayCurrency)} sub={countText(billedCount, 'factura', 'facturas')} icon={FileText} color="text-primary" bg="bg-primary/10" active={statusFilter === 'BILLED'} onClick={() => setStatusFilter(statusFilter === 'BILLED' ? 'ALL' : 'BILLED')} />}
         {!summaryAvailable ? <SalesKpiCard title="Por Cobrar" value="—" icon={TrendingUp} color="text-primary" bg="bg-primary/10" /> : displayMode === 'ORIGINAL'
-           ? originalReceivable.map((summary) => <SalesKpiCard key={`receivable-${summary.currency}`} title={`Por Cobrar (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} icon={TrendingUp} color="text-primary" bg="bg-primary/10" active={statusFilter === 'RECEIVABLE'} onClick={() => setStatusFilter(statusFilter === 'RECEIVABLE' ? 'ALL' : 'RECEIVABLE')} />)
-           : <SalesKpiCard title={`Por Cobrar (${displayCurrency}${valuationModeSuffix})`} value={formatExplicitAmount(accountsReceivableInDisplayCurrency, displayCurrency)} icon={TrendingUp} color="text-primary" bg="bg-primary/10" active={statusFilter === 'RECEIVABLE'} onClick={() => setStatusFilter(statusFilter === 'RECEIVABLE' ? 'ALL' : 'RECEIVABLE')} />}
-         <SalesKpiCard title="A crédito" value={summaryAvailable ? summaryCreditCount.toLocaleString('es-NI') : '—'} icon={AlertCircle} color="text-primary" bg="bg-primary/10" active={statusFilter === 'CREDIT'} onClick={() => setStatusFilter(statusFilter === 'CREDIT' ? 'ALL' : 'CREDIT')} />
+           ? originalReceivable.map((summary) => <SalesKpiCard key={`receivable-${summary.currency}`} title={`Por Cobrar (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} sub={countText(receivableCount, 'pendiente de cobro', 'pendientes de cobro')} icon={TrendingUp} color="text-primary" bg="bg-primary/10" active={statusFilter === 'RECEIVABLE'} onClick={() => setStatusFilter(statusFilter === 'RECEIVABLE' ? 'ALL' : 'RECEIVABLE')} />)
+           : <SalesKpiCard title={`Por Cobrar (${displayCurrency}${valuationModeSuffix})`} value={formatExplicitAmount(accountsReceivableInDisplayCurrency, displayCurrency)} sub={countText(receivableCount, 'pendiente de cobro', 'pendientes de cobro')} icon={TrendingUp} color="text-primary" bg="bg-primary/10" active={statusFilter === 'RECEIVABLE'} onClick={() => setStatusFilter(statusFilter === 'RECEIVABLE' ? 'ALL' : 'RECEIVABLE')} />}
+         <SalesKpiCard title="A crédito" value={summaryAvailable ? summaryCreditCount.toLocaleString('es-NI') : '—'} sub="facturas a crédito con saldo" icon={AlertCircle} color="text-primary" bg="bg-primary/10" active={statusFilter === 'CREDIT'} onClick={() => setStatusFilter(statusFilter === 'CREDIT' ? 'ALL' : 'CREDIT')} />
         {!summaryAvailable ? <SalesKpiCard title="Cobrado" value="—" icon={CheckCircle2} color="text-primary" bg="bg-primary/10" /> : displayMode === 'ORIGINAL'
-           ? originalPaid.map((summary) => <SalesKpiCard key={`paid-${summary.currency}`} title={`Cobrado (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} icon={CheckCircle2} color="text-primary" bg="bg-primary/10" active={statusFilter === 'PAID'} onClick={() => setStatusFilter(statusFilter === 'PAID' ? 'ALL' : 'PAID')} />)
-           : <SalesKpiCard title={`Cobrado (${displayCurrency}${valuationModeSuffix})`} value={formatExplicitAmount(paidInDisplayCurrency, displayCurrency)} icon={CheckCircle2} color="text-primary" bg="bg-primary/10" active={statusFilter === 'PAID'} onClick={() => setStatusFilter(statusFilter === 'PAID' ? 'ALL' : 'PAID')} />}
+           ? originalPaid.map((summary) => <SalesKpiCard key={`paid-${summary.currency}`} title={`Cobrado (${summary.currency})`} value={formatExplicitAmount(summary.amount, summary.currency)} sub={countText(paidCount, 'pagada', 'pagadas')} icon={CheckCircle2} color="text-primary" bg="bg-primary/10" active={statusFilter === 'PAID'} onClick={() => setStatusFilter(statusFilter === 'PAID' ? 'ALL' : 'PAID')} />)
+           : <SalesKpiCard title={`Cobrado (${displayCurrency}${valuationModeSuffix})`} value={formatExplicitAmount(paidInDisplayCurrency, displayCurrency)} sub={countText(paidCount, 'pagada', 'pagadas')} icon={CheckCircle2} color="text-primary" bg="bg-primary/10" active={statusFilter === 'PAID'} onClick={() => setStatusFilter(statusFilter === 'PAID' ? 'ALL' : 'PAID')} />}
         </div>
       </div>
       <div className="flex flex-col gap-4">
@@ -3698,7 +3712,7 @@ export function FacturasView({ data, summaryData, summaryLoading, summaryError, 
               <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
                 <SelectTrigger aria-label="Filtrar facturas por estado" className="h-10 w-full rounded-xl border-border/50 bg-background/50 px-3 text-xs font-bold uppercase tracking-widest"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
                 <SelectContent align="start">
-                  <SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="DRAFT">Borrador</SelectItem><SelectItem value="PENDING">Pendiente de cobro</SelectItem><SelectItem value="CASH_QUEUE">Enviada a caja</SelectItem><SelectItem value="CREDIT">A crédito</SelectItem><SelectItem value="OVERDUE">A crédito · Atrasada</SelectItem><SelectItem value="PAID">Pagada</SelectItem><SelectItem value="PAID_CREDIT">Pagada · A crédito</SelectItem><SelectItem value="CANCELLATION_REQUESTED">Enviada a anulación</SelectItem><SelectItem value="VOIDED">Anulada</SelectItem><SelectItem value="CANCELLED">Cancelada (borrador)</SelectItem>
+                  <SelectItem value="ALL">Todos los estados</SelectItem><SelectItem value="BILLED">Facturadas</SelectItem><SelectItem value="DRAFT">Borrador</SelectItem><SelectItem value="PENDING">Pendiente de cobro</SelectItem><SelectItem value="CASH_QUEUE">Enviada a caja</SelectItem><SelectItem value="CREDIT">A crédito</SelectItem><SelectItem value="OVERDUE">A crédito · Atrasada</SelectItem><SelectItem value="PAID">Pagada</SelectItem><SelectItem value="PAID_CREDIT">Pagada · A crédito</SelectItem><SelectItem value="CANCELLATION_REQUESTED">Enviada a anulación</SelectItem><SelectItem value="VOIDED">Anulada</SelectItem><SelectItem value="CANCELLED">Cancelada (borrador)</SelectItem>
                 </SelectContent>
               </Select>
             </label>
