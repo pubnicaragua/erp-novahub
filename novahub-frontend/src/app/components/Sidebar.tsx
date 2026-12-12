@@ -71,7 +71,6 @@ import {
   Tags,
   Target,
   ClipboardCheck,
-  ClipboardList,
   TrendingDown,
   ChefHat,
   BedDouble,

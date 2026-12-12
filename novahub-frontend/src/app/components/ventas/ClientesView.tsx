@@ -54,7 +54,7 @@ import { PDF_DOWNLOAD_OPTIONS, type PdfPaperFormat } from '../../utils/pdfDownlo
 import { beginPdfBrowserPreview, closePdfBrowserPreview, showPdfInBrowserPreview, type PdfBrowserPreviewSession } from '../../utils/pdfBrowserPreview';
 import { buildDatedDownloadFileName } from '../../utils/exportFileNames';
 import { createReportWorkbook } from '../../utils/reportWorkbook';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 interface ClientesViewProps {
   data: Customer[];
@@ -1832,8 +1832,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                   <DropdownMenuSubTrigger>
                     <Download className="size-4 text-primary" /> Exportar
                   </DropdownMenuSubTrigger>
-                  <DropdownMenuPortal>
-                    <DropdownMenuSubContent sideOffset={6} className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto">
+                  <DropdownMenuSubContent sideOffset={6} className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto">
                       <DropdownMenuLabel className="px-3 text-[10px] uppercase tracking-widest text-muted-foreground">PDF · Papel</DropdownMenuLabel>
                       {PDF_DOWNLOAD_OPTIONS.filter((option) => option.group === 'standard').map((option) => (
                         <DropdownMenuItem key={option.value} disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('pdf', option.value)}>
@@ -1851,8 +1850,7 @@ export function ClientesView({ data, loading, error, onRefresh, pagination, onSe
                       <DropdownMenuItem disabled={exportingCustomers || loading} onSelect={() => requestCustomerExport('xlsx')}>
                         <FileSpreadsheet className="size-4 text-primary" /> Excel (.xlsx)
                       </DropdownMenuItem>
-                    </DropdownMenuSubContent>
-                  </DropdownMenuPortal>
+                  </DropdownMenuSubContent>
                 </DropdownMenuSub>}
                 {(canPerform('SALES_CLIENTS', 'import') || canPerform('SALES_CLIENTS', 'export')) && <DropdownMenuSeparator />}
                 <DropdownMenuItem onSelect={() => setColumnConfigOpen(true)}>

@@ -8,7 +8,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -165,11 +164,9 @@ export function PdfDownloadButton({ onDownload, onExcel, className, disabled = f
           {action === 'print' ? <Printer className="size-4 text-primary" /> : <Download className="size-4 text-primary" />}
           {Boolean(label) && <span>{label}</span>}
         </DropdownMenuSubTrigger>
-        <DropdownMenuPortal>
-          <DropdownMenuSubContent sideOffset={6} className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
-            {menuItems}
-          </DropdownMenuSubContent>
-        </DropdownMenuPortal>
+        <DropdownMenuSubContent sideOffset={6} className="max-h-[min(80vh,34rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-1.5">
+          {menuItems}
+        </DropdownMenuSubContent>
       </DropdownMenuSub>
     );
   }
