@@ -175,12 +175,13 @@ function getFirstHeaderCells(children: React.ReactNode): React.ReactElement[] {
   let headerRow: React.ReactElement | null = null;
   const findHeaderRow = (nodes: React.ReactNode) => React.Children.forEach(nodes, (node) => {
     if (!React.isValidElement(node) || headerRow) return;
-    if (node.type === TableRow) headerRow = node;
+    if (node.type === TableRow || node.type === 'tr') headerRow = node;
     else if (node.type === TableHeader || node.type === 'thead' || node.type === React.Fragment) findHeaderRow(node.props.children);
   });
   findHeaderRow(children);
   if (!headerRow) return [];
-  return React.Children.toArray(headerRow.props.children).filter((node): node is React.ReactElement => React.isValidElement(node) && node.type === TableHead);
+  return React.Children.toArray(headerRow.props.children).filter((node): node is React.ReactElement =>
+    React.isValidElement(node) && (node.type === TableHead || node.type === 'th'));
 }
 
 function getTableKeys(children: React.ReactNode): string[] {
@@ -230,14 +231,14 @@ function reorderTableCells(children: React.ReactNode, savedKeys: string[] | unde
   const headerRows: React.ReactElement[] = [];
   const collectHeaderRows = (nodes: React.ReactNode) => React.Children.forEach(nodes, (node) => {
     if (!React.isValidElement(node)) return;
-    if (node.type === TableRow) headerRows.push(node);
+    if (node.type === TableRow || node.type === 'tr') headerRows.push(node);
     else if (node.type === TableHeader || node.type === 'thead' || node.type === React.Fragment) collectHeaderRows(node.props.children);
   });
   collectHeaderRows(children);
   if (headerRows.length !== 1) return children;
 
-  const headerCells = React.Children.toArray(headerRows[0].props.children).filter((node): node is React.ReactElement => React.isValidElement(node) && node.type === TableHead);
-  if (headerCells.length < 2 || headerCells.some((cell) => cell.props.colSpan)) return children;
+  const headerCells = getFirstHeaderCells(children);
+  if (headerCells.length < 2 || headerCells.some((cell) => cell.props.colSpan > 1 || cell.props.rowSpan > 1)) return children;
   const keys = headerCells.map((cell, index) => columnKeyForHeader(cell, index));
   if (new Set(keys).size !== keys.length) return children;
   const actionKeys = getActionHeaderKeys(headerCells, children);
@@ -271,7 +272,7 @@ function reorderTableCells(children: React.ReactNode, savedKeys: string[] | unde
         && (isHeader
           ? cell.type === TableHead || cell.type === 'th'
           : cell.type === TableCell || cell.type === 'td' || cell.type === 'th'));
-      if (typedCells.length !== keys.length || typedCells.some((cell) => cell.props.colSpan)) return node;
+      if (typedCells.length !== keys.length || typedCells.some((cell) => cell.props.colSpan > 1 || cell.props.rowSpan > 1)) return node;
       const orderedCells = displayPositions.map((sourceIndex) => typedCells[sourceIndex]);
       if (isHeader) {
         return React.cloneElement(node, { children: orderedCells.map((cell, index) => {
@@ -324,34 +325,50 @@ function Table({ className, containerClassName, containerStyle, responsiveCards 
   const savedView = useUserViewPreferences(columnOrderPreferenceKey || 'ui.table-columns');
   const pointerSource = React.useRef<string | null>(null);
   const suppressHeaderClick = React.useRef(false);
+  const [draftOrder, setDraftOrder] = React.useState<{ scope: string; keys: string[] }>();
+  const orderScope = JSON.stringify([savedView.identityKey, tableKey]);
+  const currentOrder = (draftOrder?.scope === orderScope ? draftOrder.keys : undefined)
+    ?? savedView.preferences.columnOrders?.[tableKey];
   const onColumnDrop = (source: string, target: string) => {
     if (!source || !target) { pointerSource.current = null; return; }
-    const current = savedView.preferences.columnOrders?.[tableKey] || [];
-    const keys = current.length ? current : getTableKeys(props.children);
+    const keys = getTableKeys(props.children);
     const headers = getFirstHeaderCells(props.children);
     const keyedHeaders = headers.map((header, index) => ({ header, key: columnKeyForHeader(header, index) }));
     const fixedKeys = keyedHeaders.filter(({ header }) => !isMovableHeader(header)).map(({ key }) => key);
     const actionKeys = getActionHeaderKeys(headers, props.children);
-    const next = applyColumnOrder(keys, (key) => key, current.length ? current : defaultColumnOrder, actionKeys);
+    const next = applyColumnOrder(keys, (key) => key, currentOrder ?? defaultColumnOrder, actionKeys);
     const reordered = reorderColumnKeys(next, source, target, fixedKeys);
     if (reordered.some((key, index) => key !== next[index])) {
-      void savedView.save({ columnOrders: { [tableKey]: reordered } }).then((saved) => {
-        if (!saved) toast.error('No se pudo guardar el orden de las columnas.');
-      });
+      setDraftOrder({ scope: orderScope, keys: reordered });
     }
     pointerSource.current = null;
   };
-  const headerKeys = getTableKeys(props.children);
-  const savedKeys = savedView.preferences.columnOrders?.[tableKey] || defaultColumnOrder || headerKeys;
+  const savedKeys = currentOrder ?? defaultColumnOrder;
+  const { save, isLoading, loadError, canPersist } = savedView;
+  const saveOrder = React.useRef(save);
+  React.useEffect(() => { saveOrder.current = save; }, [save]);
+  React.useEffect(() => {
+    if (!draftOrder || draftOrder.scope !== orderScope || !canPersist || isLoading || loadError) return;
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      void saveOrder.current({ columnOrders: { [tableKey]: draftOrder.keys } }).then((saved) => {
+        if (!active) return;
+        if (saved) setDraftOrder((current) => current === draftOrder ? undefined : current);
+        else toast.error('No se pudo guardar el orden de las columnas.');
+      });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [draftOrder, orderScope, canPersist, isLoading, loadError, tableKey]);
   const onPointerStart = (key: string, event: React.PointerEvent<HTMLElement>) => {
-    if (savedView.isLoading || savedView.loadError || (event.target as HTMLElement).closest('input, select, textarea, [role="checkbox"]')) return;
+    if (event.button !== 0 || (event.target as Element).closest('input, select, textarea, [role="checkbox"]')) return;
     suppressHeaderClick.current = false;
     pointerSource.current = key;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    (event.target as Element).setPointerCapture(event.pointerId);
   };
   const onPointerEnd = (event: React.PointerEvent<HTMLElement>) => {
     const source = pointerSource.current;
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('th[data-column-key]')?.dataset.columnKey;
+    const targetHeader = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('th[data-column-key]');
+    const target = targetHeader?.closest('table') === event.currentTarget.closest('table') ? targetHeader?.dataset.columnKey : undefined;
     if (source && target) {
       suppressHeaderClick.current = source !== target;
       onColumnDrop(source, target);
@@ -364,9 +381,7 @@ function Table({ className, containerClassName, containerStyle, responsiveCards 
     event.preventDefault();
     event.stopPropagation();
   };
-  const orderedTableChildren = savedView.canPersist
-    ? reorderTableCells(props.children, savedKeys, onColumnDrop, onPointerStart, onPointerEnd, onHeaderClickCapture)
-    : props.children;
+  const orderedTableChildren = reorderTableCells(props.children, savedKeys, onColumnDrop, onPointerStart, onPointerEnd, onHeaderClickCapture);
   const insideViewport = React.useContext(TableViewportContext);
   const navigationOverride = React.useContext(TableNavigationContext);
   const containerRef = React.useRef<HTMLDivElement>(null);

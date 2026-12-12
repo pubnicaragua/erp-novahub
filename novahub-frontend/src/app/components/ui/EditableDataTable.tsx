@@ -683,6 +683,7 @@ export function EditableDataTable<T extends { [key: string]: any }>({
         {displayColumns.map((col) => (
           <TableHead
             key={col.key as string}
+            data-column-key={String(col.key)}
             style={{
               width: col.width,
               ...(verticalScroll ? { position: 'sticky', top: 0, zIndex: 60, backgroundColor: 'var(--card)', backgroundClip: 'padding-box' } : {}),

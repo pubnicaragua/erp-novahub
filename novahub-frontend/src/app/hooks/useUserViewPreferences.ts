@@ -183,6 +183,7 @@ export function useUserViewPreferences(
   }, [currentHasSavedPreferences, currentIsLoading, currentLoadError, identityKey, resolvedScope, scope, viewKey]);
 
   return useMemo(() => ({
+    identityKey,
     canPersist: Boolean(identityKey && viewKey),
     preferences: currentPreferences,
     hasSavedPreferences: currentHasSavedPreferences,
@@ -192,5 +193,5 @@ export function useUserViewPreferences(
     save,
     importIfMissing,
     retry: () => load(true),
-  }), [currentPreferences, currentHasSavedPreferences, currentIsLoading, currentLoadError, lastSaveError, save, importIfMissing, load]);
+  }), [identityKey, viewKey, currentPreferences, currentHasSavedPreferences, currentIsLoading, currentLoadError, lastSaveError, save, importIfMissing, load]);
 }
